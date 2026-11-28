@@ -101,7 +101,7 @@ export function LecturerProfilePage() {
           <span className="mr-2 text-sm">טוען את הפרטים שלך…</span>
         </div>
       ) : (
-        <Tabs defaultValue="personal" className="mt-6">
+        <Tabs defaultValue="personal" dir="rtl" className="mt-6">
           <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-muted p-1">
             <TabsTrigger value="personal" className={TRIGGER}>
               פרטים אישיים
