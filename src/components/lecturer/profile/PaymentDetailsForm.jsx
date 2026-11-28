@@ -103,7 +103,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
 
           <TextField
             label="מספר חשבון"
-            className="sm:max-w-xs sm:ml-auto"
+            className="sm:max-w-md sm:ml-auto"
             inputMode="numeric"
             inputDir="rtl"
             value={form.bank_account_number}
