@@ -74,6 +74,15 @@
     },
     "monday_item_id": {
       "type": "string"
+    },
+    "call_notes": {
+      "type": "string"
+    },
+    "invited_lecturer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [
