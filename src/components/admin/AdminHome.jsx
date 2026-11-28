@@ -148,17 +148,17 @@ export function AdminHome() {
         </div>
 
         {/* Legend */}
-        <div className="mt-4 flex items-center gap-5 text-[13px] text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full" style={{ background: "hsl(116 44% 35%)" }} />
+        <div className="mt-4 flex items-center gap-6 text-[14px] text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <span className="h-4 w-4 rounded-full" style={{ background: "hsl(142 52% 30%)" }} />
             זמין
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full" style={{ background: "hsl(11 74% 45%)" }} />
+          <span className="flex items-center gap-2">
+            <span className="h-4 w-4 rounded-full" style={{ background: "hsl(11 74% 45%)" }} />
             לא זמין
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full border border-border" />
+          <span className="flex items-center gap-2">
+            <span className="h-4 w-4 rounded-full border-2 border-muted-foreground/50 bg-card" />
             טרם ענה
           </span>
         </div>
@@ -229,15 +229,15 @@ function KanbanCard({ opportunity, stage, onClick }) {
       </div>
       {/* Answer indicators for stages 3-4 */}
       {(stage.num === 3 || stage.num === 4) && (o.answers.approved > 0 || o.answers.declined > 0 || o.answers.pending > 0) && (
-        <div className="mt-2 flex items-center gap-1.5">
+        <div className="mt-2.5 flex items-center gap-2">
           {Array.from({ length: o.answers.approved }).map((_, i) => (
-            <span key={`a${i}`} className="h-2.5 w-2.5 rounded-full" style={{ background: "hsl(116 44% 35%)" }} />
+            <span key={`a${i}`} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: "hsl(142 52% 30%)" }} />
           ))}
           {Array.from({ length: o.answers.declined }).map((_, i) => (
-            <span key={`d${i}`} className="h-2.5 w-2.5 rounded-full" style={{ background: "hsl(11 74% 45%)" }} />
+            <span key={`d${i}`} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: "hsl(11 74% 45%)" }} />
           ))}
           {Array.from({ length: o.answers.pending }).map((_, i) => (
-            <span key={`p${i}`} className="h-2.5 w-2.5 rounded-full border border-border" />
+            <span key={`p${i}`} className="h-4 w-4 rounded-full border-2 border-muted-foreground/50 bg-card ring-2 ring-white" />
           ))}
         </div>
       )}
