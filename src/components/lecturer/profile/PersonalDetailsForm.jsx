@@ -38,7 +38,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
   };
 
   return (
-    <SectionCard title="פרטים אישיים" description="השם ודרכי הקשר שבהן ניר יוצר איתך קשר לפני הרצאה.">
+    <SectionCard title="פרטים אישיים" description="השם ודרכי הקשר שבהן ניר יוצר איתך קשר לפני הרצאה">
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="שם מלא" value={form.name} onChange={set("name")} />
         <TextField
@@ -51,7 +51,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
         />
         <TextField
           label="אימייל"
-          hint="לכאן יגיעו פניות והזמנות להרצאות."
+          hint="לכאן יגיעו פניות והזמנות להרצאות"
           className="sm:col-span-2"
           type="email"
           inputDir="ltr"

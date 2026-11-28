@@ -83,11 +83,11 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
           <ShieldCheck className="h-4 w-4" />
         </span>
         <p className="text-right text-[13px] leading-6 text-muted-foreground">
-          הפרטים האלה משמשים להעברת התשלום ולמסמכי הנהלת חשבונות בלבד. הגישה אליהם מוגבלת לצוות המורשה.
+          הפרטים האלה משמשים להעברת התשלום ולמסמכי הנהלת חשבונות בלבד, והגישה אליהם מוגבלת לצוות המורשה
         </p>
       </div>
 
-      <SectionCard title="חשבון בנק" description="התשלום עבור הרצאות מועבר לחשבון הזה.">
+      <SectionCard title="חשבון בנק" description="התשלום עבור הרצאות מועבר לחשבון הזה">
         <div className="grid gap-4">
           <TextField
             label="שם בעל החשבון"
@@ -103,7 +103,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
 
           <TextField
             label="מספר חשבון"
-            className="sm:max-w-xs"
+            className="sm:max-w-xs sm:ml-auto"
             inputMode="numeric"
             inputDir="rtl"
             value={form.bank_account_number}
@@ -112,7 +112,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
         </div>
       </SectionCard>
 
-      <SectionCard title="פרטי חשבונית / קבלה" description="למסמכי הנהלת החשבונות בסוף כל חודש.">
+      <SectionCard title="פרטי חשבונית / קבלה" description="למסמכי הנהלת החשבונות בסוף כל חודש">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
             label="סוג עוסק"

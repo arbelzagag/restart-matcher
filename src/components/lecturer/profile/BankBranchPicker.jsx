@@ -95,7 +95,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
       {/* הבנק מימין והסניף משמאל — סדר קבוע בכל רוחב מסך */}
       <div className="flex flex-col gap-4 sm:flex-row sm:[direction:ltr]">
         <div className="order-1 sm:order-2 sm:flex-1">
-          <Field label="בנק" hint={banks === null ? "טוען את רשימת הבנקים…" : "מתוך רשימת הבנקים הרשמית."}>
+          <Field label="בנק" hint={banks === null ? "טוען את רשימת הבנקים…" : "מתוך רשימת הבנקים הרשמית"}>
             <select
               dir="rtl"
               value={value.bank_name || ""}
@@ -118,10 +118,10 @@ export function BankBranchPicker({ value, onChange, disabled }) {
             label="סניף"
             hint={
               !selectedBank
-                ? "אפשר לבחור סניף אחרי בחירת הבנק."
+                ? "אפשר לבחור סניף אחרי בחירת הבנק"
                 : loadingBranches
                   ? "טוען את סניפי הבנק…"
-                  : "אפשר לחפש לפי מספר סניף, עיר או כתובת."
+                  : "אפשר לחפש לפי מספר סניף, עיר או כתובת"
             }
           >
             <div className="relative">
@@ -145,7 +145,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
               {open && selectedBank && (
                 <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-border bg-card py-1 shadow-lg">
                   {matches.length === 0 && (
-                    <li className="px-3 py-2 text-sm text-muted-foreground">לא נמצא סניף מתאים.</li>
+                    <li className="px-3 py-2 text-sm text-muted-foreground">לא נמצא סניף מתאים</li>
                   )}
                   {matches.map((branch) => {
                     const active = branch.branch_code === value.bank_branch;

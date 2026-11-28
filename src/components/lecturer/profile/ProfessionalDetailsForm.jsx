@@ -53,9 +53,9 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
   };
 
   return (
-    <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ואיך אתה מעביר הרצאות — כדי שנשבץ אותך במקומות שמתאימים לך.">
+    <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ואיך אתה מעביר הרצאות — כדי שנשבץ אותך במקומות שמתאימים לך">
       <div className="grid gap-5">
-        <Field label="קצת עליי" hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה.">
+        <Field label="קצת עליי" hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה">
           <textarea
             dir="rtl"
             rows={4}
@@ -70,7 +70,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
           <ChipSelect options={MODES} value={modes} onChange={change(setModes)} />
         </Field>
 
-        <Field label="אזורי פעילות" hint="אפשר לסמן כמה אזורים.">
+        <Field label="אזורי פעילות" hint="אפשר לסמן כמה אזורים">
           <ChipSelect options={REGIONS} value={regions} onChange={change(setRegions)} />
         </Field>
 
@@ -80,7 +80,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
 
         <SelectField
           label="משך הרצאה אופייני"
-          className="sm:max-w-xs"
+          className="sm:max-w-xs sm:ml-auto"
           options={DURATIONS}
           value={duration}
           onChange={(e) => change(setDuration)(e.target.value)}
