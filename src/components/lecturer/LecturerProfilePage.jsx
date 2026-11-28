@@ -1,16 +1,26 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, Loader2, Phone, Mail, CalendarCheck, Star } from "lucide-react";
+import { Camera, Loader2, Phone, Mail, CalendarCheck, Star, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { currentLecturer } from "@/lib/sample-data";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
+import { useLecturerProfile, saveLecturerProfile } from "@/lib/lecturer-profile";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
+import { ProfileEditForm } from "@/components/lecturer/ProfileEditForm";
 
 export function LecturerProfilePage() {
   const lecturer = currentLecturer;
+  const profile = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
+  const [editing, setEditing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
+
+  const onSaveProfile = (patch) => {
+    saveLecturerProfile(patch);
+    setEditing(false);
+    toast.success("הפרטים עודכנו");
+  };
 
   const onFile = async (event) => {
     const file = event.target.files?.[0];
@@ -38,15 +48,31 @@ export function LecturerProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold text-foreground">הפרופיל שלי</h1>
-        <p className="mt-2 text-sm text-muted-foreground">כך הפרטים שלך מופיעים אצל צוות RESTART</p>
+      <header className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">הפרופיל שלי</h1>
+          <p className="mt-2 text-sm text-muted-foreground">כך הפרטים שלך מופיעים אצל צוות RESTART</p>
+        </div>
+        {!editing && (
+          <button
+            onClick={() => setEditing(true)}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground transition hover:bg-accent"
+          >
+            <Pencil className="h-4 w-4" /> עריכת פרטים
+          </button>
+        )}
       </header>
+
+      {editing && (
+        <div className="mb-6">
+          <ProfileEditForm profile={profile} onSave={onSaveProfile} onCancel={() => setEditing(false)} />
+        </div>
+      )}
 
       <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-center gap-6">
           <div className="relative">
-            <LecturerAvatar name={lecturer.name} photoUrl={photoUrl} size="lg" />
+            <LecturerAvatar name={profile.name} photoUrl={photoUrl} size="lg" />
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -60,7 +86,7 @@ export function LecturerProfilePage() {
           </div>
 
           <div className="min-w-0">
-            <div className="text-lg font-semibold text-foreground">{lecturer.name}</div>
+            <div className="text-lg font-semibold text-foreground">{profile.name}</div>
             <div className="text-xs text-muted-foreground">{lecturer.stage}</div>
             <div className="mt-1 flex items-center gap-1 text-sm">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -70,7 +96,7 @@ export function LecturerProfilePage() {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-1.5">
-          {lecturer.topics.map((t) => (
+          {profile.topics.map((t) => (
             <span key={t} className="rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
               {t}
             </span>
@@ -83,13 +109,11 @@ export function LecturerProfilePage() {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <InfoRow icon={Phone} label="טלפון" value={lecturer.phone} />
-        <InfoRow icon={Mail} label="אימייל" value={lecturer.email} />
+        <InfoRow icon={Phone} label="טלפון" value={profile.phone} />
+        <InfoRow icon={Mail} label="אימייל" value={profile.email} />
         <InfoRow icon={CalendarCheck} label="הרצאות שבוצעו" value={String(lecturer.lecturesDone)} />
         <InfoRow icon={Star} label="דירוג ממוצע" value={String(lecturer.rating)} />
       </div>
-
-      <p className="mt-4 text-xs text-muted-foreground">רוצה לעדכן פרט? כתוב לניר ונעדכן אצלנו.</p>
     </div>
   );
 }
