@@ -4,7 +4,6 @@ import { Sparkles } from "lucide-react";
 import { myAvailabilityRequests, myUpcomingLectures, currentLecturer } from "@/lib/sample-data";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
-import { LecturerProfileCard } from "@/components/lecturer/LecturerProfileCard";
 
 export function LecturerHome() {
   const [answers, setAnswers] = useState({});
@@ -79,11 +78,6 @@ export function LecturerHome() {
             ))}
           </div>
         )}
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">הפרופיל שלי</h2>
-        <LecturerProfileCard lecturer={currentLecturer} />
       </section>
     </div>
   );

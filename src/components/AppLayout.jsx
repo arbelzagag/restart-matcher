@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { RestartLogo } from "@/components/RestartLogo";
 
-export function AppLayout({ navItems, role, userName, children }) {
+export function AppLayout({ navItems, role, userName, area, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
@@ -11,6 +11,9 @@ export function AppLayout({ navItems, role, userName, children }) {
           <RestartLogo />
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
+          {area && (
+            <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
+          )}
           {navItems.map((item) => {
             const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to));
             const Icon = item.icon;

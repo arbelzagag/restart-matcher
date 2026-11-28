@@ -1,4 +1,4 @@
-import { LayoutDashboard, BarChart3, Users, Inbox, Wallet } from "lucide-react";
+import { LayoutDashboard, BarChart3, Users, Inbox, Wallet, User } from "lucide-react";
 import { openOpportunities, myAvailabilityRequests } from "@/lib/sample-data";
 
 export const adminNav = () => [
@@ -7,7 +7,9 @@ export const adminNav = () => [
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
 ];
 
+// אזור המרצה — שלושה מסכים נפרדים: פניות, הרצאות ושכר, פרופיל.
 export const lecturerNav = () => [
-  { to: "/my-home", label: "הפניות שלי", icon: Inbox, badge: myAvailabilityRequests.length },
-  { to: "/my-lectures", label: "לוח בקרה", icon: Wallet },
+  { to: "/lecturer/requests", label: "פניות אליי", icon: Inbox, badge: myAvailabilityRequests.length },
+  { to: "/lecturer/lectures", label: "הרצאות ושכר", icon: Wallet },
+  { to: "/lecturer/profile", label: "הפרופיל שלי", icon: User },
 ];

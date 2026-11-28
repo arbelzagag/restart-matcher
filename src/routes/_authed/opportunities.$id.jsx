@@ -14,7 +14,7 @@ function OpportunityPage() {
   const { id } = Route.useParams();
   const opportunity = opportunityById(id);
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר">
+    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
       <OpportunityDetail opportunity={opportunity} />
     </AppLayout>
   );
