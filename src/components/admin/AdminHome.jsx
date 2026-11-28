@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { openOpportunities } from "@/lib/sample-data";
@@ -197,7 +198,14 @@ function TaskRow({ task, index, onClick }) {
       </span>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-[16px] font-bold text-foreground">{task.org}</span>
+          <Link
+            to="/opportunities/$id"
+            params={{ id: task.id }}
+            onClick={(e) => e.stopPropagation()}
+            className="text-[16px] font-bold text-foreground transition-colors hover:text-primary hover:underline"
+          >
+            {task.org}
+          </Link>
           {task.urgent && (
             <span
               className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold"
@@ -235,7 +243,14 @@ function KanbanCard({ opportunity, stage, onAction }) {
       className="w-full cursor-pointer rounded-xl border border-border bg-card p-3 text-right transition-all hover:border-primary/40 hover:shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[15px] font-bold text-foreground leading-tight">{o.org}</span>
+        <Link
+          to="/opportunities/$id"
+          params={{ id: o.id }}
+          onClick={(e) => e.stopPropagation()}
+          className="text-[15px] font-bold text-foreground leading-tight transition-colors hover:text-primary hover:underline"
+        >
+          {o.org}
+        </Link>
         {urgent && (
           <span
             className="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold"
