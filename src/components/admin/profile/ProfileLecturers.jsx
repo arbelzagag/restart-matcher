@@ -1,11 +1,11 @@
 import { useState, useMemo } from "react";
 import {
-  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2,
+  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
-import { sendConfirmationEmails } from "@/lib/emailSend";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
+import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
 // ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
 export function ProfileLecturers({ opportunity, onUpdate }) {
@@ -18,6 +18,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   const [poolSelection, setPoolSelection] = useState([]);
   const [selectedLecturer, setSelectedLecturer] = useState(opportunity.lecturer || "");
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   const recommended = recommendLecturers(opportunity);
   const invitedIds = new Set(responses.map((r) => r.lecturerId));
@@ -67,15 +68,33 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       toast.error("בחר מרצה מתוך המאשרים");
       return;
     }
-    onUpdate({ lecturer: selectedLecturer, status: "מרצה נבחר" });
-    toast.success("המרצה נבחר — כעת יש לשלוח אישור הזמנה");
+    setConfirmDialogOpen(true);
   };
 
-  const handleSendConfirmation = async () => {
-    await sendConfirmationEmails(opportunity);
-    // מעביר סטטוס למתוכננת גם אם האימייל נכשל (מגבלת סניף) — המשתמש יכול לשלוח ידנית.
-    onUpdate({ status: "אושרה" });
-    toast.success("התיק עבר לשלב מתוכננת");
+  // נקרא רק לאחר שליחה מוצלחת מהדיאלוג — מעדכן מרצה ומעביר למתוכננת.
+  const handleConfirmSent = () => {
+    onUpdate({ lecturer: selectedLecturer, status: "אושרה" });
+    setConfirmDialogOpen(false);
+    toast.success("האישור נשלח — התיק עבר לשלב מתוכננת");
+  };
+
+  // החלפת מרצה — מאפס את הבחירה וחוזר להמתנה לתשובות.
+  const handleChangeLecturer = () => {
+    onUpdate({ lecturer: "", status: "ממתין לתשובות" });
+    setSelectedLecturer("");
+    toast.info("ניתן לבחור מרצה אחר מתוך המאשרים");
+  };
+
+  // סימון מרצה מאשר כלא זמין — מסיר מרשימת המאשרים ומאפס בחירה אם נבחר.
+  const handleMarkUnavailable = (lecturerId) => {
+    setResponse(lecturerId, "declined");
+    if (opportunity.lecturer === lecturerId) {
+      onUpdate({ lecturer: "", status: "ממתין לתשובות" });
+      setSelectedLecturer("");
+      toast.info("המרצה סומן כלא זמין — ניתן לבחור מרצה אחר");
+    } else {
+      toast.info("המרצה סומן כלא זמין");
+    }
   };
 
   const assignedLecturer = opportunity.lecturer ? lecturerById(opportunity.lecturer) : null;
@@ -87,47 +106,29 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         <h2 className="text-[20px] font-bold text-foreground">ניהול מרצים</h2>
       </div>
 
-      {/* המרצה שנבחר */}
+      {/* המרצה שנבחר — עם אפשרות החלפה */}
       {assignedLecturer && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50/60 p-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100 text-[16px] font-bold text-green-700">
-            {assignedLecturer.name.charAt(0)}
-          </div>
-          <div className="flex-1">
-            <div className="text-[16px] font-bold text-foreground">{assignedLecturer.name}</div>
-            <div className="text-[14px] text-muted-foreground">{assignedLecturer.topics.join(" · ")}</div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
-            <CheckCircle2 className="h-3.5 w-3.5" /> נבחר
-          </span>
-        </div>
-      )}
-
-      {/* שליחת אישור הזמנה — מופיע כשנבחר מרצה והסטטוס "מרצה נבחר" */}
-      {assignedLecturer && opportunity.status === "מרצה נבחר" && (
-        <div className="mt-4 rounded-xl border-2 border-primary/30 bg-accent/30 p-4">
-          <h3 className="flex items-center gap-2 text-[16px] font-bold text-foreground">
-            <Send className="h-5 w-5 text-primary" />
-            שליחת אישור הזמנה
-          </h3>
-          <p className="mt-1.5 text-[14px] text-muted-foreground">
-            יישלח אישור למרצה וללקוח עם פרטי ההרצאה, והתיק יעבור לשלב «מתוכננת».
-          </p>
-          <div className="mt-3 space-y-1.5 rounded-lg border border-border bg-card p-3">
-            <div className="flex items-center gap-2 text-[14px]">
-              <Mail className="h-4 w-4 text-primary" />
-              <span className="font-semibold text-foreground">למרצה:</span>
-              <span className="text-muted-foreground">{assignedLecturer.name} · {assignedLecturer.email}</span>
+        <div className="mt-4 rounded-xl border border-green-200 bg-green-50/60 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100 text-[16px] font-bold text-green-700">
+              {assignedLecturer.name.charAt(0)}
             </div>
-            <div className="flex items-center gap-2 text-[14px]">
-              <Mail className="h-4 w-4 text-primary" />
-              <span className="font-semibold text-foreground">ללקוח:</span>
-              <span className="text-muted-foreground">{opportunity.contact} · {opportunity.org}</span>
+            <div className="flex-1">
+              <div className="text-[16px] font-bold text-foreground">{assignedLecturer.name}</div>
+              <div className="text-[14px] text-muted-foreground">{assignedLecturer.topics.join(" · ")}</div>
             </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
+              <CheckCircle2 className="h-3.5 w-3.5" /> נבחר
+            </span>
           </div>
-          <button onClick={handleSendConfirmation} className="btn-primary mt-3 w-full">
-            <Send className="h-4 w-4" /> שליחת אישורים והעברה למתוכננת
-          </button>
+          {opportunity.status !== "בוצעה" && (
+            <button
+              onClick={handleChangeLecturer}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> החלף מרצה
+            </button>
+          )}
         </div>
       )}
 
@@ -308,7 +309,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     </div>
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
-                  <div className="mt-2 flex gap-2 pr-8">
+                  <div className="mt-2 flex flex-wrap gap-2 pr-8">
                     <button
                       onClick={() => setResponse(r.lecturerId, "approved")}
                       className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${
@@ -317,14 +318,14 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     >
                       סמן כאישר
                     </button>
-                    <button
-                      onClick={() => setResponse(r.lecturerId, "declined")}
-                      className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                        r.status === "declined" ? "bg-red-600 text-white" : "bg-red-100 text-red-700 hover:bg-red-200"
-                      }`}
-                    >
-                      סמן כדחה
-                    </button>
+                    {r.status === "approved" && (
+                      <button
+                        onClick={() => handleMarkUnavailable(r.lecturerId)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-[12px] font-semibold text-red-600 transition-colors hover:bg-red-100"
+                      >
+                        <XCircle className="h-3 w-3" /> סמן כלא זמין
+                      </button>
+                    )}
                     <button
                       onClick={() => setResponse(r.lecturerId, "pending")}
                       className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${
@@ -378,7 +379,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
             })}
           </div>
           <button onClick={handleConfirmLecturer} disabled={!selectedLecturer} className="btn-primary mt-3 w-full">
-            <UserCheck className="h-4 w-4" /> אישור המרצה הנבחר
+            <UserCheck className="h-4 w-4" /> אישור ושליחה
           </button>
         </div>
       )}
@@ -396,6 +397,14 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         open={messageDialogOpen}
         onClose={() => setMessageDialogOpen(false)}
         onSent={handleSent}
+      />
+
+      <ConfirmationSendDialog
+        opportunity={opportunity}
+        lecturerId={selectedLecturer}
+        open={confirmDialogOpen}
+        onClose={() => setConfirmDialogOpen(false)}
+        onConfirm={handleConfirmSent}
       />
     </section>
   );
