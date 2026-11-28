@@ -42,6 +42,9 @@
     },
     "monday_item_id": {
       "type": "string"
+    },
+    "source_key": {
+      "type": "string"
     }
   },
   "required": [

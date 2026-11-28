@@ -2,7 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck } from "lucide-react";
-import { myAvailabilityRequests, myUpcomingLectures, currentLecturer } from "@/lib/sample-data";
+import { myAvailabilityRequests, myUpcomingLectures } from "@/lib/sample-data";
+import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
 import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
@@ -27,6 +28,7 @@ const sortedRequests = [...myAvailabilityRequests].sort((a, b) => a.date.localeC
 export function LecturerHome() {
   const [answers, setAnswers] = useState({});
   const photoUrl = useLecturerPhoto();
+  const { profile } = useLecturerProfile();
 
   const pending = sortedRequests.filter((r) => !answers[r.id]);
   const answered = sortedRequests.filter((r) => answers[r.id]);
@@ -52,7 +54,7 @@ export function LecturerHome() {
 
       <div className="relative mx-auto max-w-[1180px]">
         <RequestsHeader
-          name={currentLecturer.name}
+          name={profile.name}
           photoUrl={photoUrl}
           total={sortedRequests.length}
           answeredCount={answered.length}

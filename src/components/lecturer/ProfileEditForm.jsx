@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 
 const FIELD =
   "h-12 w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30";
 
 // עריכת פרטי הפרופיל של המרצה — שם, טלפון ואימייל.
-export function ProfileEditForm({ profile, onSave, onCancel }) {
+export function ProfileEditForm({ profile, saving, onSave, onCancel }) {
   const [name, setName] = useState(profile.name || "");
   const [phone, setPhone] = useState(profile.phone || "");
   const [email, setEmail] = useState(profile.email || "");
   const [error, setError] = useState("");
 
   const submit = () => {
+    if (saving) return;
     if (!name.trim()) return setError("נשמח שנמלא את השם");
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("כתובת האימייל לא נראית תקינה");
     setError("");
@@ -46,11 +47,17 @@ export function ProfileEditForm({ profile, onSave, onCancel }) {
       <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <button
           onClick={submit}
-          className="h-12 rounded-xl bg-primary px-7 text-base font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98]"
+          disabled={saving}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-primary px-7 text-base font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:opacity-70"
         >
-          שמור שינויים
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {saving ? "שומר…" : "שמור שינויים"}
         </button>
-        <button onClick={onCancel} className="h-12 rounded-xl px-4 text-base text-muted-foreground transition hover:text-foreground">
+        <button
+          onClick={onCancel}
+          disabled={saving}
+          className="h-12 rounded-xl px-4 text-base text-muted-foreground transition hover:text-foreground disabled:opacity-70"
+        >
           ביטול
         </button>
       </div>

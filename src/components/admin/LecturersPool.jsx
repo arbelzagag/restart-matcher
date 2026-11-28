@@ -1,22 +1,24 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { LecturerCard } from "@/components/LecturerCard";
-import { lecturers, TOPIC_THEMES, rankedLecturers } from "@/lib/sample-data";
+import { TOPIC_THEMES } from "@/lib/sample-data";
+import { useLecturersPool } from "@/lib/lecturers-pool";
 
 export function LecturersPool() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
+  const lecturers = useLecturersPool();
 
   const filtered = useMemo(() => {
     const q = query.trim();
-    return rankedLecturers
+    return lecturers
       .map((l, i) => ({ l, rank: i + 1 }))
       .filter(({ l }) => {
         const matchQ = !q || l.name.includes(q) || l.topics.some((t) => t.includes(q));
         const matchT = topic === "all" || l.topics.includes(topic);
         return matchQ && matchT;
       });
-  }, [query, topic]);
+  }, [query, topic, lecturers]);
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-6">
