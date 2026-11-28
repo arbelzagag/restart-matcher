@@ -1,19 +1,58 @@
-const STATUS = {
-  "חדשה": { cls: "bg-blue-50 text-blue-700 ring-blue-200", dot: "bg-blue-500" },
-  "פרטים אושרו": { cls: "bg-amber-50 text-amber-700 ring-amber-200", dot: "bg-amber-500" },
-  "ממתין לתשובות": { cls: "bg-purple-50 text-purple-700 ring-purple-200", dot: "bg-purple-500" },
-  "מרצה נבחר": { cls: "bg-primary/10 text-primary ring-primary/30", dot: "bg-primary" },
-  "אושרה": { cls: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
-  "בוצעה": { cls: "bg-muted text-muted-foreground ring-border", dot: "bg-muted-foreground" },
+import { Sparkles, CheckCircle2, Clock, UserCheck, CircleDot, Check } from "lucide-react";
+import { stageByStatus } from "@/lib/stages";
+
+const STATUS_META = {
+  "חדשה": { type: "neutral", icon: CircleDot },
+  "פרטים אושרו": { type: "positive", icon: CheckCircle2 },
+  "ממתין לתשובות": { type: "warning", icon: Clock },
+  "מרצה נבחר": { type: "positive", icon: UserCheck },
+  "אושרה": { type: "positive", icon: Check },
+  "בוצעה": { type: "neutral", icon: Check },
+};
+
+const TYPE_STYLES = {
+  positive: { fg: "168 81% 23%", bg: "163 43% 92%" },
+  warning: { fg: "36 100% 27%", bg: "41 91% 91%" },
+  urgent: { fg: "11 74% 40%", bg: "13 88% 94%" },
+  neutral: { fg: "194 13% 33%", bg: "190 17% 93%" },
 };
 
 export function StatusBadge({ status, size = "md" }) {
-  const s = STATUS[status] || STATUS["חדשה"];
-  const pad = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs";
+  const meta = STATUS_META[status] || STATUS_META["חדשה"];
+  const style = TYPE_STYLES[meta.type] || TYPE_STYLES.neutral;
+  const Icon = meta.icon;
+  const pad = size === "sm" ? "px-2.5" : "px-3";
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full ring-1 ring-inset font-medium ${pad} ${s.cls}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap ${pad}`}
+      style={{
+        height: size === "sm" ? 22 : 24,
+        fontSize: size === "sm" ? "13px" : "14px",
+        color: `hsl(${style.fg})`,
+        background: `hsl(${style.bg})`,
+      }}
+    >
+      <Icon className="h-3.5 w-3.5" style={{ color: `hsl(${style.fg})` }} />
       {status}
+    </span>
+  );
+}
+
+export function StageBadge({ status, size = "md" }) {
+  const stage = stageByStatus(status);
+  const pad = size === "sm" ? "px-2.5" : "px-3";
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap ${pad}`}
+      style={{
+        height: size === "sm" ? 22 : 24,
+        fontSize: size === "sm" ? "13px" : "14px",
+        color: `hsl(${stage.fg})`,
+        background: `hsl(${stage.bg})`,
+      }}
+    >
+      <Sparkles className="h-3.5 w-3.5" style={{ color: `hsl(${stage.fg})` }} />
+      {stage.label}
     </span>
   );
 }

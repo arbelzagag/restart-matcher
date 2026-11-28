@@ -56,7 +56,7 @@ export function OpportunitiesTable({ rows, onRowClick }) {
   const pills = [{ key: "all", label: "הכל", dot: null }, ...OPPORTUNITY_STATUSES.map((s) => ({ key: s, label: s, dot: true }))];
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm">
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2 border-b border-border p-4">
         {pills.map((p) => {
@@ -65,13 +65,18 @@ export function OpportunitiesTable({ rows, onRowClick }) {
             <button
               key={p.key}
               onClick={() => { setFilter(p.key); setPage(1); }}
-              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors ${
-                active ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-foreground/75 ring-border hover:bg-accent hover:text-accent-foreground"
-              }`}
+              className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors"
+              style={{
+                background: active ? "hsl(var(--primary))" : "hsl(var(--card))",
+                color: active ? "hsl(var(--primary-foreground))" : "hsl(var(--muted-foreground))",
+                border: active ? "1px solid hsl(var(--primary))" : "1px solid hsl(var(--border))",
+              }}
             >
-              {p.dot && <StatusDot status={p.key} active={active} />}
               {p.label}
-              <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${active ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"}`}>
+              <span className="rounded-full px-1.5 py-0.5 text-[13px] font-bold" style={{
+                background: active ? "hsl(var(--primary-foreground) / 0.2)" : "hsl(var(--muted))",
+                color: active ? "hsl(var(--primary-foreground))" : "hsl(var(--muted-foreground))",
+              }}>
                 {counts[p.key] || 0}
               </span>
             </button>
@@ -81,11 +86,11 @@ export function OpportunitiesTable({ rows, onRowClick }) {
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-[15px]">
           <thead>
-            <tr className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
+            <tr className="border-b border-border bg-muted/40 text-[13px] text-muted-foreground">
               {COLUMNS.map((col) => (
-                <th key={col.key} scope="col" className={`px-4 py-3 font-medium ${col.align === "center" ? "text-center" : "text-start"}`}>
+                <th key={col.key} scope="col" className={`px-4 py-3 font-semibold ${col.align === "center" ? "text-center" : "text-start"}`}>
                   {col.sortable ? (
                     <button onClick={() => toggleSort(col.key)} className={`inline-flex items-center gap-1 ${col.align === "center" ? "justify-center" : ""} hover:text-foreground`}>
                       {col.label}
@@ -109,25 +114,25 @@ export function OpportunitiesTable({ rows, onRowClick }) {
                 <tr
                   key={o.id}
                   onClick={() => onRowClick?.(o)}
-                  className="cursor-pointer border-b border-border/60 transition-colors hover:bg-accent/50"
+                  className="cursor-pointer border-b border-border transition-colors hover:bg-accent/50"
                 >
-                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{o.id}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-foreground">{o.org}</div>
-                    <div className="text-xs text-muted-foreground">{o.contact}</div>
+                  <td className="px-4 py-3.5 font-mono text-[13px] text-muted-foreground">#{o.id}</td>
+                  <td className="px-4 py-3.5">
+                    <div className="font-semibold text-foreground">{o.org}</div>
+                    <div className="text-[13px] text-muted-foreground">{o.contact}</div>
                   </td>
-                  <td className="px-4 py-3 text-foreground/80">{o.topic}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-foreground/80">
+                  <td className="px-4 py-3.5 text-foreground">{o.topic}</td>
+                  <td className="px-4 py-3.5 whitespace-nowrap text-foreground">
                     <div>{formatDate(o.date)}</div>
-                    <div className="text-xs text-muted-foreground">{o.time}</div>
+                    <div className="text-[13px] text-muted-foreground">{o.time}</div>
                   </td>
-                  <td className="px-4 py-3 text-center text-foreground/80">{o.participants}</td>
-                  <td className="px-4 py-3 text-center"><StatusBadge status={o.status} size="sm" /></td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5 text-center text-foreground">{o.participants}</td>
+                  <td className="px-4 py-3.5 text-center"><StatusBadge status={o.status} size="sm" /></td>
+                  <td className="px-4 py-3.5">
                     {lec ? (
-                      <span className="text-foreground/80">{lec.name}</span>
+                      <span className="text-foreground">{lec.name}</span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
+                      <span className="text-[13px] text-muted-foreground">—</span>
                     )}
                   </td>
                 </tr>
@@ -138,7 +143,7 @@ export function OpportunitiesTable({ rows, onRowClick }) {
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between border-t border-border px-4 py-3 text-sm">
+      <div className="flex items-center justify-between border-t border-border px-4 py-3 text-[14px]">
         <span className="text-muted-foreground">
           מציג {slice.length} מתוך {filtered.length}
         </span>
@@ -150,9 +155,11 @@ export function OpportunitiesTable({ rows, onRowClick }) {
             <button
               key={n}
               onClick={() => setPage(n)}
-              className={`h-8 min-w-8 rounded-md px-2 text-sm font-medium transition-colors ${
-                n === curPage ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:bg-accent"
-              }`}
+              className="h-8 min-w-8 rounded-[8px] px-2 text-[14px] font-semibold transition-colors"
+              style={{
+                background: n === curPage ? "hsl(var(--primary))" : "transparent",
+                color: n === curPage ? "hsl(var(--primary-foreground))" : "hsl(var(--muted-foreground))",
+              }}
             >
               {n}
             </button>
@@ -171,7 +178,7 @@ function PagerBtn({ disabled, onClick, children, ...rest }) {
     <button
       disabled={disabled}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-md text-foreground/70 transition-colors hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent"
+      className="flex h-8 w-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent"
       {...rest}
     >
       {children}
@@ -182,18 +189,6 @@ function PagerBtn({ disabled, onClick, children, ...rest }) {
 function SortIcon({ active, dir }) {
   if (!active) return <ChevronsUpDown className="h-3 w-3 opacity-40" />;
   return dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
-}
-
-function StatusDot({ status, active }) {
-  const map = {
-    "חדשה": "bg-blue-500",
-    "פרטים אושרו": "bg-amber-500",
-    "ממתין לתשובות": "bg-purple-500",
-    "מרצה נבחר": "bg-primary",
-    "אושרה": "bg-emerald-500",
-    "בוצעה": "bg-muted-foreground",
-  };
-  return <span className={`h-1.5 w-1.5 rounded-full ${map[status] || "bg-muted-foreground"} ${active ? "ring-2 ring-primary-foreground/30" : ""}`} aria-hidden="true" />;
 }
 
 function formatDate(d) {
