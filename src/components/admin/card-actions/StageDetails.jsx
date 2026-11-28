@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Send, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { OrderDetailsForm } from "./OrderDetailsForm";
+import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
 import { recommendLecturers } from "@/lib/sample-data";
 import { sendAvailabilityEmails } from "@/lib/emailSend";
@@ -39,6 +40,7 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
 
   return (
     <div className="space-y-5">
+      <ConversationGuide opportunity={opportunity} />
       <div>
         <h3 className="mb-3 text-[16px] font-bold">פרטי ההזמנה</h3>
         <OrderDetailsForm details={details} onChange={setDetails} />

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Save } from "lucide-react";
 import { OrderDetailsForm } from "./OrderDetailsForm";
+import { ConversationGuide } from "./ConversationGuide";
 import { recommendLecturers } from "@/lib/sample-data";
 
 export function StageNew({ opportunity, onClose, onUpdate }) {
@@ -20,6 +21,7 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
 
   return (
     <div className="space-y-5">
+      <ConversationGuide opportunity={opportunity} />
       <div>
         <h3 className="mb-3 text-[16px] font-bold text-foreground">פרטי הפנייה</h3>
         <OrderDetailsForm details={details} onChange={setDetails} />

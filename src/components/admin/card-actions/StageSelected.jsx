@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Send, Mail, Users } from "lucide-react";
 import { toast } from "sonner";
+import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
 import { sendConfirmationEmails } from "@/lib/emailSend";
 
@@ -21,6 +22,7 @@ export function StageSelected({ opportunity, onClose, onUpdate }) {
 
   return (
     <div className="space-y-5">
+      <ConversationGuide opportunity={opportunity} />
       <div className="rounded-lg border border-border p-4">
         <div className="text-[14px] text-muted-foreground">המרצה הנבחר</div>
         <div className="text-[18px] font-bold">{lecturer?.name}</div>

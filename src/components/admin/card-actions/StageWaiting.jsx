@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { UserCheck, Clock, X, CheckCircle2, Bell } from "lucide-react";
 import { toast } from "sonner";
+import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
 
 export function StageWaiting({ opportunity, onClose, onUpdate }) {
@@ -24,6 +25,7 @@ export function StageWaiting({ opportunity, onClose, onUpdate }) {
 
   return (
     <div className="space-y-5">
+      <ConversationGuide opportunity={opportunity} />
       <div>
         <h3 className="mb-3 text-[16px] font-bold">תשובות מרצים</h3>
         <div className="space-y-2">

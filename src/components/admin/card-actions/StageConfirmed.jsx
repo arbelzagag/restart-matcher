@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertCircle } from "lucide-react";
+import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
 
 export function StageConfirmed({ opportunity, onClose, onUpdate }) {
@@ -11,6 +12,7 @@ export function StageConfirmed({ opportunity, onClose, onUpdate }) {
 
   return (
     <div className="space-y-5">
+      <ConversationGuide opportunity={opportunity} />
       <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
         <div className="flex items-center gap-2 text-[15px] font-semibold text-yellow-800">
           <AlertCircle className="h-5 w-5" />
