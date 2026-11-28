@@ -37,12 +37,14 @@ export function LecturerProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-6">
-      <h1 className="mb-1 text-2xl font-semibold text-foreground">הפרופיל שלי</h1>
-      <p className="mb-6 text-sm text-muted-foreground">כך הפרטים שלך מופיעים אצל צוות RESTART</p>
+    <div className="mx-auto max-w-3xl px-6 py-8">
+      <header className="mb-8">
+        <h1 className="text-2xl font-semibold text-foreground">הפרופיל שלי</h1>
+        <p className="mt-2 text-sm text-muted-foreground">כך הפרטים שלך מופיעים אצל צוות RESTART</p>
+      </header>
 
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
+        <div className="flex flex-wrap items-center gap-6">
           <div className="relative">
             <LecturerAvatar name={lecturer.name} photoUrl={photoUrl} size="lg" />
             <button
@@ -80,7 +82,7 @@ export function LecturerProfilePage() {
         </p>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <InfoRow icon={Phone} label="טלפון" value={lecturer.phone} />
         <InfoRow icon={Mail} label="אימייל" value={lecturer.email} />
         <InfoRow icon={CalendarCheck} label="הרצאות שבוצעו" value={String(lecturer.lecturesDone)} />

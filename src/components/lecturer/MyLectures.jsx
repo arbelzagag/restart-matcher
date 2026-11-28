@@ -4,6 +4,7 @@ import { parseDate } from "@/lib/lecturer-format";
 import { PaySummary } from "@/components/lecturer/PaySummary";
 import { PerformedLecturesTable } from "@/components/lecturer/PerformedLecturesTable";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
+import { FeaturedLectureCard } from "@/components/lecturer/FeaturedLectureCard";
 
 const RANGES = [
   { key: "month", label: "חודש אחרון" },
@@ -16,6 +17,11 @@ export function MyLectures() {
   const [range, setRange] = useState("quarter");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+
+  const upcoming = useMemo(
+    () => [...myUpcomingLectures].sort((a, b) => String(a.date).localeCompare(String(b.date))),
+    []
+  );
 
   const filtered = useMemo(() => {
     if (range === "custom") {
@@ -42,68 +48,80 @@ export function MyLectures() {
   }, [range, from, to]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-6">
-      <h1 className="mb-1 text-2xl font-semibold text-foreground">ההרצאות והשכר שלי</h1>
-      <p className="mb-6 text-sm text-muted-foreground">כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם</p>
+    <div className="mx-auto max-w-5xl px-6 py-8">
+      <header className="mb-8">
+        <h1 className="text-2xl font-semibold text-foreground">ההרצאות והשכר שלי</h1>
+        <p className="mt-2 text-sm text-muted-foreground">כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם</p>
+      </header>
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold text-foreground">הרצאות שאושרו ומתקרבות</h2>
-        {myUpcomingLectures.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-            אין הרצאות מאושרות כרגע
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {myUpcomingLectures.map((u) => (
-              <UpcomingLectureRow key={u.id} lecture={u} />
-            ))}
-          </div>
-        )}
-      </section>
+      {upcoming.length === 0 ? (
+        <div className="mb-8 rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          אין הרצאות מאושרות כרגע
+        </div>
+      ) : (
+        <>
+          <section className="mb-8">
+            <FeaturedLectureCard lecture={upcoming[0]} />
+          </section>
+
+          {upcoming.length > 1 && (
+            <section className="mb-8">
+              <h2 className="mb-4 text-sm font-semibold text-foreground">הרצאות נוספות שאושרו</h2>
+              <div className="space-y-2">
+                {upcoming.slice(1).map((u) => (
+                  <UpcomingLectureRow key={u.id} lecture={u} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">ההרצאות שביצעתי</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-foreground">ההרצאות שביצעתי</h2>
 
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              onClick={() => setRange(r.key)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition-colors ${
-                range === r.key
-                  ? "bg-primary text-primary-foreground ring-primary"
-                  : "bg-card text-foreground/75 ring-border hover:bg-accent"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
-          {range === "custom" && (
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="rounded-lg border border-input bg-card px-3 py-1.5 text-sm outline-none focus:border-primary"
-              />
-              <span className="text-muted-foreground">עד</span>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="rounded-lg border border-input bg-card px-3 py-1.5 text-sm outline-none focus:border-primary"
-              />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                onClick={() => setRange(r.key)}
+                className={`rounded-full px-4 py-2 text-xs font-medium ring-1 transition-colors ${
+                  range === r.key
+                    ? "bg-primary text-primary-foreground ring-primary"
+                    : "bg-card text-foreground/75 ring-border hover:bg-accent"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+            {range === "custom" && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  className="rounded-lg border border-input bg-card px-3 py-2 text-xs outline-none focus:border-primary"
+                />
+                <span className="text-xs text-muted-foreground">עד</span>
+                <input
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  className="rounded-lg border border-input bg-card px-3 py-2 text-xs outline-none focus:border-primary"
+                />
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="mb-4">
-          <PaySummary lectures={filtered} />
+        <PaySummary lectures={filtered} />
+
+        <div className="mt-6">
+          <PerformedLecturesTable lectures={filtered} />
         </div>
 
-        <PerformedLecturesTable lectures={filtered} />
-
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-4 text-xs text-muted-foreground">
           מוצג רק השכר האישי שלך. התשלום מתקבל בחודש שאחרי ביצוע ההרצאות.
         </p>
       </section>

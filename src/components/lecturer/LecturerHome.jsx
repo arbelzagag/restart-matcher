@@ -30,8 +30,8 @@ export function LecturerHome() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-6">
-      <div className="mb-6 flex items-start gap-3">
+    <div className="mx-auto max-w-4xl px-6 py-8">
+      <div className="mb-8 flex items-start gap-4">
         <LecturerAvatar name={currentLecturer.name} photoUrl={photoUrl} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold text-foreground">
@@ -43,7 +43,7 @@ export function LecturerHome() {
               : "ענית לכל הפניות — תודה! נעדכן אותך בפנייה הבאה."}
           </p>
           {myAvailabilityRequests.length > 0 && (
-            <div className="mt-3 flex items-center gap-3">
+            <div className="mt-4 flex items-center gap-3">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
@@ -59,7 +59,7 @@ export function LecturerHome() {
       </div>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold text-foreground">פניות זמינות פתוחות</h2>
+        <h2 className="mb-4 text-sm font-semibold text-foreground">פניות זמינות פתוחות</h2>
         {myAvailabilityRequests.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-8 text-center">
             <Sparkles className="mx-auto mb-2 h-6 w-6 text-primary" />
@@ -82,7 +82,7 @@ export function LecturerHome() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold text-foreground">הרצאות שאושרו לך ומתקרבות</h2>
+        <h2 className="mb-4 text-sm font-semibold text-foreground">הרצאות שאושרו לך ומתקרבות</h2>
         {myUpcomingLectures.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
             אין הרצאות מאושרות כרגע

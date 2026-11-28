@@ -33,7 +33,7 @@ export function AvailabilityRequestCard({ request, answer, onRespond, onUndo }) 
     <motion.div
       layout
       transition={{ layout: { duration: 0.25, ease: "easeOut" } }}
-      className={`rounded-xl border p-5 transition-colors duration-300 ${
+      className={`rounded-xl border p-6 transition-colors duration-300 ${
         answer ? "border-primary/50 bg-primary/5" : "border-border bg-card shadow-sm"
       }`}
     >
@@ -86,7 +86,7 @@ export function AvailabilityRequestCard({ request, answer, onRespond, onUndo }) 
               <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">{relativeLabel(days)}</span>
             </div>
 
-            <div className="mt-4 grid gap-2.5 rounded-lg bg-muted/40 p-3.5 text-sm sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 rounded-lg bg-muted/40 p-4 text-sm sm:grid-cols-2">
               <Detail icon={Calendar} label="תאריך" value={`${formatDateLong(request.date)} · ${request.time}`} />
               <Detail icon={MapPin} label="מיקום" value={request.location} />
               <Detail icon={Users} label="משתתפים" value={`${request.participants} משתתפים`} />
