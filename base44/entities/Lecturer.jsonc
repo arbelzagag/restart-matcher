@@ -79,6 +79,9 @@
     "bank_branch": {
       "type": "string"
     },
+    "bank_branch_name": {
+      "type": "string"
+    },
     "bank_account_number": {
       "type": "string"
     },

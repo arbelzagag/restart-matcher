@@ -1,5 +1,5 @@
 export const FIELD =
-  "h-11 w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30";
+  "h-11 w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-right text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30";
 
 export function Field({ label, hint, className = "", children }) {
   return (

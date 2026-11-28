@@ -44,7 +44,6 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
         <TextField
           label="טלפון"
           type="tel"
-          dir="ltr"
           value={form.phone}
           onChange={set("phone")}
           placeholder="050-0000000"
@@ -54,7 +53,6 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
           hint="לכאן יגיעו פניות והזמנות להרצאות."
           className="sm:col-span-2"
           type="email"
-          dir="ltr"
           value={form.email}
           onChange={set("email")}
         />

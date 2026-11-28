@@ -93,6 +93,7 @@ export const saveMyLecturerPayment = createServerFn({ method: "POST" })
       account_holder: z.string().trim().max(120),
       bank_name: z.string().trim().max(60),
       bank_branch: z.string().trim().max(20),
+      bank_branch_name: z.string().trim().max(160),
       bank_account_number: z.string().trim().max(30),
       invoice_type: z.string().trim().max(30),
       invoice_name: z.string().trim().max(120),
@@ -105,6 +106,7 @@ export const saveMyLecturerPayment = createServerFn({ method: "POST" })
       account_holder: data.account_holder,
       bank_name: data.bank_name,
       bank_branch: data.bank_branch,
+      bank_branch_name: data.bank_branch_name,
       bank_account_number: data.bank_account_number,
       invoice_type: data.invoice_type,
       invoice_name: data.invoice_name,
@@ -119,5 +121,50 @@ export const saveMyLecturerPayment = createServerFn({ method: "POST" })
       invoice_type: saved.invoice_type || "",
       invoice_name: saved.invoice_name || "",
       business_id: saved.business_id || "",
+      bank_branch_name: saved.bank_branch_name || "",
     };
+  });
+
+// רשימת סניפי הבנקים הרשמית — מאגר המידע הממשלתי של בנק ישראל (data.gov.il).
+const BRANCHES_RESOURCE = "2202bada-4baf-45f5-aa61-8c5bad9646d3";
+let branchesCache = null;
+
+async function loadBranches() {
+  if (branchesCache) return branchesCache;
+  const response = await fetch(
+    `https://data.gov.il/api/3/action/datastore_search?resource_id=${BRANCHES_RESOURCE}&limit=3200`
+  );
+  if (!response.ok) throw new Error("bank dataset unavailable");
+  const json = await response.json();
+  const records = json?.result?.records || [];
+
+  branchesCache = records
+    .filter((r) => !r.Close_Date)
+    .map((r) => ({
+      bank_code: String(r.Bank_Code),
+      bank_name: String(r.Bank_Name || "").replace(/ בע["\u05f4]מ$/, ""),
+      branch_code: String(r.Branch_Code).padStart(3, "0"),
+      city: r.City || "",
+      address: r.Branch_Address || "",
+    }));
+
+  return branchesCache;
+}
+
+export const listIsraeliBanks = createServerFn({ method: "GET" }).handler(async () => {
+  const rows = await loadBranches();
+  const banks = new Map();
+  rows.forEach((r) => {
+    if (!banks.has(r.bank_code)) banks.set(r.bank_code, r.bank_name);
+  });
+  return [...banks.entries()]
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => Number(a.code) - Number(b.code));
+});
+
+export const listBankBranches = createServerFn({ method: "GET" })
+  .validator(z.object({ bank_code: z.string().trim().min(1).max(6) }))
+  .handler(async ({ data }) => {
+    const rows = await loadBranches();
+    return rows.filter((r) => r.bank_code === data.bank_code);
   });
