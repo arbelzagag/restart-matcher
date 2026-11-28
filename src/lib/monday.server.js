@@ -2,39 +2,91 @@ import { secrets } from "base44:runtime";
 
 // שכבת האינטגרציה המרכזית ל־Monday. כל קריאות ה־API ומפתח ה־API נשארים כאן
 // בצד השרת בלבד. המפתח נקרא מהסוד monday_api-key דרך base44:runtime.
+// שגיאות נאספות כאובייקט אבחון מובנה (diagnostic) שמועבר הלאה למסך הניהול,
+// כדי שאפשר יהיה להעתיק ולשתף אותו — בלי לחשוף את המפתח.
 
 const MONDAY_API_URL = "https://api.monday.com/v2";
+const MAX_BODY_SNIPPET = 1500;
 
 function getApiKey() {
   const key = secrets.get("monday_api-key");
   if (!key) {
-    throw Object.assign(new Error("חסר סוד monday_api-key. הגדר אותו בדף Secrets."), { code: "MISSING_KEY" });
+    throw withDiagnostic({ source: "config", status: null, message: "חסר סוד monday_api-key. הגדר אותו בדף Secrets של האפליקציה." });
   }
   return key;
 }
 
-async function mondayGraphQL(query, variables = {}) {
+// בונה שגיאה שנושאת מידע אבחוני מובנה תחת err.diagnostic.
+function withDiagnostic(d) {
+  const err = new Error(d.message);
+  err.diagnostic = { ...d, at: new Date().toISOString() };
+  return err;
+}
+
+// שולף מידע מגבלת קצב מכותרות התגובה של Monday, אם קיים.
+function readRateLimit(headers) {
+  const remaining = headers.get("x-rate-limit-remaining");
+  const limit = headers.get("x-rate-limit-limit");
+  const reset = headers.get("x-rate-limit-reset");
+  if (!remaining && !limit) return null;
+  return { remaining, limit, reset };
+}
+
+// קריאת GraphQL יחידה. מחזירה { data, rateLimit, retryAfter }.
+// לא מנסה שוב אוטומטית — ניסיון חוזר עלול להחמיר 429.
+export async function mondayGraphQL(query, variables = {}, stage = "discovery") {
   const key = getApiKey();
-  const res = await fetch(MONDAY_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: key,
-      "API-Version": "2024-01",
-    },
-    body: JSON.stringify({ query, variables }),
-  });
+
+  let res;
+  try {
+    res = await fetch(MONDAY_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: key,
+        "API-Version": "2024-01",
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch (e) {
+    throw withDiagnostic({ source: "network", status: null, message: `נכשל חיבור רשת ל־Monday: ${e.message || e}`, stage });
+  }
+
+  const rateLimit = readRateLimit(res.headers);
+  const retryAfter = res.headers.get("retry-after");
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw Object.assign(new Error(`Monday API החזיר ${res.status}`), { status: res.status, detail: text.slice(0, 300) });
+    throw withDiagnostic({
+      source: "http",
+      status: res.status,
+      message: `Monday API החזיר ${res.status} ${res.statusText || ""}`.trim(),
+      stage,
+      body: (text || "").slice(0, MAX_BODY_SNIPPET),
+      retryAfter,
+      rateLimit,
+    });
   }
 
-  const json = await res.json();
-  if (json.errors && json.errors.length) {
-    throw Object.assign(new Error(json.errors.map((e) => e.message).join("; ")), { code: "MONDAY_GRAPHQL_ERROR" });
+  const json = await res.json().catch(() => null);
+  if (!json) {
+    throw withDiagnostic({ source: "http", status: res.status, message: "תגובה לא תקינה (JSON)", stage, rateLimit, retryAfter });
   }
-  return json.data;
+
+  if (json.errors && json.errors.length) {
+    const messages = json.errors.map((e) => e.message || String(e));
+    throw withDiagnostic({
+      source: "graphql",
+      status: res.status,
+      message: messages.join("; "),
+      stage,
+      graphqlErrors: messages,
+      rateLimit,
+      retryAfter,
+    });
+  }
+
+  return { data: json.data, rateLimit, retryAfter };
 }
 
 // מפה בין שמות לוחות נפוצים לבין תפקידם ב־Drop 1 ובלוחות המקושרים. הצוות יאשר את המיפוי
@@ -64,7 +116,6 @@ function parseColumnSettings(type, settingsStr) {
     return { labels: Object.values(labels).filter(Boolean) };
   }
   if (type === "board_relation") {
-    // עמודת לוח מקושר — נשלוף את מזהי הלוחות המקושרים.
     const boardIds = parsed.board_ids || parsed.boards_ids || (parsed.displayedBoardId ? [parsed.displayedBoardId] : []);
     return { linkedBoardIds: boardIds.map(String) };
   }
@@ -78,8 +129,10 @@ function parseColumnSettings(type, settingsStr) {
 }
 
 // גילוי מלא: חשבון, כל הלוחות הנגישים, עמודותיהם, טיפוסים, ערכי סטטוס, וקשרים בין לוחות.
+// בהצלחה מחזירה { connected, account, boards, rateLimit }.
+// בכשל זורקת שגיאה עם diagnostic — מטופלת בפונקציית השרת.
 export async function discoverMonday() {
-  const data = await mondayGraphQL(`
+  const { data, rateLimit, retryAfter } = await mondayGraphQL(`
     query {
       me { name email }
       boards(limit: 500) {
@@ -91,19 +144,14 @@ export async function discoverMonday() {
         columns { id title type settings_str }
       }
     }
-  `);
+  `, "discovery");
 
   const account = { name: data?.me?.name || "", user: data?.me?.email || "" };
   const boards = (data?.boards || []).map((b) => {
     const role = matchBoardRole(b.name);
     const columns = (b.columns || []).map((c) => {
       const settings = parseColumnSettings(c.type, c.settings_str);
-      return {
-        id: c.id,
-        title: c.title,
-        type: c.type,
-        settings,
-      };
+      return { id: c.id, title: c.title, type: c.type, settings };
     });
     const relations = columns
       .filter((c) => c.type === "board_relation" && c.settings?.linkedBoardIds?.length)
@@ -126,7 +174,6 @@ export async function discoverMonday() {
     };
   });
 
-  // מזהה שמות לוחות מקושרים לפי מזהה, להצגת קשרים קריאה.
   const boardNameById = new Map(boards.map((b) => [b.id, b.name]));
   boards.forEach((b) => {
     b.relations = b.relations.map((r) => ({
@@ -137,7 +184,5 @@ export async function discoverMonday() {
     }));
   });
 
-  return { connected: true, account, discoveredAt: new Date().toISOString(), boards };
+  return { connected: true, account, discoveredAt: new Date().toISOString(), boards, rateLimit, retryAfter };
 }
-
-export { mondayGraphQL };

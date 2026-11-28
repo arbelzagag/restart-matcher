@@ -183,10 +183,12 @@ export const runMondayDiscovery = createServerFn({ method: "POST" })
     try {
       return await discoverMonday();
     } catch (error) {
-      return {
-        connected: false,
-        error: error.message || "שגיאה לא צפויה בחיבור ל־Monday",
-        code: error.code || "MONDAY_ERROR",
+      const d = error.diagnostic || {
+        source: "unknown",
+        status: null,
+        message: error.message || "שגיאה לא צפויה בחיבור ל־Monday",
+        at: new Date().toISOString(),
       };
+      return { connected: false, error: d };
     }
   });

@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { runMondayDiscovery as discoverMondayFn } from "@/lib/server-fns";
-import { Loader2, Plug, AlertTriangle, CheckCircle2, Database, Link2, ChevronDown, ChevronLeft, RefreshCw } from "lucide-react";
+import {
+  Loader2, Plug, AlertTriangle, CheckCircle2, Database, Link2,
+  ChevronDown, ChevronLeft, RefreshCw, Copy, ShieldCheck, Clock, Gauge,
+} from "lucide-react";
 
 const ROLE_STYLE = {
   drop1: { label: "Drop 1", cls: "bg-primary/10 text-primary" },
@@ -23,14 +27,14 @@ export function MondayIntegration() {
       if (result?.connected) {
         setDiscovery(result);
         setPhase("ready");
-        setOpenBoard(result.boards[0]?.id || null);
+        setOpenBoard(result.boards?.[0]?.id || null);
       } else {
-        setError(result?.error || "החיבור ל־Monday נכשל");
+        setError(result?.error || { source: "unknown", message: "החיבור ל־Monday נכשל" });
         setPhase("error");
       }
     },
     onError: (err) => {
-      setError(err?.message || "שגיאה לא צפויה");
+      setError({ source: "unknown", message: err?.message || "שגיאה לא צפויה" });
       setPhase("error");
     },
   });
@@ -49,7 +53,9 @@ export function MondayIntegration() {
     <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-foreground">חיבור ל־Monday</h1>
-        <p className="mt-1 text-sm text-muted-foreground">שכבת אינטגרציה כללית לקריאה וכתיבה מול Monday — גילוי לוחות, מיפוי שדות וסנכרון דו־כיווני.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          אבחון חיבור וגילוי לוחות. בכשל, ניתן להעתיק דוח אבחון מלא ולשתף אותו. המפתח נשמר בשרת בלבד ולעולם לא מופיע בתוצאות.
+        </p>
       </div>
 
       {/* Connection card */}
@@ -65,7 +71,9 @@ export function MondayIntegration() {
                 <StatusPill phase={phase} connected={discovery?.connected} />
               </div>
               <p className="text-xs text-muted-foreground">
-                {phase === "ready" && discovery?.account ? `מחובר כ־${discovery.account.user} · ${discovery.account.name}` : "מפתח monday_api-key נקרא בצד השרת בלבד"}
+                {phase === "ready" && discovery?.account
+                  ? `מחובר כ־${discovery.account.user} · ${discovery.account.name}`
+                  : "מפתח monday_api-key נקרא בצד השרת בלבד"}
               </p>
             </div>
           </div>
@@ -79,20 +87,23 @@ export function MondayIntegration() {
           </button>
         </div>
 
-        {phase === "error" && (
-          <div className="mt-4 flex items-start gap-3 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <div className="font-medium">החיבור נכשל</div>
-              <p className="mt-0.5 text-red-600/90">{error}</p>
-            </div>
-          </div>
+        {phase === "error" && error && (
+          <ErrorDiagnostics error={error} running={phase === "loading"} />
         )}
       </section>
 
       {/* Discovery results */}
       {phase === "ready" && discovery && (
         <>
+          {discovery.rateLimit && (
+            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-accent/30 px-4 py-3 text-xs text-accent-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium"><Gauge className="h-3.5 w-3.5" /> מגבלת קצב</span>
+              <span>נותרו: <b>{discovery.rateLimit.remaining ?? "—"}</b></span>
+              <span>מכסה: <b>{discovery.rateLimit.limit ?? "—"}</b></span>
+              {discovery.rateLimit.reset && <span>איפוס: <b>{discovery.rateLimit.reset}</b></span>}
+            </div>
+          )}
+
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             <MetricCard icon={Database} label="לוחות שהתגלו" value={discovery.boards.length} sub={`${drop1Count} ל־Drop 1`} />
             <MetricCard icon={Link2} label="קשרים בין לוחות" value={relationsCount} sub="board_relation" />
@@ -119,9 +130,129 @@ export function MondayIntegration() {
       {phase === "idle" && (
         <div className="mt-10 rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
           <Plug className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">לחץ "הפעל בדיקת חיבור וגילוי" כדי לקרוא את כל הלוחות הנגישים, העמודות, הטיפוסים והקשרים מ־Monday.</p>
+          <p className="text-sm text-muted-foreground">לחץ „הפעל בדיקת חיבור וגילוי” כדי לקרוא את כל הלוחות הנגישים, העמודות, הטיפוסים והקשרים מ־Monday.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function ErrorDiagnostics({ error }) {
+  const [showBody, setShowBody] = useState(false);
+  const sourceLabel = SOURCE_LABELS[error.source] || { label: "לא ידוע", cls: "bg-muted text-muted-foreground" };
+  const recommendation = recommend(error);
+
+  const copyReport = async () => {
+    const text = buildReport(error);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("דוח האבחון הועתק ללוח");
+    } catch {
+      toast.error("לא הצלחתי להעתיק — סמן והעתק ידנית");
+    }
+  };
+
+  return (
+    <div className="mt-4 space-y-4">
+      {/* Top row: type + status + copy */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${sourceLabel.cls}`}>
+          <AlertTriangle className="h-3.5 w-3.5" />
+          {sourceLabel.label}
+        </span>
+        {error.status != null && (
+          <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700 ring-1 ring-red-200">
+            HTTP {error.status}
+          </span>
+        )}
+        {error.stage && (
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+            שלב: {STAGE_LABEL[error.stage] || error.stage}
+          </span>
+        )}
+        <button
+          onClick={copyReport}
+          className="mr-auto inline-flex items-center gap-2 rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-accent"
+        >
+          <Copy className="h-3.5 w-3.5" /> העתק דוח אבחון
+        </button>
+      </div>
+
+      {/* Message */}
+      <div className="rounded-lg bg-red-50 p-4 text-sm text-red-800 ring-1 ring-red-200">
+        <div className="font-semibold">הודעה</div>
+        <p className="mt-1 break-words font-mono text-[13px] leading-relaxed">{error.message}</p>
+      </div>
+
+      {/* Recommendation */}
+      {recommendation && (
+        <div className="flex items-start gap-2.5 rounded-lg bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-200">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <span className="font-semibold">צעד מומלץ: </span>
+            {recommendation}
+          </div>
+        </div>
+      )}
+
+      {/* Rate limit / retry info */}
+      {(error.retryAfter || error.rateLimit) && (
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-foreground/80">
+          {error.retryAfter != null && (
+            <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
+              <Clock className="h-3.5 w-3.5" /> Retry-After: <b>{error.retryAfter}</b> שניות
+            </span>
+          )}
+          {error.rateLimit && (
+            <>
+              <span className="inline-flex items-center gap-1.5"><Gauge className="h-3.5 w-3.5" /> נותרו: <b>{error.rateLimit.remaining ?? "—"}</b></span>
+              <span>מכסה: <b>{error.rateLimit.limit ?? "—"}</b></span>
+              {error.rateLimit.reset && <span>איפוס: <b>{error.rateLimit.reset}</b></span>}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* GraphQL errors */}
+      {error.graphqlErrors?.length > 0 && (
+        <DetailBlock title="שגיאות GraphQL">
+          <ul className="list-disc space-y-1 pr-5 font-mono text-[13px]">
+            {error.graphqlErrors.map((m, i) => <li key={i}>{m}</li>)}
+          </ul>
+        </DetailBlock>
+      )}
+
+      {/* Response body */}
+      {error.body && (
+        <div>
+          <button
+            onClick={() => setShowBody((v) => !v)}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+          >
+            {showBody ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+            גוף התגובה מ־Monday ({error.body.length} תווים)
+          </button>
+          {showBody && (
+            <pre dir="ltr" className="mt-2 max-h-72 overflow-auto rounded-lg border border-border bg-muted/40 p-3 text-left text-[12px] leading-relaxed text-foreground/80">
+              {error.body}
+            </pre>
+          )}
+        </div>
+      )}
+
+      {/* Timestamp */}
+      {error.at && (
+        <div className="text-[11px] text-muted-foreground">תזמון: {formatTime(error.at)}</div>
+      )}
+    </div>
+  );
+}
+
+function DetailBlock({ title, children }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="mb-2 text-xs font-semibold text-muted-foreground">{title}</div>
+      {children}
     </div>
   );
 }
@@ -149,7 +280,6 @@ function BoardCard({ board, open, onToggle }) {
 
       {open && (
         <div className="border-t border-border px-4 pb-4 pt-3">
-          {/* Relations */}
           {board.relations?.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-2">
               {board.relations.map((r, i) => (
@@ -162,7 +292,6 @@ function BoardCard({ board, open, onToggle }) {
             </div>
           )}
 
-          {/* Columns table */}
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead>
@@ -178,15 +307,11 @@ function BoardCard({ board, open, onToggle }) {
                   <tr key={c.id} className="border-t border-border/60">
                     <td className="px-3 py-2.5 font-medium text-foreground">{c.title}</td>
                     <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{c.id}</td>
-                    <td className="px-3 py-2.5">
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground/80">{c.type}</code>
-                    </td>
+                    <td className="px-3 py-2.5"><code className="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground/80">{c.type}</code></td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground">
                       {c.settings?.labels?.length ? (
                         <div className="flex flex-wrap gap-1">
-                          {c.settings.labels.map((v, i) => (
-                            <span key={i} className="rounded bg-muted px-1.5 py-0.5">{v}</span>
-                          ))}
+                          {c.settings.labels.map((v, i) => (<span key={i} className="rounded bg-muted px-1.5 py-0.5">{v}</span>))}
                         </div>
                       ) : c.settings?.linkedBoardIds?.length ? (
                         <span className="text-blue-600">קישור ללוחות: {c.settings.linkedBoardIds.join(", ")}</span>
@@ -205,6 +330,60 @@ function BoardCard({ board, open, onToggle }) {
       )}
     </section>
   );
+}
+
+const SOURCE_LABELS = {
+  config: { label: "הגדרה חסרה", cls: "bg-amber-100 text-amber-700" },
+  http: { label: "שגיאת HTTP", cls: "bg-red-100 text-red-700" },
+  graphql: { label: "שגיאת GraphQL", cls: "bg-purple-100 text-purple-700" },
+  network: { label: "שגיאת רשת", cls: "bg-orange-100 text-orange-700" },
+  unknown: { label: "שגיאה לא ידועה", cls: "bg-muted text-muted-foreground" },
+};
+
+const STAGE_LABEL = { discovery: "גילוי לוחות" };
+
+function recommend(err) {
+  if (err.source === "config") return "הגדר/י את הסוד monday_api-key בדף Secrets של האפליקציה ולחצ/י שוב על הבדיקה.";
+  if (err.status === 401 || err.status === 403) return "מפתח ה־API שגוי, פג תוקף או חסר הרשאה. ודא/י שהסוד monday_api-key תקין ופעיל בחשבון Monday.";
+  if (err.status === 429) return `הגבלת קצב מ־Monday. ${err.retryAfter ? `המתן/י כ־${err.retryAfter} שניות ` : "המתן/י דקה"} לפני ניסיון נוסף. אל תלחצ/י „גילוי מחדש” ברצף — זה רק מחמיר את ההגבלה.`;
+  if (err.source === "network") return "בעיית רשת או חומת אש מונעת גישה ל־api.monday.com. נסה/י שוב מאוחר יותר.";
+  if (err.source === "graphql") return "השאילתה נכשלה אצל Monday. העתק/י את דוח האבחון ושתפ/י אותו לניתוח.";
+  if (err.status >= 500) return "שגיאה אצל Monday. נסה/י שוב מאוחר יותר.";
+  return "העתק/י את דוח האבחון ושתפ/י אותו בשיחה לצורך ניתוח.";
+}
+
+function buildReport(err) {
+  const lines = [
+    "דוח אבחון חיבור Monday — RESTART Matcher",
+    "========================================",
+    `תאריך: ${formatTime(err.at)}`,
+    `שלב: ${STAGE_LABEL[err.stage] || err.stage || "—"}`,
+    `מקור: ${err.source || "—"}`,
+    `קוד סטטוס HTTP: ${err.status ?? "—"}`,
+    `הודעה: ${err.message || "—"}`,
+  ];
+  if (err.retryAfter != null) lines.push(`Retry-After (שניות): ${err.retryAfter}`);
+  if (err.rateLimit) {
+    lines.push(`מגבלת קצב — נותרו: ${err.rateLimit.remaining ?? "?"} / מכסה: ${err.rateLimit.limit ?? "?"} / איפוס: ${err.rateLimit.reset ?? "?"}`);
+  }
+  if (err.graphqlErrors?.length) {
+    lines.push("", "שגיאות GraphQL:");
+    err.graphqlErrors.forEach((m) => lines.push(`  - ${m}`));
+  }
+  if (err.body) {
+    lines.push("", "גוף תגובה מ־Monday:", "-----", err.body, "-----");
+  }
+  lines.push("", "(דוח זה אינו כולל את מפתח ה־API, שנשמר בשרת בלבד.)");
+  return lines.join("\n");
+}
+
+function formatTime(iso) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
+  } catch {
+    return iso;
+  }
 }
 
 function StatusPill({ phase, connected }) {
