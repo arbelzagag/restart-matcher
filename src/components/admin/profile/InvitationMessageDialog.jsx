@@ -127,6 +127,16 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
             </button>
           )}
         </div>
+
+        {/* כאשר השליחה נכשלה (למשל בסניף ללא פונקציית שרת) — אפשר לסמן כנשלח ולהמשיך */}
+        {results && !results.success && (
+          <button
+            onClick={() => { onSent?.(); }}
+            className="w-full rounded-xl border border-primary/30 bg-accent/30 py-2.5 text-[15px] font-semibold text-primary transition-colors hover:bg-accent/50"
+          >
+            סמן כנשלח והמשך לשלב הבא
+          </button>
+        )}
       </DialogContent>
     </Dialog>
   );

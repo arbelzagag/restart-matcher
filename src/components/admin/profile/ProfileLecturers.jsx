@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
+import { sendConfirmationEmails } from "@/lib/emailSend";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 
 // ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
@@ -67,7 +68,14 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       return;
     }
     onUpdate({ lecturer: selectedLecturer, status: "מרצה נבחר" });
-    toast.success("המרצה נבחר והתיק עבר לשלב אישור הזמנה");
+    toast.success("המרצה נבחר — כעת יש לשלוח אישור הזמנה");
+  };
+
+  const handleSendConfirmation = async () => {
+    await sendConfirmationEmails(opportunity);
+    // מעביר סטטוס למתוכננת גם אם האימייל נכשל (מגבלת סניף) — המשתמש יכול לשלוח ידנית.
+    onUpdate({ status: "אושרה" });
+    toast.success("התיק עבר לשלב מתוכננת");
   };
 
   const assignedLecturer = opportunity.lecturer ? lecturerById(opportunity.lecturer) : null;
@@ -92,6 +100,34 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
             <CheckCircle2 className="h-3.5 w-3.5" /> נבחר
           </span>
+        </div>
+      )}
+
+      {/* שליחת אישור הזמנה — מופיע כשנבחר מרצה והסטטוס "מרצה נבחר" */}
+      {assignedLecturer && opportunity.status === "מרצה נבחר" && (
+        <div className="mt-4 rounded-xl border-2 border-primary/30 bg-accent/30 p-4">
+          <h3 className="flex items-center gap-2 text-[16px] font-bold text-foreground">
+            <Send className="h-5 w-5 text-primary" />
+            שליחת אישור הזמנה
+          </h3>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">
+            יישלח אישור למרצה וללקוח עם פרטי ההרצאה, והתיק יעבור לשלב «מתוכננת».
+          </p>
+          <div className="mt-3 space-y-1.5 rounded-lg border border-border bg-card p-3">
+            <div className="flex items-center gap-2 text-[14px]">
+              <Mail className="h-4 w-4 text-primary" />
+              <span className="font-semibold text-foreground">למרצה:</span>
+              <span className="text-muted-foreground">{assignedLecturer.name} · {assignedLecturer.email}</span>
+            </div>
+            <div className="flex items-center gap-2 text-[14px]">
+              <Mail className="h-4 w-4 text-primary" />
+              <span className="font-semibold text-foreground">ללקוח:</span>
+              <span className="text-muted-foreground">{opportunity.contact} · {opportunity.org}</span>
+            </div>
+          </div>
+          <button onClick={handleSendConfirmation} className="btn-primary mt-3 w-full">
+            <Send className="h-4 w-4" /> שליחת אישורים והעברה למתוכננת
+          </button>
         </div>
       )}
 
