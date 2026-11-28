@@ -37,8 +37,18 @@ export function LecturerHome() {
             ? `יש לך ${pending.length} פניות זמינות שממתינות לתשובתך`
             : "ענית לכל הפניות — תודה! נעדכן אותך בפנייה הבאה."}
         </p>
-        {answeredCount > 0 && pending.length > 0 && (
-          <p className="mt-1 text-xs text-primary">כבר ענית ל־{answeredCount} מתוך {myAvailabilityRequests.length} פניות</p>
+        {myAvailabilityRequests.length > 0 && (
+          <div className="mt-3 flex items-center gap-3">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+                style={{ width: `${(answeredCount / myAvailabilityRequests.length) * 100}%` }}
+              />
+            </div>
+            <span className={`text-xs transition-colors duration-300 ${pending.length === 0 ? "font-medium text-primary" : "text-muted-foreground"}`}>
+              {pending.length === 0 ? "הכל נענה ✓" : `נענו ${answeredCount} מתוך ${myAvailabilityRequests.length}`}
+            </span>
+          </div>
         )}
       </div>
 
