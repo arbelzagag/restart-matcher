@@ -169,11 +169,12 @@ export function AdminHome() {
 
 function TaskRow({ task, index, onClick }) {
   const Icon = task.icon;
+  const stage = stageByStatus(task.status);
   return (
     <div
       className={`flex items-center gap-4 px-5 py-4 transition-colors hover:bg-accent/50 ${index > 0 ? "border-t border-border" : ""}`}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[15px] font-bold text-muted-foreground">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-white" style={{ background: `hsl(${stage.fg})` }}>
         {index + 1}
       </span>
       <div className="flex-1 min-w-0">
@@ -191,7 +192,11 @@ function TaskRow({ task, index, onClick }) {
         </div>
         <p className="mt-0.5 text-[14px] text-muted-foreground">{task.desc}</p>
       </div>
-      <button onClick={(e) => { e.stopPropagation(); onClick(); }} className="btn-secondary shrink-0">
+      <button
+        onClick={(e) => { e.stopPropagation(); onClick(); }}
+        className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
+        style={{ height: 40, background: `hsl(${stage.fg})` }}
+      >
         <Icon className="h-4 w-4" />
         {task.action}
         <ArrowLeft className="h-4 w-4" />
@@ -268,7 +273,7 @@ function buildTasks(rows) {
         return;
     }
     const daysLeft = daysUntil(o.date);
-    tasks.push({ id: o.id, org: o.org, desc, action, icon, date: o.date, daysLeft, urgent: daysLeft <= 14 && daysLeft >= 0 });
+    tasks.push({ id: o.id, org: o.org, desc, action, icon, date: o.date, daysLeft, urgent: daysLeft <= 14 && daysLeft >= 0, status: o.status });
   });
   tasks.sort((a, b) => a.date.localeCompare(b.date));
   return tasks;
