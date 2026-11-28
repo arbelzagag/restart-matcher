@@ -168,3 +168,25 @@ export const listBankBranches = createServerFn({ method: "GET" })
     const rows = await loadBranches();
     return rows.filter((r) => r.bank_code === data.bank_code);
   });
+
+// שכבת אינטגרציה ל־Monday — גילוי לוחות, עמודות וקשרים (אדמין בלבד).
+// מפתח ה־API נקרא בצד השרת מהסוד monday_api-key; שום קריאה ישירה לא יוצאת מהדפדפן.
+import { discoverMonday } from "@/lib/monday.server";
+
+export const runMondayDiscovery = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({}).optional())
+  .handler(async ({ context }) => {
+    if (context.user.role !== "admin") {
+      throw Object.assign(new Error("Forbidden"), { status: 403, code: "FORBIDDEN" });
+    }
+    try {
+      return await discoverMonday();
+    } catch (error) {
+      return {
+        connected: false,
+        error: error.message || "שגיאה לא צפויה בחיבור ל־Monday",
+        code: error.code || "MONDAY_ERROR",
+      };
+    }
+  });
