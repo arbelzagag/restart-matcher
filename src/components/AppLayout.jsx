@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { RestartLogo } from "@/components/RestartLogo";
 
-export function AppLayout({ navItems, role, userName, children }) {
+export function AppLayout({ navItems, role, userName, area, avatarUrl, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
@@ -11,6 +11,9 @@ export function AppLayout({ navItems, role, userName, children }) {
           <RestartLogo />
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
+          {area && (
+            <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
+          )}
           {navItems.map((item) => {
             const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to));
             const Icon = item.icon;
@@ -35,9 +38,13 @@ export function AppLayout({ navItems, role, userName, children }) {
         </nav>
         <div className="border-t border-border p-3">
           <div className="flex items-center gap-3 rounded-[10px] px-2 py-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
-              {userName?.charAt(0) || "נ"}
-            </div>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={userName || "תמונת משתמש"} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
+                {userName?.charAt(0) || "נ"}
+              </div>
+            )}
             <div className="flex flex-1 flex-col leading-tight">
               <span className="text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
               <span className="text-[13px] text-muted-foreground">{role}</span>

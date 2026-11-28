@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authed/lecturers")({
 
 function LecturersPage() {
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר">
+    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
       <LecturersPool />
     </AppLayout>
   );

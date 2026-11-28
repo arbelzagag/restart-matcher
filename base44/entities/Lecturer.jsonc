@@ -42,6 +42,57 @@
     },
     "monday_item_id": {
       "type": "string"
+    },
+    "source_key": {
+      "type": "string"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "lecture_modes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "account_holder": {
+      "type": "string"
+    },
+    "bank_name": {
+      "type": "string"
+    },
+    "bank_branch": {
+      "type": "string"
+    },
+    "bank_branch_name": {
+      "type": "string"
+    },
+    "bank_account_number": {
+      "type": "string"
+    },
+    "invoice_type": {
+      "type": "string"
+    },
+    "invoice_name": {
+      "type": "string"
+    },
+    "business_id": {
+      "type": "string"
     }
   },
   "required": [

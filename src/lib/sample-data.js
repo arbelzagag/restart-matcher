@@ -86,7 +86,9 @@ export const myAvailabilityRequests = [
 
 // הרצאות שאושרו למרצה הנוכחי ומתקרבות.
 export const myUpcomingLectures = [
-  { id: "U1", org: "קופת חולים מאוחדת", topic: "כלים לחיים ולהתמודדות", date: "2027-01-05", time: "08:30", location: "ת״א", participants: 35 },
+  { id: "U1", org: "קופת חולים מאוחדת", topic: "כלים לחיים ולהתמודדות", date: "2026-12-09", time: "09:00", location: "ת״א", participants: 35, fee: 3000 },
+  { id: "U2", org: "מרכז קהילתי מודיעין", topic: "סיפורים אישיים והשראה", date: "2026-12-21", time: "18:30", location: "מודיעין", participants: 70, fee: 3400 },
+  { id: "U3", org: "קופת חולים מאוחדת", topic: "כלים לחיים ולהתמודדות", date: "2027-01-05", time: "08:30", location: "ת״א", participants: 35, fee: 3000 },
 ];
 
 // הרצאות שביצע המרצה הנוכחי — ללוח הבקרה (מחושב מהנתונים, ללא טבלת סיכום מקומית).
