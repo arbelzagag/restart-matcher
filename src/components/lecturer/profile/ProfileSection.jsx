@@ -3,8 +3,10 @@ import { Check, Loader2 } from "lucide-react";
 export function SectionCard({ title, description, children, className = "" }) {
   return (
     <section className={`rounded-2xl border border-border bg-card p-6 shadow-sm ${className}`}>
-      {title && <h2 className="text-[17px] font-semibold text-foreground">{title}</h2>}
-      {description && <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{description}</p>}
+      {title && <h2 className="text-right text-[17px] font-semibold text-foreground">{title}</h2>}
+      {description && (
+        <p className="mt-1.5 text-right text-sm leading-6 text-muted-foreground">{description}</p>
+      )}
       <div className={title || description ? "mt-5" : ""}>{children}</div>
     </section>
   );

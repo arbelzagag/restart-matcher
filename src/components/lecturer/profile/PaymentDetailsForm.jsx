@@ -105,6 +105,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
             label="מספר חשבון"
             className="sm:max-w-xs"
             inputMode="numeric"
+            inputDir="rtl"
             value={form.bank_account_number}
             onChange={set("bank_account_number")}
           />
@@ -122,6 +123,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
           <TextField
             label="ח.פ / ע.מ"
             inputMode="numeric"
+            inputDir="rtl"
             value={form.business_id}
             onChange={set("business_id")}
           />

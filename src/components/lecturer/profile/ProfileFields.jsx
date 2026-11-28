@@ -11,10 +11,11 @@ export function Field({ label, hint, className = "", children }) {
   );
 }
 
-export function TextField({ label, hint, className, ...props }) {
+// inputDir: "rtl" לעברית/מספרים, "ltr" לתוכן לטיני כמו אימייל וטלפון — תמיד מיושר לימין.
+export function TextField({ label, hint, className, inputClassName = "", inputDir = "rtl", ...props }) {
   return (
     <Field label={label} hint={hint} className={className}>
-      <input dir="rtl" {...props} className={FIELD} />
+      <input dir={inputDir} {...props} className={`${FIELD} text-right ${inputClassName}`} />
     </Field>
   );
 }
@@ -24,7 +25,7 @@ export function SelectField({ label, hint, options, className, ...props }) {
   const items = options.map((o) => (typeof o === "string" ? { value: o, label: o || "—" } : o));
   return (
     <Field label={label} hint={hint} className={className}>
-      <select dir="rtl" {...props} className={`${FIELD} cursor-pointer`}>
+      <select dir="rtl" {...props} className={`${FIELD} cursor-pointer text-right`}>
         {items.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
