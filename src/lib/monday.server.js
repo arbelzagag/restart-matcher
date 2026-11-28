@@ -44,7 +44,7 @@ export async function mondayGraphQL(query, variables = {}, stage = "discovery") 
       headers: {
         "Content-Type": "application/json",
         Authorization: key,
-        "API-Version": "2024-01",
+        "API-Version": "2026-07",
       },
       body: JSON.stringify({ query, variables }),
     });
