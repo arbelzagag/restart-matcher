@@ -1,28 +1,21 @@
 import { useState } from "react";
 import { AlertCircle } from "lucide-react";
-import { TOPIC_THEMES } from "@/lib/sample-data";
 
 const FIELD =
   "h-12 w-full rounded-xl border-[1.5px] border-input bg-card px-3 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30";
 
-// עריכת פרטי הפרופיל של המרצה — שם, טלפון, אימייל ותחומי הרצאה.
+// עריכת פרטי הפרופיל של המרצה — שם, טלפון ואימייל.
 export function ProfileEditForm({ profile, onSave, onCancel }) {
   const [name, setName] = useState(profile.name || "");
   const [phone, setPhone] = useState(profile.phone || "");
   const [email, setEmail] = useState(profile.email || "");
-  const [topics, setTopics] = useState(profile.topics || []);
   const [error, setError] = useState("");
-
-  const allTopics = [...new Set([...TOPIC_THEMES, ...topics])];
-
-  const toggleTopic = (t) =>
-    setTopics((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
 
   const submit = () => {
     if (!name.trim()) return setError("נשמח שנמלא את השם");
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("כתובת האימייל לא נראית תקינה");
     setError("");
-    onSave({ name: name.trim(), phone: phone.trim(), email: email.trim(), topics });
+    onSave({ name: name.trim(), phone: phone.trim(), email: email.trim() });
   };
 
   return (
@@ -42,28 +35,6 @@ export function ProfileEditForm({ profile, onSave, onCancel }) {
           <span className="mb-2 block text-sm text-muted-foreground">אימייל</span>
           <input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} className={`${FIELD} text-start`} />
         </label>
-      </div>
-
-      <div className="mt-5">
-        <span className="block text-sm text-muted-foreground">תחומי הרצאה</span>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {allTopics.map((t) => {
-            const on = topics.includes(t);
-            return (
-              <button
-                key={t}
-                type="button"
-                onClick={() => toggleTopic(t)}
-                aria-pressed={on}
-                className={`rounded-full px-3.5 py-2 text-sm transition ${
-                  on ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-secondary/70"
-                }`}
-              >
-                {t}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {error && (
