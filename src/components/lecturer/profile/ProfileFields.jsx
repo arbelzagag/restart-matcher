@@ -3,10 +3,10 @@ export const FIELD =
 
 export function Field({ label, hint, className = "", children }) {
   return (
-    <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-[13px] font-medium text-muted-foreground">{label}</span>
+    <label dir="rtl" className={`block text-right ${className}`}>
+      <span className="mb-1.5 block text-right text-[13px] font-medium text-muted-foreground">{label}</span>
       {children}
-      {hint && <span className="mt-1.5 block text-[12px] leading-5 text-muted-foreground">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-right text-[12px] leading-5 text-muted-foreground">{hint}</span>}
     </label>
   );
 }
@@ -14,7 +14,7 @@ export function Field({ label, hint, className = "", children }) {
 export function TextField({ label, hint, className, ...props }) {
   return (
     <Field label={label} hint={hint} className={className}>
-      <input {...props} className={FIELD} />
+      <input dir="rtl" {...props} className={FIELD} />
     </Field>
   );
 }
@@ -24,7 +24,7 @@ export function SelectField({ label, hint, options, className, ...props }) {
   const items = options.map((o) => (typeof o === "string" ? { value: o, label: o || "—" } : o));
   return (
     <Field label={label} hint={hint} className={className}>
-      <select {...props} className={`${FIELD} cursor-pointer`}>
+      <select dir="rtl" {...props} className={`${FIELD} cursor-pointer`}>
         {items.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

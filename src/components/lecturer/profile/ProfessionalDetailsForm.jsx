@@ -57,6 +57,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
       <div className="grid gap-5">
         <Field label="קצת עליי" hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה.">
           <textarea
+            dir="rtl"
             rows={4}
             value={bio}
             onChange={(e) => change(setBio)(e.target.value)}

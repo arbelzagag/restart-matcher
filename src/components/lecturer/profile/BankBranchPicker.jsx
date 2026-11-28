@@ -94,6 +94,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="בנק" hint={banks === null ? "טוען את רשימת הבנקים…" : "מתוך רשימת הבנקים הרשמית."}>
         <select
+          dir="rtl"
           value={value.bank_name || ""}
           disabled={disabled || banks === null}
           onChange={(e) => onChange({ bank_name: e.target.value, bank_branch: "", bank_branch_name: "" })}
@@ -120,6 +121,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
       >
         <div className="relative">
           <input
+            dir="rtl"
             value={query}
             disabled={disabled || !selectedBank}
             onChange={(e) => {
