@@ -1,0 +1,104 @@
+{
+  "name": "Opportunity",
+  "type": "object",
+  "properties": {
+    "org_name": {
+      "type": "string"
+    },
+    "contact_name": {
+      "type": "string"
+    },
+    "topic": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string"
+    },
+    "requested_date": {
+      "type": "string"
+    },
+    "requested_time": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "\u05d7\u05d3\u05e9\u05d4",
+        "\u05e4\u05e8\u05d8\u05d9\u05dd \u05d0\u05d5\u05e9\u05e8\u05d5",
+        "\u05de\u05de\u05ea\u05d9\u05df \u05dc\u05ea\u05e9\u05d5\u05d1\u05d5\u05ea",
+        "\u05de\u05e8\u05e6\u05d4 \u05e0\u05d1\u05d7\u05e8",
+        "\u05d0\u05d5\u05e9\u05e8\u05d4",
+        "\u05d1\u05d5\u05e6\u05e2\u05d4"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "purple",
+        "pink",
+        "green",
+        "gray"
+      ],
+      "default": "\u05d7\u05d3\u05e9\u05d4"
+    },
+    "source": {
+      "type": "string"
+    },
+    "preferred_lecturer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assigned_lecturer_id": {
+      "type": "string"
+    },
+    "fee": {
+      "type": "number"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "\u05de\u05de\u05ea\u05d9\u05df",
+        "\u05e9\u05d5\u05dc\u05dd"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ]
+    },
+    "execution_date": {
+      "type": "string"
+    },
+    "monday_item_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "org_name"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

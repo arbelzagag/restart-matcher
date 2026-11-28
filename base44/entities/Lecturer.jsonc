@@ -1,0 +1,79 @@
+{
+  "name": "Lecturer",
+  "type": "object",
+  "properties": {
+    "full_name": {
+      "type": "string"
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lectures_done": {
+      "type": "number",
+      "default": 0
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "\u05de\u05e8\u05e6\u05d4 \u05de\u05ea\u05d7\u05d9\u05dc",
+        "\u05de\u05e8\u05e6\u05d4",
+        "\u05de\u05e8\u05e6\u05d4 \u05d1\u05db\u05d9\u05e8"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green"
+      ]
+    },
+    "phone": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "rating": {
+      "type": "number"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "monday_item_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "full_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.user_id": "{{user.id}}"
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

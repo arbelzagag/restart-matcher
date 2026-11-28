@@ -1,0 +1,83 @@
+{
+  "name": "Lecture",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string"
+    },
+    "lecturer_id": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "time": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "number"
+    },
+    "fee": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "\u05de\u05ea\u05d5\u05db\u05e0\u05e0\u05ea",
+        "\u05d4\u05ea\u05e7\u05d9\u05d9\u05de\u05d4",
+        "\u05d1\u05d5\u05d8\u05dc\u05d4"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "\u05de\u05ea\u05d5\u05db\u05e0\u05e0\u05ea"
+    },
+    "payment_status": {
+      "type": "string",
+      "enum": [
+        "\u05de\u05de\u05ea\u05d9\u05df",
+        "\u05e9\u05d5\u05dc\u05dd"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ]
+    },
+    "client_rating": {
+      "type": "number"
+    },
+    "monday_item_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "opportunity_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
