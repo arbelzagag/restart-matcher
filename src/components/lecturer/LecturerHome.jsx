@@ -31,15 +31,15 @@ export function LecturerHome() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
-      <div className="mb-8 flex items-start gap-4">
+      <header className="mb-8 flex items-start gap-4">
         <LecturerAvatar name={currentLecturer.name} photoUrl={photoUrl} size="md" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold text-foreground">
             היי {currentLecturer.name.replace("ד״ר ", "")} 👋
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             {pending.length > 0
-              ? `יש לך ${pending.length} פניות זמינות שממתינות לתשובתך`
+              ? `יש לך ${pending.length} פניות שממתינות לתשובתך`
               : "ענית לכל הפניות — תודה! נעדכן אותך בפנייה הבאה."}
           </p>
           {myAvailabilityRequests.length > 0 && (
@@ -56,12 +56,18 @@ export function LecturerHome() {
             </div>
           )}
         </div>
-      </div>
+      </header>
 
       <section className="mb-8">
-        <h2 className="mb-4 text-sm font-semibold text-foreground">פניות זמינות פתוחות</h2>
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-semibold text-foreground">פניות אליי</h2>
+          <span className="text-xs text-muted-foreground">
+            {pending.length > 0 ? `${pending.length} ממתינות` : "הכל נענה"}
+          </span>
+        </div>
+
         {myAvailabilityRequests.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-8 text-center">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center">
             <Sparkles className="mx-auto mb-2 h-6 w-6 text-primary" />
             <p className="text-sm text-foreground">אין פניות חדשות כרגע</p>
             <p className="mt-1 text-xs text-muted-foreground">כשתגיע הרצאה שיכולה להתאים לך — נשמח לדעת.</p>
@@ -81,10 +87,10 @@ export function LecturerHome() {
         )}
       </section>
 
-      <section className="mb-8">
+      <section>
         <h2 className="mb-4 text-sm font-semibold text-foreground">הרצאות שאושרו לך ומתקרבות</h2>
         {myUpcomingLectures.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
             אין הרצאות מאושרות כרגע
           </div>
         ) : (
