@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarDays, CalendarPlus, MapPin, Users } from "lucide-react";
-import { formatDateLong, formatMoney, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
+import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 
 const BTN = "inline-flex h-[52px] items-center justify-center gap-2 rounded-xl px-7 text-base font-medium transition active:scale-[0.98] md:h-12";
@@ -33,10 +33,6 @@ export function AvailabilityRequestCard({ request, primary, onRespond }) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-accent px-4 py-3 md:block md:shrink-0 md:bg-transparent md:p-0 md:text-end">
-          <div className="text-[13px] text-muted-foreground">התגמול שלך</div>
-          <div className="text-[22px] font-semibold text-accent-foreground md:mt-1 md:text-4xl">{formatMoney(request.fee)}</div>
-        </div>
       </div>
 
       <AnimatePresence initial={false}>
