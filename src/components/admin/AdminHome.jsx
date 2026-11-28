@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, ArrowLeft, AlertCircle } from "lucide-react";
+import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle, X } from "lucide-react";
+import { toast } from "sonner";
 import { openOpportunities } from "@/lib/sample-data";
 import { STAGES, stageByStatus } from "@/lib/stages";
 
@@ -8,8 +9,30 @@ export function AdminHome() {
   const navigate = useNavigate();
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
+  const [opps, setOpps] = useState(() => openOpportunities.map((o) => ({ ...o })));
 
-  const tasks = useMemo(() => buildTasks(openOpportunities), []);
+  const updateStatus = (id, newStatus, label) => {
+    setOpps((prev) => prev.map((o) => (o.id === id ? { ...o, status: newStatus } : o)));
+    toast.success(label ? label + " — סטטוס עודכן" : "הסטטוס עודכן");
+  };
+
+  const handleTaskAction = (task) => {
+    if (!task.nextStatus) {
+      toast.success("נשלחה תזכורת ל-" + task.org);
+      return;
+    }
+    updateStatus(task.id, task.nextStatus, task.action);
+  };
+
+  const handleCardAction = (o, next, label) => {
+    if (!next) {
+      toast.success("נשלחה תזכורת ל-" + o.org);
+      return;
+    }
+    updateStatus(o.id, next, label);
+  };
+
+  const tasks = useMemo(() => buildTasks(opps), [opps]);
   const urgentCount = tasks.filter((t) => t.urgent).length;
   const visibleTasks = showAllTasks ? tasks : tasks.slice(0, 5);
   const hiddenTasks = tasks.length - 5;
@@ -18,12 +41,12 @@ export function AdminHome() {
   const byStage = useMemo(() => {
     const m = {};
     STAGES.forEach((s) => (m[s.num] = []));
-    openOpportunities.forEach((o) => {
-      const stage = stageByStatus(o.status);
-      m[stage.num].push(o);
+    opps.forEach((o) => {
+      const stage = STAGES.find((s) => s.status === o.status);
+      if (stage) m[stage.num].push(o);
     });
     return m;
-  }, []);
+  }, [opps]);
 
   const goTo = (id) => navigate({ to: "/opportunities/$id", params: { id } });
 
@@ -53,7 +76,7 @@ export function AdminHome() {
         <h2 className="mb-4 text-[20px] font-bold text-foreground">תורך עכשיו</h2>
         <div className="surface-card overflow-hidden">
           {visibleTasks.map((t, i) => (
-            <TaskRow key={t.id} task={t} index={i} onClick={() => goTo(t.id)} />
+            <TaskRow key={t.id} task={t} index={i} onClick={() => goTo(t.id)} onAction={handleTaskAction} />
           ))}
           {hiddenTasks > 0 && !showAllTasks && (
             <button
@@ -126,7 +149,7 @@ export function AdminHome() {
                 {/* Cards */}
                 <div className="mt-3 space-y-2">
                   {shown.map((o) => (
-                    <KanbanCard key={o.id} opportunity={o} stage={stage} onClick={() => goTo(o.id)} />
+                    <KanbanCard key={o.id} opportunity={o} stage={stage} onClick={() => goTo(o.id)} onAction={handleCardAction} />
                   ))}
                   {shown.length === 0 && (
                     <div className="rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">
@@ -167,7 +190,7 @@ export function AdminHome() {
   );
 }
 
-function TaskRow({ task, index, onClick }) {
+function TaskRow({ task, index, onClick, onAction }) {
   const Icon = task.icon;
   const stage = stageByStatus(task.status);
   return (
@@ -193,25 +216,28 @@ function TaskRow({ task, index, onClick }) {
         </div>
         <p className="mt-0.5 text-[14px] text-muted-foreground">{task.desc}</p>
       </div>
-      <div
-        className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold text-white"
+      <button
+        onClick={(e) => { e.stopPropagation(); onAction(task); }}
+        className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
         style={{ height: 40, background: `hsl(${stage.fg})` }}
       >
         <Icon className="h-4 w-4" />
         {task.action}
-        <ArrowLeft className="h-4 w-4" />
-      </div>
+      </button>
     </div>
   );
 }
 
-function KanbanCard({ opportunity, stage, onClick }) {
+function KanbanCard({ opportunity, stage, onClick, onAction }) {
   const o = opportunity;
   const urgent = daysUntil(o.date) <= 14 && o.status !== "בוצעה";
+  const noApprovals = o.status === "ממתין לתשובות" && o.answers.approved === 0;
+  const actionLabel = noApprovals ? "שליחת תזכורת" : ACTION_LABELS[o.status];
+  const next = noApprovals ? null : NEXT_STATUS[o.status];
   return (
-    <button
+    <div
       onClick={onClick}
-      className="w-full rounded-xl border border-border bg-card p-3 text-right transition-all hover:border-primary/40 hover:shadow-sm"
+      className="w-full cursor-pointer rounded-xl border border-border bg-card p-3 text-right transition-all hover:border-primary/40 hover:shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-[15px] font-bold text-foreground leading-tight">{o.org}</span>
@@ -241,43 +267,81 @@ function KanbanCard({ opportunity, stage, onClick }) {
           ))}
         </div>
       )}
-    </button>
+      {/* Status action buttons */}
+      {actionLabel && (
+        <div className="mt-3 flex gap-2">
+          <button
+            onClick={(e) => { e.stopPropagation(); onAction(o, next, actionLabel); }}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
+            style={{ height: 36, background: `hsl(${stage.fg})` }}
+          >
+            {actionLabel}
+          </button>
+          {NEXT_STATUS[o.status] && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onAction(o, "בוטלה", "ביטול הזמנה"); }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-[13px] font-semibold transition-colors hover:bg-accent"
+              style={{ height: 36, borderColor: `hsl(${stage.fg})`, color: `hsl(${stage.fg})`, background: "hsl(var(--card))" }}
+            >
+              <X className="h-3.5 w-3.5" />
+              בוטלה
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
 function buildTasks(rows) {
   const tasks = [];
   rows.forEach((o) => {
-    let action, desc, icon;
+    let action, desc, icon, nextStatus;
     switch (o.status) {
       case "חדשה":
-        action = "חזרה ללקוח"; desc = "שיחת אימות פרטים ומחיר"; icon = Phone;
+        action = "חזרה ללקוח"; desc = "שיחת אימות פרטים ומחיר"; icon = Phone; nextStatus = "פרטים אושרו";
         break;
       case "פרטים אושרו":
-        action = "פנייה למרצים"; desc = "שליחת זימוני זמינות"; icon = Send;
+        action = "פנייה למרצים"; desc = "שליחת זימוני זמינות"; icon = Send; nextStatus = "ממתין לתשובות";
         break;
       case "ממתין לתשובות":
         if (o.answers.approved > 0) {
-          action = "בחירת מרצה"; desc = `${o.answers.approved} מרצים אישרו זמינות`; icon = UserCheck;
+          action = "בחירת מרצה"; desc = `${o.answers.approved} מרצים אישרו זמינות`; icon = UserCheck; nextStatus = "מרצה נבחר";
         } else {
-          action = "שליחת תזכורת"; desc = `${o.answers.pending} מרצים טרם ענו`; icon = Clock;
+          action = "שליחת תזכורת"; desc = `${o.answers.pending} מרצים טרם ענו`; icon = Clock; nextStatus = null;
         }
         break;
       case "מרצה נבחר":
-        action = "אישור הזמנה"; desc = "לאשר את ההזמנה מול הלקוח"; icon = CheckCircle2;
+        action = "אישור הזמנה"; desc = "לאשר את ההזמנה מול הלקוח"; icon = CheckCircle2; nextStatus = "אושרה";
         break;
       case "אושרה":
-        action = "סימון בוצעה"; desc = "לסמן כבוצעה לאחר ההרצאה"; icon = CheckCircle2;
+        action = "סימון בוצעה"; desc = "לסמן כבוצעה לאחר ההרצאה"; icon = CheckCircle2; nextStatus = "בוצעה";
         break;
       default:
         return;
     }
     const daysLeft = daysUntil(o.date);
-    tasks.push({ id: o.id, org: o.org, desc, action, icon, date: o.date, daysLeft, urgent: daysLeft <= 14 && daysLeft >= 0, status: o.status });
+    tasks.push({ id: o.id, org: o.org, desc, action, icon, date: o.date, daysLeft, urgent: daysLeft <= 14 && daysLeft >= 0, status: o.status, nextStatus });
   });
   tasks.sort((a, b) => a.date.localeCompare(b.date));
   return tasks;
 }
+
+const NEXT_STATUS = {
+  "חדשה": "פרטים אושרו",
+  "פרטים אושרו": "ממתין לתשובות",
+  "ממתין לתשובות": "מרצה נבחר",
+  "מרצה נבחר": "אושרה",
+  "אושרה": "בוצעה",
+};
+
+const ACTION_LABELS = {
+  "חדשה": "חזרה ללקוח",
+  "פרטים אושרו": "פנייה למרצים",
+  "ממתין לתשובות": "בחירת מרצה",
+  "מרצה נבחר": "אישור הזמנה",
+  "אושרה": "סימון בוצעה",
+};
 
 function isYourTurn(o) {
   switch (o.status) {
