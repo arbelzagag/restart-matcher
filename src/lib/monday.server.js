@@ -44,7 +44,7 @@ export async function mondayGraphQL(query, variables = {}, stage = "discovery") 
       headers: {
         "Content-Type": "application/json",
         Authorization: key,
-        "API-Version": "2026-07",
+        "API-Version": "2026-10",
       },
       body: JSON.stringify({ query, variables }),
     });
@@ -101,22 +101,19 @@ function matchBoardRole(name) {
   return "other";
 }
 
-// פירוק settings_str (מחרוזת JSON של Monday) למידע שמעניין אותנו להצגה.
-function parseColumnSettings(type, settingsStr) {
-  if (!settingsStr) return null;
-  let parsed;
-  try {
-    parsed = JSON.parse(settingsStr);
-  } catch {
-    return null;
-  }
+// פירוק settings (אובייקט JSON ישירות מה-API החדש, החל מ-2025-10) למידע שמעניין אותנו להצגה.
+// בגרסאות ישנות היה settings_str (מחרוזת JSON) — עכשיו settings מחזיר אובייקט.
+function parseColumnSettings(type, settings) {
+  if (!settings || typeof settings !== "object") return null;
+  const parsed = settings;
 
   if (type === "color" || type === "status") {
     const labels = parsed.labels || {};
     return { labels: Object.values(labels).filter(Boolean) };
   }
   if (type === "board_relation") {
-    const boardIds = parsed.board_ids || parsed.boards_ids || (parsed.displayedBoardId ? [parsed.displayedBoardId] : []);
+    // גרסה חדשה: boardIds (camelCase, מערך מספרים). גרסה ישנה: board_ids (snake_case).
+    const boardIds = parsed.boardIds || parsed.board_ids || parsed.boards_ids || (parsed.displayedBoardId ? [parsed.displayedBoardId] : []);
     return { linkedBoardIds: boardIds.map(String) };
   }
   if (type === "mirror") {
@@ -132,6 +129,8 @@ function parseColumnSettings(type, settingsStr) {
 // בהצלחה מחזירה { connected, account, boards, rateLimit }.
 // בכשל זורקת שגיאה עם diagnostic — מטופלת בפונקציית השרת.
 export async function discoverMonday() {
+  // תיקון קריטי: variables חייב להיות אובייקט (לא מחרוזת), אחרת Monday דוחה כ-INVALID_GRAPHQL_REQUEST.
+  // settings_str הוסר ב-2025-10; השדה החדש settings מחזיר JSON ישירות.
   const { data, rateLimit, retryAfter } = await mondayGraphQL(`
     query {
       me { name email }
@@ -141,16 +140,16 @@ export async function discoverMonday() {
         board_kind
         state
         items_count
-        columns { id title type settings_str }
+        columns { id title type settings }
       }
     }
-  `, "discovery");
+  `, {}, "discovery");
 
   const account = { name: data?.me?.name || "", user: data?.me?.email || "" };
   const boards = (data?.boards || []).map((b) => {
     const role = matchBoardRole(b.name);
     const columns = (b.columns || []).map((c) => {
-      const settings = parseColumnSettings(c.type, c.settings_str);
+      const settings = parseColumnSettings(c.type, c.settings);
       return { id: c.id, title: c.title, type: c.type, settings };
     });
     const relations = columns
