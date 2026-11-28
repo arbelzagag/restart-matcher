@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { RestartLogo } from "@/components/RestartLogo";
 
-export function AppLayout({ navItems, role, userName, area, children }) {
+export function AppLayout({ navItems, role, userName, area, avatarUrl, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
@@ -38,9 +38,13 @@ export function AppLayout({ navItems, role, userName, area, children }) {
         </nav>
         <div className="border-t border-border p-3">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
-              {userName?.charAt(0) || "נ"}
-            </div>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={userName || "תמונת משתמש"} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
+                {userName?.charAt(0) || "נ"}
+              </div>
+            )}
             <div className="flex flex-1 flex-col leading-tight">
               <span className="text-sm font-medium text-foreground">{userName || "ניר"}</span>
               <span className="text-[11px] text-muted-foreground">{role}</span>

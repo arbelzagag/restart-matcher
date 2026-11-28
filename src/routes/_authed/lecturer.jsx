@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { lecturerNav } from "@/lib/nav";
 import { currentLecturer } from "@/lib/sample-data";
+import { useLecturerPhoto } from "@/lib/lecturer-photo";
 
 export const Route = createFileRoute("/_authed/lecturer")({
   ssr: false,
@@ -9,8 +10,16 @@ export const Route = createFileRoute("/_authed/lecturer")({
 });
 
 function LecturerLayout() {
+  const photoUrl = useLecturerPhoto();
+
   return (
-    <AppLayout navItems={lecturerNav()} role="מרצה" userName={currentLecturer.name} area="אזור המרצה">
+    <AppLayout
+      navItems={lecturerNav()}
+      role="מרצה"
+      userName={currentLecturer.name}
+      area="אזור המרצה"
+      avatarUrl={photoUrl}
+    >
       <Outlet />
     </AppLayout>
   );

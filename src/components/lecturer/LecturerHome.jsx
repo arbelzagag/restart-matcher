@@ -4,9 +4,12 @@ import { Sparkles } from "lucide-react";
 import { myAvailabilityRequests, myUpcomingLectures, currentLecturer } from "@/lib/sample-data";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
+import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
+import { useLecturerPhoto } from "@/lib/lecturer-photo";
 
 export function LecturerHome() {
   const [answers, setAnswers] = useState({});
+  const photoUrl = useLecturerPhoto();
 
   const pending = myAvailabilityRequests.filter((r) => !answers[r.id]);
   const answeredCount = myAvailabilityRequests.length - pending.length;
@@ -28,28 +31,31 @@ export function LecturerHome() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">
-          היי {currentLecturer.name.replace("ד״ר ", "")} 👋
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {pending.length > 0
-            ? `יש לך ${pending.length} פניות זמינות שממתינות לתשובתך`
-            : "ענית לכל הפניות — תודה! נעדכן אותך בפנייה הבאה."}
-        </p>
-        {myAvailabilityRequests.length > 0 && (
-          <div className="mt-3 flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-                style={{ width: `${(answeredCount / myAvailabilityRequests.length) * 100}%` }}
-              />
+      <div className="mb-6 flex items-start gap-3">
+        <LecturerAvatar name={currentLecturer.name} photoUrl={photoUrl} size="md" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold text-foreground">
+            היי {currentLecturer.name.replace("ד״ר ", "")} 👋
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {pending.length > 0
+              ? `יש לך ${pending.length} פניות זמינות שממתינות לתשובתך`
+              : "ענית לכל הפניות — תודה! נעדכן אותך בפנייה הבאה."}
+          </p>
+          {myAvailabilityRequests.length > 0 && (
+            <div className="mt-3 flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+                  style={{ width: `${(answeredCount / myAvailabilityRequests.length) * 100}%` }}
+                />
+              </div>
+              <span className={`text-xs transition-colors duration-300 ${pending.length === 0 ? "font-medium text-primary" : "text-muted-foreground"}`}>
+                {pending.length === 0 ? "הכל נענה ✓" : `נענו ${answeredCount} מתוך ${myAvailabilityRequests.length}`}
+              </span>
             </div>
-            <span className={`text-xs transition-colors duration-300 ${pending.length === 0 ? "font-medium text-primary" : "text-muted-foreground"}`}>
-              {pending.length === 0 ? "הכל נענה ✓" : `נענו ${answeredCount} מתוך ${myAvailabilityRequests.length}`}
-            </span>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <section className="mb-8">
