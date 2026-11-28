@@ -1,47 +1,51 @@
 import { useState, useMemo } from "react";
 import {
-  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle,
+  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
+import { InvitationMessageDialog } from "./InvitationMessageDialog";
 
-// ניהול מרצים מלא: המלצות, בחירה ידנית מהמאגר, שליחת זימונים, מעקב תשובות, בחירת מרצה.
+// ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
 export function ProfileLecturers({ opportunity, onUpdate }) {
   const responses = useMemo(() => buildResponses(opportunity), [opportunity]);
   const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
   const declined = responses.filter((r) => r.status === "declined");
   const [showPool, setShowPool] = useState(false);
+  const [showSelected, setShowSelected] = useState(true);
   const [poolSelection, setPoolSelection] = useState([]);
   const [selectedLecturer, setSelectedLecturer] = useState(opportunity.lecturer || "");
+  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
 
   const recommended = recommendLecturers(opportunity);
   const invitedIds = new Set(responses.map((r) => r.lecturerId));
 
   const addToPool = (id) => {
-    if (!poolSelection.includes(id)) setPoolSelection((p) => [...p, id]);
+    if (!poolSelection.includes(id)) {
+      setPoolSelection((p) => [...p, id]);
+      setShowSelected(true);
+    }
   };
 
   const removeFromPool = (id) => {
     setPoolSelection((p) => p.filter((x) => x !== id));
   };
 
-  const handleSendInvitations = () => {
-    if (poolSelection.length === 0) {
-      toast.error("בחר לפחות מרצה אחד לזימון");
-      return;
-    }
-    // מסמן את המרצים הנבחרים כ"מוזמנים — ממתינים לתשובה".
+  const handleSent = () => {
+    // נקרא רק לאחר שהשליחה הצליחה — מסמן את המרצים כממתינים לתשובה.
     const newInvited = [
       ...(opportunity.invited || []),
       ...poolSelection
         .filter((id) => !invitedIds.has(id))
         .map((id) => ({ lecturerId: id, status: "pending" })),
     ];
-    onUpdate({ invited: newInvited, status: opportunity.status === "פרטים אושרו" ? "ממתין לתשובות" : opportunity.status });
+    onUpdate({
+      invited: newInvited,
+      status: opportunity.status === "פרטים אושרו" ? "ממתין לתשובות" : opportunity.status,
+    });
     setPoolSelection([]);
-    toast.success(`${poolSelection.length} זימונים נרשמו כ"ממתינים לתשובה"`);
-    toast.error("שליחת אימייל בפועל דורשת מיזוג הסניף לענף הראשי");
+    setMessageDialogOpen(false);
   };
 
   const setResponse = (lecturerId, status) => {
@@ -91,6 +95,56 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         </div>
       )}
 
+      {/* מרצים נבחרו לזימון — תצוגה מהירה */}
+      {poolSelection.length > 0 && (
+        <div className="mt-4">
+          <button
+            onClick={() => setShowSelected((s) => !s)}
+            className="flex w-full items-center justify-between rounded-xl border border-primary/30 bg-accent/40 px-4 py-3 text-right transition-colors hover:bg-accent/60"
+          >
+            <span className="flex items-center gap-2 text-[15px] font-bold text-foreground">
+              <Check className="h-4 w-4 text-primary" />
+              מרצים נבחרו לזימון ({poolSelection.length})
+            </span>
+            {showSelected ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {showSelected && (
+            <div className="mt-2 space-y-1.5">
+              {poolSelection.map((id) => {
+                const l = lecturerById(id);
+                if (!l) return null;
+                return (
+                  <div key={id} className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[12px] font-bold text-primary">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      <div>
+                        <div className="text-[14px] font-semibold text-foreground">{l.name}</div>
+                        <div className="text-[12px] text-muted-foreground">{l.email}</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => removeFromPool(id)}
+                      className="inline-flex items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                      title="הסר מהרשימה"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                onClick={() => setMessageDialogOpen(true)}
+                className="btn-primary mt-2 w-full"
+              >
+                <Send className="h-4 w-4" /> עריכת הודעה ושליחת זימונים
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* מרצים מומלצים */}
       <div className="mt-5">
         <h3 className="text-[15px] font-bold text-foreground">מרצים מומלצים</h3>
@@ -98,8 +152,16 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         <div className="mt-3 space-y-2">
           {recommended.map((lec, i) => {
             const isInvited = invitedIds.has(lec.id);
+            const isInPool = poolSelection.includes(lec.id);
             return (
-              <div key={lec.id} className="flex items-center justify-between rounded-xl border border-border bg-muted/30 px-4 py-3">
+              <div
+                key={lec.id}
+                className={`flex items-center justify-between rounded-xl border px-4 py-3 transition-colors ${
+                  isInPool
+                    ? "border-primary/40 bg-accent/30"
+                    : "border-border bg-muted/30"
+                }`}
+              >
                 <div className="flex items-center gap-3">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-accent-foreground">
                     {i + 1}
@@ -118,8 +180,19 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[12px] font-semibold text-accent-foreground">
                       הוזמן
                     </span>
+                  ) : isInPool ? (
+                    <button
+                      onClick={() => removeFromPool(lec.id)}
+                      className="inline-flex items-center gap-1.5 rounded-[10px] bg-primary px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      <Check className="h-3.5 w-3.5" /> נבחר
+                    </button>
                   ) : (
-                    <button onClick={() => addToPool(lec.id)} className="btn-ghost" style={{ height: 32, fontSize: 13, padding: "0 0.75rem" }}>
+                    <button
+                      onClick={() => addToPool(lec.id)}
+                      className="btn-ghost"
+                      style={{ height: 32, fontSize: 13, padding: "0 0.75rem" }}
+                    >
                       הוסף לזימון
                     </button>
                   )}
@@ -173,19 +246,6 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         )}
       </div>
 
-      {/* שליחת זימונים */}
-      {poolSelection.length > 0 && (
-        <div className="mt-4 rounded-xl bg-accent/50 p-3">
-          <div className="flex items-center gap-2 text-[14px] font-semibold text-accent-foreground">
-            <Mail className="h-4 w-4" />
-            {poolSelection.length} מרצים נבחרו לזימון
-          </div>
-          <button onClick={handleSendInvitations} className="btn-primary mt-3 w-full">
-            <Send className="h-4 w-4" /> שליחת זימונים
-          </button>
-        </div>
-      )}
-
       {/* סטטוס תשובות */}
       {responses.length > 0 && (
         <div className="mt-5">
@@ -212,7 +272,6 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     </div>
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
-                  {/* כפתורי עדכון ידני של תשובה */}
                   <div className="mt-2 flex gap-2 pr-8">
                     <button
                       onClick={() => setResponse(r.lecturerId, "approved")}
@@ -244,7 +303,6 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
             })}
           </div>
 
-          {/* תזכורת לממתינים */}
           {pending.length > 0 && approved.length === 0 && (
             <button onClick={handleSendReminder} className="btn-ghost mt-3 w-full">
               <Clock className="h-4 w-4" /> שליחת תזכורת ל-{pending.length} מרצים שטרם ענו
@@ -295,6 +353,14 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
           עדיין לא נשלחו זימונים — בחר מרצים מהרשימה המומלצת או מהמאגר.
         </div>
       )}
+
+      <InvitationMessageDialog
+        opportunity={opportunity}
+        lecturerIds={poolSelection}
+        open={messageDialogOpen}
+        onClose={() => setMessageDialogOpen(false)}
+        onSent={handleSent}
+      />
     </section>
   );
 }

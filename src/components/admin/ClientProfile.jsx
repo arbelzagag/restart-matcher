@@ -56,13 +56,17 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
         <ProfileGuidance opportunity={o} />
       </div>
 
+      {/* תיעוד שיחות — מתחת לשלבי התיק */}
+      <div className="mt-6">
+        <ProfileNotes opportunity={o} onUpdate={handleUpdate} />
+      </div>
+
       {/* גוף העמוד */}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* עיקרי */}
         <div className="space-y-6 lg:col-span-2">
           <ProfileOrderDetails opportunity={o} onUpdate={handleUpdate} />
           <ProfileLecturers opportunity={o} onUpdate={handleUpdate} />
-          <ProfileNotes opportunity={o} onUpdate={handleUpdate} />
         </div>
 
         {/* צד */}
