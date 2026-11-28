@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { ClientProfile } from "@/components/admin/ClientProfile";
-import { opportunityById } from "@/lib/sample-data";
+import { useOpportunity, useOpportunityStore } from "@/lib/opportunityStore";
 import { adminNav } from "@/lib/nav";
 
 export const Route = createFileRoute("/_authed/opportunities/$id")({
@@ -12,10 +12,11 @@ export const Route = createFileRoute("/_authed/opportunities/$id")({
 
 function OpportunityPage() {
   const { id } = Route.useParams();
-  const opportunity = opportunityById(id);
+  const opportunity = useOpportunity(id);
+  const { updateOpportunity } = useOpportunityStore();
   return (
     <AppLayout navItems={adminNav()} role="אדמין" userName="ניר">
-      <ClientProfile opportunity={opportunity} />
+      <ClientProfile opportunity={opportunity} onUpdate={updateOpportunity} />
     </AppLayout>
   );
 }

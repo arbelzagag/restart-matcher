@@ -2,19 +2,18 @@ import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import { openOpportunities } from "@/lib/sample-data";
+import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
 
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
-  const [opps, setOpps] = useState(() => openOpportunities.map((o) => ({ ...o })));
+  const { updateOpportunity } = useOpportunityStore();
+  const opps = useOpenOpportunities();
   const [dialogOpp, setDialogOpp] = useState(null);
 
-  const updateOpp = (id, patch) => {
-    setOpps((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
-  };
+  const updateOpp = updateOpportunity;
 
   const openDialog = (o) => setDialogOpp(o);
   const closeDialog = () => setDialogOpp(null);
