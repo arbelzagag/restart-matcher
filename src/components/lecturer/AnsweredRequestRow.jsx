@@ -1,9 +1,9 @@
 import { formatDateLong } from "@/lib/lecturer-format";
 
 const STATES = {
-  available: { title: "אני זמין", pill: "bg-[#e0f4f7] text-[#00808f]" },
-  alternative: { title: "מועד אחר", pill: "bg-amber-100 text-amber-800" },
-  unavailable: { title: "לא זמין", pill: "bg-[#eef1f2] text-[#5d7378]" },
+  available: { title: "אני זמין", pill: "bg-[#e7f5ee] text-[#1a7f5a]" },
+  alternative: { title: "מועד אחר", pill: "bg-[#fff3de] text-[#8a5a00]" },
+  unavailable: { title: "לא זמין", pill: "bg-[#fdf1f0] text-[#a8322a]" },
 };
 
 const BTN =

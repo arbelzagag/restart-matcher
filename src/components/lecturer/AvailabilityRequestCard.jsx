@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
+import { CalendarClock, Check, X } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 
+// שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
 const BTN =
-  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-[#c7d8db] bg-white px-5 text-[15px] font-semibold text-[#25383D] transition-[background,box-shadow,color] duration-200 hover:bg-[#EEF4F4] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00ACC1]";
-const BTN_PRIMARY = "border-[#00ACC1] bg-[#00ACC1] text-white hover:bg-[#0098ab]";
+  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-[15px] font-semibold transition-[background,box-shadow,border-color] duration-200 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00ACC1]";
+const BTN_YES = "border-[#1a7f5a] bg-[#1a7f5a] text-white hover:bg-[#166a4b] hover:border-[#166a4b]";
+const BTN_NO = "border-[#e3b4ae] bg-[#fdf1f0] text-[#a8322a] hover:bg-[#fbe4e1] hover:border-[#d99f98]";
+const BTN_ALT = "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00] hover:bg-[#fdeecd] hover:border-[#dcbc82]";
 
 // כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (מסומנת בפס טורקיז).
 export function AvailabilityRequestCard({ request, primary, onRespond }) {
@@ -37,15 +41,15 @@ export function AvailabilityRequestCard({ request, primary, onRespond }) {
         {showAlt ? (
           <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (
-          <div key="actions" className="flex flex-wrap gap-3">
-            <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_PRIMARY}`}>
-              אני זמין
+          <div key="actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_YES}`}>
+              <Check className="h-[18px] w-[18px]" /> אני זמין
             </button>
-            <button onClick={() => onRespond({ answer: "unavailable" })} className={BTN}>
-              לא זמין
+            <button onClick={() => onRespond({ answer: "unavailable" })} className={`${BTN} ${BTN_NO}`}>
+              <X className="h-[18px] w-[18px]" /> לא זמין
             </button>
-            <button onClick={() => setShowAlt(true)} className={BTN}>
-              הצע מועד אחר
+            <button onClick={() => setShowAlt(true)} className={`${BTN} ${BTN_ALT}`}>
+              <CalendarClock className="h-[18px] w-[18px]" /> הצע מועד אחר
             </button>
           </div>
         )}
