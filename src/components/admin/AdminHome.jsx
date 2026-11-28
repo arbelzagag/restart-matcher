@@ -1,43 +1,31 @@
 import { useState, useMemo } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle, X } from "lucide-react";
+import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { openOpportunities } from "@/lib/sample-data";
 import { STAGES, stageByStatus } from "@/lib/stages";
+import { CardActionDialog } from "./CardActionDialog";
 
 export function AdminHome() {
-  const navigate = useNavigate();
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
   const [opps, setOpps] = useState(() => openOpportunities.map((o) => ({ ...o })));
+  const [dialogOpp, setDialogOpp] = useState(null);
 
-  const updateStatus = (id, newStatus, label) => {
-    setOpps((prev) => prev.map((o) => (o.id === id ? { ...o, status: newStatus } : o)));
-    toast.success(label ? label + " — סטטוס עודכן" : "הסטטוס עודכן");
+  const updateOpp = (id, patch) => {
+    setOpps((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   };
 
-  const handleTaskAction = (task) => {
-    if (!task.nextStatus) {
-      toast.success("נשלחה תזכורת ל-" + task.org);
-      return;
-    }
-    updateStatus(task.id, task.nextStatus, task.action);
-  };
-
-  const handleCardAction = (o, next, label) => {
-    if (!next) {
-      toast.success("נשלחה תזכורת ל-" + o.org);
-      return;
-    }
-    updateStatus(o.id, next, label);
-  };
+  const openDialog = (o) => setDialogOpp(o);
+  const closeDialog = () => setDialogOpp(null);
 
   const tasks = useMemo(() => buildTasks(opps), [opps]);
   const urgentCount = tasks.filter((t) => t.urgent).length;
   const visibleTasks = showAllTasks ? tasks : tasks.slice(0, 5);
   const hiddenTasks = tasks.length - 5;
 
-  // Group opportunities by stage
+  // Get fresh opportunity from state for the dialog (so it reflects updates)
+  const dialogOppCurrent = dialogOpp ? opps.find((o) => o.id === dialogOpp.id) : null;
+
   const byStage = useMemo(() => {
     const m = {};
     STAGES.forEach((s) => (m[s.num] = []));
@@ -48,8 +36,6 @@ export function AdminHome() {
     return m;
   }, [opps]);
 
-  const goTo = (id) => navigate({ to: "/opportunities/$id", params: { id } });
-
   return (
     <div className="mx-auto max-w-[1200px] px-8 py-8">
       {/* Header */}
@@ -58,7 +44,11 @@ export function AdminHome() {
           <h1 className="text-[28px] font-bold text-foreground">בוקר טוב, ניר</h1>
           <p className="mt-1 text-[16px] text-muted-foreground">
             {tasks.length} פניות מחכות לך
-            {urgentCount > 0 && <span>, <span className="font-semibold text-foreground">{urgentCount} דחופות</span></span>}
+            {urgentCount > 0 && (
+              <span>
+                , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
+              </span>
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -76,7 +66,7 @@ export function AdminHome() {
         <h2 className="mb-4 text-[20px] font-bold text-foreground">תורך עכשיו</h2>
         <div className="surface-card overflow-hidden">
           {visibleTasks.map((t, i) => (
-            <TaskRow key={t.id} task={t} index={i} onClick={() => goTo(t.id)} onAction={handleTaskAction} />
+            <TaskRow key={t.id} task={t} index={i} onClick={() => openDialog(t)} />
           ))}
           {hiddenTasks > 0 && !showAllTasks && (
             <button
@@ -115,15 +105,11 @@ export function AdminHome() {
             const urgent = items.filter((o) => daysUntil(o.date) <= 14 && o.status !== "בוצעה").length;
             return (
               <div key={stage.num} className="flex w-[210px] shrink-0 flex-col">
-                {/* Column header */}
-                <div
-                  className="rounded-2xl px-3 py-3"
-                  style={{ background: `hsl(${stage.bg})` }}
-                >
+                <div className="rounded-2xl px-3 py-3" style={{ background: `hsl(${stage.bg})` }}>
                   <div className="flex items-center gap-2">
                     <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-bold"
-                      style={{ background: `hsl(${stage.fg})`, color: "#fff" }}
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-bold text-white"
+                      style={{ background: `hsl(${stage.fg})` }}
                     >
                       {stage.num}
                     </span>
@@ -146,10 +132,9 @@ export function AdminHome() {
                   </div>
                 </div>
 
-                {/* Cards */}
                 <div className="mt-3 space-y-2">
                   {shown.map((o) => (
-                    <KanbanCard key={o.id} opportunity={o} stage={stage} onClick={() => goTo(o.id)} onAction={handleCardAction} />
+                    <KanbanCard key={o.id} opportunity={o} stage={stage} onAction={() => openDialog(o)} />
                   ))}
                   {shown.length === 0 && (
                     <div className="rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">
@@ -186,11 +171,17 @@ export function AdminHome() {
           </span>
         </div>
       </section>
+
+      <CardActionDialog
+        opportunity={dialogOppCurrent}
+        onClose={closeDialog}
+        onUpdate={updateOpp}
+      />
     </div>
   );
 }
 
-function TaskRow({ task, index, onClick, onAction }) {
+function TaskRow({ task, index, onClick }) {
   const Icon = task.icon;
   const stage = stageByStatus(task.status);
   return (
@@ -198,7 +189,10 @@ function TaskRow({ task, index, onClick, onAction }) {
       onClick={onClick}
       className={`flex cursor-pointer items-center gap-4 px-5 py-4 transition-colors hover:bg-accent/50 ${index > 0 ? "border-t border-border" : ""}`}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-white" style={{ background: `hsl(${stage.fg})` }}>
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-white"
+        style={{ background: `hsl(${stage.fg})` }}
+      >
         {index + 1}
       </span>
       <div className="flex-1 min-w-0">
@@ -217,7 +211,10 @@ function TaskRow({ task, index, onClick, onAction }) {
         <p className="mt-0.5 text-[14px] text-muted-foreground">{task.desc}</p>
       </div>
       <button
-        onClick={(e) => { e.stopPropagation(); onAction(task); }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
         className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
         style={{ height: 40, background: `hsl(${stage.fg})` }}
       >
@@ -228,15 +225,13 @@ function TaskRow({ task, index, onClick, onAction }) {
   );
 }
 
-function KanbanCard({ opportunity, stage, onClick, onAction }) {
+function KanbanCard({ opportunity, stage, onAction }) {
   const o = opportunity;
   const urgent = daysUntil(o.date) <= 14 && o.status !== "בוצעה";
-  const noApprovals = o.status === "ממתין לתשובות" && o.answers.approved === 0;
-  const actionLabel = noApprovals ? "שליחת תזכורת" : ACTION_LABELS[o.status];
-  const next = noApprovals ? null : NEXT_STATUS[o.status];
+  const actionLabel = ACTION_LABELS[o.status];
   return (
     <div
-      onClick={onClick}
+      onClick={onAction}
       className="w-full cursor-pointer rounded-xl border border-border bg-card p-3 text-right transition-all hover:border-primary/40 hover:shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
@@ -254,7 +249,7 @@ function KanbanCard({ opportunity, stage, onClick, onAction }) {
         {formatDate(o.date)} · {o.time}
       </div>
       {/* Answer indicators for stages 3-4 */}
-      {(stage.num === 3 || stage.num === 4) && (o.answers.approved > 0 || o.answers.declined > 0 || o.answers.pending > 0) && (
+      {(stage.num === 3 || stage.num === 4) && (o.answers?.approved > 0 || o.answers?.declined > 0 || o.answers?.pending > 0) && (
         <div className="mt-2.5 flex items-center gap-2">
           {Array.from({ length: o.answers.approved }).map((_, i) => (
             <span key={`a${i}`} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: "hsl(142 52% 30%)" }} />
@@ -267,26 +262,19 @@ function KanbanCard({ opportunity, stage, onClick, onAction }) {
           ))}
         </div>
       )}
-      {/* Status action buttons */}
+      {/* Single action button — opens the smart dialog */}
       {actionLabel && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3">
           <button
-            onClick={(e) => { e.stopPropagation(); onAction(o, next, actionLabel); }}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction();
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
             style={{ height: 36, background: `hsl(${stage.fg})` }}
           >
             {actionLabel}
           </button>
-          {NEXT_STATUS[o.status] && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onAction(o, "בוטלה", "ביטול הזמנה"); }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-[13px] font-semibold transition-colors hover:bg-accent"
-              style={{ height: 36, borderColor: `hsl(${stage.fg})`, color: `hsl(${stage.fg})`, background: "hsl(var(--card))" }}
-            >
-              <X className="h-3.5 w-3.5" />
-              בוטלה
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -296,51 +284,65 @@ function KanbanCard({ opportunity, stage, onClick, onAction }) {
 function buildTasks(rows) {
   const tasks = [];
   rows.forEach((o) => {
-    let action, desc, icon, nextStatus;
+    let action, desc, icon;
     switch (o.status) {
       case "חדשה":
-        action = "חזרה ללקוח"; desc = "שיחת אימות פרטים ומחיר"; icon = Phone; nextStatus = "פרטים אושרו";
+        action = "חזרה ללקוח";
+        desc = "שיחת אימות פרטים ומחיר";
+        icon = Phone;
         break;
       case "פרטים אושרו":
-        action = "פנייה למרצים"; desc = "שליחת זימוני זמינות"; icon = Send; nextStatus = "ממתין לתשובות";
+        action = "פנייה למרצים";
+        desc = "שליחת זימוני זמינות";
+        icon = Send;
         break;
       case "ממתין לתשובות":
-        if (o.answers.approved > 0) {
-          action = "בחירת מרצה"; desc = `${o.answers.approved} מרצים אישרו זמינות`; icon = UserCheck; nextStatus = "מרצה נבחר";
+        if (o.answers?.approved > 0) {
+          action = "בחירת מרצה";
+          desc = `${o.answers.approved} מרצים אישרו זמינות`;
+          icon = UserCheck;
         } else {
-          action = "שליחת תזכורת"; desc = `${o.answers.pending} מרצים טרם ענו`; icon = Clock; nextStatus = null;
+          action = "שליחת תזכורת";
+          desc = `${o.answers?.pending || 0} מרצים טרם ענו`;
+          icon = Clock;
         }
         break;
       case "מרצה נבחר":
-        action = "אישור הזמנה"; desc = "לאשר את ההזמנה מול הלקוח"; icon = CheckCircle2; nextStatus = "אושרה";
+        action = "אישור הזמנה";
+        desc = "שליחת פרטים למרצה וללקוח";
+        icon = Send;
         break;
       case "אושרה":
-        action = "סימון בוצעה"; desc = "לסמן כבוצעה לאחר ההרצאה"; icon = CheckCircle2; nextStatus = "בוצעה";
+        action = "סימון בוצעה";
+        desc = "לסמן כבוצעה לאחר ההרצאה";
+        icon = CheckCircle2;
         break;
       default:
         return;
     }
     const daysLeft = daysUntil(o.date);
-    tasks.push({ id: o.id, org: o.org, desc, action, icon, date: o.date, daysLeft, urgent: daysLeft <= 14 && daysLeft >= 0, status: o.status, nextStatus });
+    tasks.push({
+      id: o.id,
+      org: o.org,
+      desc,
+      action,
+      icon,
+      date: o.date,
+      daysLeft,
+      urgent: daysLeft <= 14 && daysLeft >= 0,
+      status: o.status,
+    });
   });
   tasks.sort((a, b) => a.date.localeCompare(b.date));
   return tasks;
 }
 
-const NEXT_STATUS = {
-  "חדשה": "פרטים אושרו",
-  "פרטים אושרו": "ממתין לתשובות",
-  "ממתין לתשובות": "מרצה נבחר",
-  "מרצה נבחר": "אושרה",
-  "אושרה": "בוצעה",
-};
-
 const ACTION_LABELS = {
-  "חדשה": "חזרה ללקוח",
+  חדשה: "חזרה ללקוח",
   "פרטים אושרו": "פנייה למרצים",
   "ממתין לתשובות": "בחירת מרצה",
-  "מרצה נבחר": "אישור הזמנה",
-  "אושרה": "סימון בוצעה",
+  "מרצה נבחר": "אישור ושליחה",
+  אושרה: "סימון בוצעה",
 };
 
 function isYourTurn(o) {
@@ -350,7 +352,7 @@ function isYourTurn(o) {
     case "מרצה נבחר":
       return true;
     case "ממתין לתשובות":
-      return o.answers.approved === 0;
+      return o.answers?.approved === 0;
     case "אושרה":
       return daysUntil(o.date) <= 0;
     default:
