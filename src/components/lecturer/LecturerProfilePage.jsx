@@ -95,15 +95,7 @@ export function LecturerProfilePage() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {profile.topics.map((t) => (
-            <span key={t} className="rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
-              {t}
-            </span>
-          ))}
-        </div>
-
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-4 text-xs text-muted-foreground">
           {photoUrl ? "אפשר להחליף את התמונה בכל רגע בלחיצה על המצלמה." : "אפשר להוסיף תמונה בלחיצה על המצלמה."}
         </p>
       </div>
