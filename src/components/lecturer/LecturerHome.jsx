@@ -11,10 +11,15 @@ import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 
 const ITEM = {
-  initial: { opacity: 0, y: 12 },
+  initial: { opacity: 0, y: 14 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, scale: 0.98 },
   transition: { duration: 0.25, ease: "easeOut" },
+};
+
+const SECTION = {
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
 };
 
 const sortedRequests = [...myAvailabilityRequests].sort((a, b) => a.date.localeCompare(b.date));
@@ -42,30 +47,36 @@ export function LecturerHome() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 lg:px-12 lg:py-10">
-      <RequestsHeader
-        name={currentLecturer.name}
-        photoUrl={photoUrl}
-        total={sortedRequests.length}
-        answeredCount={answered.length}
-      />
+    <div className="relative min-h-screen overflow-hidden bg-[#EEF4F4] px-5 py-8 md:px-10 md:py-10 lg:px-16">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-[#dcecee] to-[#EEF4F4]" />
 
-      <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
-        <div className="space-y-12 lg:col-span-8">
-          {sortedRequests.length === 0 ? (
-            <div className="mx-auto max-w-[420px] py-16 text-center">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-                <CalendarCheck className="h-8 w-8" />
-              </span>
-              <p className="mt-6 text-2xl font-semibold text-foreground">אין פניות חדשות כרגע</p>
-              <p className="mt-2 text-muted-foreground">נעדכן אותך כשתגיע פנייה חדשה.</p>
-            </div>
-          ) : (
-            <>
-              {pending.length > 0 && (
-                <section>
-                  <SectionHeading title="ממתינות לתשובה" count={pending.length} />
-                  <div className="space-y-6">
+      <div className="relative mx-auto max-w-[1180px]">
+        <RequestsHeader
+          name={currentLecturer.name}
+          photoUrl={photoUrl}
+          total={sortedRequests.length}
+          answeredCount={answered.length}
+        />
+
+        <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
+          <div>
+            {sortedRequests.length === 0 ? (
+              <div className="mx-auto max-w-[420px] rounded-2xl border border-[#d5e2e4] bg-white px-8 py-16 text-center">
+                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e0f4f7] text-[#00808f]">
+                  <CalendarCheck className="h-8 w-8" />
+                </span>
+                <p className="mt-6 text-2xl font-bold text-[#25383D]">אין פניות חדשות כרגע</p>
+                <p className="mt-2 text-[#5d7378]">נעדכן אותך כשתגיע פנייה חדשה.</p>
+              </div>
+            ) : (
+              <>
+                {pending.length > 0 && (
+                  <motion.section
+                    {...SECTION}
+                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
+                    className="mb-11"
+                  >
+                    <SectionHeading title="ממתינות לתשובה" count={pending.length} />
                     <AnimatePresence initial={false} mode="popLayout">
                       {pending.map((r, i) => (
                         <motion.div key={r.id} layout {...ITEM}>
@@ -73,14 +84,15 @@ export function LecturerHome() {
                         </motion.div>
                       ))}
                     </AnimatePresence>
-                  </div>
-                </section>
-              )}
+                  </motion.section>
+                )}
 
-              {answered.length > 0 && (
-                <section>
-                  <SectionHeading title="כבר ענית" />
-                  <div className="space-y-3">
+                {answered.length > 0 && (
+                  <motion.section
+                    {...SECTION}
+                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}
+                  >
+                    <SectionHeading title="כבר ענית" />
                     <AnimatePresence initial={false} mode="popLayout">
                       {answered.map((r) => (
                         <motion.div key={r.id} layout {...ITEM}>
@@ -88,18 +100,18 @@ export function LecturerHome() {
                         </motion.div>
                       ))}
                     </AnimatePresence>
-                  </div>
-                </section>
-              )}
-            </>
-          )}
-        </div>
-
-        <aside className="lg:col-span-4">
-          <div className="lg:sticky lg:top-6">
-            <UpcomingLecturesRail lectures={myUpcomingLectures} />
+                  </motion.section>
+                )}
+              </>
+            )}
           </div>
-        </aside>
+
+          <aside>
+            <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.4 }} className="lg:sticky lg:top-6">
+              <UpcomingLecturesRail lectures={myUpcomingLectures} />
+            </motion.div>
+          </aside>
+        </div>
       </div>
     </div>
   );

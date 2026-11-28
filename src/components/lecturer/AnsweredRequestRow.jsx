@@ -1,45 +1,36 @@
-import { motion } from "framer-motion";
-import { Check, CalendarClock, Minus } from "lucide-react";
 import { formatDateLong } from "@/lib/lecturer-format";
 
 const STATES = {
-  available: { title: "ענית שאתה זמין", icon: Check, cls: "bg-emerald-100 text-emerald-700" },
-  alternative: { title: "הצעת מועד אחר", icon: CalendarClock, cls: "bg-amber-100 text-amber-800" },
-  unavailable: { title: "ענית שאינך זמין", icon: Minus, cls: "bg-muted-foreground/15 text-muted-foreground" },
+  available: { title: "אני זמין", pill: "bg-[#e0f4f7] text-[#00808f]" },
+  alternative: { title: "מועד אחר", pill: "bg-amber-100 text-amber-800" },
+  unavailable: { title: "לא זמין", pill: "bg-[#eef1f2] text-[#5d7378]" },
 };
+
+const BTN =
+  "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#c7d8db] bg-white px-4 text-sm font-semibold text-[#25383D] transition-[background,box-shadow] duration-200 hover:bg-[#EEF4F4] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00ACC1]";
 
 // פנייה שכבר נענתה — שורה שקטה עם אפשרות לשנות תשובה.
 export function AnsweredRequestRow({ request, answer, onUndo }) {
   const s = STATES[answer.answer] || STATES.available;
-  const Icon = s.icon;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-secondary px-5 py-4 sm:flex-row sm:items-center sm:gap-4 md:px-6 md:py-5">
-      <div className="flex min-w-0 flex-1 items-start gap-4">
-        <motion.span
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 400, damping: 22 }}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full md:h-10 md:w-10 ${s.cls}`}
-        >
-          <Icon className="h-[18px] w-[18px]" />
-        </motion.span>
-        <div className="min-w-0">
-          <div className="text-[17px] font-medium text-foreground">{s.title}</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            {request.topic} · {request.org} · {formatDateLong(request.date)}
-          </div>
-          {answer.answer === "alternative" && (
-            <div className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-800">
-              המועד שהצעת: {formatDateLong(answer.date)} · {answer.time}
-            </div>
-          )}
-          {answer.note ? <p className="mt-2 text-sm text-muted-foreground">{answer.note}</p> : null}
-        </div>
+    <div className="mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <h4 className="m-0 min-w-0 flex-1 text-[17px] font-medium text-[#25383D]">{request.topic}</h4>
+        <span className="text-sm text-[#5d7378]">
+          {request.org} · {formatDateLong(request.date)}
+        </span>
+        <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>
+        <button onClick={onUndo} className={BTN}>
+          שנה תשובה
+        </button>
       </div>
-      <button onClick={onUndo} className="h-11 shrink-0 self-start text-sm font-medium text-accent-foreground hover:underline sm:self-center">
-        שנה תשובה
-      </button>
+      {answer.answer === "alternative" && (
+        <p className="mt-2 text-sm text-[#5d7378]">
+          המועד שהצעת: {formatDateLong(answer.date)} · {answer.time}
+        </p>
+      )}
+      {answer.note ? <p className="mt-1 text-sm text-[#5d7378]">{answer.note}</p> : null}
     </div>
   );
 }

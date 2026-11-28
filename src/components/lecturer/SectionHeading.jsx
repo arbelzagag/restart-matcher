@@ -1,11 +1,11 @@
 export function SectionHeading({ title, count }) {
   return (
-    <div className="mb-4 flex items-center gap-2">
-      <h2 className="text-lg font-semibold text-foreground md:text-[22px]">{title}</h2>
+    <h2 className="mb-4 flex items-center gap-3 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">
+      {title}
       {count !== undefined && (
-        <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">{count}</span>
+        <span className="rounded-full bg-[#00ACC1] px-3 py-0.5 text-sm font-medium text-white">{count}</span>
       )}
-    </div>
+    </h2>
   );
 }
 

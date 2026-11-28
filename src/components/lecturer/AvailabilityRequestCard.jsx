@@ -1,63 +1,64 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { CalendarDays, CalendarPlus, MapPin, Users } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 
-const BTN = "inline-flex h-[52px] items-center justify-center gap-2 rounded-xl px-7 text-base font-medium transition active:scale-[0.98] md:h-12";
+const BTN =
+  "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-[#c7d8db] bg-white px-5 text-[15px] font-semibold text-[#25383D] transition-[background,box-shadow,color] duration-200 hover:bg-[#EEF4F4] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00ACC1]";
+const BTN_PRIMARY = "border-[#00ACC1] bg-[#00ACC1] text-white hover:bg-[#0098ab]";
 
-// כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (הפעולה הבולטת היחידה במסך).
+// כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (מסומנת בפס טורקיז).
 export function AvailabilityRequestCard({ request, primary, onRespond }) {
   const [showAlt, setShowAlt] = useState(false);
   const days = daysFromToday(request.date);
-  const soon = days !== null && days <= 3;
 
   return (
-    <div className="rounded-[20px] bg-card p-5 shadow-[0_1px_2px_rgba(18,48,58,0.04),0_8px_24px_rgba(18,48,58,0.05)] md:p-8">
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={`rounded-full px-3 py-1 text-[13px] font-medium ${soon ? "bg-amber-100 text-amber-800" : "bg-accent text-accent-foreground"}`}>
-              {relativeLabel(days)}
-            </span>
-            <span className="text-[15px] text-muted-foreground">{request.org}</span>
-          </div>
-          <h3 className="mt-4 text-[22px] font-semibold leading-tight text-foreground md:text-[26px]">{request.topic}</h3>
-          <p className="mt-4 flex items-center gap-2 text-[17px] font-medium text-foreground md:text-lg">
-            <CalendarDays className="h-5 w-5 shrink-0 text-muted-foreground" />
-            {formatDateLong(request.date)} · {request.time}
-          </p>
-          <div className="mt-2 flex flex-col gap-2 text-[15px] text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-6">
-            <span className="inline-flex items-center gap-2"><MapPin className="h-[18px] w-[18px]" /> {request.location}</span>
-            <span className="inline-flex items-center gap-2"><Users className="h-[18px] w-[18px]" /> {request.participants} משתתפים</span>
-          </div>
-        </div>
-
+    <article
+      className={`mb-5 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
+        primary ? "border-t-4 border-t-[#00ACC1]" : ""
+      }`}
+    >
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.topic}</h3>
+        <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
+          {relativeLabel(days)}
+        </span>
       </div>
+
+      <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
+        <Row label="תאריך" value={formatDateLong(request.date)} />
+        <Row label="שעה" value={request.time} />
+        <Row label="קהל" value={`${request.participants} משתתפים`} />
+        <Row label="מיקום" value={request.location} />
+        <Row label="ארגון" value={request.org} />
+      </dl>
 
       <AnimatePresence initial={false}>
         {showAlt ? (
           <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (
-          <div key="actions" className="mt-6 grid grid-cols-2 gap-3 md:mt-8 md:flex md:flex-wrap md:items-center">
-            <button
-              onClick={() => onRespond({ answer: "available" })}
-              className={`${BTN} col-span-2 ${primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-accent text-accent-foreground hover:bg-accent/70"}`}
-            >
+          <div key="actions" className="flex flex-wrap gap-3">
+            <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_PRIMARY}`}>
               אני זמין
             </button>
-            <button onClick={() => onRespond({ answer: "unavailable" })} className={`${BTN} bg-secondary text-foreground hover:bg-secondary/70 md:px-6`}>
+            <button onClick={() => onRespond({ answer: "unavailable" })} className={BTN}>
               לא זמין
             </button>
-            <button
-              onClick={() => setShowAlt(true)}
-              className={`${BTN} bg-secondary text-accent-foreground hover:bg-secondary/70 md:bg-transparent md:px-3 md:hover:bg-transparent md:hover:underline`}
-            >
-              <CalendarPlus className="h-4 w-4" /> מועד אחר
+            <button onClick={() => setShowAlt(true)} className={BTN}>
+              הצע מועד אחר
             </button>
           </div>
         )}
       </AnimatePresence>
+    </article>
+  );
+}
+
+function Row({ label, value }) {
+  return (
+    <div className="py-3 text-[15px] text-[#25383D]">
+      <dt className="mb-0.5 text-xs text-[#7b8f93]">{label}</dt>
+      <dd className="m-0">{value}</dd>
     </div>
   );
 }
