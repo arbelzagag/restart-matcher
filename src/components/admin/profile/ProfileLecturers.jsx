@@ -1,17 +1,49 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
+  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
 import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
+import {
+  loadOpportunityInvitations,
+  upsertInvitation,
+  updateInvitationStatus,
+  subscribeOpportunityInvitations,
+  dbToResponse,
+} from "@/lib/invitationService";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
 // ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
+// מקור האמת לזימונים: מסד הנתונים (LecturerInvitation). נתוני הדגמה משמשים כשאין רשומות.
 export function ProfileLecturers({ opportunity, onUpdate }) {
-  const responses = useMemo(() => buildResponses(opportunity), [opportunity]);
+  const [dbInvitations, setDbInvitations] = useState([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
+
+  const reloadInvitations = useCallback(async () => {
+    const rows = await loadOpportunityInvitations(opportunity.id);
+    setDbInvitations(rows);
+    setDbLoaded(true);
+  }, [opportunity.id]);
+
+  useEffect(() => {
+    reloadInvitations();
+    const unsubscribe = subscribeOpportunityInvitations(opportunity.id, () => {
+      reloadInvitations();
+    });
+    return unsubscribe;
+  }, [reloadInvitations, opportunity.id]);
+
+  // תגובות: ממסד הנתונים (אם יש רשומות), אחרת נפילה לנתוני הדגמה.
+  const responses = useMemo(() => {
+    if (dbLoaded && dbInvitations.length > 0) {
+      return dbInvitations.map(dbToResponse);
+    }
+    return buildResponses(opportunity);
+  }, [dbInvitations, dbLoaded, opportunity]);
+
   const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
   const declined = responses.filter((r) => r.status === "declined");
@@ -21,6 +53,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   const [selectedLecturer, setSelectedLecturer] = useState(opportunity.lecturer || "");
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const recommended = recommendLecturers(opportunity);
   const invitedIds = new Set(responses.map((r) => r.lecturerId));
@@ -37,35 +70,48 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   };
 
   // נקרא לאחר שליחה — tracking הוא מפת { [lecturerId]: { channel, sendStatus, sentAt } }.
-  // מסמן את המרצים כממתינים לתשובה ושומר את פרטי הערוץ/סטטוס/תאריך של השליחה האחרונה.
-  const handleSent = (tracking = {}) => {
-    const existing = opportunity.invited || [];
-    const byId = new Map(existing.map((r) => [r.lecturerId, r]));
+  // יוצר/מעדכן רשומות LecturerInvitation במסד הנתונים, ואז מעדכן את סטטוס ההזדמנות.
+  const handleSent = async (tracking = {}) => {
+    setSaving(true);
+    const errors = [];
     for (const id of poolSelection) {
       const t = tracking[id] || {};
-      byId.set(id, {
-        ...(byId.get(id) || {}),
-        lecturerId: id,
-        status: byId.get(id)?.status || "pending",
-        channel: t.channel || byId.get(id)?.channel,
-        sendStatus: t.sendStatus || byId.get(id)?.sendStatus,
-        sentAt: t.sentAt || byId.get(id)?.sentAt,
-      });
+      try {
+        await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent");
+      } catch (err) {
+        errors.push(id);
+      }
     }
+    setSaving(false);
+
+    if (errors.length > 0 && errors.length === poolSelection.length) {
+      toast.error("השמירה במסד הנתונים נכשלה — הזימון לא נרשם");
+      return;
+    }
+    if (errors.length > 0) {
+      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`);
+    }
+
+    // עדכון סטטוס ההזדמנות בלבד — פרטי הזימון נשמרים במסד.
     onUpdate({
-      invited: Array.from(byId.values()),
       status: opportunity.status === "פרטים אושרו" ? "ממתין לתשובות" : opportunity.status,
     });
     setPoolSelection([]);
     setMessageDialogOpen(false);
+    reloadInvitations();
   };
 
-  const setResponse = (lecturerId, status) => {
-    const current = opportunity.invited || responses;
-    const updated = current.map((r) =>
-      r.lecturerId === lecturerId ? { ...r, status } : r
-    );
-    onUpdate({ invited: updated });
+  // עדכון סטטוס תגובה ידני — מעדכן את רשומת ה-DB.
+  const setResponse = async (lecturerId, status) => {
+    const dbInv = dbInvitations.find((i) => i.lecturer_id === lecturerId);
+    if (dbInv) {
+      try {
+        await updateInvitationStatus(dbInv.id, status);
+        reloadInvitations();
+      } catch {
+        toast.error("עדכון הסטטוס נכשל");
+      }
+    }
   };
 
   const handleSendReminder = () => {
@@ -96,8 +142,8 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   };
 
   // סימון מרצה מאשר כלא זמין — מסיר מרשימת המאשרים ומאפס בחירה אם נבחר.
-  const handleMarkUnavailable = (lecturerId) => {
-    setResponse(lecturerId, "declined");
+  const handleMarkUnavailable = async (lecturerId) => {
+    await setResponse(lecturerId, "declined");
     if (opportunity.lecturer === lecturerId) {
       onUpdate({ lecturer: "", status: "ממתין לתשובות" });
       setSelectedLecturer("");

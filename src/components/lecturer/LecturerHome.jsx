@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Loader2 } from "lucide-react";
 import { myAvailabilityRequests, myUpcomingLectures } from "@/lib/sample-data";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
@@ -10,6 +10,13 @@ import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
 import { SectionHeading } from "@/components/lecturer/SectionHeading";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
+import {
+  loadMyInvitations,
+  updateInvitationResponse,
+  subscribeMyInvitations,
+  dbToRequest,
+  dbStatusToAnswer,
+} from "@/lib/invitationService";
 
 const ITEM = {
   initial: { opacity: 0, y: 14 },
@@ -23,29 +30,67 @@ const SECTION = {
   animate: { opacity: 1, y: 0 },
 };
 
-const sortedRequests = [...myAvailabilityRequests].sort((a, b) => a.date.localeCompare(b.date));
-
 export function LecturerHome() {
-  const [answers, setAnswers] = useState({});
+  const [dbInvitations, setDbInvitations] = useState([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
+  const [responding, setResponding] = useState(false);
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
-  const pending = sortedRequests.filter((r) => !answers[r.id]);
-  const answered = sortedRequests.filter((r) => answers[r.id]);
+  const reload = useCallback(async () => {
+    const rows = await loadMyInvitations();
+    setDbInvitations(rows);
+    setDbLoaded(true);
+  }, []);
 
-  const respond = (id, payload) => {
-    setAnswers((prev) => ({ ...prev, [id]: payload }));
+  useEffect(() => {
+    reload();
+    const unsubscribe = subscribeMyInvitations(() => {
+      reload();
+    });
+    return unsubscribe;
+  }, [reload]);
+
+  // פניות ממסד הנתונים, עם נפילה לנתוני דגמה כשאין רשומות.
+  const dbRequests = dbInvitations.map(dbToRequest);
+  const hasDb = dbLoaded && dbRequests.length > 0;
+  const allRequests = hasDb
+    ? dbRequests
+    : [...myAvailabilityRequests].sort((a, b) => a.date.localeCompare(b.date));
+
+  const pending = allRequests.filter((r) => !hasDb || r.status === "pending");
+  const answered = hasDb
+    ? allRequests.filter((r) => r.status === "approved" || r.status === "declined")
+    : [];
+
+  const respond = async (req, payload) => {
+    if (hasDb && req.id) {
+      setResponding(true);
+      try {
+        const status = payload.answer === "available" ? "approved" : "declined";
+        await updateInvitationResponse(req.id, status);
+        reload();
+      } catch {
+        toast.error("שמירת התגובה נכשלה — נסה שוב");
+        return;
+      } finally {
+        setResponding(false);
+      }
+    }
     if (payload.answer === "available") toast.success("תודה! עדכנת שאתה זמין — ניר יחזור אליך לאישור.");
     else if (payload.answer === "unavailable") toast.info("נשמח לשתף אותך בהזדמנויות הבאות 🙏");
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
 
-  const undo = (id) => {
-    setAnswers((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
+  const undo = async (req) => {
+    if (hasDb && req.id) {
+      try {
+        await updateInvitationResponse(req.id, "pending");
+        reload();
+      } catch {
+        toast.error("עדכון התגובה נכשל");
+      }
+    }
   };
 
   return (
@@ -56,13 +101,18 @@ export function LecturerHome() {
         <RequestsHeader
           name={profile.name}
           photoUrl={photoUrl}
-          total={sortedRequests.length}
+          total={allRequests.length}
           answeredCount={answered.length}
         />
 
         <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
           <div>
-            {sortedRequests.length === 0 ? (
+            {!dbLoaded ? (
+              <div className="flex items-center justify-center py-20 text-[#5d7378]">
+                <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
+                <span className="mr-3 text-[15px]">טוען פניות…</span>
+              </div>
+            ) : allRequests.length === 0 ? (
               <div className="mx-auto max-w-[420px] rounded-2xl border border-[#d5e2e4] bg-white px-8 py-16 text-center">
                 <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e0f4f7] text-[#00808f]">
                   <CalendarCheck className="h-8 w-8" />
@@ -82,7 +132,11 @@ export function LecturerHome() {
                     <AnimatePresence initial={false} mode="popLayout">
                       {pending.map((r, i) => (
                         <motion.div key={r.id} layout {...ITEM}>
-                          <AvailabilityRequestCard request={r} primary={i === 0} onRespond={(p) => respond(r.id, p)} />
+                          <AvailabilityRequestCard
+                            request={r}
+                            primary={i === 0}
+                            onRespond={(p) => respond(r, p)}
+                          />
                         </motion.div>
                       ))}
                     </AnimatePresence>
@@ -96,11 +150,18 @@ export function LecturerHome() {
                   >
                     <SectionHeading title="כבר ענית" />
                     <AnimatePresence initial={false} mode="popLayout">
-                      {answered.map((r) => (
-                        <motion.div key={r.id} layout {...ITEM}>
-                          <AnsweredRequestRow request={r} answer={answers[r.id]} onUndo={() => undo(r.id)} />
-                        </motion.div>
-                      ))}
+                      {answered.map((r) => {
+                        const ans = dbStatusToAnswer(r.status);
+                        return (
+                          <motion.div key={r.id} layout {...ITEM}>
+                            <AnsweredRequestRow
+                              request={r}
+                              answer={ans}
+                              onUndo={() => undo(r)}
+                            />
+                          </motion.div>
+                        );
+                      })}
                     </AnimatePresence>
                   </motion.section>
                 )}
