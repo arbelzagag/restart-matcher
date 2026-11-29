@@ -229,7 +229,8 @@ function TaskRow({ task, index, onClick }) {
 function KanbanCard({ opportunity, stage, onAction }) {
   const o = opportunity;
   const urgent = daysUntil(o.date) <= 14 && o.status !== "בוצעה";
-  const actionLabel = ACTION_LABELS[o.status];
+  const actionLabel =
+    o.status === "מרצה נבחר" && !o.lecturer ? "בחירת מרצה" : ACTION_LABELS[o.status];
   return (
     <div
       onClick={onAction}
@@ -316,9 +317,15 @@ function buildTasks(rows) {
         }
         break;
       case "מרצה נבחר":
-        action = "אישור הזמנה";
-        desc = "שליחת פרטים למרצה וללקוח";
-        icon = Send;
+        if (o.lecturer) {
+          action = "אישור ושליחה";
+          desc = "שליחת פרטים למרצה וללקוח";
+          icon = Send;
+        } else {
+          action = "בחירת מרצה";
+          desc = `${o.answers?.approved || 0} מרצים אישרו זמינות`;
+          icon = UserCheck;
+        }
         break;
       case "אושרה":
         action = "סימון בוצעה";
