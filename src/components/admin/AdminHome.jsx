@@ -97,7 +97,7 @@ export function AdminHome() {
       {/* כל הפניות */}
       <section>
         <h2 className="mb-4 text-[20px] font-bold text-foreground">כל הפניות</h2>
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className="grid grid-cols-2 gap-4 lg:flex lg:gap-4 lg:overflow-x-auto lg:pb-2">
           {STAGES.map((stage) => {
             const items = byStage[stage.num] || [];
             const expanded = expandedCols[stage.num];
@@ -106,7 +106,7 @@ export function AdminHome() {
             const yourTurn = items.filter((o) => isYourTurn(o)).length;
             const urgent = items.filter((o) => daysUntil(o.date) <= 14 && o.status !== "בוצעה").length;
             return (
-              <div key={stage.num} className="flex w-[210px] shrink-0 flex-col">
+              <div key={stage.num} className="flex flex-col lg:w-[210px] lg:shrink-0">
                 <div className="rounded-2xl px-3 py-3" style={{ background: `hsl(${stage.bg})` }}>
                   <div className="flex items-center gap-2">
                     <span
@@ -228,7 +228,7 @@ function TaskRow({ task, index, onClick }) {
         style={{ height: 40, background: `hsl(${stage.fg})` }}
       >
         <Icon className="h-4 w-4" />
-        {task.action}
+        <span className="hidden min-[420px]:inline">{task.action}</span>
       </button>
     </div>
   );
