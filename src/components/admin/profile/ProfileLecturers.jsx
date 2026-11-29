@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
+  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
+import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
@@ -35,16 +36,24 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     setPoolSelection((p) => p.filter((x) => x !== id));
   };
 
-  const handleSent = () => {
-    // נקרא רק לאחר שהשליחה הצליחה — מסמן את המרצים כממתינים לתשובה.
-    const newInvited = [
-      ...(opportunity.invited || []),
-      ...poolSelection
-        .filter((id) => !invitedIds.has(id))
-        .map((id) => ({ lecturerId: id, status: "pending" })),
-    ];
+  // נקרא לאחר שליחה — tracking הוא מפת { [lecturerId]: { channel, sendStatus, sentAt } }.
+  // מסמן את המרצים כממתינים לתשובה ושומר את פרטי הערוץ/סטטוס/תאריך של השליחה האחרונה.
+  const handleSent = (tracking = {}) => {
+    const existing = opportunity.invited || [];
+    const byId = new Map(existing.map((r) => [r.lecturerId, r]));
+    for (const id of poolSelection) {
+      const t = tracking[id] || {};
+      byId.set(id, {
+        ...(byId.get(id) || {}),
+        lecturerId: id,
+        status: byId.get(id)?.status || "pending",
+        channel: t.channel || byId.get(id)?.channel,
+        sendStatus: t.sendStatus || byId.get(id)?.sendStatus,
+        sentAt: t.sentAt || byId.get(id)?.sentAt,
+      });
+    }
     onUpdate({
-      invited: newInvited,
+      invited: Array.from(byId.values()),
       status: opportunity.status === "פרטים אושרו" ? "ממתין לתשובות" : opportunity.status,
     });
     setPoolSelection([]);
@@ -318,6 +327,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     </div>
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
+                  <SendMeta r={r} />
                   <div className="mt-2 flex flex-wrap gap-2 pr-8">
                     <button
                       onClick={() => setResponse(r.lecturerId, "approved")}
@@ -434,6 +444,43 @@ function buildResponses(o) {
     lecturerId: id,
     status: i < approvedCount ? "approved" : i < approvedCount + declinedCount ? "declined" : "pending",
   }));
+}
+
+// תצוגת ערוץ/סטטוס/תאריך של השליחה האחרונה בכרטיס המרצה.
+function SendMeta({ r }) {
+  if (!r.channel && !r.sentAt) return null;
+  const channelLabel = CHANNEL_LABELS[r.channel] || r.channel || "";
+  const statusLabel = SEND_STATUS_LABELS[r.sendStatus] || "";
+  const dateLabel = formatSentDate(r.sentAt);
+  const Icon = r.channel === "whatsapp" ? MessageCircle : Mail;
+  const statusColor =
+    r.sendStatus === "sent" ? "text-green-700"
+    : r.sendStatus === "opened" ? "text-amber-700"
+    : r.sendStatus === "failed" ? "text-red-600"
+    : "text-muted-foreground";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 pr-8 text-[12px] text-muted-foreground">
+      {channelLabel && (
+        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <Icon className="h-3.5 w-3.5" /> {channelLabel}
+        </span>
+      )}
+      {statusLabel && <span className={`font-semibold ${statusColor}`}>{statusLabel}</span>}
+      {dateLabel && <span>· {dateLabel}</span>}
+    </div>
+  );
+}
+
+function formatSentDate(d) {
+  if (!d) return "";
+  try {
+    return new Date(d).toLocaleString("he-IL", {
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem",
+    });
+  } catch {
+    return String(d);
+  }
 }
 
 export default ProfileLecturers;

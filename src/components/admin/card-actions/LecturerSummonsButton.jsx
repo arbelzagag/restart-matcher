@@ -1,4 +1,4 @@
-import { Send, MessageCircle, Mail, Smartphone } from "lucide-react";
+import { Send, MessageCircle, Mail } from "lucide-react";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { openWhatsApp, openEmail } from "@/lib/summons";
 
 // הודעת זימון מובנית מפרטי ההרצאה.
 function buildMessage(opportunity, lecturer) {
@@ -17,39 +18,31 @@ function buildMessage(opportunity, lecturer) {
 האם זמין/ה?`;
 }
 
-// מנרמל מספר טלפון ישראלי לפורמט בינלאומי (wa.me).
-function normalizePhone(phone) {
-  let digits = (phone || "").replace(/\D/g, "");
-  if (digits.startsWith("0")) digits = "972" + digits.slice(1);
-  return digits;
-}
+// כפתור "זימון" עם תפריט ערוצים: WhatsApp, אימייל.
+// WhatsApp פותח wa.me עם הודעה מוכנה; אימייל פותח תיבת דואר.
+// onChannelUsed — אופציונלי, מתעד את הערוץ שנבחר: (channel, sendStatus) => void.
+export function LecturerSummonsButton({ opportunity, lecturer, onChannelUsed }) {
+  const msg = buildMessage(opportunity, lecturer);
 
-// כפתור "זימון" עם תפריט ערוצים: WhatsApp, אימייל, אפליקציה.
-// WhatsApp ואימייל פועלים בצד הלקוח (פותחים את האפליקציה/תיבת הדואר).
-// שליחה באפליקציה תתאפשר לאחר מיזוג הסניף (דורש פונקציית שרת).
-export function LecturerSummonsButton({ opportunity, lecturer }) {
   const handleWhatsApp = () => {
-    const phone = normalizePhone(lecturer.phone);
-    if (!phone) {
-      toast.error("חסר מספר טלפון למרצה");
+    const result = openWhatsApp(lecturer, msg);
+    if (!result.ok) {
+      toast.error(result.reason === "missing_phone" ? "חסר מספר טלפון למרצה" : "פתיחת WhatsApp נכשלה");
+      onChannelUsed?.("whatsapp", "failed");
       return;
     }
-    const msg = encodeURIComponent(buildMessage(opportunity, lecturer));
-    window.open(`https://wa.me/${phone}?text=${msg}`, "_blank");
+    onChannelUsed?.("whatsapp", "opened");
   };
 
   const handleEmail = () => {
-    if (!lecturer.email) {
-      toast.error("חסר אימייל למרצה");
+    const subject = `בקשת זמינות — הרצאה ב-${opportunity.org || ""}`;
+    const result = openEmail([lecturer], subject, msg);
+    if (!result.ok) {
+      toast.error(result.reason === "missing_email" ? "חסר אימייל למרצה" : "פתיחת דואר נכשלה");
+      onChannelUsed?.("email", "failed");
       return;
     }
-    const subject = encodeURIComponent(`בקשת זמינות — הרצאה ב-${opportunity.org || ""}`);
-    const body = encodeURIComponent(buildMessage(opportunity, lecturer));
-    window.open(`mailto:${lecturer.email}?subject=${subject}&body=${body}`);
-  };
-
-  const handleApp = () => {
-    toast("שליחה באפליקציה תהיה זמינה לאחר מיזוג הסניף לענף הראשי");
+    onChannelUsed?.("email", "sent");
   };
 
   return (
@@ -69,9 +62,6 @@ export function LecturerSummonsButton({ opportunity, lecturer }) {
         </DropdownMenuItem>
         <DropdownMenuItem onClick={handleEmail}>
           <Mail className="ml-2 h-4 w-4" /> אימייל
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={handleApp}>
-          <Smartphone className="ml-2 h-4 w-4" /> באפליקציה
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
