@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
-import { Loader2, Trash2, Plus, Pencil, Check, X } from "lucide-react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { Loader2, Trash2, Plus, Check, AlertCircle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -9,9 +9,6 @@ export function LecturerNotes({ lecturerId, lecturerDbId }) {
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [editText, setEditText] = useState("");
-  const [editSaving, setEditSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!lecturerDbId) {
@@ -37,6 +34,7 @@ export function LecturerNotes({ lecturerId, lecturerDbId }) {
 
   const authorName = user?.full_name || user?.email || "אדמין";
 
+  // יצירת הערה חדשה — Enter או כפתור הוספה (שמירה מפורשת, לא אוטומטית).
   const submitNote = async () => {
     const trimmed = text.trim();
     if (!trimmed || !lecturerDbId || saving) return;
@@ -59,31 +57,6 @@ export function LecturerNotes({ lecturerId, lecturerDbId }) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submitNote();
-    }
-  };
-
-  const startEdit = (n) => {
-    setEditingId(n.id);
-    setEditText(n.note);
-  };
-
-  const cancelEdit = () => {
-    setEditingId(null);
-    setEditText("");
-  };
-
-  const saveEdit = async (id) => {
-    const trimmed = editText.trim();
-    if (!trimmed || editSaving) return;
-    setEditSaving(true);
-    try {
-      await base44.entities.LecturerNote.update(id, { note: trimmed });
-      setEditingId(null);
-      setEditText("");
-      await load();
-    } catch {
-    } finally {
-      setEditSaving(false);
     }
   };
 
@@ -141,70 +114,104 @@ export function LecturerNotes({ lecturerId, lecturerDbId }) {
         <div className="max-h-[320px] overflow-y-auto pl-1">
           <div className="space-y-2.5">
             {notes.map((n) => (
-              <div key={n.id} className="flex gap-3 rounded-xl border border-border bg-muted/30 p-3">
-                <div className="min-w-0 flex-1">
-                  {editingId === n.id ? (
-                    <div>
-                      <textarea
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                        rows={2}
-                        autoFocus
-                        className="w-full resize-y rounded-[8px] border border-border bg-background px-3 py-2 text-[15px] text-foreground outline-none focus:border-primary"
-                      />
-                      <div className="mt-2 flex items-center gap-2">
-                        <button
-                          onClick={() => saveEdit(n.id)}
-                          disabled={!editText.trim() || editSaving}
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
-                        >
-                          {editSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                          שמור
-                        </button>
-                        <button
-                          onClick={cancelEdit}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-muted-foreground hover:bg-accent"
-                        >
-                          <X className="h-3.5 w-3.5" /> ביטול
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{n.note}</p>
-                      <div className="mt-1.5 flex items-center gap-2 text-[12px] text-muted-foreground">
-                        {n.created_by_name && <span className="font-medium">{n.created_by_name}</span>}
-                        <span>·</span>
-                        <span>{formatNoteDate(n.created_date)}</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-                {editingId !== n.id && (
-                  <div className="flex shrink-0 flex-col gap-2">
-                    <button
-                      onClick={() => startEdit(n)}
-                      className="text-muted-foreground/50 transition-colors hover:text-primary"
-                      aria-label="ערוך הערה"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(n.id)}
-                      className="text-muted-foreground/50 transition-colors hover:text-destructive"
-                      aria-label="מחק הערה"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                )}
-              </div>
+              <EditableNote key={n.id} note={n} onChange={load} onDelete={handleDelete} />
             ))}
           </div>
         </div>
       )}
     </div>
   );
+}
+
+// הערה קיימת — עריכה ישירה עם שמירה אוטומטית (דבאונס 800ms). התאריך המקורי נשמר.
+function EditableNote({ note, onChange, onDelete }) {
+  const [value, setValue] = useState(note.note);
+  const [status, setStatus] = useState("idle"); // idle | saving | saved | error
+  const timerRef = useRef(null);
+  const inFlightRef = useRef(null);
+  const savedValueRef = useRef(note.note);
+
+  // סנכרון כשהרשימה נטענת מחדש.
+  useEffect(() => {
+    setValue(note.note);
+    savedValueRef.current = note.note;
+    setStatus("idle");
+  }, [note.note, note.id]);
+
+  useEffect(() => {
+    if (value === savedValueRef.current) return;
+    setStatus("saving");
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(async () => {
+      const trimmed = value.trim();
+      if (!trimmed) return;
+      if (inFlightRef.current) return;
+      inFlightRef.current = (async () => {
+        try {
+          await base44.entities.LecturerNote.update(note.id, { note: trimmed });
+          savedValueRef.current = trimmed;
+          setStatus("saved");
+          setTimeout(() => setStatus("idle"), 1500);
+        } catch {
+          setStatus("error");
+        } finally {
+          inFlightRef.current = null;
+        }
+      })();
+    }, 800);
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  return (
+    <div className="flex gap-3 rounded-xl border border-border bg-muted/30 p-3">
+      <div className="min-w-0 flex-1">
+        <textarea
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          rows={Math.min(6, Math.max(1, value.split("\n").length))}
+          className="w-full resize-y rounded-[8px] border border-transparent bg-background/0 px-1 py-0.5 text-[15px] text-foreground outline-none transition-colors focus:border-primary focus:bg-background"
+        />
+        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-muted-foreground">
+          {note.created_by_name && <span className="font-medium">{note.created_by_name}</span>}
+          <span>·</span>
+          <span>{formatNoteDate(note.created_date)}</span>
+          <NoteStatus status={status} />
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col gap-2">
+        <button
+          onClick={() => onDelete(note.id)}
+          className="text-muted-foreground/50 transition-colors hover:text-destructive"
+          aria-label="מחק הערה"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function NoteStatus({ status }) {
+  if (status === "saving")
+    return (
+      <span className="inline-flex items-center gap-1 text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" /> שומר…
+      </span>
+    );
+  if (status === "saved")
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-green-600">
+        <Check className="h-3 w-3" /> נשמר
+      </span>
+    );
+  if (status === "error")
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-destructive">
+        <AlertCircle className="h-3 w-3" /> שגיאה
+      </span>
+    );
+  return null;
 }
 
 function formatNoteDate(d) {

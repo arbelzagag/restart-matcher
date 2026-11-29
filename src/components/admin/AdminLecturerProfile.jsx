@@ -54,7 +54,6 @@ export function AdminLecturerProfile({ lecturerId }) {
       });
     }
     setRecord(saved);
-    setEditing(false);
   };
 
   const displayName = record?.full_name || sample?.name || "מרצה";

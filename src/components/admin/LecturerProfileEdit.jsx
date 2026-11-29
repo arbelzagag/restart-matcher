@@ -1,26 +1,45 @@
-import { useState } from "react";
-import { Loader2, Save, X } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Loader2, Check, AlertCircle } from "lucide-react";
 
-// טופס עריכת כל פרטי המרצה — אדמין בלבד.
+// טופס עריכת כל פרטי המרצה — אדמין בלבד, שמירה אוטומטית בדבאונס 800ms.
 export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
   const [form, setForm] = useState(() => buildForm(record, sample));
-  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("idle"); // idle | saving | saved | error
+  const initialRef = useRef(JSON.stringify(form));
+  const timerRef = useRef(null);
+  const inFlightRef = useRef(null);
 
   const set = (field, value) => setForm((f) => ({ ...f, [field]: value }));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    try {
-      await onSave(buildPatch(form));
-    } finally {
-      setSaving(false);
-    }
-  };
+  // שמירה אוטומטית — דבאונס 800ms אחרי הפסקת הקלדה, רק אם היו שינויים.
+  useEffect(() => {
+    if (JSON.stringify(form) === initialRef.current) return;
+    setStatus("saving");
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(async () => {
+      const patch = buildPatch(form);
+      // נעילת שמירה מקבילה: שומרים רק את השמירה האחרונה.
+      if (inFlightRef.current) return;
+      inFlightRef.current = (async () => {
+        try {
+          await onSave(patch);
+          initialRef.current = JSON.stringify(form);
+          setStatus("saved");
+          setTimeout(() => setStatus("idle"), 1500);
+        } catch {
+          setStatus("error");
+        } finally {
+          inFlightRef.current = null;
+        }
+      })();
+    }, 800);
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form]);
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+    <div className="mt-6 space-y-4">
+      <SaveStatus status={status} />
       <EditSection title="פרטים אישיים">
         <EditField label="שם מלא">
           <input className={inputCls} value={form.full_name} onChange={(e) => set("full_name", e.target.value)} required />
@@ -94,17 +113,36 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
         </EditField>
       </EditSection>
 
-      <div className="sticky bottom-4 z-10 flex justify-end gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+        <SaveStatus status={status} />
         <button type="button" onClick={onCancel} className="btn-ghost">
-          <X className="h-4 w-4" /> ביטול
-        </button>
-        <button type="submit" disabled={saving} className="btn-primary">
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          שמירה
+          סיום עריכה
         </button>
       </div>
-    </form>
+    </div>
   );
+}
+
+function SaveStatus({ status }) {
+  if (status === "saving")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> שומר…
+      </span>
+    );
+  if (status === "saved")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-green-600">
+        <Check className="h-3.5 w-3.5" /> נשמר
+      </span>
+    );
+  if (status === "error")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-destructive">
+        <AlertCircle className="h-3.5 w-3.5" /> שגיאת שמירה
+      </span>
+    );
+  return <span className="text-[13px] text-muted-foreground">השינויים נשמרים אוטומטית</span>;
 }
 
 const inputCls =
