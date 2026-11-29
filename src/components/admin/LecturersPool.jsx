@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { LecturerCard } from "@/components/LecturerCard";
+import { PageShell } from "@/components/PageShell";
 import { TOPIC_THEMES } from "@/lib/sample-data";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 
@@ -21,11 +22,7 @@ export function LecturersPool() {
   }, [query, topic, lecturers]);
 
   return (
-    <div className="mx-auto max-w-[1100px] px-8 py-8">
-      <div className="mb-6">
-        <h1 className="text-[28px] font-bold text-foreground">מאגר מרצים</h1>
-        <p className="mt-1.5 text-[16px] text-muted-foreground">מדורגים לפי כמות הרצאות שבוצעו בלבד — אחיד בכל המסכים</p>
-      </div>
+    <PageShell title="מאגר מרצים" subtitle="מדורגים לפי כמות הרצאות שבוצעו בלבד — אחיד בכל המסכים">
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="relative">
@@ -52,7 +49,7 @@ export function LecturersPool() {
           <LecturerCard key={l.id} lecturer={l} rank={rank} compact />
         ))}
       </div>
-    </div>
+    </PageShell>
   );
 }
 

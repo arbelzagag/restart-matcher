@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Cell } from "recharts";
+import { PageShell } from "@/components/PageShell";
 import { ClipboardList, Clock, CalendarDays, Wallet } from "lucide-react";
 import { STAGES } from "@/lib/stages";
 import { opportunities, openOpportunities, lecturerById } from "@/lib/sample-data";
@@ -38,8 +39,7 @@ export function Overview() {
   ];
 
   return (
-    <div className="mx-auto max-w-[1100px] px-8 py-8">
-      <h1 className="mb-8 text-[28px] font-bold text-foreground">מבט על</h1>
+    <PageShell title="מבט על">
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => <StatCard key={s.label} stat={s} />)}
@@ -98,7 +98,7 @@ export function Overview() {
           )}
         </Panel>
       </div>
-    </div>
+    </PageShell>
   );
 }
 

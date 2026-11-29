@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
+import { PageShell } from "@/components/PageShell";
 import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
@@ -37,29 +38,30 @@ export function AdminHome() {
   }, [opps]);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-8 py-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold text-foreground">בוקר טוב, ניר</h1>
-          <p className="mt-1 text-[16px] text-muted-foreground">
-            {tasks.length} פניות מחכות לך
-            {urgentCount > 0 && (
-              <span>
-                , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <PageShell
+      width="wide"
+      title="בוקר טוב, ניר"
+      subtitle={
+        <>
+          {tasks.length} פניות מחכות לך
+          {urgentCount > 0 && (
+            <span>
+              , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
+            </span>
+          )}
+        </>
+      }
+      actions={
+        <>
           <button className="btn-ghost">
             <HelpCircle className="h-4 w-4" /> איך זה עובד
           </button>
           <button className="btn-secondary">
             <Bell className="h-4 w-4" /> {urgentCount} עדכונים
           </button>
-        </div>
-      </div>
+        </>
+      }
+    >
 
       {/* תורך עכשיו */}
       <section className="mb-8">
@@ -177,7 +179,7 @@ export function AdminHome() {
         onClose={closeDialog}
         onUpdate={updateOpp}
       />
-    </div>
+    </PageShell>
   );
 }
 
