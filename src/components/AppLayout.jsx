@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut, Menu } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
 import { RestartLogo } from "@/components/RestartLogo";
 import {
   Sheet,
@@ -43,6 +44,7 @@ function SidebarNav({ navItems, area, pathname, onNavigate }) {
 }
 
 function UserCard({ userName, role, avatarUrl }) {
+  const { logout } = useAuth();
   return (
     <div className="flex items-center gap-3 rounded-[10px] px-2 py-2">
       {avatarUrl ? (
@@ -56,7 +58,11 @@ function UserCard({ userName, role, avatarUrl }) {
         <span className="text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
         <span className="text-[13px] text-muted-foreground">{role}</span>
       </div>
-      <button className="text-muted-foreground transition-colors hover:text-foreground" aria-label="התנתק">
+      <button
+        onClick={() => logout("/login")}
+        className="text-muted-foreground transition-colors hover:text-foreground"
+        aria-label="התנתק"
+      >
         <LogOut className="h-4 w-4" />
       </button>
     </div>
