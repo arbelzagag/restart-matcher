@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Save, ChevronLeft } from "lucide-react";
-import { toast } from "sonner";
 import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerSummonsButton } from "./LecturerSummonsButton";
@@ -24,11 +23,14 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
     return () => clearTimeout(timer);
   }, [callNotes, opportunity.id, onUpdate]);
 
-  // שמירת פרטי פנייה בלבד — ללא העברת שלב.
-  const handleSaveDetails = () => {
-    onUpdate(opportunity.id, { ...details, callNotes });
-    toast.success("פרטים נשמרו");
-  };
+  // שמירה אוטומטית של פרטי הפנייה — דבאונס 800ms.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onUpdate(opportunity.id, { ...details });
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [details]);
 
   // שמירה ומעבר לשלב הבא.
   const handleAdvance = () => {
@@ -46,9 +48,6 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
       <div>
         <h3 className="mb-3 text-[16px] font-bold text-foreground">פרטי הפנייה</h3>
         <OrderDetailsForm details={details} onChange={setDetails} />
-        <button onClick={handleSaveDetails} className="btn-secondary mt-3 w-full">
-          <Save className="h-4 w-4" /> שמירת פרטים
-        </button>
       </div>
       <div>
         <h3 className="mb-2 text-[16px] font-bold text-foreground">
