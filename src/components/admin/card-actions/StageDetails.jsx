@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Check, Loader2 } from "lucide-react";
 import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
@@ -16,6 +17,53 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
   ];
   const [selectedLecturers, setSelectedLecturers] = useState(details.preferred || []);
 
+  // שמירה אוטומטית — דבאונס 800ms אחרי הפסקת עריכה.
+  const [saveStatus, setSaveStatus] = useState("idle"); // idle | saving | saved
+  const savedRef = useRef({ ...opportunity });
+  const savedNotesRef = useRef(opportunity.callNotes || "");
+  const dirtyRef = useRef(false);
+  const savedTimerRef = useRef(null);
+
+  const persist = (patch) => {
+    onUpdate(opportunity.id, patch);
+  };
+
+  const markSaved = () => {
+    setSaveStatus("saved");
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setSaveStatus("idle"), 1500);
+  };
+
+  // שמירת פרטי ההזמנה.
+  useEffect(() => {
+    const prev = savedRef.current;
+    const changed = Object.keys(details).some((k) => details[k] !== prev[k]);
+    if (!changed) return;
+    dirtyRef.current = true;
+    setSaveStatus("saving");
+    const timer = setTimeout(() => {
+      persist({ ...details });
+      savedRef.current = { ...details };
+      dirtyRef.current = false;
+      markSaved();
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [details]);
+
+  // שמירת תיעוד שיחה.
+  useEffect(() => {
+    if (callNotes === savedNotesRef.current) return;
+    setSaveStatus("saving");
+    const timer = setTimeout(() => {
+      persist({ callNotes });
+      savedNotesRef.current = callNotes;
+      markSaved();
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callNotes]);
+
   const handleSent = () => {
     onUpdate(opportunity.id, {
       ...details,
@@ -30,11 +78,17 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
     <div className="space-y-5">
       <ConversationGuide opportunity={opportunity} />
       <div>
-        <h3 className="mb-3 text-[16px] font-bold">פרטי ההזמנה</h3>
+        <h3 className="mb-3 flex items-center gap-2 text-[16px] font-bold text-foreground">
+          פרטי ההזמנה
+          <SaveIndicator status={saveStatus} />
+        </h3>
         <OrderDetailsForm details={details} onChange={setDetails} />
       </div>
       <div>
-        <h3 className="mb-2 text-[16px] font-bold">תיעוד שיחה</h3>
+        <h3 className="mb-2 flex items-center gap-2 text-[16px] font-bold text-foreground">
+          תיעוד שיחה
+          <SaveIndicator status={saveStatus} />
+        </h3>
         <textarea
           value={callNotes}
           onChange={(e) => setCallNotes(e.target.value)}
@@ -64,6 +118,26 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
         )}
       </div>
     </div>
+  );
+}
+
+function SaveIndicator({ status }) {
+  if (status === "saving") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[12px] font-normal text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> שומר...
+      </span>
+    );
+  }
+  if (status === "saved") {
+    return (
+      <span className="inline-flex items-center gap-1 text-[12px] font-normal text-green-600">
+        <Check className="h-3.5 w-3.5" /> נשמר
+      </span>
+    );
+  }
+  return (
+    <span className="text-[12px] font-normal text-muted-foreground">נשמר אוטומטית</span>
   );
 }
 
