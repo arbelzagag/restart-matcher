@@ -71,7 +71,8 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
               <div key={l.id} className="flex items-center justify-between rounded-lg border border-border p-3">
                 <div className="flex flex-col gap-1">
                   <Link
-                    to="/lecturers"
+                    to="/lecturers/$lecturerId"
+                    params={{ lecturerId: l.id }}
                     className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary transition-colors hover:underline"
                   >
                     {l.name}

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
 } from "lucide-react";
@@ -114,7 +115,11 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
               {assignedLecturer.name.charAt(0)}
             </div>
             <div className="flex-1">
-              <div className="text-[16px] font-bold text-foreground">{assignedLecturer.name}</div>
+              <div className="text-[16px] font-bold text-foreground">
+                <Link to="/lecturers/$lecturerId" params={{ lecturerId: assignedLecturer.id }} className="transition-colors hover:text-primary hover:underline">
+                  {assignedLecturer.name}
+                </Link>
+              </div>
               <div className="text-[14px] text-muted-foreground">{assignedLecturer.topics.join(" · ")}</div>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
@@ -204,7 +209,11 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     {i + 1}
                   </span>
                   <div>
-                    <div className="text-[15px] font-semibold text-foreground">{lec.name}</div>
+                    <div className="text-[15px] font-semibold text-foreground">
+                      <Link to="/lecturers/$lecturerId" params={{ lecturerId: lec.id }} className="transition-colors hover:text-primary hover:underline">
+                        {lec.name}
+                      </Link>
+                    </div>
                     <div className="text-[13px] text-muted-foreground">{lec.topics.join(" · ")}</div>
                   </div>
                 </div>

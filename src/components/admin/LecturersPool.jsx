@@ -46,7 +46,7 @@ export function LecturersPool() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map(({ l, rank }) => (
-          <LecturerCard key={l.id} lecturer={l} rank={rank} compact />
+          <LecturerCard key={l.id} lecturer={l} rank={rank} compact to={`/lecturers/${l.id}`} />
         ))}
       </div>
     </PageShell>
