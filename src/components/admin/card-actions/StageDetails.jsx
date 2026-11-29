@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Send, Mail } from "lucide-react";
-import { toast } from "sonner";
 import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
+import { AvailabilitySendPanel } from "./AvailabilitySendPanel";
 import { recommendLecturers } from "@/lib/sample-data";
-import { sendAvailabilityEmails } from "@/lib/emailSend";
 
 export function StageDetails({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
@@ -17,25 +15,15 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
     ]),
   ];
   const [selectedLecturers, setSelectedLecturers] = useState(details.preferred || []);
-  const [sending, setSending] = useState(false);
 
-  const handleSend = async () => {
-    if (selectedLecturers.length === 0) {
-      toast.error("יש לבחור לפחות מרצה אחד");
-      return;
-    }
-    setSending(true);
-    const result = await sendAvailabilityEmails(details, selectedLecturers);
-    setSending(false);
-    if (result.success) {
-      onUpdate(opportunity.id, {
-        ...details,
-        callNotes,
-        invited: selectedLecturers.map((id) => ({ lecturerId: id, status: "pending" })),
-        status: "ממתין לתשובות",
-      });
-      onClose();
-    }
+  const handleSent = () => {
+    onUpdate(opportunity.id, {
+      ...details,
+      callNotes,
+      invited: selectedLecturers.map((id) => ({ lecturerId: id, status: "pending" })),
+      status: "ממתין לתשובות",
+    });
+    onClose();
   };
 
   return (
@@ -61,16 +49,20 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
           onChange={setSelectedLecturers}
         />
       </div>
-      <div className="rounded-lg bg-accent/50 p-3">
-        <div className="flex items-center gap-2 text-[14px] font-semibold text-accent-foreground">
-          <Mail className="h-4 w-4" />
-          תישלח אימייל ל-{selectedLecturers.length} מרצים עם פרטי ההרצאה ובקשת אישור זמינות
-        </div>
+      <div>
+        <h3 className="mb-3 text-[16px] font-bold">שליחת בקשות זמינות</h3>
+        {selectedLecturers.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-4 text-[14px] text-muted-foreground">
+            בחר לפחות מרצה אחד למעלה כדי לשלוח בקשת זמינות.
+          </p>
+        ) : (
+          <AvailabilitySendPanel
+            opportunity={details}
+            lecturerIds={selectedLecturers}
+            onSent={handleSent}
+          />
+        )}
       </div>
-      <button onClick={handleSend} disabled={sending} className="btn-primary w-full">
-        <Send className="h-4 w-4" />
-        {sending ? "שולח..." : "שליחת בקשות זמינות"}
-      </button>
     </div>
   );
 }
