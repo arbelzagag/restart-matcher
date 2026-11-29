@@ -1,18 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Loader2, Star, Phone, Mail, Banknote, Briefcase, User } from "lucide-react";
+import { ArrowRight, Loader2, Star, Phone, Mail, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
 import { lecturerById as sampleLecturerById } from "@/lib/sample-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
+import { LecturerNotes } from "@/components/admin/LecturerNotes";
+import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
 
-// טוען את רשומת ה-Lecturer מהמסד לפי מזהה מהמאגר.
-// מזהה יכול להיות "db-{uuid}" (רשומה שמקורה במסד) או מזהה דוגמה ("L1") שמשויך דרך source_key.
 async function loadRecord(lecturerId, sampleName) {
   if (lecturerId.startsWith("db-")) {
     return base44.entities.Lecturer.get(lecturerId.slice(3));
   }
-  // חיפוש לפי source_key, ואם אין — לפי שם מלא
   const rows = await base44.entities.Lecturer.filter({ source_key: lecturerId });
   const list = Array.isArray(rows) ? rows : rows?.items || [];
   if (list[0]) return list[0];
@@ -28,27 +27,42 @@ export function AdminLecturerProfile({ lecturerId }) {
   const sample = sampleLecturerById(lecturerId);
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const found = await loadRecord(lecturerId, sample?.name);
-        if (active) setRecord(found);
-      } catch {
-        // אין רשומה או אין הרשאה
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => { active = false; };
-  }, [lecturerId]);
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const found = await loadRecord(lecturerId, sample?.name);
+      setRecord(found);
+    } catch {
+      setRecord(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [lecturerId, sample?.name]);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const handleSave = async (patch) => {
+    let saved;
+    if (record?.id) {
+      saved = await base44.entities.Lecturer.update(record.id, patch);
+    } else {
+      saved = await base44.entities.Lecturer.create({
+        ...patch,
+        source_key: lecturerId.startsWith("db-") ? undefined : lecturerId,
+      });
+    }
+    setRecord(saved);
+    setEditing(false);
+  };
 
   const displayName = record?.full_name || sample?.name || "מרצה";
   const stage = record?.stage || sample?.stage || "מרצה";
   const rating = record?.rating ?? sample?.rating ?? null;
   const lecturesDone = record?.lectures_done ?? sample?.lecturesDone ?? 0;
   const topics = record?.topics?.length ? record.topics : sample?.topics || [];
+  const lecturerDbId = record?.id || null;
 
   return (
     <PageShell
@@ -56,9 +70,16 @@ export function AdminLecturerProfile({ lecturerId }) {
       subtitle="פרופיל מלא — נגיש לאדמין בלבד"
       width="narrow"
       actions={
-        <Link to="/lecturers" className="btn-ghost">
-          <ArrowRight className="h-4 w-4" /> חזרה למאגר
-        </Link>
+        <div className="flex items-center gap-2">
+          {record && !editing && (
+            <button onClick={() => setEditing(true)} className="btn-secondary">
+              <Pencil className="h-4 w-4" /> עריכה
+            </button>
+          )}
+          <Link to="/lecturers" className="btn-ghost">
+            <ArrowRight className="h-4 w-4" /> חזרה למאגר
+          </Link>
+        </div>
       }
     >
       {/* כותרת עם אווטר */}
@@ -91,6 +112,13 @@ export function AdminLecturerProfile({ lecturerId }) {
           <Loader2 className="h-5 w-5 animate-spin" />
           <span className="mr-2 text-sm">טוען פרטים…</span>
         </div>
+      ) : editing ? (
+        <LecturerProfileEdit
+          record={record}
+          sample={sample}
+          onSave={handleSave}
+          onCancel={() => setEditing(false)}
+        />
       ) : record ? (
         <div className="mt-6 space-y-4">
           <Section icon={User} title="פרטים אישיים">
@@ -118,11 +146,18 @@ export function AdminLecturerProfile({ lecturerId }) {
         </div>
       ) : (
         <div className="mt-6 rounded-2xl border border-dashed border-border bg-card p-8 text-center">
-          <p className="text-[15px] font-semibold text-foreground">עדיין אין פרופיל שמור</p>
+          <p className="text-[15px] font-semibold text-foreground">עדיין אין רשומה במסד</p>
           <p className="mt-1 text-[14px] text-muted-foreground">
-            המרצה טרם מילא את הפרטים המלאים. הפרטים הבסיסיים מוצגים למעלה.
+            לחץ על "עריכה" כדי ליצור רשומה עם הפרטים של המרצה ולשמור אותה.
           </p>
+          <button onClick={() => setEditing(true)} className="btn-primary mx-auto mt-4">
+            <Pencil className="h-4 w-4" /> צור וערוך פרופיל
+          </button>
         </div>
+      )}
+
+      {!editing && (
+        <LecturerNotes lecturerId={lecturerId} lecturerDbId={lecturerDbId} />
       )}
     </PageShell>
   );
