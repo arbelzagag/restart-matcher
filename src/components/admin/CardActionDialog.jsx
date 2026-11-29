@@ -5,6 +5,7 @@ import { StageDetails } from "./card-actions/StageDetails";
 import { StageWaiting } from "./card-actions/StageWaiting";
 import { StageSelected } from "./card-actions/StageSelected";
 import { StageConfirmed } from "./card-actions/StageConfirmed";
+import { StageProgress } from "./card-actions/StageProgress";
 
 const STAGE_VIEWS = {
   "חדשה": { comp: StageNew, label: "חזרה ללקוח" },
@@ -28,6 +29,7 @@ export function CardActionDialog({ opportunity, onClose, onUpdate }) {
             {view?.label} — {opportunity?.org}
           </DialogTitle>
         </DialogHeader>
+        {opportunity && <StageProgress currentStatus={opportunity.status} />}
         {StageComp && (
           <StageComp
             opportunity={opportunity}

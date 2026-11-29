@@ -5,6 +5,7 @@ import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
 import { AvailabilitySendPanel } from "./AvailabilitySendPanel";
 import { recommendLecturers } from "@/lib/sample-data";
+import { FLOW, syncAnswers } from "@/lib/flow";
 
 export function StageDetails({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
@@ -19,9 +20,10 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
 
   // שמירה אוטומטית — דבאונס 800ms אחרי הפסקת עריכה.
   const [saveStatus, setSaveStatus] = useState("idle"); // idle | saving | saved
-  const savedRef = useRef({ ...opportunity });
+  const EDITABLE_KEYS = ["org", "contact", "topic", "audience", "date", "time", "participants", "fee"];
+  const pickEditable = (o) => EDITABLE_KEYS.reduce((acc, k) => { acc[k] = o[k]; return acc; }, {});
+  const savedRef = useRef(pickEditable(opportunity));
   const savedNotesRef = useRef(opportunity.callNotes || "");
-  const dirtyRef = useRef(false);
   const savedTimerRef = useRef(null);
 
   const persist = (patch) => {
@@ -34,17 +36,16 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
     savedTimerRef.current = setTimeout(() => setSaveStatus("idle"), 1500);
   };
 
-  // שמירת פרטי ההזמנה.
+  // שמירת פרטי ההזמנה — רק השדות הניתנים לעריכה (לא סטטוס/invited/answers).
   useEffect(() => {
     const prev = savedRef.current;
-    const changed = Object.keys(details).some((k) => details[k] !== prev[k]);
+    const cur = pickEditable(details);
+    const changed = EDITABLE_KEYS.some((k) => cur[k] !== prev[k]);
     if (!changed) return;
-    dirtyRef.current = true;
     setSaveStatus("saving");
     const timer = setTimeout(() => {
-      persist({ ...details });
-      savedRef.current = { ...details };
-      dirtyRef.current = false;
+      persist(cur);
+      savedRef.current = cur;
       markSaved();
     }, 800);
     return () => clearTimeout(timer);
@@ -65,11 +66,13 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
   }, [callNotes]);
 
   const handleSent = () => {
+    const invited = selectedLecturers.map((id) => ({ lecturerId: id, status: "pending" }));
     onUpdate(opportunity.id, {
-      ...details,
+      ...pickEditable(details),
       callNotes,
-      invited: selectedLecturers.map((id) => ({ lecturerId: id, status: "pending" })),
-      status: "ממתין לתשובות",
+      invited,
+      answers: syncAnswers(invited),
+      status: FLOW["פרטים אושרו"].nextStatus,
     });
     onClose();
   };

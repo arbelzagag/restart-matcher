@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
 import { sendConfirmationEmails } from "@/lib/emailSend";
+import { FLOW } from "@/lib/flow";
 
 export function StageSelected({ opportunity, onClose, onUpdate }) {
   const lecturer = lecturerById(opportunity.lecturer);
@@ -15,7 +16,7 @@ export function StageSelected({ opportunity, onClose, onUpdate }) {
     const result = await sendConfirmationEmails(opportunity);
     setSending(false);
     if (result.success) {
-      onUpdate(opportunity.id, { status: "אושרה" });
+      onUpdate(opportunity.id, { status: FLOW["מרצה נבחר"].nextStatus });
       onClose();
     }
   };
@@ -36,7 +37,7 @@ export function StageSelected({ opportunity, onClose, onUpdate }) {
           <EmailRow icon={Users} num="3" title={`ל-${others.length} מרצים נוספים — עדכון שההרצאה אינה רלוונטית`} muted />
         )}
       </div>
-      <button onClick={handleSend} disabled={sending} className="btn-primary w-full">
+      <button onClick={handleSend} disabled={sending || !opportunity.lecturer} className="btn-primary w-full">
         <Send className="h-4 w-4" />
         {sending ? "שולח..." : "שליחת פרטים ואישור הזמנה"}
       </button>

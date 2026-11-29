@@ -5,6 +5,7 @@ import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerSummonsButton } from "./LecturerSummonsButton";
 import { recommendLecturers } from "@/lib/sample-data";
+import { FLOW } from "@/lib/flow";
 
 export function StageNew({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
@@ -23,21 +24,28 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
     return () => clearTimeout(timer);
   }, [callNotes, opportunity.id, onUpdate]);
 
-  // שמירה אוטומטית של פרטי הפנייה — דבאונס 800ms.
+  // שמירה אוטומטית של פרטי הפנייה — דבאונס 800ms, רק כשחל שינוי.
+  const savedDetailsRef = useRef({ ...opportunity });
   useEffect(() => {
+    const prev = savedDetailsRef.current;
+    const changed = Object.keys(details).some((k) => details[k] !== prev[k]);
+    if (!changed) return;
     const timer = setTimeout(() => {
       onUpdate(opportunity.id, { ...details });
+      savedDetailsRef.current = { ...details };
     }, 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [details]);
 
   // שמירה ומעבר לשלב הבא.
+  const canAdvance = FLOW["חדשה"].canAdvance(details);
   const handleAdvance = () => {
+    if (!canAdvance) return;
     onUpdate(opportunity.id, {
       ...details,
       callNotes,
-      status: "פרטים אושרו",
+      status: FLOW["חדשה"].nextStatus,
     });
     onClose();
   };
@@ -88,7 +96,10 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
           </div>
         </div>
       )}
-      <button onClick={handleAdvance} className="btn-primary w-full">
+      {!canAdvance && (
+        <p className="text-[13px] text-muted-foreground">יש למלא לפחות ארגון ותאריך לפני מעבר הלאה.</p>
+      )}
+      <button onClick={handleAdvance} disabled={!canAdvance} className="btn-primary w-full">
         <Save className="h-4 w-4" /> שמירה ומעבר הלאה
       </button>
     </div>

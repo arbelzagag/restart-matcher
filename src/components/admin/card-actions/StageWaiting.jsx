@@ -3,6 +3,7 @@ import { UserCheck, Clock, X, CheckCircle2, Bell } from "lucide-react";
 import { toast } from "sonner";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
+import { FLOW } from "@/lib/flow";
 
 export function StageWaiting({ opportunity, onClose, onUpdate }) {
   const responses = buildResponses(opportunity);
@@ -15,7 +16,7 @@ export function StageWaiting({ opportunity, onClose, onUpdate }) {
       toast.error("אין מרצה שאישר זמינות עדיין");
       return;
     }
-    onUpdate(opportunity.id, { lecturer: selectedLecturer, status: "מרצה נבחר" });
+    onUpdate(opportunity.id, { lecturer: selectedLecturer, status: FLOW["ממתין לתשובות"].nextStatus });
     onClose();
   };
 
