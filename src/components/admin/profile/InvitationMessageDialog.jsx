@@ -1,47 +1,77 @@
 import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Send, Mail, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { Send, Mail, MessageCircle, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturerById } from "@/lib/sample-data";
-import { sendAvailabilityEmails } from "@/lib/emailSend";
+import { openWhatsAppBulk, openEmail, personalizeMessage, CHANNEL_LABELS } from "@/lib/summons";
 
-// דיאלוג עריכת הודעת זימון — נוסח ניתן לעריכה עם פרטי ההרצאה ושם המרצה מולא כברירת מחדל.
-// תוכנן לאפשר הוספת ערוץ WhatsApp Business בעתיד.
+// דיאלוג עריכת הודעת זימון — בחירת ערוץ (מייל/וואטסאפ) בכל שליחה.
+// מייל: פותח תיבת דואר עם כל הנמענים. וואטסאפ: פותח WhatsApp לכל מרצה בזה אחר זה עם הודעה מוכנה.
+// onSent מקבל מפת תוצאות לפי מזהה מרצה: { [id]: { channel, sendStatus, sentAt } }.
 export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClose, onSent }) {
   const [message, setMessage] = useState(() => buildDefaultMessage(opportunity));
+  const [channel, setChannel] = useState("email"); // email | whatsapp
   const [sending, setSending] = useState(false);
-  const [results, setResults] = useState(null); // { success, perLecturer: [{id, name, success, reason}] }
+  const [results, setResults] = useState(null); // { perLecturer: [{id, name, success, reason}] }
 
   const recipients = useMemo(
     () => lecturerIds.map((id) => lecturerById(id)).filter(Boolean),
     [lecturerIds]
   );
 
+  const subject = `בקשת זמינות — הרצאה ב-${opportunity.org || ""}`;
+
   const handleSend = async () => {
     setSending(true);
     setResults(null);
-    // נקודת השליחה — כרגע אימייל. בעתיד: יתווסף ערוץ WhatsApp Business.
-    const result = await sendAvailabilityEmails(opportunity, lecturerIds, message);
-    setSending(false);
 
-    if (result.success) {
-      const perLecturer = recipients.map((l) => ({
-        id: l.id,
-        name: l.name,
-        success: true,
-      }));
-      setResults({ success: true, perLecturer });
-      toast.success(`זימונים נשלחו ל־${recipients.length} מרצים`);
-      onSent?.();
+    const perLecturer = [];
+    const tracking = {}; // { [id]: { channel, sendStatus, sentAt } }
+    const now = new Date().toISOString();
+
+    if (channel === "email") {
+      const result = openEmail(recipients, subject, message);
+      recipients.forEach((l) => {
+        const ok = result.ok && !!l.email;
+        const reason = !l.email ? "missing_email" : result.reason;
+        perLecturer.push({ id: l.id, name: l.name, success: ok, reason });
+        tracking[l.id] = {
+          channel: "email",
+          sendStatus: ok ? "sent" : "failed",
+          sentAt: now,
+        };
+      });
     } else {
-      const perLecturer = recipients.map((l) => ({
-        id: l.id,
-        name: l.name,
-        success: false,
-        reason: result.reason || "שגיאה בשליחה",
-      }));
-      setResults({ success: false, perLecturer });
+      // WhatsApp — פתיחה לכל מרצה בזה אחר זה.
+      await openWhatsAppBulk(recipients, message, (l, result) => {
+        const ok = result.ok;
+        perLecturer.push({
+          id: l.id,
+          name: l.name,
+          success: ok,
+          reason: result.reason,
+        });
+        tracking[l.id] = {
+          channel: "whatsapp",
+          sendStatus: ok ? "opened" : "failed",
+          sentAt: now,
+        };
+      });
     }
+
+    setSending(false);
+    setResults({ perLecturer });
+
+    const successCount = perLecturer.filter((r) => r.success).length;
+    if (successCount === recipients.length) {
+      toast.success(`${CHANNEL_LABELS[channel]} נפתח ל־${successCount} מרצים`);
+    } else if (successCount > 0) {
+      toast.info(`${successCount} מתוך ${recipients.length} — נפתחו`);
+    } else {
+      toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
+    }
+
+    onSent?.(tracking);
   };
 
   const handleClose = () => {
@@ -57,17 +87,40 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
           <DialogTitle className="text-right text-[20px]">עריכת הודעת זימון</DialogTitle>
         </DialogHeader>
 
+        {/* בחירת ערוץ שליחה */}
+        <div>
+          <div className="mb-2 text-[15px] font-bold text-foreground">ערוץ שליחה</div>
+          <div className="grid grid-cols-2 gap-2">
+            <ChannelOption
+              active={channel === "email"}
+              onClick={() => setChannel("email")}
+              icon={Mail}
+              label="מייל"
+              hint="פותח תיבת דואר עם כל הנמענים"
+            />
+            <ChannelOption
+              active={channel === "whatsapp"}
+              onClick={() => setChannel("whatsapp")}
+              icon={MessageCircle}
+              label="WhatsApp"
+              hint="פותח WhatsApp לכל מרצה בנפרד"
+            />
+          </div>
+        </div>
+
         {/* נמענים */}
         <div>
           <div className="mb-2 flex items-center gap-2 text-[15px] font-bold text-foreground">
-            <Mail className="h-4 w-4 text-primary" />
+            {channel === "email" ? <Mail className="h-4 w-4 text-primary" /> : <MessageCircle className="h-4 w-4 text-primary" />}
             נמענים ({recipients.length})
           </div>
           <div className="space-y-1.5">
             {recipients.map((l) => (
               <div key={l.id} className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
                 <span className="text-[14px] font-semibold text-foreground">{l.name}</span>
-                <span className="text-[13px] text-muted-foreground">{l.email}</span>
+                <span className="text-[13px] text-muted-foreground">
+                  {channel === "email" ? (l.email || "חסר אימייל") : (l.phone || "חסר טלפון")}
+                </span>
               </div>
             ))}
           </div>
@@ -77,7 +130,7 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
         <div>
           <div className="mb-2 text-[15px] font-bold text-foreground">גוף ההודעה</div>
           <p className="mb-2 text-[13px] text-muted-foreground">
-            הנוסח מולא אוטומטית עם פרטי ההרצאה ושם המרצה. ניתן לערוך לפני שליחה. השם <code className="rounded bg-muted px-1 text-[12px]">{"{{שם_מרצה}}"}</code> יוחלף אוטומטית בשם כל מרצה.
+            הנוסח מולא אוטומטית עם פרטי ההרצאה. השם <code className="rounded bg-muted px-1 text-[12px]">{"{{שם_מרצה}}"}</code> יוחלף בשם כל מרצה.
           </p>
           <textarea
             value={message}
@@ -89,12 +142,12 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
 
         {/* תוצאות שליחה */}
         {results && (
-          <div className={`rounded-xl border p-3 ${results.success ? "border-green-200 bg-green-50/60" : "border-red-200 bg-red-50/60"}`}>
-            <div className="flex items-center gap-2 text-[14px] font-bold">
-              {results.success ? (
-                <><CheckCircle2 className="h-4 w-4 text-green-600" /> השליחה הצליחה</>
+          <div className="rounded-xl border border-border bg-muted/30 p-3">
+            <div className="flex items-center gap-2 text-[14px] font-bold text-foreground">
+              {results.perLecturer.every((r) => r.success) ? (
+                <><CheckCircle2 className="h-4 w-4 text-green-600" /> השליחה הושלמה</>
               ) : (
-                <><AlertCircle className="h-4 w-4 text-red-600" /> השליחה נכשלה</>
+                <><AlertCircle className="h-4 w-4 text-amber-600" /> חלק מהשליחות נכשלו</>
               )}
             </div>
             <div className="mt-2 space-y-1">
@@ -102,43 +155,62 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
                 <div key={r.id} className="flex items-center justify-between text-[13px]">
                   <span className="font-medium text-foreground">{r.name}</span>
                   {r.success ? (
-                    <span className="font-semibold text-green-700">נשלח ✓</span>
+                    <span className="font-semibold text-green-700">
+                      {channel === "email" ? "נשלח ✓" : "נפתח ✓"}
+                    </span>
                   ) : (
-                    <span className="font-semibold text-red-600">נכשל — {r.reason}</span>
+                    <span className="font-semibold text-red-600">
+                      נכשל — {r.reason === "missing_email" ? "חסר אימייל" : r.reason === "missing_phone" ? "חסר טלפון" : "שגיאה"}
+                    </span>
                   )}
                 </div>
               ))}
             </div>
+            {channel === "whatsapp" && results.perLecturer.some((r) => r.success) && (
+              <p className="mt-2 text-[12px] text-muted-foreground">
+                WhatsApp נפתח עם ההודעה — ודא שהשליחה הושלמה בתוך WhatsApp.
+              </p>
+            )}
           </div>
         )}
 
         {/* כפתורי פעולה */}
         <div className="flex gap-2">
           <button onClick={handleClose} disabled={sending} className="btn-ghost flex-1">
-            {results?.success ? "סגירה" : "ביטול"}
+            {results ? "סגירה" : "ביטול"}
           </button>
-          {!results?.success && (
+          {!results && (
             <button onClick={handleSend} disabled={sending} className="btn-primary flex-1">
               {sending ? (
-                <><Loader2 className="h-4 w-4 animate-spin" /> שולח...</>
+                <><Loader2 className="h-4 w-4 animate-spin" /> פותח...</>
               ) : (
-                <><Send className="h-4 w-4" /> שליחת {recipients.length} זימונים</>
+                <><Send className="h-4 w-4" /> {channel === "email" ? "פתיחת דואר ושליחה" : `פתיחת WhatsApp ל־${recipients.length} מרצים`}</>
               )}
             </button>
           )}
         </div>
-
-        {/* כאשר השליחה נכשלה (למשל בסניף ללא פונקציית שרת) — אפשר לסמן כנשלח ולהמשיך */}
-        {results && !results.success && (
-          <button
-            onClick={() => { onSent?.(); }}
-            className="w-full rounded-xl border border-primary/30 bg-accent/30 py-2.5 text-[15px] font-semibold text-primary transition-colors hover:bg-accent/50"
-          >
-            סמן כנשלח והמשך לשלב הבא
-          </button>
-        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ChannelOption({ active, onClick, icon: Icon, label, hint }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-start gap-3 rounded-xl border p-3 text-right transition-colors ${
+        active
+          ? "border-primary bg-accent/50"
+          : "border-border bg-card hover:bg-accent/30"
+      }`}
+    >
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+      <div className="min-w-0">
+        <div className={`text-[15px] font-bold ${active ? "text-primary" : "text-foreground"}`}>{label}</div>
+        <div className="text-[12px] text-muted-foreground">{hint}</div>
+      </div>
+    </button>
   );
 }
 

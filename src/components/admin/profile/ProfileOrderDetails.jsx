@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Save, CheckCircle2, Edit3, Calendar } from "lucide-react";
-import { toast } from "sonner";
+import { Edit3, Calendar, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -16,40 +15,21 @@ const FIELDS = [
   { key: "source", label: "מקור הפנייה", type: "text" },
 ];
 
-// פרטי ההזמנה — עריכה מלאה עם שמירה מיידית + כפתור שמירה.
+// פרטי ההזמנה — שמירה אוטומטית בכל שינוי.
 export function ProfileOrderDetails({ opportunity, onUpdate }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ ...opportunity });
-  const [savedAt, setSavedAt] = useState(null);
 
-  const set = (key, val) =>
-    setDraft((d) => ({
-      ...d,
-      [key]: FIELDS.find((f) => f.key === key)?.type === "number" ? Number(val) || 0 : val,
-    }));
+  const set = (key, val) => {
+    const isNum = FIELDS.find((f) => f.key === key)?.type === "number";
+    const cleanVal = isNum ? Number(val) || 0 : val;
+    setDraft((d) => ({ ...d, [key]: cleanVal }));
+    onUpdate({ [key]: cleanVal });
+  };
 
   const handleStartEdit = () => {
     setDraft({ ...opportunity });
     setEditing(true);
-  };
-
-  // שמירה מיידית — מעדכן את ה-store בכל שינוי.
-  const handleImmediateChange = (key, val) => {
-    set(key, val);
-    const cleanVal = FIELDS.find((f) => f.key === key)?.type === "number" ? Number(val) || 0 : val;
-    onUpdate({ [key]: cleanVal });
-  };
-
-  const handleSave = () => {
-    onUpdate(draft);
-    setSavedAt(new Date());
-    setEditing(false);
-    toast.success("הפרטים נשמרו");
-  };
-
-  const handleCancel = () => {
-    setDraft({ ...opportunity });
-    setEditing(false);
   };
 
   return (
@@ -64,43 +44,36 @@ export function ProfileOrderDetails({ opportunity, onUpdate }) {
             <Edit3 className="h-4 w-4" /> עריכה
           </button>
         ) : (
-          <div className="flex gap-2">
-            <button onClick={handleCancel} className="btn-ghost">
-              ביטול
-            </button>
-            <button onClick={handleSave} className="btn-primary">
-              <Save className="h-4 w-4" /> שמירה
-            </button>
-          </div>
+          <button onClick={() => setEditing(false)} className="btn-ghost">
+            <Check className="h-4 w-4" /> סיום עריכה
+          </button>
         )}
       </div>
 
       {editing ? (
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {FIELDS.map((f) => (
-            <div key={f.key} className="space-y-1">
-              <Label className="text-[13px] text-muted-foreground">{f.label}</Label>
-              <Input
-                type={f.type}
-                value={draft[f.key] ?? ""}
-                onChange={(e) => handleImmediateChange(f.key, e.target.value)}
-                className="h-9 text-[15px]"
-              />
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {FIELDS.map((f) => (
+              <div key={f.key} className="space-y-1">
+                <Label className="text-[13px] text-muted-foreground">{f.label}</Label>
+                <Input
+                  type={f.type}
+                  value={draft[f.key] ?? ""}
+                  onChange={(e) => set(f.key, e.target.value)}
+                  className="h-9 text-[15px]"
+                />
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <Check className="h-3.5 w-3.5 text-green-600" /> נשמר אוטומטית
+          </p>
+        </>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-x-6">
           {FIELDS.map((f) => (
             <DetailField key={f.key} label={f.label} value={formatValue(f, opportunity[f.key])} />
           ))}
-        </div>
-      )}
-
-      {savedAt && !editing && (
-        <div className="mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-          נשמר ב-{savedAt.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}
         </div>
       )}
     </section>

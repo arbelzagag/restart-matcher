@@ -1,10 +1,12 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
+import { PageShell } from "@/components/PageShell";
+import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
+import { UpdatesPopover } from "./UpdatesPopover";
 
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
@@ -37,29 +39,21 @@ export function AdminHome() {
   }, [opps]);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-8 py-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold text-foreground">בוקר טוב, ניר</h1>
-          <p className="mt-1 text-[16px] text-muted-foreground">
-            {tasks.length} פניות מחכות לך
-            {urgentCount > 0 && (
-              <span>
-                , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button className="btn-ghost">
-            <HelpCircle className="h-4 w-4" /> איך זה עובד
-          </button>
-          <button className="btn-secondary">
-            <Bell className="h-4 w-4" /> {urgentCount} עדכונים
-          </button>
-        </div>
-      </div>
+    <PageShell
+      width="wide"
+      title="בוקר טוב, ניר"
+      subtitle={
+        <>
+          {tasks.length} פניות מחכות לך
+          {urgentCount > 0 && (
+            <span>
+              , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
+            </span>
+          )}
+        </>
+      }
+      actions={<UpdatesPopover />}
+    >
 
       {/* תורך עכשיו */}
       <section className="mb-8">
@@ -95,7 +89,7 @@ export function AdminHome() {
       {/* כל הפניות */}
       <section>
         <h2 className="mb-4 text-[20px] font-bold text-foreground">כל הפניות</h2>
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className="grid grid-cols-2 gap-4 lg:flex lg:gap-4 lg:overflow-x-auto lg:pb-2">
           {STAGES.map((stage) => {
             const items = byStage[stage.num] || [];
             const expanded = expandedCols[stage.num];
@@ -104,7 +98,7 @@ export function AdminHome() {
             const yourTurn = items.filter((o) => isYourTurn(o)).length;
             const urgent = items.filter((o) => daysUntil(o.date) <= 14 && o.status !== "בוצעה").length;
             return (
-              <div key={stage.num} className="flex w-[210px] shrink-0 flex-col">
+              <div key={stage.num} className="flex flex-col lg:w-[210px] lg:shrink-0">
                 <div className="rounded-2xl px-3 py-3" style={{ background: `hsl(${stage.bg})` }}>
                   <div className="flex items-center gap-2">
                     <span
@@ -177,7 +171,7 @@ export function AdminHome() {
         onClose={closeDialog}
         onUpdate={updateOpp}
       />
-    </div>
+    </PageShell>
   );
 }
 
@@ -226,7 +220,7 @@ function TaskRow({ task, index, onClick }) {
         style={{ height: 40, background: `hsl(${stage.fg})` }}
       >
         <Icon className="h-4 w-4" />
-        {task.action}
+        <span className="hidden min-[420px]:inline">{task.action}</span>
       </button>
     </div>
   );
@@ -235,7 +229,8 @@ function TaskRow({ task, index, onClick }) {
 function KanbanCard({ opportunity, stage, onAction }) {
   const o = opportunity;
   const urgent = daysUntil(o.date) <= 14 && o.status !== "בוצעה";
-  const actionLabel = ACTION_LABELS[o.status];
+  const actionLabel =
+    o.status === "מרצה נבחר" && !o.lecturer ? "בחירת מרצה" : ACTION_LABELS[o.status];
   return (
     <div
       onClick={onAction}
@@ -322,9 +317,15 @@ function buildTasks(rows) {
         }
         break;
       case "מרצה נבחר":
-        action = "אישור הזמנה";
-        desc = "שליחת פרטים למרצה וללקוח";
-        icon = Send;
+        if (o.lecturer) {
+          action = "אישור ושליחה";
+          desc = "שליחת פרטים למרצה וללקוח";
+          icon = Send;
+        } else {
+          action = "בחירת מרצה";
+          desc = `${o.answers?.approved || 0} מרצים אישרו זמינות`;
+          icon = UserCheck;
+        }
         break;
       case "אושרה":
         action = "סימון בוצעה";

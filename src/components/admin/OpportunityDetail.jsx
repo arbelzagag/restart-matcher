@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { PageShell } from "@/components/PageShell";
 import { ArrowRight, Send, Check, Users, Clock, MapPin, Calendar, Phone, User, Tag, CheckCircle2, Mail, ChevronLeft } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { LecturerCard } from "@/components/LecturerCard";
@@ -65,7 +66,7 @@ export function OpportunityDetail({ opportunity }) {
     null;
 
   return (
-    <div className="mx-auto max-w-[1100px] px-8 py-8">
+    <PageShell>
       {/* Back link */}
       <button onClick={() => navigate({ to: "/dashboard" })} className="mb-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground">
         <ArrowRight className="h-4 w-4" />
@@ -279,7 +280,7 @@ export function OpportunityDetail({ opportunity }) {
           </Card>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2, Star } from "lucide-react";
+import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
 import { currentLecturer } from "@/lib/sample-data";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
@@ -56,13 +57,11 @@ export function LecturerProfilePage() {
   };
 
   return (
-    <div dir="rtl" className="mx-auto max-w-3xl px-6 py-8 text-right">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">הפרופיל שלי</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          הפרטים שמופיעים אצל צוות RESTART ומשמשים לשיבוץ ההרצאות שלך
-        </p>
-      </header>
+    <PageShell
+      title="הפרופיל שלי"
+      subtitle="הפרטים שמופיעים אצל צוות RESTART ומשמשים לשיבוץ ההרצאות שלך"
+      width="narrow"
+    >
 
       <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-center gap-6">
@@ -139,7 +138,7 @@ export function LecturerProfilePage() {
           </TabsContent>
         </Tabs>
       )}
-    </div>
+    </PageShell>
   );
 }
 

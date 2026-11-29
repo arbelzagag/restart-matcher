@@ -1,22 +1,20 @@
-import { useState } from "react";
-import { UserCheck, Clock, X, CheckCircle2, Bell } from "lucide-react";
+import { Bell, CheckCircle2, Clock, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
+import { syncAnswers } from "@/lib/flow";
 
 export function StageWaiting({ opportunity, onClose, onUpdate }) {
   const responses = buildResponses(opportunity);
-  const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
-  const [selectedLecturer, setSelectedLecturer] = useState(approved[0]?.lecturerId || "");
 
-  const handleSelect = () => {
-    if (!selectedLecturer) {
-      toast.error("אין מרצה שאישר זמינות עדיין");
-      return;
-    }
-    onUpdate(opportunity.id, { lecturer: selectedLecturer, status: "מרצה נבחר" });
-    onClose();
+  // סימון ידני של תגובת מרצה — מעדכן invited ו-answers; אישור מפעיל מעבר אוטומטי ל"בחירת מרצה".
+  const markResponse = (lecturerId, status) => {
+    const invited = responses.map((r) => ({
+      lecturerId: r.lecturerId,
+      status: r.lecturerId === lecturerId ? status : r.status,
+    }));
+    onUpdate(opportunity.id, { invited, answers: syncAnswers(invited) });
   };
 
   const handleRemind = () => {
@@ -27,47 +25,75 @@ export function StageWaiting({ opportunity, onClose, onUpdate }) {
     <div className="space-y-5">
       <ConversationGuide opportunity={opportunity} />
       <div>
-        <h3 className="mb-3 text-[16px] font-bold">תשובות מרצים</h3>
+        <h3 className="mb-1 text-[16px] font-bold">תשובות מרצים</h3>
+        <p className="mb-3 text-[13px] text-muted-foreground">
+          סמן תגובות ידנית — אישור זמינות מעביר אוטומטית לבחירת מרצה
+        </p>
         <div className="space-y-2">
           {responses.map((r) => {
             const l = lecturerById(r.lecturerId);
             if (!l) return null;
             const cfg = STATUS_CFG[r.status];
             return (
-              <div
-                key={r.lecturerId}
-                className={`flex items-center gap-3 rounded-lg border p-3 ${cfg.cls}`}
-              >
-                <cfg.Icon className={`h-5 w-5 ${cfg.color}`} />
-                <div className="flex-1">
-                  <div className="text-[15px] font-semibold">{l.name}</div>
-                  <div className="text-[13px] text-muted-foreground">{l.topics.join(" · ")}</div>
+              <div key={r.lecturerId} className={`rounded-lg border p-3 ${cfg.cls}`}>
+                <div className="flex items-center gap-3">
+                  <cfg.Icon className={`h-5 w-5 ${cfg.color}`} />
+                  <div className="flex-1">
+                    <div className="text-[15px] font-semibold">{l.name}</div>
+                    <div className="text-[13px] text-muted-foreground">{l.topics.join(" · ")}</div>
+                  </div>
+                  <span className="text-[13px] font-semibold">{cfg.label}</span>
                 </div>
-                {r.status === "approved" && (
-                  <input
-                    type="radio"
-                    name="lecturer"
-                    checked={selectedLecturer === r.lecturerId}
-                    onChange={() => setSelectedLecturer(r.lecturerId)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                )}
-                <span className="text-[13px] font-semibold">{cfg.label}</span>
+                <div className="mt-2 flex gap-2">
+                  <StatusBtn
+                    active={r.status === "approved"}
+                    activeCls="bg-green-600 text-white"
+                    idleCls="border border-green-300 text-green-700 hover:bg-green-50"
+                    onClick={() => markResponse(r.lecturerId, "approved")}
+                  >
+                    אישר
+                  </StatusBtn>
+                  <StatusBtn
+                    active={r.status === "declined"}
+                    activeCls="bg-red-500 text-white"
+                    idleCls="border border-red-300 text-red-600 hover:bg-red-50"
+                    onClick={() => markResponse(r.lecturerId, "declined")}
+                  >
+                    לא זמין
+                  </StatusBtn>
+                  <StatusBtn
+                    active={r.status === "pending"}
+                    activeCls="bg-muted-foreground text-white"
+                    idleCls="border border-border text-muted-foreground hover:bg-muted/50"
+                    onClick={() => markResponse(r.lecturerId, "pending")}
+                  >
+                    טרם ענה
+                  </StatusBtn>
+                </div>
               </div>
             );
           })}
         </div>
       </div>
-      {approved.length === 0 ? (
+      {pending.length > 0 && (
         <button onClick={handleRemind} className="btn-ghost w-full">
-          <Bell className="h-4 w-4" /> שליחת תזכורת למרצים
-        </button>
-      ) : (
-        <button onClick={handleSelect} className="btn-primary w-full">
-          <UserCheck className="h-4 w-4" /> בחירת מרצה ומעבר הלאה
+          <Bell className="h-4 w-4" /> שליחת תזכורת ל-{pending.length} מרצים
         </button>
       )}
     </div>
+  );
+}
+
+function StatusBtn({ active, activeCls, idleCls, onClick, children }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex-1 rounded-md px-2 py-1.5 text-[13px] font-semibold transition-colors ${
+        active ? activeCls : idleCls
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

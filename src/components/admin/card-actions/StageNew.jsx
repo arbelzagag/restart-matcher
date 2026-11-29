@@ -1,20 +1,51 @@
-import { useState } from "react";
-import { Save } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
+import { Save, ChevronLeft } from "lucide-react";
 import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
+import { LecturerSummonsButton } from "./LecturerSummonsButton";
 import { recommendLecturers } from "@/lib/sample-data";
+import { FLOW } from "@/lib/flow";
 
 export function StageNew({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
   const [callNotes, setCallNotes] = useState(opportunity.callNotes || "");
   const recommendations = recommendLecturers(opportunity);
   const hasFullDetails = details.date && details.time && (details.preferred?.length > 0);
+  const savedNotesRef = useRef(opportunity.callNotes || "");
 
-  const handleSave = () => {
+  // שמירה אוטומטית של תיעוד שיחה — דבאונס 800ms אחרי הפסקת הקלדה.
+  useEffect(() => {
+    if (callNotes === savedNotesRef.current) return;
+    const timer = setTimeout(() => {
+      onUpdate(opportunity.id, { callNotes });
+      savedNotesRef.current = callNotes;
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [callNotes, opportunity.id, onUpdate]);
+
+  // שמירה אוטומטית של פרטי הפנייה — דבאונס 800ms, רק כשחל שינוי.
+  const savedDetailsRef = useRef({ ...opportunity });
+  useEffect(() => {
+    const prev = savedDetailsRef.current;
+    const changed = Object.keys(details).some((k) => details[k] !== prev[k]);
+    if (!changed) return;
+    const timer = setTimeout(() => {
+      onUpdate(opportunity.id, { ...details });
+      savedDetailsRef.current = { ...details };
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [details]);
+
+  // שמירה ומעבר לשלב הבא.
+  const canAdvance = FLOW["חדשה"].canAdvance(details);
+  const handleAdvance = () => {
+    if (!canAdvance) return;
     onUpdate(opportunity.id, {
       ...details,
       callNotes,
-      status: "פרטים אושרו",
+      status: FLOW["חדשה"].nextStatus,
     });
     onClose();
   };
@@ -27,7 +58,10 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
         <OrderDetailsForm details={details} onChange={setDetails} />
       </div>
       <div>
-        <h3 className="mb-2 text-[16px] font-bold text-foreground">תיעוד שיחה</h3>
+        <h3 className="mb-2 text-[16px] font-bold text-foreground">
+          תיעוד שיחה
+          <span className="mr-2 text-[12px] font-normal text-muted-foreground">נשמר אוטומטית</span>
+        </h3>
         <textarea
           value={callNotes}
           onChange={(e) => setCallNotes(e.target.value)}
@@ -42,18 +76,31 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
           <div className="space-y-2">
             {recommendations.map((l) => (
               <div key={l.id} className="flex items-center justify-between rounded-lg border border-border p-3">
-                <div>
-                  <div className="text-[15px] font-semibold">{l.name}</div>
+                <div className="flex flex-col gap-1">
+                  <Link
+                    to="/lecturers/$lecturerId"
+                    params={{ lecturerId: l.id }}
+                    className="inline-flex items-center gap-1 text-[15px] font-semibold text-primary transition-colors hover:underline"
+                  >
+                    {l.name}
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Link>
                   <div className="text-[13px] text-muted-foreground">{l.topics.join(" · ")}</div>
                 </div>
-                <div className="text-[13px] text-muted-foreground">{l.lecturesDone} הרצאות</div>
+                <div className="flex items-center gap-3">
+                  <div className="text-[13px] text-muted-foreground">{l.lecturesDone} הרצאות</div>
+                  <LecturerSummonsButton opportunity={opportunity} lecturer={l} />
+                </div>
               </div>
             ))}
           </div>
         </div>
       )}
-      <button onClick={handleSave} className="btn-primary w-full">
-        <Save className="h-4 w-4" /> שמירת פרטים ומעבר הלאה
+      {!canAdvance && (
+        <p className="text-[13px] text-muted-foreground">יש למלא לפחות ארגון ותאריך לפני מעבר הלאה.</p>
+      )}
+      <button onClick={handleAdvance} disabled={!canAdvance} className="btn-primary w-full">
+        <Save className="h-4 w-4" /> שמירה ומעבר הלאה
       </button>
     </div>
   );

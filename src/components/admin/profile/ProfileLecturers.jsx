@@ -1,15 +1,71 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { Link } from "@tanstack/react-router";
 import {
-  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle,
+  Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
+import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
+import {
+  loadOpportunityInvitations,
+  upsertInvitation,
+  updateInvitationStatus,
+  subscribeOpportunityInvitations,
+  dbToResponse,
+} from "@/lib/invitationService";
+import { syncAnswers } from "@/lib/flow";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
 // ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
+// מקור האמת לזימונים: מסד הנתונים (LecturerInvitation). נתוני הדגמה משמשים כשאין רשומות.
 export function ProfileLecturers({ opportunity, onUpdate }) {
-  const responses = useMemo(() => buildResponses(opportunity), [opportunity]);
+  const [dbInvitations, setDbInvitations] = useState([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
+
+  const reloadInvitations = useCallback(async () => {
+    const rows = await loadOpportunityInvitations(opportunity.id);
+    setDbInvitations(rows);
+    setDbLoaded(true);
+  }, [opportunity.id]);
+
+  useEffect(() => {
+    reloadInvitations();
+    const unsubscribe = subscribeOpportunityInvitations(opportunity.id, () => {
+      reloadInvitations();
+    });
+    return unsubscribe;
+  }, [reloadInvitations, opportunity.id]);
+
+  // תגובות: ממסד הנתונים (אם יש רשומות), אחרת נפילה לנתוני הדגמה.
+  const responses = useMemo(() => {
+    if (dbLoaded && dbInvitations.length > 0) {
+      return dbInvitations.map(dbToResponse);
+    }
+    return buildResponses(opportunity);
+  }, [dbInvitations, dbLoaded, opportunity]);
+
+  // סנכרון תשובות מהמסד להזדמנות — כשמרצה מאשר (ידנית או מעצמו),
+  // עדכון invited/answers גורם ללוח להציג "בחירת מרצה" כשלב הבא.
+  useEffect(() => {
+    if (!dbLoaded || dbInvitations.length === 0) return;
+    const invited = dbInvitations.map((inv) => ({ lecturerId: inv.lecturer_id, status: inv.status || "pending" }));
+    const answers = syncAnswers(invited);
+    const cur = opportunity.invited || [];
+    const sameInvited =
+      invited.length === cur.length &&
+      invited.every((r, i) => r.lecturerId === cur[i]?.lecturerId && r.status === cur[i]?.status);
+    const curAns = opportunity.answers || {};
+    const sameAnswers =
+      answers.approved === (curAns.approved || 0) &&
+      answers.declined === (curAns.declined || 0) &&
+      answers.pending === (curAns.pending || 0);
+    if (!sameInvited || !sameAnswers) {
+      onUpdate({ invited, answers });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbLoaded, dbInvitations]);
+
   const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
   const declined = responses.filter((r) => r.status === "declined");
@@ -19,6 +75,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   const [selectedLecturer, setSelectedLecturer] = useState(opportunity.lecturer || "");
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const recommended = recommendLecturers(opportunity);
   const invitedIds = new Set(responses.map((r) => r.lecturerId));
@@ -34,28 +91,49 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     setPoolSelection((p) => p.filter((x) => x !== id));
   };
 
-  const handleSent = () => {
-    // נקרא רק לאחר שהשליחה הצליחה — מסמן את המרצים כממתינים לתשובה.
-    const newInvited = [
-      ...(opportunity.invited || []),
-      ...poolSelection
-        .filter((id) => !invitedIds.has(id))
-        .map((id) => ({ lecturerId: id, status: "pending" })),
-    ];
+  // נקרא לאחר שליחה — tracking הוא מפת { [lecturerId]: { channel, sendStatus, sentAt } }.
+  // יוצר/מעדכן רשומות LecturerInvitation במסד הנתונים, ואז מעדכן את סטטוס ההזדמנות.
+  const handleSent = async (tracking = {}) => {
+    setSaving(true);
+    const errors = [];
+    for (const id of poolSelection) {
+      const t = tracking[id] || {};
+      try {
+        await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent");
+      } catch (err) {
+        errors.push(id);
+      }
+    }
+    setSaving(false);
+
+    if (errors.length > 0 && errors.length === poolSelection.length) {
+      toast.error("השמירה במסד הנתונים נכשלה — הזימון לא נרשם");
+      return;
+    }
+    if (errors.length > 0) {
+      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`);
+    }
+
+    // עדכון סטטוס ההזדמנות בלבד — פרטי הזימון נשמרים במסד.
     onUpdate({
-      invited: newInvited,
       status: opportunity.status === "פרטים אושרו" ? "ממתין לתשובות" : opportunity.status,
     });
     setPoolSelection([]);
     setMessageDialogOpen(false);
+    reloadInvitations();
   };
 
-  const setResponse = (lecturerId, status) => {
-    const current = opportunity.invited || responses;
-    const updated = current.map((r) =>
-      r.lecturerId === lecturerId ? { ...r, status } : r
-    );
-    onUpdate({ invited: updated });
+  // עדכון סטטוס תגובה ידני — מעדכן את רשומת ה-DB.
+  const setResponse = async (lecturerId, status) => {
+    const dbInv = dbInvitations.find((i) => i.lecturer_id === lecturerId);
+    if (dbInv) {
+      try {
+        await updateInvitationStatus(dbInv.id, status);
+        reloadInvitations();
+      } catch {
+        toast.error("עדכון הסטטוס נכשל");
+      }
+    }
   };
 
   const handleSendReminder = () => {
@@ -86,8 +164,8 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
   };
 
   // סימון מרצה מאשר כלא זמין — מסיר מרשימת המאשרים ומאפס בחירה אם נבחר.
-  const handleMarkUnavailable = (lecturerId) => {
-    setResponse(lecturerId, "declined");
+  const handleMarkUnavailable = async (lecturerId) => {
+    await setResponse(lecturerId, "declined");
     if (opportunity.lecturer === lecturerId) {
       onUpdate({ lecturer: "", status: "ממתין לתשובות" });
       setSelectedLecturer("");
@@ -114,7 +192,11 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
               {assignedLecturer.name.charAt(0)}
             </div>
             <div className="flex-1">
-              <div className="text-[16px] font-bold text-foreground">{assignedLecturer.name}</div>
+              <div className="text-[16px] font-bold text-foreground">
+                <Link to="/lecturers/$lecturerId" params={{ lecturerId: assignedLecturer.id }} className="transition-colors hover:text-primary hover:underline">
+                  {assignedLecturer.name}
+                </Link>
+              </div>
               <div className="text-[14px] text-muted-foreground">{assignedLecturer.topics.join(" · ")}</div>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
@@ -204,7 +286,11 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     {i + 1}
                   </span>
                   <div>
-                    <div className="text-[15px] font-semibold text-foreground">{lec.name}</div>
+                    <div className="text-[15px] font-semibold text-foreground">
+                      <Link to="/lecturers/$lecturerId" params={{ lecturerId: lec.id }} className="transition-colors hover:text-primary hover:underline">
+                        {lec.name}
+                      </Link>
+                    </div>
                     <div className="text-[13px] text-muted-foreground">{lec.topics.join(" · ")}</div>
                   </div>
                 </div>
@@ -309,6 +395,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     </div>
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
+                  <SendMeta r={r} />
                   <div className="mt-2 flex flex-wrap gap-2 pr-8">
                     <button
                       onClick={() => setResponse(r.lecturerId, "approved")}
@@ -425,6 +512,43 @@ function buildResponses(o) {
     lecturerId: id,
     status: i < approvedCount ? "approved" : i < approvedCount + declinedCount ? "declined" : "pending",
   }));
+}
+
+// תצוגת ערוץ/סטטוס/תאריך של השליחה האחרונה בכרטיס המרצה.
+function SendMeta({ r }) {
+  if (!r.channel && !r.sentAt) return null;
+  const channelLabel = CHANNEL_LABELS[r.channel] || r.channel || "";
+  const statusLabel = SEND_STATUS_LABELS[r.sendStatus] || "";
+  const dateLabel = formatSentDate(r.sentAt);
+  const Icon = r.channel === "whatsapp" ? MessageCircle : Mail;
+  const statusColor =
+    r.sendStatus === "sent" ? "text-green-700"
+    : r.sendStatus === "opened" ? "text-amber-700"
+    : r.sendStatus === "failed" ? "text-red-600"
+    : "text-muted-foreground";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 pr-8 text-[12px] text-muted-foreground">
+      {channelLabel && (
+        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <Icon className="h-3.5 w-3.5" /> {channelLabel}
+        </span>
+      )}
+      {statusLabel && <span className={`font-semibold ${statusColor}`}>{statusLabel}</span>}
+      {dateLabel && <span>· {dateLabel}</span>}
+    </div>
+  );
+}
+
+function formatSentDate(d) {
+  if (!d) return "";
+  try {
+    return new Date(d).toLocaleString("he-IL", {
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem",
+    });
+  } catch {
+    return String(d);
+  }
 }
 
 export default ProfileLecturers;

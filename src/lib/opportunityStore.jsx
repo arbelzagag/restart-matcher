@@ -15,6 +15,16 @@ function loadStored() {
 }
 
 // מתחיל מנתוני הדגימה ומשלב דריסות שמורות לפי מזהה — שומר על כל השדות המקוריים.
+// מעבר אוטומטי ל"מרצה נבחר" (שלב "בחירת מרצה") ברגע שלפחות מרצה אחד אישר זמינות —
+// גם אם מרצים נוספים עדיין לא ענו, כדי שניר ידע שהוא צריך לסגור את השיבוץ.
+function normalizeAdvance(o) {
+  if (o.status !== "ממתין לתשובות") return o;
+  const invitedApproved = (o.invited || []).filter((r) => r.status === "approved").length;
+  const approvedCount = invitedApproved || (o.answers?.approved || 0);
+  if (approvedCount > 0) return { ...o, status: "מרצה נבחר" };
+  return o;
+}
+
 function buildInitial() {
   const stored = loadStored();
   const map = new Map(sampleOpportunities.map((o) => [o.id, { ...o }]));
@@ -23,7 +33,7 @@ function buildInitial() {
       if (map.has(s.id)) map.set(s.id, { ...map.get(s.id), ...s });
     }
   }
-  return Array.from(map.values());
+  return Array.from(map.values()).map(normalizeAdvance);
 }
 
 export function OpportunityStoreProvider({ children }) {
@@ -39,7 +49,10 @@ export function OpportunityStoreProvider({ children }) {
 
   const updateOpportunity = useCallback((id, patch) => {
     setOpportunities((prev) =>
-      prev.map((o) => (o.id === String(id) ? { ...o, ...patch } : o))
+      prev.map((o) => {
+        if (o.id !== String(id)) return o;
+        return normalizeAdvance({ ...o, ...patch });
+      })
     );
   }, []);
 

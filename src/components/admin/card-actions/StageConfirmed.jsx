@@ -1,12 +1,13 @@
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/sample-data";
+import { FLOW } from "@/lib/flow";
 
 export function StageConfirmed({ opportunity, onClose, onUpdate }) {
   const lecturer = lecturerById(opportunity.lecturer);
 
   const handleMark = () => {
-    onUpdate(opportunity.id, { status: "בוצעה", executionDate: opportunity.date });
+    onUpdate(opportunity.id, { status: FLOW["אושרה"].nextStatus, executionDate: opportunity.date });
     onClose();
   };
 

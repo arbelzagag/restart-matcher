@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { myPerformedLectures, myUpcomingLectures } from "@/lib/sample-data";
+import { PageShell } from "@/components/PageShell";
 import { parseDate } from "@/lib/lecturer-format";
 import { PaySummary } from "@/components/lecturer/PaySummary";
 import { PerformedLecturesTable } from "@/components/lecturer/PerformedLecturesTable";
@@ -48,11 +49,7 @@ export function MyLectures() {
   }, [range, from, to]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold text-foreground">ההרצאות והשכר שלי</h1>
-        <p className="mt-2 text-sm text-muted-foreground">כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם</p>
-      </header>
+    <PageShell title="ההרצאות והשכר שלי" subtitle="כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם">
 
       {upcoming.length === 0 ? (
         <div className="mb-8 rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -125,7 +122,7 @@ export function MyLectures() {
           מוצג רק השכר האישי שלך. התשלום מתקבל בחודש שאחרי ביצוע ההרצאות.
         </p>
       </section>
-    </div>
+    </PageShell>
   );
 }
 

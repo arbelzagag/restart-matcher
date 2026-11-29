@@ -1,6 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { Star, Phone, Mail, MessageCircle } from "lucide-react";
 
-export function LecturerCard({ lecturer, rank, footer, selected, compact, onClick }) {
+export function LecturerCard({ lecturer, rank, footer, selected, compact, onClick, to }) {
   return (
     <div
       onClick={onClick}
@@ -12,7 +13,15 @@ export function LecturerCard({ lecturer, rank, footer, selected, compact, onClic
         <RankBadge rank={rank} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-[16px] font-bold text-foreground">{lecturer.name}</h4>
+            <h4 className="text-[16px] font-bold text-foreground">
+              {to ? (
+                <Link to={to} onClick={(e) => e.stopPropagation()} className="transition-colors hover:text-primary hover:underline">
+                  {lecturer.name}
+                </Link>
+              ) : (
+                lecturer.name
+              )}
+            </h4>
             <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-muted-foreground">{lecturer.stage}</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
