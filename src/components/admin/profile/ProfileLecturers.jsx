@@ -13,6 +13,7 @@ import {
   subscribeOpportunityInvitations,
   dbToResponse,
 } from "@/lib/invitationService";
+import { syncAnswers } from "@/lib/flow";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
@@ -43,6 +44,27 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     }
     return buildResponses(opportunity);
   }, [dbInvitations, dbLoaded, opportunity]);
+
+  // סנכרון תשובות מהמסד להזדמנות — כשמרצה מאשר (ידנית או מעצמו),
+  // עדכון invited/answers גורם ללוח להציג "בחירת מרצה" כשלב הבא.
+  useEffect(() => {
+    if (!dbLoaded || dbInvitations.length === 0) return;
+    const invited = dbInvitations.map((inv) => ({ lecturerId: inv.lecturer_id, status: inv.status || "pending" }));
+    const answers = syncAnswers(invited);
+    const cur = opportunity.invited || [];
+    const sameInvited =
+      invited.length === cur.length &&
+      invited.every((r, i) => r.lecturerId === cur[i]?.lecturerId && r.status === cur[i]?.status);
+    const curAns = opportunity.answers || {};
+    const sameAnswers =
+      answers.approved === (curAns.approved || 0) &&
+      answers.declined === (curAns.declined || 0) &&
+      answers.pending === (curAns.pending || 0);
+    if (!sameInvited || !sameAnswers) {
+      onUpdate({ invited, answers });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dbLoaded, dbInvitations]);
 
   const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
