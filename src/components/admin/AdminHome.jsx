@@ -1,11 +1,12 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/PageShell";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, Bell, HelpCircle, AlertCircle } from "lucide-react";
+import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
+import { UpdatesPopover } from "./UpdatesPopover";
 
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
@@ -51,16 +52,7 @@ export function AdminHome() {
           )}
         </>
       }
-      actions={
-        <>
-          <button className="btn-ghost">
-            <HelpCircle className="h-4 w-4" /> איך זה עובד
-          </button>
-          <button className="btn-secondary">
-            <Bell className="h-4 w-4" /> {urgentCount} עדכונים
-          </button>
-        </>
-      }
+      actions={<UpdatesPopover />}
     >
 
       {/* תורך עכשיו */}
