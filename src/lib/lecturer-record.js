@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { currentLecturer, CURRENT_LECTURER_ID } from "@/lib/sample-data";
+import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toLabel, toLabels } from "@/lib/lecturer-enums";
 import {
   saveMyLecturerProfile,
   saveMyLecturerProfessional,
@@ -35,24 +36,24 @@ const toProfile = (record) => ({
   phone: record.phone || "",
   email: record.email || "",
   bio: record.bio || "",
-  lecture_modes: record.lecture_modes || [],
-  regions: record.regions || [],
-  languages: record.languages || [],
-  duration_minutes: record.duration_minutes ?? null,
+  lecture_modes: toLabels(LECTURE_MODES, record.lecture_modes),
+  regions: toLabels(REGIONS, record.regions),
+  languages: toLabels(LANGUAGES, record.languages),
+  duration_minutes: null,
   account_holder: record.account_holder || "",
   bank_name: record.bank_name || "",
   bank_branch: record.bank_branch || "",
   bank_branch_name: record.bank_branch_name || "",
   bank_account_number: record.bank_account_number || "",
-  invoice_type: record.invoice_type || "",
+  invoice_type: toLabel(INVOICE_TYPES, record.invoice_type),
   invoice_name: record.invoice_name || "",
   business_id: record.business_id || "",
 });
 
 function pickMine(rows, userId) {
   return (
-    rows.find((r) => r.source_key === CURRENT_LECTURER_ID) ||
     (userId ? rows.find((r) => r.user_id === userId) : null) ||
+    rows.find((r) => r.full_name === currentLecturer.name) ||
     null
   );
 }

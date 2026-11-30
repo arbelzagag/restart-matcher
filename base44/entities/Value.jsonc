@@ -1,0 +1,49 @@
+{
+  "name": "Value",
+  "type": "object",
+  "properties": {
+    "monday_label_id": {
+      "type": "string"
+    },
+    "value_name": {
+      "type": "string"
+    },
+    "value_type": {
+      "type": "string",
+      "enum": [
+        "value",
+        "topic"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    }
+  },
+  "required": [
+    "value_name",
+    "value_type"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

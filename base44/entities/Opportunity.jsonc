@@ -2,36 +2,124 @@
   "name": "Opportunity",
   "type": "object",
   "properties": {
-    "org_name": {
+    "monday_item_id": {
       "type": "string"
     },
-    "contact_name": {
+    "account_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Account"
+    },
+    "requester_contact_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Contact"
+    },
+    "opportunity_title": {
       "type": "string"
     },
-    "topic": {
-      "type": "string"
-    },
-    "audience": {
-      "type": "string"
-    },
-    "requested_date": {
-      "type": "string"
-    },
-    "requested_time": {
-      "type": "string"
-    },
-    "participants": {
-      "type": "number"
-    },
-    "status": {
+    "inquiry_source": {
       "type": "string",
       "enum": [
-        "\u05d7\u05d3\u05e9\u05d4",
-        "\u05e4\u05e8\u05d8\u05d9\u05dd \u05d0\u05d5\u05e9\u05e8\u05d5",
-        "\u05de\u05de\u05ea\u05d9\u05df \u05dc\u05ea\u05e9\u05d5\u05d1\u05d5\u05ea",
-        "\u05de\u05e8\u05e6\u05d4 \u05e0\u05d1\u05d7\u05e8",
-        "\u05d0\u05d5\u05e9\u05e8\u05d4",
-        "\u05d1\u05d5\u05e6\u05e2\u05d4"
+        "website",
+        "phone",
+        "email",
+        "whatsapp"
+      ]
+    },
+    "requested_topic": {
+      "type": "string"
+    },
+    "requested_lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "allow_alternatives": {
+      "type": "boolean"
+    },
+    "requested_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "requested_time": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "description": "HH:MM"
+    },
+    "requested_location": {
+      "type": "string"
+    },
+    "audience_description": {
+      "type": "string"
+    },
+    "estimated_attendees": {
+      "type": "integer"
+    },
+    "attendees_range": {
+      "type": "string",
+      "enum": [
+        "0-49",
+        "50-99",
+        "100-149",
+        "150-199",
+        "200+"
+      ]
+    },
+    "event_purpose": {
+      "type": "string"
+    },
+    "lead_source": {
+      "type": "string",
+      "enum": [
+        "social_media",
+        "via_team_member",
+        "proactive_outreach",
+        "recommendation",
+        "community",
+        "community_event",
+        "volunteer_community",
+        "partners",
+        "whatsapp_groups",
+        "mentoring",
+        "met_restart_rep",
+        "restart_website",
+        "speaker_team",
+        "project",
+        "returning_customer"
+      ]
+    },
+    "is_accessible": {
+      "type": "boolean"
+    },
+    "is_volunteer": {
+      "type": "boolean"
+    },
+    "invitation_sent": {
+      "type": "boolean"
+    },
+    "internal_notes": {
+      "type": "string"
+    },
+    "loss_reason": {
+      "type": "string",
+      "enum": [
+        "ordered_internally",
+        "stopped_responding",
+        "budget",
+        "mismatch",
+        "alternative_content",
+        "bureaucracy",
+        "internal_gap_restart"
+      ]
+    },
+    "sales_status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "in_review",
+        "proposal",
+        "closing",
+        "approved",
+        "did_not_happen",
+        "future_opportunity"
       ],
       "enumColors": [
         "blue",
@@ -39,54 +127,115 @@
         "purple",
         "pink",
         "green",
+        "red",
         "gray"
       ],
-      "default": "\u05d7\u05d3\u05e9\u05d4"
+      "default": "new"
     },
-    "source": {
-      "type": "string"
-    },
-    "preferred_lecturer_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "assigned_lecturer_id": {
-      "type": "string"
-    },
-    "fee": {
-      "type": "number"
-    },
-    "payment_status": {
+    "operational_status": {
       "type": "string",
       "enum": [
-        "\u05de\u05de\u05ea\u05d9\u05df",
-        "\u05e9\u05d5\u05dc\u05dd"
+        "not_started",
+        "awaiting_assignment",
+        "coordinating",
+        "availability_received",
+        "assigned",
+        "completed",
+        "not_held",
+        "cancelled"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "blue",
+        "purple",
+        "pink",
+        "green",
+        "red",
+        "red"
+      ],
+      "default": "not_started"
+    },
+    "quoted_amount": {
+      "type": "number"
+    },
+    "currency": {
+      "type": "string",
+      "maxLength": 3
+    },
+    "client_payment_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "invoiced",
+        "paid",
+        "not_required"
       ],
       "enumColors": [
         "yellow",
-        "green"
+        "blue",
+        "green",
+        "gray"
       ]
     },
-    "execution_date": {
+    "lecturer_fee": {
+      "type": "number"
+    },
+    "lecturer_payment_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "invoiced",
+        "paid",
+        "not_required"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "gray"
+      ]
+    },
+    "actual_attendees": {
+      "type": "integer"
+    },
+    "client_rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "assigned_lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "confirmed_datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "confirmed_location": {
       "type": "string"
     },
-    "monday_item_id": {
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "next_action": {
       "type": "string"
     },
-    "call_notes": {
-      "type": "string"
-    },
-    "invited_lecturer_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
+    "next_followup_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [
-    "org_name"
+    "account_id",
+    "opportunity_title",
+    "sales_status",
+    "operational_status"
   ],
   "rls": {
     "read": {

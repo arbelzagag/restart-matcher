@@ -7,14 +7,12 @@ import { lecturerById as sampleLecturerById } from "@/lib/sample-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
+import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toKey, toKeys, toLabel, toLabels } from "@/lib/lecturer-enums";
 
 async function loadRecord(lecturerId, sampleName) {
   if (lecturerId.startsWith("db-")) {
     return base44.entities.Lecturer.get(lecturerId.slice(3));
   }
-  const rows = await base44.entities.Lecturer.filter({ source_key: lecturerId });
-  const list = Array.isArray(rows) ? rows : rows?.items || [];
-  if (list[0]) return list[0];
   if (sampleName) {
     const byName = await base44.entities.Lecturer.filter({ full_name: sampleName });
     const nameList = Array.isArray(byName) ? byName : byName?.items || [];
@@ -43,25 +41,26 @@ export function AdminLecturerProfile({ lecturerId }) {
 
   useEffect(() => { reload(); }, [reload]);
 
-  const handleSave = async (patch) => {
+  const handleSave = async (raw) => {
+    const { duration_minutes, ...patch } = raw;
+    if ("lecture_modes" in patch) patch.lecture_modes = toKeys(LECTURE_MODES, patch.lecture_modes);
+    if ("regions" in patch) patch.regions = toKeys(REGIONS, patch.regions);
+    if ("languages" in patch) patch.languages = toKeys(LANGUAGES, patch.languages);
+    if ("invoice_type" in patch) patch.invoice_type = toKey(INVOICE_TYPES, patch.invoice_type) || undefined;
     let saved;
     if (record?.id) {
       saved = await base44.entities.Lecturer.update(record.id, patch);
     } else {
-      saved = await base44.entities.Lecturer.create({
-        ...patch,
-        source_key: lecturerId.startsWith("db-") ? undefined : lecturerId,
-      });
+      saved = await base44.entities.Lecturer.create(patch);
     }
     setRecord(saved);
   };
 
   const displayName = record?.full_name || sample?.name || "מרצה";
-  const stage = record?.stage || sample?.stage || "מרצה";
-  const rating = record?.rating ?? sample?.rating ?? null;
-  const lecturesDone = record?.lectures_done ?? sample?.lecturesDone ?? 0;
-  const topics = record?.topics?.length ? record.topics : sample?.topics || [];
-  const lecturerDbId = record?.id || null;
+  const stage = record?.lecturer_stage ? toLabel(LECTURER_STAGES, record.lecturer_stage) : sample?.stage || "מרצה";
+  const rating = sample?.rating ?? null;
+  const lecturesDone = sample?.lecturesDone ?? 0;
+  const topics = sample?.topics || [];
 
   return (
     <PageShell
@@ -127,10 +126,9 @@ export function AdminLecturerProfile({ lecturerId }) {
 
           <Section icon={Briefcase} title="פרטים מקצועיים">
             <Field label="ביו" value={record.bio} />
-            <Field label="אופני הרצאה" value={record.lecture_modes?.join(" · ")} />
-            <Field label="אזורים" value={record.regions?.join(" · ")} />
-            <Field label="שפות" value={record.languages?.join(" · ")} />
-            <Field label="משך מומלץ" value={record.duration_minutes ? `${record.duration_minutes} דקות` : null} />
+            <Field label="אופני הרצאה" value={toLabels(LECTURE_MODES, record.lecture_modes).join(" · ")} />
+            <Field label="אזורים" value={toLabels(REGIONS, record.regions).join(" · ")} />
+            <Field label="שפות" value={toLabels(LANGUAGES, record.languages).join(" · ")} />
           </Section>
 
           <Section icon={Banknote} title="פרטי תשלום וחשבונית">
@@ -138,7 +136,7 @@ export function AdminLecturerProfile({ lecturerId }) {
             <Field label="בנק" value={record.bank_name} />
             <Field label="סניף" value={[record.bank_branch, record.bank_branch_name].filter(Boolean).join(" — ")} />
             <Field label="מספר חשבון" value={record.bank_account_number} />
-            <Field label="סוג חשבונית" value={record.invoice_type} />
+            <Field label="סוג חשבונית" value={toLabel(INVOICE_TYPES, record.invoice_type)} />
             <Field label="שם לחשבונית" value={record.invoice_name} />
             <Field label="עוסק/חברה" value={record.business_id} />
           </Section>
@@ -156,7 +154,7 @@ export function AdminLecturerProfile({ lecturerId }) {
       )}
 
       {!editing && (
-        <LecturerNotes lecturerId={lecturerId} lecturerDbId={lecturerDbId} />
+        <LecturerNotes record={record} onSave={handleSave} />
       )}
     </PageShell>
   );

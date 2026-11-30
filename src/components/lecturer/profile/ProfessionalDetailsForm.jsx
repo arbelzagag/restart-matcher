@@ -3,16 +3,11 @@ import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSecti
 import { Field, FIELD, SelectField } from "@/components/lecturer/profile/ProfileFields";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 
-const MODES = ["פרונטלי", "מקוון", "היברידי"];
-const REGIONS = ["צפון", "חיפה והקריות", "השרון", "גוש דן", "ירושלים", "השפלה", "דרום", "אילת"];
-const LANGUAGES = ["עברית", "ערבית", "אנגלית", "רוסית", "אמהרית", "צרפתית", "ספרדית"];
-const DURATIONS = [
-  { value: "", label: "לא משנה" },
-  { value: "45", label: "45 דקות" },
-  { value: "60", label: "60 דקות" },
-  { value: "90", label: "90 דקות" },
-  { value: "120", label: "120 דקות" },
-];
+import { LECTURE_MODES, REGIONS as REGION_OPTS, LANGUAGES as LANGUAGE_OPTS } from "@/lib/lecturer-enums";
+
+const MODES = LECTURE_MODES.map((o) => o.label);
+const REGIONS = REGION_OPTS.map((o) => o.label);
+const LANGUAGES = LANGUAGE_OPTS.map((o) => o.label);
 
 // פרטים מקצועיים — מה שעוזר לשבץ את המרצה במקומות שמתאימים לו.
 export function ProfessionalDetailsForm({ profile, saving, onSave }) {
@@ -44,7 +39,6 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
         lecture_modes: modes,
         regions,
         languages,
-        duration_minutes: duration ? Number(duration) : null,
       });
       setSaved(true);
     } catch {
@@ -77,14 +71,6 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
         <Field label="שפות הרצאה">
           <ChipSelect options={LANGUAGES} value={languages} onChange={change(setLanguages)} />
         </Field>
-
-        <SelectField
-          label="משך הרצאה אופייני"
-          className="sm:max-w-xs sm:ml-auto"
-          options={DURATIONS}
-          value={duration}
-          onChange={(e) => change(setDuration)(e.target.value)}
-        />
       </div>
 
       <SaveBar onSave={submit} saving={saving} saved={saved} />

@@ -2,20 +2,60 @@
   "name": "Contact",
   "type": "object",
   "properties": {
-    "account_id": {
+    "monday_item_id": {
       "type": "string"
     },
     "full_name": {
       "type": "string"
     },
-    "role": {
+    "email": {
       "type": "string"
     },
     "phone": {
       "type": "string"
     },
-    "email": {
+    "job_title": {
+      "type": "string",
+      "enum": [
+        "office_manager",
+        "student_union",
+        "employee_experience",
+        "project_manager",
+        "social_coordinator",
+        "community_relations",
+        "operations_manager",
+        "social_responsibility",
+        "volunteer_manager",
+        "executive_assistant",
+        "hr_manager"
+      ]
+    },
+    "department": {
       "type": "string"
+    },
+    "contact_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    },
+    "preferred_contact_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "phone",
+        "whatsapp"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
     }
   },
   "required": [

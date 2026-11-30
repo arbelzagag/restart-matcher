@@ -1,0 +1,60 @@
+{
+  "name": "LecturerContent",
+  "type": "object",
+  "properties": {
+    "monday_item_id": {
+      "type": "string"
+    },
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "lecture_title": {
+      "type": "string"
+    },
+    "short_description": {
+      "type": "string"
+    },
+    "topics_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duration_minutes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "lecturer_id",
+    "lecture_title",
+    "is_active"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

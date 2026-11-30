@@ -2,33 +2,104 @@
   "name": "Account",
   "type": "object",
   "properties": {
-    "name": {
-      "type": "string"
+    "monday_item_id": {
+      "type": "string",
+      "description": "Monday Item ID; \u05e8\u05d9\u05e7 \u05e2\u05d3 \u05d4\u05e1\u05e0\u05db\u05e8\u05d5\u05df \u05dc\u05beMonday (\u05d9\u05d9\u05d7\u05d5\u05d3\u05d9 \u2014 \u05dc\u05d0 \u05e0\u05d0\u05db\u05e3)"
     },
-    "type": {
+    "account_name": {
+      "type": "string",
+      "description": "\u05e9\u05dd \u05dc\u05e7\u05d5\u05d7 / \u05d2\u05d5\u05e3 \u05de\u05d6\u05de\u05d9\u05df"
+    },
+    "customer_type": {
       "type": "string",
       "enum": [
-        "\u05e4\u05e8\u05d8\u05d9",
-        "\u05d7\u05d1\u05e8\u05d4",
-        "\u05e2\u05de\u05d5\u05ea\u05d4",
-        "\u05e8\u05e9\u05d5\u05ea \u05de\u05e7\u05d5\u05de\u05d9\u05ea",
-        "\u05d2\u05d5\u05e3 \u05de\u05de\u05e9\u05dc\u05ea\u05d9"
+        "organization",
+        "individual"
       ],
       "enumColors": [
         "blue",
-        "purple",
+        "purple"
+      ]
+    },
+    "registration_number": {
+      "type": "string",
+      "description": "\u05d7\u05f4\u05e4 / \u05ea\u05f4\u05d6 / \u05de\u05e1\u05e4\u05e8 \u05e8\u05d9\u05e9\u05d5\u05dd"
+    },
+    "registration_number_type": {
+      "type": "string",
+      "enum": [
+        "company_id",
+        "national_id"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "registration_country": {
+      "type": "string"
+    },
+    "website_domain": {
+      "type": "string"
+    },
+    "primary_contact_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Contact"
+    },
+    "account_status": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "active",
+        "inactive"
+      ],
+      "enumColors": [
+        "blue",
         "green",
-        "yellow",
         "gray"
       ]
     },
+    "account_category": {
+      "type": "string",
+      "enum": [
+        "business",
+        "hitech",
+        "government",
+        "office",
+        "municipality",
+        "local_council",
+        "military",
+        "nonprofit",
+        "organization",
+        "philanthropic_fund",
+        "health_organization",
+        "education",
+        "school",
+        "college",
+        "pre_military",
+        "scouts",
+        "assisted_living",
+        "community_center",
+        "private"
+      ]
+    },
+    "industry": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "education",
+          "hitech",
+          "nonprofit_third_sector",
+          "government_authority",
+          "other",
+          "arts",
+          "insurance",
+          "entertainment_media"
+        ]
+      }
+    },
     "address": {
-      "type": "string"
-    },
-    "business_id": {
-      "type": "string"
-    },
-    "field": {
       "type": "string"
     },
     "phone": {
@@ -37,12 +108,12 @@
     "email": {
       "type": "string"
     },
-    "monday_account_id": {
+    "internal_notes": {
       "type": "string"
     }
   },
   "required": [
-    "name"
+    "account_name"
   ],
   "rls": {
     "read": {

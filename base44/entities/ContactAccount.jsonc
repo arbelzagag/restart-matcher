@@ -1,0 +1,52 @@
+{
+  "name": "ContactAccount",
+  "type": "object",
+  "properties": {
+    "contact_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Contact"
+    },
+    "account_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Account"
+    },
+    "contact_account_status": {
+      "type": "string",
+      "enum": [
+        "current",
+        "historical"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    }
+  },
+  "required": [
+    "contact_id",
+    "account_id",
+    "contact_account_status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

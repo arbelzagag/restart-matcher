@@ -1,0 +1,105 @@
+{
+  "name": "AvailabilityCheck",
+  "type": "object",
+  "properties": {
+    "monday_item_id": {
+      "type": "string"
+    },
+    "opportunity_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Opportunity"
+    },
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "availability_request_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "available",
+        "unavailable",
+        "cancelled"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "pending"
+    },
+    "delivery_status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "sent",
+        "delivered",
+        "opened",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "green",
+        "red"
+      ],
+      "default": "draft"
+    },
+    "delivery_channel": {
+      "type": "string",
+      "enum": [
+        "app",
+        "whatsapp",
+        "email"
+      ]
+    },
+    "offered_fee": {
+      "type": "number"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "responded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "proposed_datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "response_note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "lecturer_id",
+    "availability_request_status",
+    "delivery_status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

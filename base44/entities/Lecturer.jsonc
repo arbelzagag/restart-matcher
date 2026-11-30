@@ -2,73 +2,103 @@
   "name": "Lecturer",
   "type": "object",
   "properties": {
-    "full_name": {
+    "monday_item_id": {
       "type": "string"
     },
-    "topics": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "lectures_done": {
-      "type": "number",
-      "default": 0
-    },
-    "stage": {
+    "user_id": {
       "type": "string",
-      "enum": [
-        "\u05de\u05e8\u05e6\u05d4 \u05de\u05ea\u05d7\u05d9\u05dc",
-        "\u05de\u05e8\u05e6\u05d4",
-        "\u05de\u05e8\u05e6\u05d4 \u05d1\u05db\u05d9\u05e8"
-      ],
-      "enumColors": [
-        "gray",
-        "blue",
-        "green"
-      ]
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 User (\u05de\u05e9\u05ea\u05de\u05e9 Base44 \u05e9\u05dc \u05d4\u05de\u05e8\u05e6\u05d4)"
     },
-    "phone": {
+    "full_name": {
       "type": "string"
     },
     "email": {
       "type": "string"
     },
-    "rating": {
-      "type": "number"
-    },
-    "user_id": {
+    "phone": {
       "type": "string"
     },
-    "monday_item_id": {
-      "type": "string"
-    },
-    "source_key": {
-      "type": "string"
+    "lecturer_stage": {
+      "type": "string",
+      "enum": [
+        "new",
+        "awaiting_onboarding",
+        "in_training",
+        "building_presentation",
+        "ready",
+        "lecturer",
+        "senior_lecturer",
+        "inactive"
+      ],
+      "enumColors": [
+        "blue",
+        "gray",
+        "yellow",
+        "yellow",
+        "purple",
+        "green",
+        "green",
+        "red"
+      ],
+      "default": "new"
     },
     "bio": {
       "type": "string"
     },
-    "lecture_modes": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "regions": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "jerusalem",
+          "safed",
+          "kinneret",
+          "jezreel",
+          "acre",
+          "golan",
+          "haifa",
+          "hadera",
+          "sharon",
+          "petah_tikva",
+          "ramla",
+          "rehovot",
+          "tel_aviv",
+          "ashkelon",
+          "beer_sheva",
+          "judea_samaria"
+        ]
+      }
+    },
+    "lecture_modes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "frontal",
+          "online"
+        ]
       }
     },
     "languages": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "pattern": "^[a-z]{2}$"
       }
     },
-    "duration_minutes": {
-      "type": "number"
+    "preferred_contact_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "phone",
+        "whatsapp"
+      ]
+    },
+    "profile_media_url": {
+      "type": "string"
+    },
+    "internal_notes": {
+      "type": "string"
     },
     "account_holder": {
       "type": "string"
@@ -86,7 +116,12 @@
       "type": "string"
     },
     "invoice_type": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "exempt_dealer",
+        "licensed_dealer",
+        "company"
+      ]
     },
     "invoice_name": {
       "type": "string"
@@ -96,7 +131,8 @@
     }
   },
   "required": [
-    "full_name"
+    "full_name",
+    "lecturer_stage"
   ],
   "rls": {
     "read": {

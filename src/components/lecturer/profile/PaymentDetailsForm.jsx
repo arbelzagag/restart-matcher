@@ -4,7 +4,7 @@ import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSecti
 import { SelectField, TextField } from "@/components/lecturer/profile/ProfileFields";
 import { BankBranchPicker } from "@/components/lecturer/profile/BankBranchPicker";
 
-const INVOICE_TYPES = ["", "עוסק פטור", "עוסק מורשה", "חברה בע״מ", "שכיר / לא עוסק"];
+const INVOICE_TYPES = ["", "עוסק פטור", "עוסק מורשה", "חברה"];
 
 const EMPTY = {
   account_holder: "",

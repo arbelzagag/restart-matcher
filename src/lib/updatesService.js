@@ -1,73 +1,66 @@
-// שכבת נתונים לעדכוני לוח הבקרה — נגזרת מתגובות מרצים במסד הנתונים.
-// מקור האמת: רשומות LecturerInvitation שקיבלו תגובה (approved/declined).
-// מצב הקריאה נשמר בשדה admin_read_at של אותה רשומה — עמיד מול רענון ומעבר מסך.
+// עדכוני לוח הבקרה — נגזרים מתשובות מרצים בישות AvailabilityCheck.
+// לסכמה אין שדה "נקרא ע״י אדמין", ולכן מצב הקריאה נשמר בדפדפן.
 
 import { base44 } from "@/api/base44Client";
 
-const ENTITY = base44.entities.LecturerInvitation;
+const ENTITY = base44.entities.AvailabilityCheck;
+const READ_KEY = "restart:updates-read";
+const FROM_DB = { available: "approved", unavailable: "declined" };
 
 function toList(result) {
   if (Array.isArray(result)) return result;
   return result?.items || [];
 }
 
-// טעינת כל העדכונים — תגובות מרצים (approved/declined) ממוינות לפי תאריך התגובה.
+function readIds() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveIds(ids) {
+  localStorage.setItem(READ_KEY, JSON.stringify([...ids]));
+}
+
 export async function loadUpdates() {
   try {
-    const result = await ENTITY.filter(
-      { status: { $in: ["approved", "declined"] } },
-      { sort: "-response_at", limit: 50 }
-    );
-    return toList(result);
+    const rows = toList(await ENTITY.filter(
+      { availability_request_status: { $in: ["available", "unavailable"] } },
+      { sort: "-responded_at", limit: 50 }
+    ));
+    const read = readIds();
+    return rows.map((r) => ({
+      ...r,
+      status: FROM_DB[r.availability_request_status],
+      response_at: r.responded_at,
+      admin_read_at: read.has(r.id) ? true : null,
+    }));
   } catch {
     return [];
   }
 }
 
-// ספירת עדכונים שלא נקראו — לתצוגת המונה על הכפתור.
 export async function countUnreadUpdates() {
-  try {
-    // רשומות עם תגובה וללא admin_read_at.
-    const result = await ENTITY.filter({
-      status: { $in: ["approved", "declined"] },
-      admin_read_at: { $exists: false },
-    });
-    return toList(result).length;
-  } catch {
-    return 0;
-  }
+  const rows = await loadUpdates();
+  return rows.filter((r) => !r.admin_read_at).length;
 }
 
-// סימון עדכון כנקרא — מעדכן את admin_read_at ברשומת ה-DB.
 export async function markUpdateRead(id) {
-  try {
-    await ENTITY.update(id, { admin_read_at: new Date().toISOString() });
-    return true;
-  } catch {
-    return false;
-  }
+  const ids = readIds();
+  ids.add(id);
+  saveIds(ids);
+  return true;
 }
 
-// סימון כל העדכונים כנקראו.
-export async function markAllUpdatesRead(ids) {
-  const now = new Date().toISOString();
-  let ok = 0;
-  for (const id of ids) {
-    try {
-      await ENTITY.update(id, { admin_read_at: now });
-      ok += 1;
-    } catch {
-      /* ממשיכים עם השאר */
-    }
-  }
-  return ok;
+export async function markAllUpdatesRead(list) {
+  const ids = readIds();
+  list.forEach((id) => ids.add(id));
+  saveIds(ids);
+  return list.length;
 }
 
-// הרשמה לעדכוני זמן אמת על רשומות LecturerInvitation.
 export function subscribeUpdates(onUpdate) {
-  return ENTITY.subscribe((event) => {
-    if (event?.data?.status === "approved" || event?.data?.status === "declined" || event?.type === "create") {
-      onUpdate?.(event);
-    }
-  });
+  return ENTITY.subscribe((event) => onUpdate?.(event));
 }

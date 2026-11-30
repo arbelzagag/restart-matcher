@@ -1,118 +1,97 @@
-// שכבת נתונים לזימוני מרצים — מקור האמת במסד הנתונים.
-// מאפשרת סנכרון בין ממשק האדמין לממשק המרצה בזמן אמת.
-// כאשר אין רשומות במסד (או שהחיבור נכשל), הממשק נופל בחזרה לנתוני הדגמה.
+// שכבת נתונים לבקשות זמינות — מקור האמת: ישות AvailabilityCheck.
+// הממשק ממשיך לעבוד עם הסטטוסים approved/declined/pending; כאן הם מתורגמים לערכי הסכמה.
 
 import { base44 } from "@/api/base44Client";
 import { lecturerById } from "@/lib/sample-data";
+import { listMyAvailabilityChecks, respondToAvailabilityCheck } from "@/lib/server-fns";
 
-const ENTITY = base44.entities.LecturerInvitation;
+const ENTITY = base44.entities.AvailabilityCheck;
 
-// נרמול תוצאת filter/list — תמיד מחזיר מערך.
+const TO_DB = { approved: "available", declined: "unavailable", pending: "pending" };
+const FROM_DB = { available: "approved", unavailable: "declined", pending: "pending", cancelled: "pending" };
+const CHANNEL_TO_DB = { email: "email", whatsapp: "whatsapp", app: "app" };
+const SEND_TO_DB = { sent: "sent", opened: "opened", failed: "failed", delivered: "delivered", draft: "draft" };
+
 function toList(result) {
   if (Array.isArray(result)) return result;
   return result?.items || [];
 }
 
-// שליפת user_id של מרצה מתוך רשומת ה-Lecturer במסד (לפי source_key).
-async function getLecturerUserId(sourceKey) {
-  try {
-    const rows = await base44.entities.Lecturer.filter({ source_key: sourceKey });
-    const list = toList(rows);
-    return list[0]?.user_id || null;
-  } catch {
-    return null;
-  }
+// מאתר את רשומת ה-Lecturer במסד לפי שם המרצה (אין עוד מפתח מקור נפרד).
+async function findLecturerRecordId(lecturerId) {
+  if (String(lecturerId).startsWith("db-")) return String(lecturerId).slice(3);
+  const sample = lecturerById(lecturerId);
+  if (!sample) return null;
+  const rows = toList(await base44.entities.Lecturer.filter({ full_name: sample.name }));
+  return rows[0]?.id || null;
 }
 
-// טעינת כל הזימונים להזדמנות — לתצוגת האדמין.
+// מחזיר רשומה בפורמט שהממשק מכיר.
+function normalize(row, lecturerKey) {
+  return {
+    ...row,
+    lecturer_id: lecturerKey ?? row.lecturer_id,
+    status: FROM_DB[row.availability_request_status] || "pending",
+    channel: row.delivery_channel,
+    send_status: row.delivery_status,
+    response_at: row.responded_at,
+    fee: row.offered_fee,
+  };
+}
+
 export async function loadOpportunityInvitations(opportunityId) {
   try {
-    const result = await ENTITY.filter(
-      { opportunity_id: String(opportunityId) },
-      { sort: "-created_date", limit: 100 }
-    );
-    return toList(result);
+    const rows = toList(await ENTITY.filter({ opportunity_id: String(opportunityId) }, { sort: "-created_date", limit: 100 }));
+    return rows.map((r) => normalize(r));
   } catch {
     return [];
   }
 }
 
-// טעינת הזימונים של המרצה המחובר — לתצוגת המרצה.
 export async function loadMyInvitations() {
   try {
-    const me = await base44.auth.me();
-    if (!me) return [];
-    const result = await ENTITY.filter(
-      { lecturer_user_id: me.id },
-      { sort: "-created_date", limit: 100 }
-    );
-    return toList(result);
+    const rows = await listMyAvailabilityChecks();
+    return rows.map((r) => normalize(r));
   } catch {
     return [];
   }
 }
 
-// יצירת או עדכון זימון — נקרא כשהאדמין שולח זימון.
-// אם כבר קיים זימון לאותו מרצה+הזדמנות, מעדכן את ערוץ/סטטוס השליחה.
 export async function upsertInvitation(opportunity, lecturerId, channel, sendStatus) {
-  const lecturer = lecturerById(lecturerId);
-  if (!lecturer) return null;
+  const lecturerDbId = await findLecturerRecordId(lecturerId);
+  if (!lecturerDbId) return null;
 
   const now = new Date().toISOString();
   const oppId = String(opportunity.id);
+  const patch = {
+    delivery_channel: CHANNEL_TO_DB[channel] || undefined,
+    delivery_status: SEND_TO_DB[sendStatus] || "sent",
+    sent_at: now,
+  };
 
-  // בדיקה אם כבר קיים זימון
-  const existing = await ENTITY.filter({ opportunity_id: oppId, lecturer_id: lecturerId });
-  const existingList = toList(existing);
-  const existingRecord = existingList[0];
+  const existing = toList(await ENTITY.filter({ opportunity_id: oppId, lecturer_id: lecturerDbId }))[0];
+  if (existing) return ENTITY.update(existing.id, patch);
 
-  if (existingRecord) {
-    return ENTITY.update(existingRecord.id, {
-      channel,
-      send_status: sendStatus,
-      sent_at: now,
-    });
-  }
-
-  // יצירת רשומה חדשה
-  const userId = await getLecturerUserId(lecturerId);
   return ENTITY.create({
     opportunity_id: oppId,
-    lecturer_id: lecturerId,
-    lecturer_user_id: userId,
-    lecturer_name: lecturer.name,
-    topic: opportunity.topic || "",
-    org_name: opportunity.org || "",
-    date: opportunity.date || "",
-    time: opportunity.time || "",
-    location: opportunity.location || "",
-    participants: opportunity.participants || 0,
-    audience: opportunity.audience || "",
-    fee: opportunity.fee ?? null,
-    status: "pending",
-    channel,
-    send_status: sendStatus,
-    sent_at: now,
+    lecturer_id: lecturerDbId,
+    availability_request_status: "pending",
+    offered_fee: opportunity.fee ?? undefined,
+    ...patch,
   });
 }
 
-// עדכון תגובת מרצה — נקרא מתצוגת המרצה.
 export async function updateInvitationResponse(invitationId, status) {
-  return ENTITY.update(invitationId, {
-    status,
-    response_at: new Date().toISOString(),
-  });
+  return respondToAvailabilityCheck({ data: { id: invitationId, status: TO_DB[status] || "pending" } });
 }
 
-// עדכון סטטוס ידני — נקרא מתצוגת האדמין (סימון ידני של תגובה).
 export async function updateInvitationStatus(invitationId, status) {
   return ENTITY.update(invitationId, {
-    status,
-    response_at: new Date().toISOString(),
+    availability_request_status: TO_DB[status] || "pending",
+    responded_at: new Date().toISOString(),
   });
 }
 
-// המרת רשומת DB לפורמט התגובה שמציגה האדמין (ProfileLecturers).
 export function dbToResponse(inv) {
   return {
     id: inv.id,
@@ -124,42 +103,33 @@ export function dbToResponse(inv) {
   };
 }
 
-// המרת רשומת DB לפורמט הבקשה שמציג המרצה (AvailabilityRequestCard).
 export function dbToRequest(inv) {
   return {
     id: inv.id,
     opportunityId: inv.opportunity_id,
-    topic: inv.topic || "—",
-    org: inv.org_name || "—",
-    date: inv.date || "",
-    time: inv.time || "",
-    location: inv.location || "",
-    participants: inv.participants || 0,
+    topic: "—",
+    org: "—",
+    date: inv.proposed_datetime ? inv.proposed_datetime.slice(0, 10) : "",
+    time: inv.proposed_datetime ? inv.proposed_datetime.slice(11, 16) : "",
+    location: "",
+    participants: 0,
     fee: inv.fee ?? null,
     status: inv.status || "pending",
   };
 }
 
-// המרת סטטוס DB לפורמט התשובה של המרצה (AnsweredRequestRow).
 export function dbStatusToAnswer(status) {
   if (status === "approved") return { answer: "available" };
   if (status === "declined") return { answer: "unavailable" };
   return null;
 }
 
-// הרשמה לעדכוני זמן אמת על זימוני הזדמנות — לאדמין.
 export function subscribeOpportunityInvitations(opportunityId, onUpdate) {
   return ENTITY.subscribe((event) => {
-    // האירוע מכיל data עם opportunity_id — מסנן רק את הרלוונטיים.
-    if (event?.data?.opportunity_id === String(opportunityId)) {
-      onUpdate?.(event);
-    }
+    if (event?.data?.opportunity_id === String(opportunityId)) onUpdate?.(event);
   });
 }
 
-// הרשמה לעדכוני זמן אמת על הזימונים של המרצה המחובר.
 export function subscribeMyInvitations(onUpdate) {
-  return ENTITY.subscribe((event) => {
-    onUpdate?.(event);
-  });
+  return ENTITY.subscribe((event) => onUpdate?.(event));
 }

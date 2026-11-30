@@ -1,20 +1,19 @@
 {
-  "name": "LecturerNote",
+  "name": "OpportunityValue",
   "type": "object",
   "properties": {
-    "lecturer_id": {
-      "type": "string"
+    "opportunity_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Opportunity"
     },
-    "note": {
-      "type": "string"
-    },
-    "created_by_name": {
-      "type": "string"
+    "value_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Value"
     }
   },
   "required": [
-    "lecturer_id",
-    "note"
+    "opportunity_id",
+    "value_id"
   ],
   "rls": {
     "read": {

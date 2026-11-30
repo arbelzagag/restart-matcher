@@ -81,9 +81,6 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
         <EditField label="שפות (מופרדות בפסיק)">
           <input className={inputCls} value={form.languages} onChange={(e) => set("languages", e.target.value)} />
         </EditField>
-        <EditField label="משך מומלץ (דקות)">
-          <input type="number" min="15" max="240" className={inputCls} value={form.duration_minutes} onChange={(e) => set("duration_minutes", e.target.value)} />
-        </EditField>
       </EditSection>
 
       <EditSection title="פרטי תשלום וחשבונית">
@@ -103,7 +100,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
           <input className={inputCls} value={form.bank_account_number} onChange={(e) => set("bank_account_number", e.target.value)} />
         </EditField>
         <EditField label="סוג חשבונית">
-          <input className={inputCls} value={form.invoice_type} onChange={(e) => set("invoice_type", e.target.value)} placeholder="חשבונית עסקאה / חשבונית מס קבלה" />
+          <input className={inputCls} value={form.invoice_type} onChange={(e) => set("invoice_type", e.target.value)} placeholder="עוסק פטור / עוסק מורשה / חברה" />
         </EditField>
         <EditField label="שם לחשבונית">
           <input className={inputCls} value={form.invoice_name} onChange={(e) => set("invoice_name", e.target.value)} />
