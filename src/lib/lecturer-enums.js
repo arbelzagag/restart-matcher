@@ -3,6 +3,7 @@
 export const LECTURE_MODES = [
   { value: "frontal", label: "פרונטלי" },
   { value: "online", label: "מקוון" },
+  { value: "hybrid", label: "היברידי" },
 ];
 
 export const REGIONS = [
@@ -65,5 +66,9 @@ export function toLabel(list, v) {
 
 export const toKeys = (list, arr) =>
   [...new Set((arr || []).map((v) => toKey(list, v)).filter(Boolean))];
+
+// כמו toKeys, אבל ערך לא מוכר נשאר כמו שהוא — כדי שהשרת ידחה אותו עם הודעה ברורה.
+export const toKeysStrict = (list, arr) =>
+  [...new Set((arr || []).map((v) => toKey(list, v) ?? String(v ?? "").trim()).filter(Boolean))];
 
 export const toLabels = (list, arr) => (arr || []).map((v) => toLabel(list, v));

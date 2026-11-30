@@ -7,6 +7,7 @@ import {
   saveMyLecturerProfessional,
   saveMyLecturerPayment,
 } from "@/lib/server-fns";
+import { unwrap } from "@/lib/schema/client";
 
 // פרטי המרצה מגיעים מרשומת ה-Lecturer המרכזית — המקור האחיד לכל המסכים.
 // עד שיש רשומה (או כשאין הרשאת קריאה), מוצגים פרטי ברירת המחדל.
@@ -92,14 +93,14 @@ export function useLecturerProfile() {
   const save = useCallback(async (patch) => {
     setSaving(true);
     try {
-      const saved = await saveMyLecturerProfile({
+      const saved = unwrap(await saveMyLecturerProfile({
         data: {
           full_name: patch.name,
           phone: patch.phone || "",
           email: patch.email || "",
           source_key: CURRENT_LECTURER_ID,
         },
-      });
+      }));
       const next = { name: saved.full_name, phone: saved.phone, email: saved.email };
       setProfile((prev) => ({ ...prev, ...next }));
       window.dispatchEvent(new CustomEvent(EVENT, { detail: next }));
@@ -112,9 +113,9 @@ export function useLecturerProfile() {
   const saveProfessional = useCallback(async (patch) => {
     setSaving(true);
     try {
-      const saved = await saveMyLecturerProfessional({
+      const saved = unwrap(await saveMyLecturerProfessional({
         data: { ...patch, source_key: CURRENT_LECTURER_ID },
-      });
+      }));
       setProfile((prev) => ({ ...prev, ...saved }));
       return saved;
     } finally {
@@ -125,9 +126,9 @@ export function useLecturerProfile() {
   const savePayment = useCallback(async (patch) => {
     setSaving(true);
     try {
-      const saved = await saveMyLecturerPayment({
+      const saved = unwrap(await saveMyLecturerPayment({
         data: { ...patch, source_key: CURRENT_LECTURER_ID },
-      });
+      }));
       setProfile((prev) => ({ ...prev, ...saved }));
       return saved;
     } finally {

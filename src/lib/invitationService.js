@@ -4,6 +4,10 @@
 import { base44 } from "@/api/base44Client";
 import { lecturerById } from "@/lib/sample-data";
 import { listMyAvailabilityChecks, respondToAvailabilityCheck } from "@/lib/server-fns";
+import { adminSaveRecord } from "@/lib/data-fns";
+import { unwrap } from "@/lib/schema/client";
+
+const save = async (id, data) => unwrap(await adminSaveRecord({ data: { entity: "AvailabilityCheck", id, data } }));
 
 const ENTITY = base44.entities.AvailabilityCheck;
 
@@ -61,35 +65,34 @@ export async function upsertInvitation(opportunity, lecturerId, channel, sendSta
   const lecturerDbId = await findLecturerRecordId(lecturerId);
   if (!lecturerDbId) return null;
 
-  const now = new Date().toISOString();
   const oppId = String(opportunity.id);
   const patch = {
-    delivery_channel: CHANNEL_TO_DB[channel] || undefined,
+    delivery_channel: CHANNEL_TO_DB[channel] || null,
     delivery_status: SEND_TO_DB[sendStatus] || "sent",
-    sent_at: now,
+    sent_at: new Date().toISOString(),
   };
 
-  const existing = toList(await ENTITY.filter({ opportunity_id: oppId, lecturer_id: lecturerDbId }))[0];
-  if (existing) return ENTITY.update(existing.id, patch);
+  // שליחה חוזרת מעדכנת רק בקשה שעוד לא נענתה; תשובה קיימת לא נדרסת — נוצרת בקשה חדשה.
+  const rows = toList(await ENTITY.filter({ opportunity_id: oppId, lecturer_id: lecturerDbId }, { sort: "-created_date", limit: 1 }));
+  const open = rows[0]?.availability_request_status === "pending" ? rows[0] : null;
+  if (open) return save(open.id, patch);
 
-  return ENTITY.create({
+  return save(undefined, {
     opportunity_id: oppId,
     lecturer_id: lecturerDbId,
     availability_request_status: "pending",
-    offered_fee: opportunity.fee ?? undefined,
+    offered_fee: typeof opportunity.fee === "number" ? opportunity.fee : null,
     ...patch,
   });
 }
 
 export async function updateInvitationResponse(invitationId, status) {
-  return respondToAvailabilityCheck({ data: { id: invitationId, status: TO_DB[status] || "pending" } });
+  return unwrap(await respondToAvailabilityCheck({ data: { id: invitationId, status: TO_DB[status] || "pending" } }));
 }
 
+// מועד התשובה מתעדכן אוטומטית בשרת לפי הסטטוס.
 export async function updateInvitationStatus(invitationId, status) {
-  return ENTITY.update(invitationId, {
-    availability_request_status: TO_DB[status] || "pending",
-    responded_at: new Date().toISOString(),
-  });
+  return save(invitationId, { availability_request_status: TO_DB[status] || "pending" });
 }
 
 export function dbToResponse(inv) {

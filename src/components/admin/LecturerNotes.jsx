@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Loader2, Check } from "lucide-react";
+import { toast } from "sonner";
 
 // הערות פנימיות על המרצה — שדה טקסט אחד ברשומת המרצה (internal_notes).
 export function LecturerNotes({ record, onSave }) {
@@ -22,6 +23,8 @@ export function LecturerNotes({ record, onSave }) {
     try {
       await onSave({ internal_notes: text });
       setSaved(true);
+    } catch (err) {
+      toast.error(err?.fieldErrors ? Object.values(err.fieldErrors)[0] : "השמירה נכשלה — נסה שוב");
     } finally {
       setSaving(false);
     }

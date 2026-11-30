@@ -1,0 +1,102 @@
+// כללי תהליך — רק בשמירה רגילה (לא בייבוא), ורק כשהשדה שהכלל חל עליו משתנה באותה שמירה.
+import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
+import { isEmpty } from "@/lib/schema/fields";
+
+const HELD = ["assigned", "completed", "not_held"];
+const anyChanged = (changed, fields) => fields.some(changed);
+
+async function isCurrentLink(db, contactId, accountId) {
+  const rows = await db.find("ContactAccount", { contact_id: contactId, account_id: accountId, contact_account_status: "current" }, 1);
+  return rows.length > 0;
+}
+
+async function eligibleLecturer(db, id) {
+  const lecturer = await db.get("Lecturer", id);
+  return lecturer && ELIGIBLE_STAGES.includes(lecturer.lecturer_stage);
+}
+
+export const PROCESS = {
+  async Account({ rec, err, changed, db, id, isCreate }) {
+    if (anyChanged(changed, ["registration_number_type", "customer_type"]) &&
+        rec.registration_number_type === "national_id" && rec.customer_type !== "individual")
+      err("registration_number_type", "ת״ז מותרת רק ללקוח פרטי");
+
+    if (changed("primary_contact_id") && !isEmpty(rec.primary_contact_id)) {
+      if (isCreate || !(await isCurrentLink(db, rec.primary_contact_id, id)))
+        err("primary_contact_id", "איש הקשר הראשי חייב להיות משויך ללקוח הזה כאיש קשר עכשווי");
+    }
+  },
+
+  // מגבלה זמנית בקוד בלבד: איש קשר עכשווי אחד לכל לקוח, ולקוח עכשווי אחד לכל איש קשר.
+  async ContactAccount({ rec, err, changed, db, id }) {
+    if (rec.contact_account_status !== "current") return;
+    if (!anyChanged(changed, ["contact_id", "account_id", "contact_account_status"])) return;
+    const q = { contact_account_status: "current" };
+    const byContact = (await db.find("ContactAccount", { ...q, contact_id: rec.contact_id }, 2)).filter((r) => r.id !== id);
+    const byAccount = (await db.find("ContactAccount", { ...q, account_id: rec.account_id }, 2)).filter((r) => r.id !== id);
+    if (byContact.length) err("contact_id", "איש הקשר כבר משויך ללקוח אחר");
+    if (byAccount.length) err("account_id", "ללקוח כבר יש איש קשר משויך");
+  },
+
+  async Opportunity({ rec, err, changed, db }) {
+    const approved = rec.sales_status === "approved";
+    if (anyChanged(changed, ["operational_status", "sales_status"]) && rec.operational_status !== "not_started" && !approved)
+      err("operational_status", "אפשר להתקדם בסטטוס התפעולי רק אחרי שהמכירה אושרה");
+
+    if (anyChanged(changed, ["loss_reason", "sales_status"]) && !isEmpty(rec.loss_reason) && rec.sales_status !== "did_not_happen")
+      err("loss_reason", "סיבת אי־קיום רק כשההזדמנות לא יצאה לפועל");
+
+    if (anyChanged(changed, ["is_volunteer", "quoted_amount", "lecturer_fee"]) && rec.is_volunteer === true) {
+      if (!isEmpty(rec.quoted_amount)) err("quoted_amount", "הרצאה בהתנדבות — בלי סכום ללקוח");
+      if (!isEmpty(rec.lecturer_fee)) err("lecturer_fee", "הרצאה בהתנדבות — בלי תשלום למרצה");
+    }
+
+    if (anyChanged(changed, ["operational_status", "assigned_lecturer_id", "confirmed_datetime"]) && HELD.includes(rec.operational_status)) {
+      if (isEmpty(rec.assigned_lecturer_id)) err("assigned_lecturer_id", "בסטטוס הזה חובה מרצה משובץ");
+      if (isEmpty(rec.confirmed_datetime)) err("confirmed_datetime", "בסטטוס הזה חובה מועד מאושר");
+    }
+
+    if (anyChanged(changed, ["approved_at", "sales_status"]) && isEmpty(rec.approved_at) === approved)
+      err("approved_at", approved ? "חובה מועד אישור בהזדמנות שאושרה" : "מועד אישור רק בהזדמנות שאושרה");
+
+    const completed = rec.operational_status === "completed";
+    if (anyChanged(changed, ["completed_at", "operational_status"]) && isEmpty(rec.completed_at) === completed)
+      err("completed_at", completed ? "חובה מועד ביצוע כשההרצאה התקיימה" : "מועד ביצוע רק כשההרצאה התקיימה");
+
+    if (anyChanged(changed, ["assigned_lecturer_id", "allow_alternatives", "requested_lecturer_id"]) &&
+        rec.allow_alternatives === false && !isEmpty(rec.requested_lecturer_id) &&
+        !isEmpty(rec.assigned_lecturer_id) && rec.assigned_lecturer_id !== rec.requested_lecturer_id)
+      err("assigned_lecturer_id", "הלקוח ביקש רק את המרצה המועדף, בלי חלופות");
+
+    if (anyChanged(changed, ["requester_contact_id", "account_id"]) && !isEmpty(rec.requester_contact_id) &&
+        !(await isCurrentLink(db, rec.requester_contact_id, rec.account_id)))
+      err("requester_contact_id", "איש הקשר חייב להיות איש קשר עכשווי של הלקוח");
+
+    for (const field of ["assigned_lecturer_id", "requested_lecturer_id"]) {
+      if (changed(field) && !isEmpty(rec[field]) && !(await eligibleLecturer(db, rec[field])))
+        err(field, "אפשר לבחור רק מרצה בשלב מוכן / מרצה / מרצה בכיר");
+    }
+  },
+
+  async AvailabilityCheck({ rec, before, err, changed, db, isCreate, actor }) {
+    if (!isCreate && anyChanged(changed, ["lecturer_id", "opportunity_id"]))
+      err("lecturer_id", "אי אפשר להעביר בקשה קיימת — יוצרים בקשה חדשה");
+
+    const sending = rec.delivery_status !== "draft" && (isCreate || (changed("delivery_status") && before.delivery_status === "draft"));
+    if (sending) {
+      if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בשלב מוכן / מרצה / מרצה בכיר");
+      const opp = await db.get("Opportunity", rec.opportunity_id);
+      if (opp?.sales_status !== "approved") err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
+    }
+
+    if (anyChanged(changed, ["delivery_channel", "lecturer_id"]) && rec.delivery_channel === "app") {
+      const lecturer = await db.get("Lecturer", rec.lecturer_id);
+      if (isEmpty(lecturer?.user_id)) err("delivery_channel", "למרצה אין משתמש במערכת — אי אפשר לשלוח באפליקציה");
+    }
+
+    // לא דורסים תשובה קיימת. רק המרצה עצמו מתקן את תשובתו, או ביטול הבקשה.
+    if (!isCreate && ANSWERED.includes(before.availability_request_status) && changed("availability_request_status") &&
+        rec.availability_request_status !== "cancelled" && actor.lecturerId !== rec.lecturer_id)
+      err("availability_request_status", "המרצה כבר ענה — לא דורסים תשובה קיימת");
+  },
+};

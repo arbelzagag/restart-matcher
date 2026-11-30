@@ -1,0 +1,78 @@
+// נקודת הכתיבה היחידה לישויות הסכמה. כל יצירה, עדכון ומחיקה עוברים כאן.
+// mode "app": כללי שלמות + כללי תהליך + השלמות אוטומטיות. mode "import": כללי שלמות בלבד.
+import { SPECS, RESTRICT, CASCADE, ENTITY_LABELS } from "@/lib/schema/specs";
+import { isEmpty, normalizePhone } from "@/lib/schema/fields";
+import { makeDb } from "@/lib/schema/db.server";
+import { checkIntegrity } from "@/lib/schema/integrity.server";
+import { PROCESS } from "@/lib/schema/process.server";
+import { AUTOFILL } from "@/lib/schema/autofill.server";
+
+const BUILTIN = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
+const canon = (v) => JSON.stringify(isEmpty(v) ? null : v);
+const fail = (errors) => ({ ok: false, errors });
+
+function preparePatch(spec, data, err) {
+  const patch = {};
+  for (const [key, raw] of Object.entries(data || {})) {
+    if (BUILTIN.has(key)) continue;
+    const fs = spec[key];
+    if (!fs) { err(key, "שדה לא מוכר בסכמה"); continue; }
+    let v = typeof raw === "string" ? raw.trim() : raw;
+    if (isEmpty(v)) v = fs.t === "strings" ? [] : null;
+    else if (fs.phone && typeof v === "string") v = normalizePhone(v);
+    patch[key] = v;
+  }
+  return patch;
+}
+
+export async function saveRecord({ service, entity, id, data, mode = "app", actor = {} }) {
+  const spec = SPECS[entity];
+  if (!spec) throw new Error(`Unknown entity: ${entity}`);
+  const db = makeDb(service);
+  const isCreate = !id;
+  const before = isCreate ? {} : await db.get(entity, id);
+  if (!before) return fail({ _form: "הרשומה לא נמצאה" });
+
+  const errors = {};
+  const err = (field, msg) => { if (!errors[field]) errors[field] = msg; };
+  const patch = preparePatch(spec, data, err);
+  if (isCreate) {
+    for (const [f, fs] of Object.entries(spec)) if ("default" in fs && isEmpty(patch[f])) patch[f] = fs.default;
+  }
+
+  const rec = { ...before, ...patch };
+  const changed = (f) => (isCreate ? !isEmpty(rec[f]) : f in patch && canon(before[f]) !== canon(patch[f]));
+  const set = (f, v) => { patch[f] = v; rec[f] = v; };
+  const ctx = { db, id, isCreate, before, rec, patch, changed, set, err, errors, actor };
+
+  if (mode === "app") {
+    AUTOFILL[entity]?.(ctx);
+    if (spec.monday_item_id && changed("monday_item_id"))
+      err("monday_item_id", "מזהה Monday נקבע רק בסנכרון או בייבוא — ריק ברשומות שנוצרו במערכת");
+  }
+
+  await checkIntegrity(entity, ctx);
+  if (mode === "app" && !Object.keys(errors).length) await PROCESS[entity]?.(ctx);
+  if (Object.keys(errors).length) return fail(errors);
+
+  if (isCreate) {
+    const payload = Object.fromEntries(Object.entries(patch).filter(([, v]) => !isEmpty(v)));
+    return { ok: true, record: await db.create(entity, payload) };
+  }
+  if (!Object.keys(patch).length) return { ok: true, record: before };
+  return { ok: true, record: await db.update(entity, id, patch) };
+}
+
+export async function deleteRecord({ service, entity, id }) {
+  if (!SPECS[entity]) throw new Error(`Unknown entity: ${entity}`);
+  const db = makeDb(service);
+  if (!(await db.get(entity, id))) return fail({ _form: "הרשומה לא נמצאה" });
+
+  for (const [child, field] of RESTRICT[entity] || []) {
+    if ((await db.find(child, { [field]: id }, 1)).length)
+      return fail({ _form: `אי אפשר למחוק: יש רשומת ${ENTITY_LABELS[child]} שמקושרת לרשומה הזו` });
+  }
+  for (const [child, field] of CASCADE[entity] || []) await db.removeMany(child, { [field]: id });
+  await db.remove(entity, id);
+  return { ok: true };
+}

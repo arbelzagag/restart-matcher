@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { lecturerById } from "@/lib/sample-data";
 import { openWhatsAppBulk, openEmail, CHANNEL_LABELS } from "@/lib/summons";
 import { upsertInvitation } from "@/lib/invitationService";
+import { errorText } from "@/lib/schema/client";
 
 // פאנל שליחת בקשות זמינות רב-ערוצי — מייל / WhatsApp / אפליקציה.
 // משמש את דיאלוג „פנייה למרצים” בלוח הבקרה, כדי שאפשר יהיה לשלוח מכאן
@@ -62,8 +63,8 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       const t = tracking[l.id];
       try {
         await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus);
-      } catch {
-        persistErrors.push(l.id);
+      } catch (err) {
+        persistErrors.push(errorText(err) ? `${l.name}: ${errorText(err)}` : l.id);
       }
     }
 
@@ -79,7 +80,9 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
     }
     if (persistErrors.length > 0) {
-      toast.error(`${persistErrors.length} זימונים לא נשמרו במסד`);
+      toast.error(`${persistErrors.length} זימונים לא נשמרו במסד`, {
+        description: persistErrors.filter((e) => e.includes(":")).slice(0, 3).join(" · ") || undefined,
+      });
     }
 
     onSent?.(tracking);

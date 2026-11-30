@@ -14,6 +14,7 @@ import {
   dbToResponse,
 } from "@/lib/invitationService";
 import { syncAnswers } from "@/lib/flow";
+import { errorText } from "@/lib/schema/client";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
@@ -101,7 +102,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       try {
         await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent");
       } catch (err) {
-        errors.push(id);
+        errors.push(errorText(err) || id);
       }
     }
     setSaving(false);
@@ -111,7 +112,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       return;
     }
     if (errors.length > 0) {
-      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`);
+      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`, { description: errors[0] });
     }
 
     // עדכון סטטוס ההזדמנות בלבד — פרטי הזימון נשמרים במסד.
@@ -130,8 +131,8 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       try {
         await updateInvitationStatus(dbInv.id, status);
         reloadInvitations();
-      } catch {
-        toast.error("עדכון הסטטוס נכשל");
+      } catch (err) {
+        toast.error(errorText(err) || "עדכון הסטטוס נכשל");
       }
     }
   };

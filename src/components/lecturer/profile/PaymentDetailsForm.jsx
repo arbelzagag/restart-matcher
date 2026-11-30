@@ -22,6 +22,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
   const [form, setForm] = useState(EMPTY);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     setForm({
@@ -49,6 +50,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
     setForm((prev) => ({ ...prev, ...values }));
     setSaved(false);
     setError("");
+    setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(values).map((k) => [k, undefined])) }));
   };
 
   const set = (key) => (event) => patch({ [key]: event.target.value });
@@ -71,8 +73,12 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
         business_id: form.business_id.trim(),
       });
       setSaved(true);
-    } catch {
-      // ההודעה מוצגת ברמת העמוד
+      setErrors({});
+    } catch (err) {
+      const fe = err?.fieldErrors || {};
+      setErrors(fe);
+      const bankError = fe.bank_name || fe.bank_branch || fe.bank_branch_name;
+      if (fe._form || bankError) setError(fe._form || bankError);
     }
   };
 
@@ -91,6 +97,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
         <div className="grid gap-4">
           <TextField
             label="שם בעל החשבון"
+            error={errors.account_holder}
             value={form.account_holder}
             onChange={set("account_holder")}
           />
@@ -103,6 +110,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
 
           <TextField
             label="מספר חשבון"
+            error={errors.bank_account_number}
             className="sm:max-w-md sm:ml-auto"
             inputMode="numeric"
             inputDir="rtl"
@@ -116,12 +124,14 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
             label="סוג עוסק"
+            error={errors.invoice_type}
             options={INVOICE_TYPES}
             value={form.invoice_type}
             onChange={set("invoice_type")}
           />
           <TextField
             label="ח.פ / ע.מ"
+            error={errors.business_id}
             inputMode="numeric"
             inputDir="rtl"
             value={form.business_id}
@@ -129,6 +139,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
           />
           <TextField
             label="השם שיופיע בחשבונית"
+            error={errors.invoice_name}
             className="sm:col-span-2"
             value={form.invoice_name}
             onChange={set("invoice_name")}

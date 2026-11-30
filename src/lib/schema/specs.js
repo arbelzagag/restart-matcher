@@ -1,0 +1,176 @@
+// מפרט השדות של כל ישות (לפי ה-DBML): סוג, חובה, enum, קישור, סכום, טלפון.
+// t: string | text | int | number | bool | date | datetime | time | strings
+// enum / arr: שם רשימה ב-ENUMS · ref: הישות שהשדה מצביע עליה · lang: קודי ISO 639-1
+
+const s = { t: "string" };
+const mid = { t: "string" }; // monday_item_id
+const ref = (entity, required) => ({ t: "string", ref: entity, required });
+const en = (name, required) => ({ t: "string", enumOf: name, required });
+const dt = { t: "datetime" };
+const money = { t: "number", money: true, min: 0 };
+const phone = { t: "string", phone: true };
+const bool = { t: "bool" };
+
+export const SPECS = {
+  Account: {
+    monday_item_id: mid,
+    account_name: { t: "string", required: true },
+    customer_type: en("customer_type"),
+    registration_number: s,
+    registration_number_type: en("registration_number_type"),
+    registration_country: s,
+    website_domain: s,
+    primary_contact_id: ref("Contact"),
+    account_status: en("account_status"),
+    account_category: en("account_category"),
+    industry: { t: "strings", arrOf: "industry" },
+    address: s,
+    phone,
+    email: s,
+    internal_notes: s,
+  },
+  Contact: {
+    monday_item_id: mid,
+    full_name: { t: "string", required: true },
+    email: s,
+    phone,
+    job_title: en("job_title"),
+    department: s,
+    contact_status: en("contact_status"),
+    preferred_contact_channel: en("contact_channel"),
+  },
+  ContactAccount: {
+    contact_id: ref("Contact", true),
+    account_id: ref("Account", true),
+    contact_account_status: en("contact_account_status", true),
+  },
+  Opportunity: {
+    monday_item_id: mid,
+    account_id: ref("Account", true),
+    requester_contact_id: ref("Contact"),
+    opportunity_title: { t: "string", required: true },
+    inquiry_source: en("inquiry_source"),
+    requested_topic: s,
+    requested_lecturer_id: ref("Lecturer"),
+    allow_alternatives: bool,
+    requested_date: { t: "date" },
+    requested_time: { t: "time" },
+    requested_location: s,
+    audience_description: s,
+    estimated_attendees: { t: "int", min: 0 },
+    attendees_range: en("attendees_range"),
+    event_purpose: s,
+    lead_source: en("lead_source"),
+    is_accessible: bool,
+    is_volunteer: bool,
+    invitation_sent: bool,
+    internal_notes: s,
+    loss_reason: en("loss_reason"),
+    sales_status: { ...en("sales_status", true), default: "new" },
+    operational_status: { ...en("operational_status", true), default: "not_started" },
+    quoted_amount: { t: "number", money: true },
+    currency: s,
+    client_payment_status: en("payment_status"),
+    lecturer_fee: money,
+    lecturer_payment_status: en("payment_status"),
+    actual_attendees: { t: "int", min: 0 },
+    client_rating: { t: "int", min: 1, max: 5 },
+    approved_at: dt,
+    assigned_lecturer_id: ref("Lecturer"),
+    confirmed_datetime: dt,
+    confirmed_location: s,
+    completed_at: dt,
+    next_action: s,
+    next_followup_at: dt,
+  },
+  Lecturer: {
+    monday_item_id: mid,
+    user_id: ref("User"),
+    full_name: { t: "string", required: true },
+    email: s,
+    phone,
+    lecturer_stage: { ...en("lecturer_stage", true), default: "new" },
+    bio: s,
+    regions: { t: "strings", arrOf: "region" },
+    lecture_modes: { t: "strings", arrOf: "lecture_mode" },
+    languages: { t: "strings", lang: true },
+    preferred_contact_channel: en("contact_channel"),
+    profile_media_url: s,
+    internal_notes: s,
+    account_holder: s,
+    bank_name: s,
+    bank_branch: s,
+    bank_branch_name: s,
+    bank_account_number: s,
+    invoice_type: en("invoice_type"),
+    invoice_name: s,
+    business_id: s,
+  },
+  Value: {
+    monday_label_id: s,
+    value_name: { t: "string", required: true },
+    value_type: en("value_type", true),
+  },
+  LecturerTopic: {
+    lecturer_id: ref("Lecturer", true),
+    value_id: ref("Value", true),
+    is_active: { t: "bool", required: true, default: true },
+  },
+  OpportunityValue: {
+    opportunity_id: ref("Opportunity", true),
+    value_id: ref("Value", true),
+  },
+  AvailabilityCheck: {
+    monday_item_id: mid,
+    opportunity_id: ref("Opportunity", true),
+    lecturer_id: ref("Lecturer", true),
+    availability_request_status: { ...en("availability_request_status", true), default: "pending" },
+    delivery_status: { ...en("delivery_status", true), default: "draft" },
+    delivery_channel: en("delivery_channel"),
+    offered_fee: money,
+    sent_at: dt,
+    responded_at: dt,
+    proposed_datetime: dt,
+    response_note: s,
+  },
+  LecturerContent: {
+    monday_item_id: mid,
+    lecturer_id: ref("Lecturer", true),
+    lecture_title: { t: "string", required: true },
+    short_description: s,
+    topics_tags: { t: "strings" },
+    duration_minutes: { t: "int", min: 1 },
+    is_active: { t: "bool", required: true, default: true },
+  },
+};
+
+// צירופים ייחודיים (ישויות קישור ומאגר הערכים).
+export const UNIQUE = {
+  ContactAccount: [["contact_id", "account_id"]],
+  LecturerTopic: [["lecturer_id", "value_id"]],
+  OpportunityValue: [["opportunity_id", "value_id"]],
+  Value: [["value_type", "value_name"]],
+};
+
+// מחיקה מדורגת: מוחקים יחד את רשומות הילד.
+export const CASCADE = {
+  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"]],
+  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
+};
+
+// מחיקה חסומה: כל הצבעה אחרת על הרשומה.
+export const RESTRICT = {
+  Account: [["Opportunity", "account_id"], ["ContactAccount", "account_id"]],
+  Contact: [["ContactAccount", "contact_id"], ["Account", "primary_contact_id"], ["Opportunity", "requester_contact_id"]],
+  Lecturer: [["Opportunity", "requested_lecturer_id"], ["Opportunity", "assigned_lecturer_id"], ["AvailabilityCheck", "lecturer_id"]],
+  Value: [["LecturerTopic", "value_id"], ["OpportunityValue", "value_id"]],
+  Opportunity: [],
+};
+
+export const ENTITY_NAMES = Object.keys(SPECS);
+
+export const ENTITY_LABELS = {
+  Account: "לקוח", Contact: "איש קשר", ContactAccount: "שיוך איש קשר ללקוח", Opportunity: "הזדמנות",
+  Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
+  AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
+};

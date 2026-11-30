@@ -17,6 +17,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
   const [languages, setLanguages] = useState(profile.languages || []);
   const [duration, setDuration] = useState(profile.duration_minutes ? String(profile.duration_minutes) : "");
   const [saved, setSaved] = useState(false);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     setBio(profile.bio || "");
@@ -26,9 +27,10 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
     setDuration(profile.duration_minutes ? String(profile.duration_minutes) : "");
   }, [profile.bio, profile.lecture_modes, profile.regions, profile.languages, profile.duration_minutes]);
 
-  const change = (setter) => (value) => {
+  const change = (setter, field) => (value) => {
     setter(value);
     setSaved(false);
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const submit = async () => {
@@ -41,35 +43,36 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
         languages,
       });
       setSaved(true);
-    } catch {
-      // ההודעה מוצגת ברמת העמוד
+      setErrors({});
+    } catch (err) {
+      setErrors(err?.fieldErrors || {});
     }
   };
 
   return (
     <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ואיך אתה מעביר הרצאות — כדי שנשבץ אותך במקומות שמתאימים לך">
       <div className="grid gap-5">
-        <Field label="קצת עליי" hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה">
+        <Field label="קצת עליי" error={errors.bio} hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה">
           <textarea
             dir="rtl"
             rows={4}
             value={bio}
-            onChange={(e) => change(setBio)(e.target.value)}
+            onChange={(e) => change(setBio, "bio")(e.target.value)}
             placeholder="מה מביא אותך להרצות, ומה הקהל מקבל מההרצאה שלך?"
             className={`${FIELD} h-auto resize-y py-3 leading-6`}
           />
         </Field>
 
-        <Field label="אופן ההעברה">
-          <ChipSelect options={MODES} value={modes} onChange={change(setModes)} />
+        <Field label="אופן ההעברה" error={errors.lecture_modes}>
+          <ChipSelect options={MODES} value={modes} onChange={change(setModes, "lecture_modes")} />
         </Field>
 
-        <Field label="אזורי פעילות" hint="אפשר לסמן כמה אזורים">
-          <ChipSelect options={REGIONS} value={regions} onChange={change(setRegions)} />
+        <Field label="אזורי פעילות" error={errors.regions} hint="אפשר לסמן כמה אזורים">
+          <ChipSelect options={REGIONS} value={regions} onChange={change(setRegions, "regions")} />
         </Field>
 
-        <Field label="שפות הרצאה">
-          <ChipSelect options={LANGUAGES} value={languages} onChange={change(setLanguages)} />
+        <Field label="שפות הרצאה" error={errors.languages}>
+          <ChipSelect options={LANGUAGES} value={languages} onChange={change(setLanguages, "languages")} />
         </Field>
       </div>
 

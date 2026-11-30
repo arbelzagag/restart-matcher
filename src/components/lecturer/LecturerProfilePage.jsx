@@ -27,7 +27,7 @@ export function LecturerProfilePage() {
       await action();
       toast.success(message);
     } catch (error) {
-      toast.error("השמירה נכשלה — נסה שוב");
+      toast.error(error?.fieldErrors ? "יש שדות שצריך לתקן — הפרטים מסומנים בטופס" : "השמירה נכשלה — נסה שוב");
       throw error;
     }
   };

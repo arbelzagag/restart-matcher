@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeys, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeysStrict, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { saveRecord } from "@/lib/schema/writer.server";
 
 async function findMyLecturer(context) {
   const rows = await context.getBase44().asServiceRole.entities.Lecturer.filter({ user_id: context.user.id });
@@ -30,11 +31,14 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
     const service = context.getBase44().asServiceRole;
     const row = await service.entities.AvailabilityCheck.get(data.id);
     if (!me || row.lecturer_id !== me.id) throw new Error("forbidden");
-    await service.entities.AvailabilityCheck.update(data.id, {
-      availability_request_status: data.status,
-      responded_at: new Date().toISOString(),
+    // מועד התשובה מתעדכן אוטומטית בשכבת האכיפה.
+    return saveRecord({
+      service,
+      entity: "AvailabilityCheck",
+      id: data.id,
+      data: { availability_request_status: data.status },
+      actor: { userId: context.user.id, lecturerId: me.id },
     });
-    return { ok: true };
   });
 
 // שמירת פרטי המרצה ברשומת ה-Lecturer המרכזית.
@@ -50,20 +54,13 @@ export const saveMyLecturerProfile = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    const service = context.getBase44().asServiceRole;
-    const rows = await service.entities.Lecturer.filter({ user_id: context.user.id });
-    const existing = Array.isArray(rows) ? rows[0] : rows?.items?.[0];
-
-    const patch = {
+    const res = await upsertMyLecturer(context, {
       full_name: data.full_name,
       phone: data.phone,
       email: data.email,
-      user_id: context.user.id,
-    };
-
-    const saved = existing
-      ? await service.entities.Lecturer.update(existing.id, patch)
-      : await service.entities.Lecturer.create(patch);
+    });
+    if (!res.ok) return res;
+    const saved = res.record;
 
     return {
       id: saved.id,
@@ -73,18 +70,20 @@ export const saveMyLecturerProfile = createServerFn({ method: "POST" })
     };
   });
 
-// מעדכן את רשומת המרצה של המשתמש המחובר, ויוצר אותה אם עוד אין.
+// מעדכן את רשומת המרצה של המשתמש המחובר (ויוצר אותה אם עוד אין) — דרך שכבת האכיפה.
+// מחזיר { ok, record } או { ok: false, errors }.
 async function upsertMyLecturer(context, patch) {
   const service = context.getBase44().asServiceRole;
-  const rows = await service.entities.Lecturer.filter({ user_id: context.user.id });
-  const existing = Array.isArray(rows) ? rows[0] : rows?.items?.[0];
-  const base = { ...patch, user_id: context.user.id };
-
-  if (existing) return service.entities.Lecturer.update(existing.id, base);
-
-  return service.entities.Lecturer.create({
-    full_name: context.user.full_name || context.user.email || "מרצה",
-    ...base,
+  const existing = await findMyLecturer(context);
+  const base = existing
+    ? patch
+    : { full_name: context.user.full_name || context.user.email || "מרצה", ...patch, user_id: context.user.id };
+  return saveRecord({
+    service,
+    entity: "Lecturer",
+    id: existing?.id,
+    data: base,
+    actor: { userId: context.user.id, lecturerId: existing?.id },
   });
 }
 
@@ -102,12 +101,14 @@ export const saveMyLecturerProfessional = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    const saved = await upsertMyLecturer(context, {
+    const res = await upsertMyLecturer(context, {
       bio: data.bio,
-      lecture_modes: toKeys(LECTURE_MODES, data.lecture_modes),
-      regions: toKeys(REGIONS, data.regions),
-      languages: toKeys(LANGUAGES, data.languages),
+      lecture_modes: toKeysStrict(LECTURE_MODES, data.lecture_modes),
+      regions: toKeysStrict(REGIONS, data.regions),
+      languages: toKeysStrict(LANGUAGES, data.languages),
     });
+    if (!res.ok) return res;
+    const saved = res.record;
 
     return {
       bio: saved.bio || "",
@@ -134,16 +135,18 @@ export const saveMyLecturerPayment = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    const saved = await upsertMyLecturer(context, {
+    const res = await upsertMyLecturer(context, {
       account_holder: data.account_holder,
       bank_name: data.bank_name,
       bank_branch: data.bank_branch,
       bank_branch_name: data.bank_branch_name,
       bank_account_number: data.bank_account_number,
-      invoice_type: toKey(INVOICE_TYPES, data.invoice_type) || undefined,
+      invoice_type: toKey(INVOICE_TYPES, data.invoice_type) ?? data.invoice_type,
       invoice_name: data.invoice_name,
       business_id: data.business_id,
     });
+    if (!res.ok) return res;
+    const saved = res.record;
 
     return {
       account_holder: saved.account_holder || "",

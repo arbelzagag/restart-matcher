@@ -70,8 +70,8 @@ export function LecturerHome() {
         const status = payload.answer === "available" ? "approved" : "declined";
         await updateInvitationResponse(req.id, status);
         reload();
-      } catch {
-        toast.error("שמירת התגובה נכשלה — נסה שוב");
+      } catch (err) {
+        toast.error(err?.fieldErrors ? Object.values(err.fieldErrors)[0] : "שמירת התגובה נכשלה — נסה שוב");
         return;
       } finally {
         setResponding(false);
@@ -87,8 +87,8 @@ export function LecturerHome() {
       try {
         await updateInvitationResponse(req.id, "pending");
         reload();
-      } catch {
-        toast.error("עדכון התגובה נכשל");
+      } catch (err) {
+        toast.error(err?.fieldErrors ? Object.values(err.fieldErrors)[0] : "עדכון התגובה נכשל");
       }
     }
   };

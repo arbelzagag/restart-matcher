@@ -1,0 +1,48 @@
+import { Loader2, Check, AlertCircle } from "lucide-react";
+
+export const inputCls =
+  "w-full rounded-[8px] border border-border bg-background px-3 py-2 text-[15px] text-foreground outline-none transition-colors focus:border-primary aria-[invalid=true]:border-destructive";
+
+export function EditSection({ title, children }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <h2 className="mb-4 text-[16px] font-bold text-foreground">{title}</h2>
+      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">{children}</div>
+    </div>
+  );
+}
+
+// שדה עם תווית והודעת שגיאה מהשרת מתחתיו.
+export function EditField({ label, error, children, full }) {
+  return (
+    <div className={full ? "sm:col-span-2" : ""}>
+      <label className="mb-1 block text-[13px] font-medium text-muted-foreground">{label}</label>
+      {children}
+      {error && <p role="alert" className="mt-1 text-[12px] font-medium text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+export function SaveStatus({ status }) {
+  if (status === "saving")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> שומר…
+      </span>
+    );
+  if (status === "saved")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary">
+        <Check className="h-3.5 w-3.5" /> נשמר
+      </span>
+    );
+  if (status === "error")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-destructive">
+        <AlertCircle className="h-3.5 w-3.5" /> לא נשמר — יש שדות לתיקון
+      </span>
+    );
+  return <span className="text-[13px] text-muted-foreground">השינויים נשמרים אוטומטית</span>;
+}
+
+export default EditSection;

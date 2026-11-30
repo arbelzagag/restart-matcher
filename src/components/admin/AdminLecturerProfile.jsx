@@ -7,7 +7,9 @@ import { lecturerById as sampleLecturerById } from "@/lib/sample-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
-import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toKey, toKeys, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { adminSaveRecord } from "@/lib/data-fns";
+import { unwrap } from "@/lib/schema/client";
 
 async function loadRecord(lecturerId, sampleName) {
   if (lecturerId.startsWith("db-")) {
@@ -41,18 +43,9 @@ export function AdminLecturerProfile({ lecturerId }) {
 
   useEffect(() => { reload(); }, [reload]);
 
-  const handleSave = async (raw) => {
-    const { duration_minutes, ...patch } = raw;
-    if ("lecture_modes" in patch) patch.lecture_modes = toKeys(LECTURE_MODES, patch.lecture_modes);
-    if ("regions" in patch) patch.regions = toKeys(REGIONS, patch.regions);
-    if ("languages" in patch) patch.languages = toKeys(LANGUAGES, patch.languages);
-    if ("invoice_type" in patch) patch.invoice_type = toKey(INVOICE_TYPES, patch.invoice_type) || undefined;
-    let saved;
-    if (record?.id) {
-      saved = await base44.entities.Lecturer.update(record.id, patch);
-    } else {
-      saved = await base44.entities.Lecturer.create(patch);
-    }
+  // כל שמירה עוברת בשרת דרך שכבת האכיפה; שגיאות חוזרות לפי שדה.
+  const handleSave = async (patch) => {
+    const saved = unwrap(await adminSaveRecord({ data: { entity: "Lecturer", id: record?.id, data: patch } }));
     setRecord(saved);
   };
 

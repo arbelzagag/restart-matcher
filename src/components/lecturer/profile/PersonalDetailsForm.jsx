@@ -11,6 +11,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
     email: profile.email || "",
   });
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -22,6 +23,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
     setForm((prev) => ({ ...prev, [key]: value }));
     setSaved(false);
     setError("");
+    setFieldErrors((prev) => ({ ...prev, [key === "name" ? "full_name" : key]: undefined }));
   };
 
   const submit = async () => {
@@ -32,17 +34,20 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
     try {
       await onSave({ name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() });
       setSaved(true);
-    } catch {
-      // ההודעה מוצגת ברמת העמוד
+      setFieldErrors({});
+    } catch (err) {
+      setFieldErrors(err?.fieldErrors || {});
+      if (err?.fieldErrors?._form) setError(err.fieldErrors._form);
     }
   };
 
   return (
     <SectionCard title="פרטים אישיים" description="השם ודרכי הקשר שבהן ניר יוצר איתך קשר לפני הרצאה">
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="שם מלא" value={form.name} onChange={set("name")} />
+        <TextField label="שם מלא" value={form.name} onChange={set("name")} error={fieldErrors.full_name} />
         <TextField
           label="טלפון"
+          error={fieldErrors.phone}
           type="tel"
           inputDir="ltr"
           value={form.phone}
@@ -51,6 +56,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
         />
         <TextField
           label="אימייל"
+          error={fieldErrors.email}
           hint="לכאן יגיעו פניות והזמנות להרצאות"
           className="sm:col-span-2"
           type="email"
