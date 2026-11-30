@@ -88,9 +88,7 @@ export function LecturerProfilePage() {
               <>
                 <div className="text-xs text-muted-foreground">{lecturer.stage}</div>
                 <div className="mt-1 flex items-center gap-1 text-sm">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                  <span className="font-medium text-foreground">{ratingText(lecturer)}</span>
-                  <span className="text-muted-foreground">· {lecturer.lecturesDone} הרצאות</span>
+                  <span className="text-muted-foreground">{lecturer.lecturesDone} הרצאות</span>
                 </div>
                 {lecturer.topics.length > 0 && (
                   <div className="mt-1 text-xs text-muted-foreground">{lecturer.topics.join(" · ")}</div>
