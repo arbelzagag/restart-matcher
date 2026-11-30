@@ -8,7 +8,6 @@ import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
 import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
-import { SectionHeading } from "@/components/lecturer/SectionHeading";
 import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
 import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
@@ -173,7 +172,7 @@ export function LecturerHome() {
                     {...SECTION}
                     transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}
                   >
-                    <SectionHeading title="כבר ענית" />
+                    <CollapsibleSection title="כבר ענית" count={answered.length}>
                     <AnimatePresence initial={false} mode="popLayout">
                       {answered.map((r) => {
                         const ans = dbStatusToAnswer(r.status);
@@ -188,15 +187,17 @@ export function LecturerHome() {
                         );
                       })}
                     </AnimatePresence>
+                    </CollapsibleSection>
                   </motion.section>
                 )}
 
                 {closed.length > 0 && (
                   <section className="mt-11">
-                    <SectionHeading title="בקשות שנסגרו" />
+                    <CollapsibleSection title="בקשות שנסגרו" count={closed.length}>
                     {closed.map((r) => (
                       <AnsweredRequestRow key={r.id} request={r} answer={{ answer: "closed" }} />
                     ))}
+                    </CollapsibleSection>
                   </section>
                 )}
               </>
