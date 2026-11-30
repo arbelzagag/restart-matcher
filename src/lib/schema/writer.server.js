@@ -72,6 +72,7 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   if (mode === "app" && AFTER[entity]) {
     const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
     const follow = await AFTER[entity]({ ...ctx, record, save });
+    if (follow?.ok === false && follow.rollback) return fail(follow.errors);
     if (follow?.ok === false) return { ok: true, record, warnings: follow.errors };
   }
   return { ok: true, record };

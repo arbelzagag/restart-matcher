@@ -25,13 +25,21 @@ export const AFTER = {
     if (record.primary_contact_id !== contactId) return save({ entity: "Account", id: record.id, data: { primary_contact_id: contactId } });
   },
 
-  // שיבוץ: בקשות שעדיין ממתינות של שאר המרצים מבוטלות. תשובות שהתקבלו נשארות.
-  async Opportunity({ record, changed, db, save }) {
-    if (!changed("assigned_lecturer_id") || isEmpty(record.assigned_lecturer_id)) return;
-    const pending = await db.find("AvailabilityCheck", { opportunity_id: record.id, availability_request_status: "pending" }, 500);
-    for (const check of pending) {
+  // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
+  // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
+  async Opportunity({ record, before, patch, changed, db, save }) {
+    if (isEmpty(record.assigned_lecturer_id) || !(changed("assigned_lecturer_id") || changed("operational_status"))) return;
+    const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, availability_request_status: { $ne: "cancelled" } }, 500);
+    const done = [];
+    for (const check of checks) {
       if (check.lecturer_id === record.assigned_lecturer_id) continue;
-      await save({ entity: "AvailabilityCheck", id: check.id, data: { availability_request_status: "cancelled" } });
+      const res = await save({ entity: "AvailabilityCheck", id: check.id, data: { availability_request_status: "cancelled" } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
+      if (!res.ok) {
+        for (const c of done) await db.update("AvailabilityCheck", c.id, { availability_request_status: c.availability_request_status, responded_at: c.responded_at ?? null });
+        await db.update("Opportunity", record.id, Object.fromEntries(Object.keys(patch).map((f) => [f, before[f] ?? null])));
+        return { ok: false, rollback: true, errors: { _form: "ביטול בקשות הזמינות של שאר המרצים נכשל — השיבוץ לא נשמר. נסו שוב." } };
+      }
+      done.push(check);
     }
   },
 

@@ -3,6 +3,7 @@ import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
 import { isEmpty } from "@/lib/schema/fields";
 
 const HELD = ["assigned", "completed", "not_held"];
+const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
 const anyChanged = (changed, fields) => fields.some(changed);
 
 async function isCurrentLink(db, contactId, accountId) {
@@ -54,6 +55,11 @@ export const PROCESS = {
       const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
       if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
     }
+
+    // מרצה משובץ ⇔ הסטטוס התפעולי כבר לא בשלב שלפני השיבוץ.
+    if (anyChanged(changed, ["operational_status", "assigned_lecturer_id"]) && !isEmpty(rec.assigned_lecturer_id) &&
+        PRE_ASSIGN.includes(rec.operational_status))
+      err("operational_status", "יש מרצה משובץ — הסטטוס התפעולי חייב להיות ״שובץ״ או מתקדם יותר");
 
     const approved = rec.sales_status === "approved";
     if (anyChanged(changed, ["operational_status", "sales_status"]) && rec.operational_status !== "not_started" && !approved)
@@ -114,7 +120,7 @@ export const PROCESS = {
     if (answering && !actor.system) {
       if (!actor.isAdmin && actor.lecturerId !== rec.lecturer_id)
         err("availability_request_status", "רק המרצה עצמו, או מנהל בשמו, יכולים לשנות את התשובה");
-      else if (!actor.isAdmin && before.availability_request_status === "cancelled")
+      else if (before.availability_request_status === "cancelled")
         err("availability_request_status", "הבקשה בוטלה — אי אפשר לענות עליה");
       // נעילה: אחרי שיבוץ אין תשובות בבקשות של שאר המרצים — גם לא למנהל.
       const opp = await db.get("Opportunity", rec.opportunity_id);
