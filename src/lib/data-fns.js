@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { ENTITY_NAMES } from "@/lib/schema/specs";
 import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
+import { importDataset } from "@/lib/import/dataset.server";
 
 function requireAdmin(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -35,11 +36,25 @@ export const adminDeleteRecord = createServerFn({ method: "POST" })
   .handler(({ data, context }) => deleteRecord({ service: requireAdmin(context), entity: data.entity, id: data.id }));
 
 // ייבוא: כללי שלמות בלבד, בלי כללי תהליך ובלי השלמות אוטומטיות.
+// מצב dataset (חד־פעמי, בלי ממשק): 10 קובצי הדמו לפי file_uri פרטי לכל ישות.
 export const adminImportRecords = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ entity: Entity, records: z.array(Data).min(1).max(500) }))
+  .validator(
+    z.union([
+      z.object({ entity: Entity, records: z.array(Data).min(1).max(500) }),
+      z.object({ dataset: z.record(Entity, z.string().min(1).max(500)) }),
+    ])
+  )
   .handler(async ({ data, context }) => {
     const service = requireAdmin(context);
+    if (data.dataset) {
+      const files = {};
+      for (const [entity, file_uri] of Object.entries(data.dataset)) {
+        const { signed_url } = await service.integrations.Core.CreateFileSignedUrl({ file_uri });
+        files[entity] = await (await fetch(signed_url)).text();
+      }
+      return importDataset({ service, files });
+    }
     const results = [];
     for (const [index, row] of data.records.entries()) {
       const res = await saveRecord({ service, entity: data.entity, data: row, mode: "import" });

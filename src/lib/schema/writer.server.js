@@ -26,10 +26,11 @@ function preparePatch(spec, data, err) {
   return patch;
 }
 
-export async function saveRecord({ service, entity, id, data, mode = "app", actor = {} }) {
+// db: מסד חלופי (למשל בזיכרון לבדיקה יבשה) · dryRun: מריץ את כל הבדיקות בלי לכתוב.
+export async function saveRecord({ service, entity, id, data, mode = "app", actor = {}, db: injected, dryRun = false }) {
   const spec = SPECS[entity];
   if (!spec) throw new Error(`Unknown entity: ${entity}`);
-  const db = makeDb(service);
+  const db = injected || makeDb(service);
   const isCreate = !id;
   const before = isCreate ? {} : await db.get(entity, id);
   if (!before) return fail({ _form: "הרשומה לא נמצאה" });
@@ -55,6 +56,7 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   await checkIntegrity(entity, ctx);
   if (mode === "app" && !Object.keys(errors).length) await PROCESS[entity]?.(ctx);
   if (Object.keys(errors).length) return fail(errors);
+  if (dryRun) return { ok: true, record: { ...rec } };
 
   let record;
   if (isCreate) {
