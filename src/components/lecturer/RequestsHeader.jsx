@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 
 // כותרת מסך "פניות אליי": ברכה, תמונת מרצה וסיכום קצר של הפניות.
-export function RequestsHeader({ name, photoUrl, total, answeredCount }) {
+export function RequestsHeader({ name, photoUrl, pendingCount, awaitingCount }) {
   return (
     <motion.header
       initial={{ opacity: 0, y: 14 }}
@@ -27,8 +27,8 @@ export function RequestsHeader({ name, photoUrl, total, answeredCount }) {
       </div>
 
       <div className="flex gap-4 md:mr-auto">
-        <Stat value={total} label="סה״כ פניות" />
-        <Stat value={answeredCount} label="נענו" />
+        <Stat value={pendingCount} label="ממתינות לזמינות" />
+        <Stat value={awaitingCount} label="ממתינות לשיבוץ" />
       </div>
     </motion.header>
   );

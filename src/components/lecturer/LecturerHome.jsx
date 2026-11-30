@@ -9,6 +9,7 @@ import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityReque
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
 import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
 import { SectionHeading } from "@/components/lecturer/SectionHeading";
+import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import {
@@ -57,7 +58,9 @@ export function LecturerHome() {
   // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.
   const allRequests = dbInvitations;
   const pending = allRequests.filter((r) => r.status === "pending");
-  const answered = allRequests.filter((r) => r.status === "approved" || r.status === "declined");
+  // המרצה סימן זמין — ממתין לאישור שיבוץ של המנהל.
+  const awaitingAssignment = allRequests.filter((r) => r.status === "approved");
+  const answered = allRequests.filter((r) => r.status === "declined");
   const closed = allRequests.filter((r) => r.status === "cancelled");
 
   const respond = async (req, payload) => {
@@ -99,8 +102,8 @@ export function LecturerHome() {
         <RequestsHeader
           name={profile.name}
           photoUrl={photoUrl}
-          total={allRequests.length}
-          answeredCount={answered.length}
+          pendingCount={pending.length}
+          awaitingCount={awaitingAssignment.length}
         />
 
         <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
@@ -121,12 +124,8 @@ export function LecturerHome() {
             ) : (
               <>
                 {pending.length > 0 && (
-                  <motion.section
-                    {...SECTION}
-                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
-                    className="mb-11"
-                  >
-                    <SectionHeading title="ממתינות לתשובה" count={pending.length} />
+                  <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}>
+                  <CollapsibleSection title="ממתינות לבירור זמינות" count={pending.length} className="mb-11">
                     <AnimatePresence initial={false} mode="popLayout">
                       {pending.map((r, i) => (
                         <motion.div key={r.id} layout {...ITEM}>
@@ -138,7 +137,22 @@ export function LecturerHome() {
                         </motion.div>
                       ))}
                     </AnimatePresence>
-                  </motion.section>
+                  </CollapsibleSection>
+                  </motion.div>
+                )}
+
+                {awaitingAssignment.length > 0 && (
+                  <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
+                    <CollapsibleSection title="ממתינות לאישור שיבוץ" count={awaitingAssignment.length} className="mb-11">
+                      <AnimatePresence initial={false} mode="popLayout">
+                        {awaitingAssignment.map((r) => (
+                          <motion.div key={r.id} layout {...ITEM}>
+                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} />
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    </CollapsibleSection>
+                  </motion.div>
                 )}
 
                 {answered.length > 0 && (
