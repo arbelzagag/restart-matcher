@@ -10,6 +10,7 @@ import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
 import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
 import { SectionHeading } from "@/components/lecturer/SectionHeading";
 import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
+import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import {
@@ -35,6 +36,7 @@ export function LecturerHome() {
   const [dbInvitations, setDbInvitations] = useState([]);
   const [dbLoaded, setDbLoaded] = useState(false);
   const [responding, setResponding] = useState(false);
+  const [awaitingFilter, setAwaitingFilter] = useState("all");
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
@@ -58,9 +60,12 @@ export function LecturerHome() {
   // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.
   const allRequests = dbInvitations;
   const pending = allRequests.filter((r) => r.status === "pending");
-  // המרצה סימן זמין — ממתין לאישור שיבוץ של המנהל.
-  const awaitingAssignment = allRequests.filter((r) => r.status === "approved");
-  const answered = allRequests.filter((r) => r.status === "declined");
+  // ההזדמנות בסטטוס "התקבלה זמינות" והמרצה ענה (זמין / לא זמין) — ממתין להחלטת השיבוץ.
+  const awaitingAssignment = allRequests.filter((r) => r.awaitingAssignment);
+  const awaitingAvailable = awaitingAssignment.filter((r) => r.status === "approved");
+  const awaitingShown = awaitingFilter === "available" ? awaitingAvailable : awaitingAssignment;
+  // תשובות אחרות (ההזדמנות כבר התקדמה או נסגרה).
+  const answered = allRequests.filter((r) => !r.awaitingAssignment && (r.status === "approved" || r.status === "declined"));
   const closed = allRequests.filter((r) => r.status === "cancelled");
 
   const respond = async (req, payload) => {
@@ -144,8 +149,16 @@ export function LecturerHome() {
                 {awaitingAssignment.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
                     <CollapsibleSection title="ממתינות לאישור שיבוץ" count={awaitingAssignment.length} className="mb-11">
+                      <AwaitingFilter
+                        value={awaitingFilter}
+                        onChange={setAwaitingFilter}
+                        counts={{ all: awaitingAssignment.length, available: awaitingAvailable.length }}
+                      />
+                      {awaitingShown.length === 0 && (
+                        <p className="py-4 text-[15px] text-[#5d7378]">אין פניות שאישרת בהן זמינות.</p>
+                      )}
                       <AnimatePresence initial={false} mode="popLayout">
-                        {awaitingAssignment.map((r) => (
+                        {awaitingShown.map((r) => (
                           <motion.div key={r.id} layout {...ITEM}>
                             <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} />
                           </motion.div>
