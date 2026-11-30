@@ -11,6 +11,8 @@ export const ORDER = [
 ];
 const SKIP = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
 const DEFERRED = { Account: "primary_contact_id" };
+// טבלאות קישור בלי עמודת id: מפתח לפי מספר שורה (אף ישות לא מצביעה עליהן).
+const keyOf = (row, line) => ("id" in row ? row.id.trim() : `#${line}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const reasonOf = (errors) => Object.entries(errors).map(([f, m]) => `${f}: ${m}`).join("; ");
@@ -81,7 +83,7 @@ async function dryRun(service, parsed) {
   };
   for (const [entity] of ORDER) {
     for (const { line, row } of parsed[entity]) {
-      const id = row.id?.trim();
+      const id = keyOf(row, line);
       if (!id) { failures.push({ file: entity, line, id: null, reason: "חסר id" }); continue; }
       if (db.store[entity].has(id)) { failures.push({ file: entity, line, id, reason: "id כפול בקובץ" }); continue; }
       const data = convert(entity, row);
@@ -129,7 +131,7 @@ async function write(service, parsed, idMap, created) {
     for (const { line, row } of parsed[entity]) {
       const data = convert(entity, row);
       if (DEFERRED[entity]) delete data[DEFERRED[entity]];
-      const failure = await save(entity, line, row.id.trim(), data);
+      const failure = await save(entity, line, keyOf(row, line), data);
       if (failure) return failure;
     }
     if (entity === "Contact") {

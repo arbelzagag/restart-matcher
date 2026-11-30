@@ -49,9 +49,11 @@ export const adminImportRecords = createServerFn({ method: "POST" })
     const service = requireAdmin(context);
     if (data.dataset) {
       const files = {};
-      for (const [entity, file_uri] of Object.entries(data.dataset)) {
-        const { signed_url } = await service.integrations.Core.CreateFileSignedUrl({ file_uri });
-        files[entity] = await (await fetch(signed_url)).text();
+      for (const [entity, source] of Object.entries(data.dataset)) {
+        const url = source.startsWith("https://media.base44.com/")
+          ? source
+          : (await service.integrations.Core.CreateFileSignedUrl({ file_uri: source })).signed_url;
+        files[entity] = await (await fetch(url)).text();
       }
       return importDataset({ service, files });
     }
