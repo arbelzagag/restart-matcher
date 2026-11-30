@@ -176,6 +176,19 @@ export async function listOpportunityViews(service, query = {}) {
   });
 }
 
+// תוצאת הפנייה להיסטוריה. null = הפנייה עדיין בתור פעיל.
+function outcomeOf(o, c, lecturerId) {
+  const assigned = o.assigned_lecturer_id || null;
+  if (assigned && assigned !== lecturerId) return "שובץ למרצה אחר";
+  if (assigned === lecturerId) return o.operational_status === "completed" ? "התקיימה" : null;
+  if (o.operational_status === "cancelled" || ["did_not_happen", "future_opportunity"].includes(o.sales_status)) return "בוטלה";
+  if (o.operational_status === "not_held") return "לא התקיימה";
+  if (o.operational_status === "completed") return "התקיימה";
+  if (c.availability_request_status === "unavailable") return "עדכנת לא זמין";
+  if (c.availability_request_status === "cancelled") return "בוטלה";
+  return null;
+}
+
 // 5: כרטיס בקשת זמינות למרצה — רק השדות המותרים, רק בבקשות שנשלחו אליו.
 export async function listRequestCards(service, lecturerId) {
   const E = service.entities;
@@ -209,6 +222,8 @@ export async function listRequestCards(service, lecturerId) {
         awaitingAssignment: o.operational_status === "availability_received" && ["available", "unavailable"].includes(c.availability_request_status),
         locked: !!assigned || ["completed", "cancelled", "not_held"].includes(o.operational_status),
         assignedToMe: assigned === lecturerId,
+        outcome: outcomeOf(o, c, lecturerId),
+        oppDate: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || datePart(c.proposed_datetime),
       };
     });
 }

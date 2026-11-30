@@ -10,6 +10,7 @@ import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
 import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
 import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
 import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
+import HistoryRow from "@/components/lecturer/HistoryRow";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import {
@@ -58,14 +59,13 @@ export function LecturerHome() {
 
   // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.
   const allRequests = dbInvitations;
-  const pending = allRequests.filter((r) => r.status === "pending");
-  // ההזדמנות בסטטוס "התקבלה זמינות" והמרצה ענה (זמין / לא זמין) — ממתין להחלטת השיבוץ.
-  const awaitingAssignment = allRequests.filter((r) => r.awaitingAssignment);
+  const pending = allRequests.filter((r) => r.status === "pending" && !r.outcome);
+  // ההזדמנות בסטטוס "התקבלה זמינות" והמרצה ענה זמין — ממתין להחלטת השיבוץ.
+  const awaitingAssignment = allRequests.filter((r) => r.awaitingAssignment && !r.outcome);
   const awaitingAvailable = awaitingAssignment.filter((r) => r.status === "approved");
   const awaitingShown = awaitingFilter === "available" ? awaitingAvailable : awaitingAssignment;
-  // תשובות אחרות (ההזדמנות כבר התקדמה או נסגרה).
-  const answered = allRequests.filter((r) => !r.awaitingAssignment && (r.status === "approved" || r.status === "declined"));
-  const closed = allRequests.filter((r) => r.status === "cancelled");
+  // היסטוריית פניות: כל מה שכבר לא בתור פעיל.
+  const history = allRequests.filter((r) => r.outcome);
 
   const respond = async (req, payload) => {
     if (req.id) {
@@ -129,7 +129,7 @@ export function LecturerHome() {
               <>
                 {pending.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}>
-                  <CollapsibleSection title="ממתינות לבירור זמינות" count={pending.length} className="mb-11">
+                  <CollapsibleSection title="ממתינות לאישור" count={pending.length} className="mb-11">
                     <AnimatePresence initial={false} mode="popLayout">
                       {pending.map((r, i) => (
                         <motion.div key={r.id} layout {...ITEM}>
@@ -147,7 +147,7 @@ export function LecturerHome() {
 
                 {awaitingAssignment.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
-                    <CollapsibleSection title="ממתינות לאישור שיבוץ" count={awaitingAssignment.length} className="mb-11">
+                    <CollapsibleSection title="ממתינות לאישור השיבוץ" count={awaitingAssignment.length} className="mb-11">
                       <AwaitingFilter
                         value={awaitingFilter}
                         onChange={setAwaitingFilter}
@@ -167,38 +167,14 @@ export function LecturerHome() {
                   </motion.div>
                 )}
 
-                {answered.length > 0 && (
-                  <motion.section
-                    {...SECTION}
-                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}
-                  >
-                    <CollapsibleSection title="כבר ענית" count={answered.length}>
-                    <AnimatePresence initial={false} mode="popLayout">
-                      {answered.map((r) => {
-                        const ans = dbStatusToAnswer(r.status);
-                        return (
-                          <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow
-                              request={r}
-                              answer={ans}
-                              onUndo={() => undo(r)}
-                            />
-                          </motion.div>
-                        );
-                      })}
-                    </AnimatePresence>
+                {history.length > 0 && (
+                  <motion.section {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}>
+                    <CollapsibleSection title="היסטוריית פניות" count={history.length}>
+                      {history.map((r) => (
+                        <HistoryRow key={r.id} request={r} />
+                      ))}
                     </CollapsibleSection>
                   </motion.section>
-                )}
-
-                {closed.length > 0 && (
-                  <section className="mt-11">
-                    <CollapsibleSection title="בקשות שנסגרו" count={closed.length}>
-                    {closed.map((r) => (
-                      <AnsweredRequestRow key={r.id} request={r} answer={{ answer: "closed" }} />
-                    ))}
-                    </CollapsibleSection>
-                  </section>
                 )}
               </>
             )}
