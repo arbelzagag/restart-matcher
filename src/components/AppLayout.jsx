@@ -70,14 +70,11 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
           onClick={onNavigate}
           title="הפרופיל שלי"
           aria-label="הפרופיל שלי"
-          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] border px-2 py-2 transition-colors ${collapsed ? "justify-center" : ""} ${active ? "border-primary/40 bg-accent" : "border-border bg-muted/60 hover:border-primary/40 hover:bg-accent"}`}
+          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] border px-2 py-2 transition-colors ${collapsed ? "justify-center" : ""} border-border bg-card shadow-sm hover:shadow ${active ? "shadow" : ""}`}
         >
           <Avatar userName={userName} avatarUrl={avatarUrl} />
           {!collapsed && (
-            <div className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
-              <span className="text-[13px] text-primary group-hover:underline">לפרופיל שלי</span>
-            </div>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
           )}
         </Link>
         {!collapsed && <span className="h-8 w-px shrink-0 bg-border" aria-hidden />}
