@@ -10,16 +10,16 @@ export const ORDER = [
   ["LecturerTopic", 48], ["LecturerContent", 13], ["Opportunity", 128], ["OpportunityValue", 166], ["AvailabilityCheck", 130],
 ];
 const SKIP = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
-const DEFERRED = { Account: "primary_contact_id" };
+export const DEFERRED = { Account: "primary_contact_id" };
 // טבלאות קישור בלי עמודת id: מפתח לפי מספר שורה (אף ישות לא מצביעה עליהן).
-const keyOf = (row, line) => ("id" in row ? row.id.trim() : `#${line}`);
+export const keyOf = (row, line) => ("id" in row ? row.id.trim() : `#${line}`);
 const BATCH = 8;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
-const reasonOf = (errors) => Object.entries(errors).map(([f, m]) => `${f}: ${m}`).join("; ");
+export const reasonOf = (errors) => Object.entries(errors).map(([f, m]) => `${f}: ${m}`).join("; ");
 
 // המרת ערכי הקובץ לפי סוג השדה. ערך שלא ניתן להמיר נשאר כמו שהוא — כללי השלמות ידווחו עליו.
-function convert(entity, row) {
+export function convert(entity, row) {
   const spec = SPECS[entity];
   const out = {};
   for (const [key, raw] of Object.entries(row)) {
@@ -47,7 +47,7 @@ function memoryDb() {
   return db;
 }
 
-async function withRetry(fn) {
+export async function withRetry(fn) {
   for (let attempt = 1; ; attempt++) {
     try { return await fn(); } catch (e) {
       const transient = !e?.status || e.status === 429 || e.status >= 500;
@@ -63,7 +63,7 @@ export async function countExisting(service) {
   return counts;
 }
 
-function readFiles(files) {
+export function readFiles(files) {
   const parsed = {}, errors = [];
   for (const [entity, expected] of ORDER) {
     const { rows } = parseCsv(files[entity] || "");
@@ -74,7 +74,7 @@ function readFiles(files) {
 }
 
 // שלב 1: כל השורות בכל הקבצים, בלי כתיבה. אוסף את כל הכשלים.
-async function dryRun(service, parsed) {
+export async function dryRun(service, parsed) {
   const db = memoryDb();
   const failures = [];
   const check = async (entity, line, id, data, recId) => {
@@ -105,7 +105,7 @@ async function dryRun(service, parsed) {
   return failures;
 }
 
-function translate(entity, data, idMap) {
+export function translate(entity, data, idMap) {
   const out = { ...data };
   for (const [field, fs] of Object.entries(SPECS[entity])) {
     if (fs.ref && !isEmpty(out[field])) out[field] = idMap[fs.ref]?.get(out[field]) ?? out[field];
@@ -160,7 +160,7 @@ async function rollback(service, created) {
   return { remaining, counts_after: await countExisting(service) };
 }
 
-async function verifyLinks(service) {
+export async function verifyLinks(service) {
   const all = {};
   for (const [entity] of ORDER) all[entity] = rowsOf(await service.entities[entity].filter({}, { limit: 1000 }));
   const ids = Object.fromEntries(Object.entries(all).map(([e, rows]) => [e, new Set(rows.map((r) => r.id))]));
