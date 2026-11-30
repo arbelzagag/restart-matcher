@@ -43,14 +43,15 @@ export const AFTER = {
     }
   },
 
-  // בקשה ראשונה שנשלחה → בתיאום. תשובת "זמין" ראשונה → התקבלה זמינות.
+  // בקשה ראשונה שנשלחה → בתיאום. תשובה ראשונה כלשהי (זמין / לא זמין), של המרצה או של מנהל בשמו → התקבלה זמינות.
   async AvailabilityCheck(ctx) {
     const { record, changed, db, save } = ctx;
     const opp = await db.get("Opportunity", record.opportunity_id);
     if (!opp) return;
     if (isSending(ctx) && opp.operational_status === "awaiting_assignment")
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
-    if (changed("availability_request_status") && record.availability_request_status === "available" && opp.operational_status === "coordinating")
+    const answered = ["available", "unavailable"].includes(record.availability_request_status);
+    if (changed("availability_request_status") && answered && opp.sales_status === "approved" && opp.operational_status === "coordinating")
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "availability_received" } });
   },
 };
