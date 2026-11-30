@@ -1,29 +1,13 @@
 // ערכי ה-enum של Lecturer לפי הסכמה: המפתח נשמר במסד, התווית בעברית מוצגת בממשק.
 
-export const LECTURE_MODES = [
-  { value: "frontal", label: "פרונטלי" },
-  { value: "online", label: "מקוון" },
-  { value: "hybrid", label: "היברידי" },
-];
+import { optionsOf } from "@/lib/enum-labels";
 
-export const REGIONS = [
-  { value: "jerusalem", label: "ירושלים" },
-  { value: "safed", label: "צפת" },
-  { value: "kinneret", label: "כנרת" },
-  { value: "jezreel", label: "יזרעאל" },
-  { value: "acre", label: "עכו" },
-  { value: "golan", label: "גולן" },
-  { value: "haifa", label: "חיפה" },
-  { value: "hadera", label: "חדרה" },
-  { value: "sharon", label: "השרון" },
-  { value: "petah_tikva", label: "פתח תקווה" },
-  { value: "ramla", label: "רמלה" },
-  { value: "rehovot", label: "רחובות" },
-  { value: "tel_aviv", label: "תל אביב" },
-  { value: "ashkelon", label: "אשקלון" },
-  { value: "beer_sheva", label: "באר שבע" },
-  { value: "judea_samaria", label: "יהודה ושומרון" },
-];
+// התוויות מגיעות מ-enum-labels.js (מקור יחיד); כאן רק הצורה {value, label} שהמסכים משתמשים בה.
+const opts = (name) => optionsOf(name).map(({ value, label }) => ({ value, label }));
+
+export const LECTURE_MODES = opts("lecture_mode");
+
+export const REGIONS = opts("region");
 
 export const LANGUAGES = [
   { value: "he", label: "עברית" },
@@ -35,22 +19,9 @@ export const LANGUAGES = [
   { value: "es", label: "ספרדית" },
 ];
 
-export const INVOICE_TYPES = [
-  { value: "exempt_dealer", label: "עוסק פטור" },
-  { value: "licensed_dealer", label: "עוסק מורשה" },
-  { value: "company", label: "חברה" },
-];
+export const INVOICE_TYPES = opts("invoice_type");
 
-export const LECTURER_STAGES = [
-  { value: "new", label: "חדש" },
-  { value: "awaiting_onboarding", label: "מחכה לקליטת מרצים" },
-  { value: "in_training", label: "בהכשרה" },
-  { value: "building_presentation", label: "עובדים על מצגת" },
-  { value: "ready", label: "מוכן" },
-  { value: "lecturer", label: "מרצה" },
-  { value: "senior_lecturer", label: "מרצה בכיר" },
-  { value: "inactive", label: "לא פעיל" },
-];
+export const LECTURER_STAGES = opts("lecturer_stage");
 
 // מקבל מפתח או תווית ומחזיר מפתח תקין (או null).
 export function toKey(list, v) {

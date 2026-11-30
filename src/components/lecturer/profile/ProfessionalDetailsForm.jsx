@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSection";
 import { Field, FIELD, SelectField } from "@/components/lecturer/profile/ProfileFields";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
+import AutoTextarea from "@/components/AutoTextarea";
 
 import { LECTURE_MODES, REGIONS as REGION_OPTS, LANGUAGES as LANGUAGE_OPTS } from "@/lib/lecturer-enums";
 
@@ -53,13 +54,12 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
     <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ואיך אתה מעביר הרצאות — כדי שנשבץ אותך במקומות שמתאימים לך">
       <div className="grid gap-5">
         <Field label="קצת עליי" error={errors.bio} hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה">
-          <textarea
-            dir="rtl"
-            rows={4}
+          <AutoTextarea
+            minRows={4}
             value={bio}
             onChange={(e) => change(setBio, "bio")(e.target.value)}
             placeholder="מה מביא אותך להרצות, ומה הקהל מקבל מההרצאה שלך?"
-            className={`${FIELD} h-auto resize-y py-3 leading-6`}
+            className={`${FIELD} h-auto py-3`}
           />
         </Field>
 

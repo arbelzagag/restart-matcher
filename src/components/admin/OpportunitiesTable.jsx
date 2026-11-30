@@ -1,9 +1,18 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { StatusBadge } from "@/components/StatusBadge";
-import { OPPORTUNITY_STATUSES, lecturerById } from "@/lib/live-data";
+import EnumBadge from "@/components/EnumBadge";
+import { lecturerById } from "@/lib/live-data";
+import { optionsOf } from "@/lib/enum-labels";
 
 const PER_PAGE = 8;
+
+// הסטטוסים העסקיים בסדר הקובץ: מכירה (עד האישור) ואז תפעול (אחרי האישור).
+const STATUS_OPTIONS = [
+  ...optionsOf("sales_status").filter((o) => o.value !== "approved").map((o) => ({ ...o, enumName: "sales_status" })),
+  ...optionsOf("operational_status").map((o) => ({ ...o, enumName: "operational_status" })),
+];
+const statusKey = (r) => `${r.statusEnum}:${r.statusValue}`;
+const optionKey = (o) => `${o.enumName}:${o.value}`;
 
 const COLUMNS = [
   { key: "id", label: "מזהה", sortable: true, align: "start" },
@@ -23,17 +32,17 @@ export function OpportunitiesTable({ rows, onRowClick }) {
 
   const counts = useMemo(() => {
     const c = { all: rows.length };
-    OPPORTUNITY_STATUSES.forEach((s) => (c[s] = rows.filter((r) => r.status === s).length));
+    rows.forEach((r) => { c[statusKey(r)] = (c[statusKey(r)] || 0) + 1; });
     return c;
   }, [rows]);
 
   const filtered = useMemo(() => {
-    const list = filter === "all" ? rows : rows.filter((r) => r.status === filter);
+    const list = filter === "all" ? rows : rows.filter((r) => statusKey(r) === filter);
     const sorted = [...list].sort((a, b) => {
       let av, bv;
       if (sortKey === "id") { av = +a.id; bv = +b.id; }
       else if (sortKey === "participants") { av = a.participants; bv = b.participants; }
-      else if (sortKey === "status") { av = OPPORTUNITY_STATUSES.indexOf(a.status); bv = OPPORTUNITY_STATUSES.indexOf(b.status); }
+      else if (sortKey === "status") { av = STATUS_OPTIONS.findIndex((o) => optionKey(o) === statusKey(a)); bv = STATUS_OPTIONS.findIndex((o) => optionKey(o) === statusKey(b)); }
       else if (sortKey === "date") { av = a.date; bv = b.date; }
       else { av = (a[sortKey] || "").toString(); bv = (b[sortKey] || "").toString(); }
       if (av < bv) return sortDir === "asc" ? -1 : 1;
@@ -53,7 +62,10 @@ export function OpportunitiesTable({ rows, onRowClick }) {
     setPage(1);
   };
 
-  const pills = [{ key: "all", label: "הכל", dot: null }, ...OPPORTUNITY_STATUSES.map((s) => ({ key: s, label: s, dot: true }))];
+  const pills = [
+    { key: "all", label: "הכל" },
+    ...STATUS_OPTIONS.filter((o) => counts[optionKey(o)]).map((o) => ({ key: optionKey(o), label: o.label, note: o.note })),
+  ];
 
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden">
@@ -64,6 +76,7 @@ export function OpportunitiesTable({ rows, onRowClick }) {
           return (
             <button
               key={p.key}
+              title={p.note || undefined}
               onClick={() => { setFilter(p.key); setPage(1); }}
               className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition-colors"
               style={{
@@ -127,7 +140,7 @@ export function OpportunitiesTable({ rows, onRowClick }) {
                     <div className="text-[13px] text-muted-foreground">{o.time}</div>
                   </td>
                   <td className="px-4 py-3.5 text-center text-foreground">{o.participants}</td>
-                  <td className="px-4 py-3.5 text-center"><StatusBadge status={o.status} size="sm" /></td>
+                  <td className="px-4 py-3.5 text-center"><EnumBadge enumName={o.statusEnum} value={o.statusValue} size="sm" showNote /></td>
                   <td className="px-4 py-3.5">
                     {lec ? (
                       <span className="text-foreground">{lec.name}</span>

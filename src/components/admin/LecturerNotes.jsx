@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Check } from "lucide-react";
 import { toast } from "sonner";
+import AutoTextarea from "@/components/AutoTextarea";
 
 // הערות פנימיות על המרצה — שדה טקסט אחד ברשומת המרצה (internal_notes).
 export function LecturerNotes({ record, onSave }) {
@@ -35,12 +36,12 @@ export function LecturerNotes({ record, onSave }) {
   return (
     <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm">
       <h2 className="mb-4 text-[16px] font-bold text-foreground">הערות פנימיות</h2>
-      <textarea
+      <AutoTextarea
         value={text}
         onChange={(e) => { setText(e.target.value); setSaved(false); }}
         placeholder="הערות פנימיות על המרצה…"
-        rows={5}
-        className="w-full resize-y rounded-[10px] border border-border bg-background px-3 py-2.5 text-[15px] text-foreground outline-none transition-colors focus:border-primary"
+        minRows={5}
+        className="w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-[15px] text-foreground outline-none transition-colors focus:border-primary"
       />
       <div className="mt-2 flex items-center justify-end gap-3">
         {saved && !dirty && (

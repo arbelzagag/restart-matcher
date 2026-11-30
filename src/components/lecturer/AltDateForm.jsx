@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { AlertCircle } from "lucide-react";
+import AutoTextarea from "@/components/AutoTextarea";
 
 const FIELD =
   "h-11 w-full rounded-[10px] border border-[#c7d8db] bg-white px-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30";
@@ -44,12 +45,12 @@ export function AltDateForm({ onSubmit, onCancel }) {
         </div>
         <label className="mt-4 block">
           <span className="mb-2 block text-[13px] text-[#5d7378]">הערה (לא חובה)</span>
-          <textarea
-            rows={3}
+          <AutoTextarea
+            minRows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="רוצה להוסיף משהו?"
-            className="w-full resize-none rounded-[10px] border border-[#c7d8db] bg-white px-3 py-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 placeholder:text-[#7b8f93] focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30"
+            className="w-full rounded-[10px] border border-[#c7d8db] bg-white px-3 py-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 placeholder:text-[#7b8f93] focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30"
           />
         </label>
         {error && (

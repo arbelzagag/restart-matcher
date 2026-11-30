@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, CheckCircle2, XCircle, Check, Inbox, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
+import { labelOf } from "@/lib/enum-labels";
 import {
   Popover,
   PopoverContent,
@@ -127,7 +128,7 @@ export function UpdatesPopover() {
                           )}
                         </div>
                         <p className="text-[13px] text-muted-foreground">
-                          {isApproved ? "אישר זמינות" : "לא זמין"} · {u.org_name || "—"}
+                          {labelOf("availability_request_status", isApproved ? "available" : "unavailable")} · {u.org_name || "—"}
                         </p>
                         <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
                           {u.topic || "—"} · {formatResponseDate(u.response_at)}

@@ -10,7 +10,7 @@ const STATUS_META = {
   "בוצעה": { type: "neutral", icon: Check },
 };
 
-const TYPE_STYLES = {
+export const TYPE_STYLES = {
   positive: { fg: "168 81% 23%", bg: "163 43% 92%" },
   warning: { fg: "36 100% 27%", bg: "41 91% 91%" },
   urgent: { fg: "11 74% 40%", bg: "13 88% 94%" },

@@ -99,14 +99,14 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
               active={channel === "email"}
               onClick={() => setChannel("email")}
               icon={Mail}
-              label="מייל"
+              label={CHANNEL_LABELS.email}
               hint="פותח תיבת דואר עם כל הנמענים"
             />
             <ChannelOption
               active={channel === "whatsapp"}
               onClick={() => setChannel("whatsapp")}
               icon={MessageCircle}
-              label="WhatsApp"
+              label={CHANNEL_LABELS.whatsapp}
               hint="פותח WhatsApp לכל מרצה בנפרד"
             />
           </div>

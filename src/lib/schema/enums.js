@@ -1,58 +1,8 @@
 // רשימות ה-enum הסגורות מה-DBML (restart_lecturers_center). מקור יחיד לאכיפה בשרת.
+import { ENUM_NAMES, valuesOf } from "@/lib/enum-labels";
 
-export const ENUMS = {
-  customer_type: ["organization", "individual"],
-  registration_number_type: ["company_id", "national_id"],
-  account_status: ["initial", "active", "inactive"],
-  contact_status: ["active", "inactive"],
-  contact_account_status: ["current", "historical"],
-  job_title: [
-    "office_manager", "student_union", "employee_experience", "project_manager", "social_coordinator",
-    "community_relations", "operations_manager", "social_responsibility", "volunteer_manager",
-    "executive_assistant", "hr_manager",
-  ],
-  contact_channel: ["email", "phone", "whatsapp"],
-  inquiry_source: ["website", "phone", "email", "whatsapp"],
-  sales_status: ["new", "in_review", "proposal", "closing", "approved", "did_not_happen", "future_opportunity"],
-  account_category: [
-    "business", "hitech", "government", "office", "municipality", "local_council", "military", "nonprofit",
-    "organization", "philanthropic_fund", "health_organization", "education", "school", "college",
-    "pre_military", "scouts", "assisted_living", "community_center", "private",
-  ],
-  industry: [
-    "education", "hitech", "nonprofit_third_sector", "government_authority", "other", "arts", "insurance",
-    "entertainment_media",
-  ],
-  lead_source: [
-    "social_media", "via_team_member", "proactive_outreach", "recommendation", "community", "community_event",
-    "volunteer_community", "partners", "whatsapp_groups", "mentoring", "met_restart_rep", "restart_website",
-    "speaker_team", "project", "returning_customer",
-  ],
-  attendees_range: ["0-49", "50-99", "100-149", "150-199", "200+"],
-  payment_status: ["pending", "invoiced", "paid", "not_required"],
-  loss_reason: [
-    "ordered_internally", "stopped_responding", "budget", "mismatch", "alternative_content", "bureaucracy",
-    "internal_gap_restart",
-  ],
-  operational_status: [
-    "not_started", "awaiting_assignment", "coordinating", "availability_received", "assigned", "completed",
-    "not_held", "cancelled",
-  ],
-  lecturer_stage: [
-    "new", "awaiting_onboarding", "in_training", "building_presentation", "ready", "lecturer", "senior_lecturer",
-    "inactive",
-  ],
-  lecture_mode: ["frontal", "online", "hybrid"],
-  region: [
-    "jerusalem", "safed", "kinneret", "jezreel", "acre", "golan", "haifa", "hadera", "sharon", "petah_tikva",
-    "ramla", "rehovot", "tel_aviv", "ashkelon", "beer_sheva", "judea_samaria",
-  ],
-  invoice_type: ["exempt_dealer", "licensed_dealer", "company"],
-  value_type: ["value", "topic"],
-  delivery_status: ["draft", "sent", "delivered", "opened", "failed"],
-  delivery_channel: ["app", "whatsapp", "email"],
-  availability_request_status: ["pending", "available", "unavailable", "cancelled"],
-};
+// המפתחות והסדר נגזרים מ-enum-labels.js (המקור היחיד לרשימות ולתוויות).
+export const ENUMS = Object.fromEntries(ENUM_NAMES.map((name) => [name, valuesOf(name)]));
 
 // 184 קודי ISO 639-1 — הרשימה הסגורה מ-iso639_1_codes.txt.
 export const ISO_639_1 = new Set(

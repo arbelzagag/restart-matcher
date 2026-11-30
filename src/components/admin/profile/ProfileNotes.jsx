@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StickyNote, Check } from "lucide-react";
+import AutoTextarea from "@/components/AutoTextarea";
 
 // תיעוד שיחות — שמירה אוטומטית בכל הקלדה. נשמר ב-store ומוצג גם בלוח הראשי.
 export function ProfileNotes({ opportunity, onUpdate }) {
@@ -21,11 +22,11 @@ export function ProfileNotes({ opportunity, onUpdate }) {
           <Check className="h-3.5 w-3.5 text-green-600" /> נשמר אוטומטית
         </span>
       </div>
-      <textarea
+      <AutoTextarea
         value={value}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="סיכום שיחות עם הלקוח, פרטים נוספים, הערות למעקב..."
-        className="mt-4 w-full rounded-lg border border-border p-3 text-[15px] leading-relaxed min-h-[120px] focus:outline-none focus:ring-2 focus:ring-ring"
+        className="mt-4 w-full rounded-lg border border-border p-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-ring"
       />
     </section>
   );

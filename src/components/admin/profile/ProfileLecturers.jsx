@@ -6,6 +6,7 @@ import {
 import { toast } from "sonner";
 import { lecturers, lecturerById, recommendLecturers, ratingText } from "@/lib/live-data";
 import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
+import { labelOf } from "@/lib/enum-labels";
 import { upsertInvitation, updateInvitationStatus } from "@/lib/invitationService";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { errorText } from "@/lib/schema/client";
@@ -456,10 +457,10 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
 }
 
 const STATUS_CFG = {
-  approved: { Icon: CheckCircle2, color: "text-green-600", label: "אישר זמינות", cls: "border-green-300 bg-green-50/50", textColor: "text-green-700" },
-  declined: { Icon: X, color: "text-red-500", label: "לא זמין", cls: "border-red-200 bg-red-50/40", textColor: "text-red-600" },
-  pending: { Icon: Clock, color: "text-muted-foreground", label: "ממתין לתשובה", cls: "border-border", textColor: "text-muted-foreground" },
-  cancelled: { Icon: XCircle, color: "text-muted-foreground", label: "בוטלה", cls: "border-border bg-muted/30", textColor: "text-muted-foreground" },
+  approved: { Icon: CheckCircle2, color: "text-green-600", label: labelOf("availability_request_status", "available"), cls: "border-green-300 bg-green-50/50", textColor: "text-green-700" },
+  declined: { Icon: X, color: "text-red-500", label: labelOf("availability_request_status", "unavailable"), cls: "border-red-200 bg-red-50/40", textColor: "text-red-600" },
+  pending: { Icon: Clock, color: "text-muted-foreground", label: labelOf("availability_request_status", "pending"), cls: "border-border", textColor: "text-muted-foreground" },
+  cancelled: { Icon: XCircle, color: "text-muted-foreground", label: labelOf("availability_request_status", "cancelled"), cls: "border-border bg-muted/30", textColor: "text-muted-foreground" },
 };
 
 // תצוגת ערוץ/סטטוס/תאריך של השליחה האחרונה בכרטיס המרצה.

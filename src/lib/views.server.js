@@ -1,5 +1,6 @@
 // ערכים מחושבים לתצוגה — לא נשמרים. כל מסך מקבל אותם מחושבים מחדש מהישויות.
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
+import { labelOf } from "@/lib/enum-labels";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
@@ -19,7 +20,11 @@ const STAGE_BY_OP = {
 export const stageOf = (o) => (o.sales_status !== "approved" ? "חדשה" : STAGE_BY_OP[o.operational_status] || "חדשה");
 
 const ANSWER = { available: "approved", unavailable: "declined", pending: "pending", cancelled: "cancelled" };
-const PAY_LABEL = { paid: "שולם", invoiced: "חשבונית נשלחה", pending: "ממתין", not_required: "לא נדרש" };
+// סטטוס עסקי להצגה: עד האישור — סטטוס המכירה; אחרי האישור — הסטטוס התפעולי. התוויות מ-enum-labels.js.
+const statusOfOpportunity = (o) =>
+  o.sales_status !== "approved"
+    ? { statusEnum: "sales_status", statusValue: o.sales_status }
+    : { statusEnum: "operational_status", statusValue: o.operational_status };
 const datePart = (dt) => (dt ? String(dt).slice(0, 10) : "");
 const timePart = (dt) => (dt ? String(dt).slice(11, 16) : "");
 
@@ -131,8 +136,9 @@ export async function listOpportunityViews(service, query = {}) {
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       executionDate: datePart(o.completed_at),
-      paymentStatus: PAY_LABEL[o.client_payment_status] || "",
-      lecturerPaymentLabel: PAY_LABEL[o.lecturer_payment_status] || "",
+      ...statusOfOpportunity(o),
+      paymentStatus: labelOf("payment_status", o.client_payment_status),
+      lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       clientRating: o.client_rating ?? null,
       source: o.inquiry_source || "",

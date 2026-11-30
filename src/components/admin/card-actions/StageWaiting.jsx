@@ -1,5 +1,6 @@
 import { Bell, CheckCircle2, Clock, X } from "lucide-react";
 import { toast } from "sonner";
+import { labelOf } from "@/lib/enum-labels";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/live-data";
 import { updateInvitationStatus } from "@/lib/invitationService";
@@ -103,9 +104,9 @@ function StatusBtn({ active, activeCls, idleCls, onClick, children }) {
 }
 
 const STATUS_CFG = {
-  approved: { Icon: CheckCircle2, color: "text-green-600", label: "אישר זמינות", cls: "border-green-300 bg-green-50/50" },
-  declined: { Icon: X, color: "text-red-500", label: "לא זמין", cls: "border-border" },
-  pending: { Icon: Clock, color: "text-muted-foreground", label: "ממתין לתשובה", cls: "border-border" },
+  approved: { Icon: CheckCircle2, color: "text-green-600", label: labelOf("availability_request_status", "available"), cls: "border-green-300 bg-green-50/50" },
+  declined: { Icon: X, color: "text-red-500", label: labelOf("availability_request_status", "unavailable"), cls: "border-border" },
+  pending: { Icon: Clock, color: "text-muted-foreground", label: labelOf("availability_request_status", "pending"), cls: "border-border" },
 };
 
 export default StageWaiting;

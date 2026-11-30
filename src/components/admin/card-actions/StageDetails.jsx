@@ -6,6 +6,7 @@ import { LecturerChecklist } from "./LecturerChecklist";
 import { AvailabilitySendPanel } from "./AvailabilitySendPanel";
 import { recommendLecturers } from "@/lib/live-data";
 import { FLOW, syncAnswers } from "@/lib/flow";
+import AutoTextarea from "@/components/AutoTextarea";
 
 export function StageDetails({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
@@ -92,10 +93,10 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
           תיעוד שיחה
           <SaveIndicator status={saveStatus} />
         </h3>
-        <textarea
+        <AutoTextarea
           value={callNotes}
           onChange={(e) => setCallNotes(e.target.value)}
-          className="w-full rounded-lg border border-border p-3 text-[15px] min-h-[60px] focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full rounded-lg border border-border p-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       <div>

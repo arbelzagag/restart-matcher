@@ -6,6 +6,7 @@ import { ConversationGuide } from "./ConversationGuide";
 import { LecturerSummonsButton } from "./LecturerSummonsButton";
 import { recommendLecturers } from "@/lib/live-data";
 import { FLOW } from "@/lib/flow";
+import AutoTextarea from "@/components/AutoTextarea";
 
 export function StageNew({ opportunity, onClose, onUpdate }) {
   const [details, setDetails] = useState({ ...opportunity });
@@ -62,11 +63,11 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
           תיעוד שיחה
           <span className="mr-2 text-[12px] font-normal text-muted-foreground">נשמר אוטומטית</span>
         </h3>
-        <textarea
+        <AutoTextarea
           value={callNotes}
           onChange={(e) => setCallNotes(e.target.value)}
           placeholder="סיכום השיחה עם הלקוח — פרטים נוספים, מחיר, הערות..."
-          className="w-full rounded-lg border border-border p-3 text-[15px] min-h-[80px] focus:outline-none focus:ring-2 focus:ring-ring"
+          className="w-full rounded-lg border border-border p-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
       {!hasFullDetails && recommendations.length > 0 && (

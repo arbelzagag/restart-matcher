@@ -98,8 +98,8 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       <div>
         <div className="mb-2 text-[15px] font-bold text-foreground">ערוץ שליחה</div>
         <div className="grid grid-cols-3 gap-2">
-          <ChannelOption active={channel === "email"} onClick={() => setChannel("email")} icon={Mail} label="מייל" hint="פותח תיבת דואר" />
-          <ChannelOption active={channel === "whatsapp"} onClick={() => setChannel("whatsapp")} icon={MessageCircle} label="WhatsApp" hint="פותח לכל מרצה" />
+          <ChannelOption active={channel === "email"} onClick={() => setChannel("email")} icon={Mail} label={CHANNEL_LABELS.email} hint="פותח תיבת דואר" />
+          <ChannelOption active={channel === "whatsapp"} onClick={() => setChannel("whatsapp")} icon={MessageCircle} label={CHANNEL_LABELS.whatsapp} hint="פותח לכל מרצה" />
           <ChannelOption active={channel === "app"} onClick={() => setChannel("app")} icon={Smartphone} label="אפליקציה" hint="מופיע אצל המרצה" />
         </div>
       </div>

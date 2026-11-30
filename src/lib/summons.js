@@ -1,6 +1,8 @@
 // עזרי שליחת זימונים — ערוץ מייל / וואטסאפ, פתיחת האפליקציה עם הודעה מוכנה.
 // מנרמל מספר טלפון, מחליף שם מרצה בנוסח, ופותח את הערוץ המתאים בצד הלקוח.
 
+import { optionsOf } from "@/lib/enum-labels";
+
 // נירמול מספר טלפון ישראלי לפורמט בינלאומי (wa.me).
 export function normalizePhone(phone) {
   let digits = (phone || "").replace(/\D/g, "");
@@ -49,14 +51,7 @@ export async function openWhatsAppBulk(lecturers, message, onEach) {
 }
 
 // תווית ערוץ לתצוגה.
-export const CHANNEL_LABELS = {
-  email: "מייל",
-  whatsapp: "WhatsApp",
-};
+export const CHANNEL_LABELS = Object.fromEntries(optionsOf("delivery_channel").map((o) => [o.value, o.label]));
 
 // תווית סטטוס שליחה לתצוגה בכרטיס.
-export const SEND_STATUS_LABELS = {
-  sent: "נשלח",
-  opened: "נפתח",
-  failed: "נכשל",
-};
+export const SEND_STATUS_LABELS = Object.fromEntries(optionsOf("delivery_status").map((o) => [o.value, o.label]));

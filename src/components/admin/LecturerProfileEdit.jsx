@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 import { EditSection, EditField, SaveStatus, inputCls } from "@/components/admin/LecturerEditParts";
+import AutoTextarea from "@/components/AutoTextarea";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
 
 const labelsOf = (list) => list.map((o) => o.label);
@@ -55,7 +56,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
       </EditSection>
 
       <EditSection title="פרטים מקצועיים">
-        <EditField label="ביו" full error={errors.bio}><textarea rows={3} {...text("bio")} /></EditField>
+        <EditField label="ביו" full error={errors.bio}><AutoTextarea minRows={3} {...text("bio")} /></EditField>
         <EditField label="אופני הרצאה" full error={errors.lecture_modes}>
           <ChipSelect options={labelsOf(LECTURE_MODES)} value={form.lecture_modes} onChange={(v) => set("lecture_modes", v)} />
         </EditField>
