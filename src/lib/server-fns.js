@@ -3,11 +3,44 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeysStrict, toLabel, toLabels } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { TEST_LECTURER_MODE, TEST_LECTURER_ID, TEST_LECTURER_NAME, TEST_LECTURER_MISSING } from "@/lib/test-lecturer";
 
+const isTestAdmin = (context) => TEST_LECTURER_MODE && context.user.role === "admin";
+
+// מרצה הבדיקה, רק אם המזהה קיים ושייך לשם הצפוי. אחרת null.
+async function loadTestLecturer(service) {
+  const rec = await service.entities.Lecturer.get(TEST_LECTURER_ID).catch((e) => {
+    if (e?.status === 404) return null;
+    throw e;
+  });
+  return rec && rec.full_name?.trim() === TEST_LECTURER_NAME ? rec : null;
+}
+
+// המרצה שעמודי המרצה פועלים עליו: למנהל במצב בדיקה — מרצה הבדיקה; לאחרים — לפי user_id.
 export async function findMyLecturer(context) {
-  const rows = await context.getBase44().asServiceRole.entities.Lecturer.filter({ user_id: context.user.id });
+  const service = context.getBase44().asServiceRole;
+  if (isTestAdmin(context)) {
+    const rec = await loadTestLecturer(service);
+    if (!rec) throw new Error(TEST_LECTURER_MISSING);
+    return rec;
+  }
+  const rows = await service.entities.Lecturer.filter({ user_id: context.user.id });
   return Array.isArray(rows) ? rows[0] : rows?.items?.[0];
 }
+
+const actorFor = (context, me) => ({ userId: context.user.id, lecturerId: me?.id, isAdmin: context.user.role === "admin" });
+
+// מצב הגישה לעמודי המרצה + רשומת המרצה להצגה.
+export const getLecturerAccess = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    if (isTestAdmin(context)) {
+      const rec = await loadTestLecturer(context.getBase44().asServiceRole);
+      return rec ? { status: "test", name: TEST_LECTURER_NAME, record: rec } : { status: "test_missing", message: TEST_LECTURER_MISSING };
+    }
+    const me = await findMyLecturer(context);
+    return me ? { status: "lecturer", record: me } : { status: "denied" };
+  });
 
 // בקשות הזמינות של המרצה המחובר בלבד.
 export const listMyAvailabilityChecks = createServerFn({ method: "GET" })
@@ -37,7 +70,7 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
       entity: "AvailabilityCheck",
       id: data.id,
       data: { availability_request_status: data.status },
-      actor: { userId: context.user.id, lecturerId: me.id },
+      actor: actorFor(context, me),
     });
   });
 
@@ -75,15 +108,14 @@ export const saveMyLecturerProfile = createServerFn({ method: "POST" })
 async function upsertMyLecturer(context, patch) {
   const service = context.getBase44().asServiceRole;
   const existing = await findMyLecturer(context);
-  const base = existing
-    ? patch
-    : { full_name: context.user.full_name || context.user.email || "מרצה", ...patch, user_id: context.user.id };
+  // רק מרצה קיים (או מנהל במצב בדיקה) מעדכן פרטים — אין יצירת רשומות מכאן.
+  if (!existing) throw Object.assign(new Error("Forbidden"), { status: 403 });
   return saveRecord({
     service,
     entity: "Lecturer",
-    id: existing?.id,
-    data: base,
-    actor: { userId: context.user.id, lecturerId: existing?.id },
+    id: existing.id,
+    data: patch,
+    actor: actorFor(context, existing),
   });
 }
 

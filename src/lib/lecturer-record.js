@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toLabel, toLabels } from "@/lib/lecturer-enums";
 import {
   saveMyLecturerProfile,
   saveMyLecturerProfessional,
   saveMyLecturerPayment,
+  getLecturerAccess,
 } from "@/lib/server-fns";
 import { unwrap } from "@/lib/schema/client";
 
@@ -50,7 +50,6 @@ const toProfile = (record) => ({
   business_id: record.business_id || "",
 });
 
-const pickMine = (rows, userId) => (userId ? rows.find((r) => r.user_id === userId) : null) || null;
 
 export function useLecturerProfile() {
   const [profile, setProfile] = useState(DEFAULTS);
@@ -62,11 +61,8 @@ export function useLecturerProfile() {
 
     (async () => {
       try {
-        const [rows, me] = await Promise.all([
-          base44.entities.Lecturer.list(),
-          base44.auth.me().catch(() => null),
-        ]);
-        const record = pickMine(Array.isArray(rows) ? rows : [], me?.id);
+        const access = await getLecturerAccess();
+        const record = access?.record;
         if (active && record) setProfile(toProfile(record));
       } catch {
         // אין רשומה זמינה — נשארים עם ברירת המחדל
