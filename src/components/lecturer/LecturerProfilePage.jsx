@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2, Star } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
-import { currentLecturer } from "@/lib/sample-data";
+import { getMyLecturerSummary } from "@/lib/view-fns";
+import { ratingText } from "@/lib/live-data";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
@@ -16,7 +17,9 @@ const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
 
 export function LecturerProfilePage() {
-  const lecturer = currentLecturer;
+  // שלב, דירוג, מספר הרצאות ונושאים — מחושבים בשרת.
+  const [lecturer, setLecturer] = useState(null);
+  useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
   const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
   const [uploading, setUploading] = useState(false);
@@ -81,11 +84,19 @@ export function LecturerProfilePage() {
 
           <div className="min-w-0">
             <div className="text-lg font-semibold text-foreground">{profile.name}</div>
-            <div className="text-xs text-muted-foreground">{lecturer.stage}</div>
-            <div className="mt-1 flex items-center gap-1 text-sm">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              <span className="font-medium text-foreground">{lecturer.rating}</span>
-            </div>
+            {lecturer && (
+              <>
+                <div className="text-xs text-muted-foreground">{lecturer.stage}</div>
+                <div className="mt-1 flex items-center gap-1 text-sm">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  <span className="font-medium text-foreground">{ratingText(lecturer)}</span>
+                  <span className="text-muted-foreground">· {lecturer.lecturesDone} הרצאות</span>
+                </div>
+                {lecturer.topics.length > 0 && (
+                  <div className="mt-1 text-xs text-muted-foreground">{lecturer.topics.join(" · ")}</div>
+                )}
+              </>
+            )}
           </div>
         </div>
 

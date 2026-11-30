@@ -7,6 +7,7 @@ import { ProfileGuidance } from "./profile/ProfileGuidance";
 import { ProfileOrderDetails } from "./profile/ProfileOrderDetails";
 import { ProfileLecturers } from "./profile/ProfileLecturers";
 import { ProfileNotes } from "./profile/ProfileNotes";
+import CompletedLectureForm from "./profile/CompletedLectureForm";
 
 // תיק לקוח מלא — ניהול אחיד של פנייה מקצה לקצה.
 export function ClientProfile({ opportunity: o, onUpdate }) {
@@ -41,7 +42,7 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-[28px] font-bold text-foreground">#{o.id} · {o.org}</h1>
+            <h1 className="text-[28px] font-bold text-foreground">{o.title || o.org}{o.title && o.org ? ` · ${o.org}` : ""}</h1>
             <StatusBadge status={o.status} />
           </div>
           <p className="mt-1.5 text-[16px] text-muted-foreground">{o.contact} · {o.topic || "נושא לא הוגדר"}</p>
@@ -65,6 +66,7 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* עיקרי */}
         <div className="space-y-6 lg:col-span-2">
+          {o.opStatus === "completed" && <CompletedLectureForm opportunity={o} onUpdate={handleUpdate} />}
           <ProfileOrderDetails opportunity={o} onUpdate={handleUpdate} />
           <ProfileLecturers opportunity={o} onUpdate={handleUpdate} />
         </div>

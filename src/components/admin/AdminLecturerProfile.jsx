@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Star, Phone, Mail, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
-import { lecturerById as sampleLecturerById } from "@/lib/sample-data";
+import { lecturerById, ratingText } from "@/lib/live-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
@@ -11,20 +11,11 @@ import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLa
 import { adminSaveRecord } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 
-async function loadRecord(lecturerId, sampleName) {
-  if (lecturerId.startsWith("db-")) {
-    return base44.entities.Lecturer.get(lecturerId.slice(3));
-  }
-  if (sampleName) {
-    const byName = await base44.entities.Lecturer.filter({ full_name: sampleName });
-    const nameList = Array.isArray(byName) ? byName : byName?.items || [];
-    return nameList[0] || null;
-  }
-  return null;
-}
+const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
 export function AdminLecturerProfile({ lecturerId }) {
-  const sample = sampleLecturerById(lecturerId);
+  // דירוג, מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
+  const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -32,14 +23,14 @@ export function AdminLecturerProfile({ lecturerId }) {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const found = await loadRecord(lecturerId, sample?.name);
+      const found = await loadRecord(lecturerId);
       setRecord(found);
     } catch {
       setRecord(null);
     } finally {
       setLoading(false);
     }
-  }, [lecturerId, sample?.name]);
+  }, [lecturerId]);
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -51,7 +42,6 @@ export function AdminLecturerProfile({ lecturerId }) {
 
   const displayName = record?.full_name || sample?.name || "מרצה";
   const stage = record?.lecturer_stage ? toLabel(LECTURER_STAGES, record.lecturer_stage) : sample?.stage || "מרצה";
-  const rating = sample?.rating ?? null;
   const lecturesDone = sample?.lecturesDone ?? 0;
   const topics = sample?.topics || [];
 
@@ -80,16 +70,16 @@ export function AdminLecturerProfile({ lecturerId }) {
           <div className="min-w-0">
             <div className="text-lg font-bold text-foreground">{displayName}</div>
             <div className="text-sm text-muted-foreground">{stage}</div>
-            {rating != null && (
-              <div className="mt-1 flex items-center gap-1 text-sm">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span className="font-medium text-foreground">{rating}</span>
-                <span className="text-muted-foreground">· {lecturesDone} הרצאות</span>
-              </div>
-            )}
+            <div className="mt-1 flex items-center gap-1 text-sm">
+              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+              <span className="font-medium text-foreground">{ratingText(sample)}</span>
+              <span className="text-muted-foreground">· {lecturesDone} הרצאות</span>
+            </div>
           </div>
         </div>
-        {topics.length > 0 && (
+        {topics.length === 0 ? (
+          <p className="mt-4 text-[13px] text-muted-foreground">עוד לא הוגדרו נושאים פעילים</p>
+        ) : (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {topics.map((t) => (
               <span key={t} className="rounded-full bg-accent px-2.5 py-1 text-[13px] font-medium text-accent-foreground">{t}</span>

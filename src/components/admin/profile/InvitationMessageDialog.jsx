@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import OfferedFeeInput from "@/components/admin/OfferedFeeInput";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Send, Mail, MessageCircle, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import { openWhatsAppBulk, openEmail, personalizeMessage, CHANNEL_LABELS } from 
 export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClose, onSent }) {
   const [message, setMessage] = useState(() => buildDefaultMessage(opportunity));
   const [channel, setChannel] = useState("email"); // email | whatsapp
+  const [offeredFee, setOfferedFee] = useState("");
   const [sending, setSending] = useState(false);
   const [results, setResults] = useState(null); // { perLecturer: [{id, name, success, reason}] }
 
@@ -71,6 +73,8 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
       toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
     }
 
+    const fee = opportunity.isVolunteer ? null : Number(offeredFee) || null;
+    Object.values(tracking).forEach((t) => { t.offeredFee = fee; });
     onSent?.(tracking);
   };
 
@@ -125,6 +129,8 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
             ))}
           </div>
         </div>
+
+        <OfferedFeeInput value={offeredFee} onChange={setOfferedFee} disabled={opportunity.isVolunteer} />
 
         {/* גוף ההודעה */}
         <div>

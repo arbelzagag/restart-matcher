@@ -4,6 +4,7 @@ const STATES = {
   available: { title: "אני זמין", pill: "bg-[#e7f5ee] text-[#1a7f5a]" },
   alternative: { title: "מועד אחר", pill: "bg-[#fff3de] text-[#8a5a00]" },
   unavailable: { title: "לא זמין", pill: "bg-[#fdf1f0] text-[#a8322a]" },
+  closed: { title: "השיבוץ נסגר", pill: "bg-[#EEF4F4] text-[#5d7378]" },
 };
 
 const BTN =
@@ -11,19 +12,22 @@ const BTN =
 
 // פנייה שכבר נענתה — שורה שקטה עם אפשרות לשנות תשובה.
 export function AnsweredRequestRow({ request, answer, onUndo }) {
-  const s = STATES[answer.answer] || STATES.available;
+  const locked = request.locked || answer.answer === "closed";
+  const s = STATES[locked && !request.assignedToMe ? "closed" : answer.answer] || STATES.available;
 
   return (
     <div className="mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <h4 className="m-0 min-w-0 flex-1 text-[17px] font-medium text-[#25383D]">{request.topic}</h4>
         <span className="text-sm text-[#5d7378]">
-          {request.org} · {formatDateLong(request.date)}
+          {request.org}{request.date ? ` · ${formatDateLong(request.date)}` : ""}
         </span>
         <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>
-        <button onClick={onUndo} className={BTN}>
-          שנה תשובה
-        </button>
+        {!locked && onUndo && (
+          <button onClick={onUndo} className={BTN}>
+            שנה תשובה
+          </button>
+        )}
       </div>
       {answer.answer === "alternative" && (
         <p className="mt-2 text-sm text-[#5d7378]">

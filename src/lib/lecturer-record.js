@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { currentLecturer, CURRENT_LECTURER_ID } from "@/lib/sample-data";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toLabel, toLabels } from "@/lib/lecturer-enums";
 import {
   saveMyLecturerProfile,
@@ -12,9 +11,9 @@ import { unwrap } from "@/lib/schema/client";
 // פרטי המרצה מגיעים מרשומת ה-Lecturer המרכזית — המקור האחיד לכל המסכים.
 // עד שיש רשומה (או כשאין הרשאת קריאה), מוצגים פרטי ברירת המחדל.
 const DEFAULTS = {
-  name: currentLecturer.name,
-  phone: currentLecturer.phone,
-  email: currentLecturer.email,
+  name: "",
+  phone: "",
+  email: "",
   bio: "",
   lecture_modes: [],
   regions: [],
@@ -51,13 +50,7 @@ const toProfile = (record) => ({
   business_id: record.business_id || "",
 });
 
-function pickMine(rows, userId) {
-  return (
-    (userId ? rows.find((r) => r.user_id === userId) : null) ||
-    rows.find((r) => r.full_name === currentLecturer.name) ||
-    null
-  );
-}
+const pickMine = (rows, userId) => (userId ? rows.find((r) => r.user_id === userId) : null) || null;
 
 export function useLecturerProfile() {
   const [profile, setProfile] = useState(DEFAULTS);
@@ -98,7 +91,6 @@ export function useLecturerProfile() {
           full_name: patch.name,
           phone: patch.phone || "",
           email: patch.email || "",
-          source_key: CURRENT_LECTURER_ID,
         },
       }));
       const next = { name: saved.full_name, phone: saved.phone, email: saved.email };
@@ -113,9 +105,7 @@ export function useLecturerProfile() {
   const saveProfessional = useCallback(async (patch) => {
     setSaving(true);
     try {
-      const saved = unwrap(await saveMyLecturerProfessional({
-        data: { ...patch, source_key: CURRENT_LECTURER_ID },
-      }));
+      const saved = unwrap(await saveMyLecturerProfessional({ data: patch }));
       setProfile((prev) => ({ ...prev, ...saved }));
       return saved;
     } finally {
@@ -126,9 +116,7 @@ export function useLecturerProfile() {
   const savePayment = useCallback(async (patch) => {
     setSaving(true);
     try {
-      const saved = unwrap(await saveMyLecturerPayment({
-        data: { ...patch, source_key: CURRENT_LECTURER_ID },
-      }));
+      const saved = unwrap(await saveMyLecturerPayment({ data: patch }));
       setProfile((prev) => ({ ...prev, ...saved }));
       return saved;
     } finally {

@@ -2,19 +2,24 @@ import { Bell, CheckCircle2, Clock, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/live-data";
-import { syncAnswers } from "@/lib/flow";
+import { updateInvitationStatus } from "@/lib/invitationService";
+import { useOpportunityStore } from "@/lib/opportunityStore";
+import { errorText } from "@/lib/schema/client";
 
-export function StageWaiting({ opportunity, onClose, onUpdate }) {
-  const responses = buildResponses(opportunity);
+export function StageWaiting({ opportunity }) {
+  const { reload } = useOpportunityStore();
+  const responses = (opportunity.invited || []).filter((r) => r.status !== "cancelled");
   const pending = responses.filter((r) => r.status === "pending");
 
-  // סימון ידני של תגובת מרצה — מעדכן invited ו-answers; אישור מפעיל מעבר אוטומטי ל"בחירת מרצה".
-  const markResponse = (lecturerId, status) => {
-    const invited = responses.map((r) => ({
-      lecturerId: r.lecturerId,
-      status: r.lecturerId === lecturerId ? status : r.status,
-    }));
-    onUpdate(opportunity.id, { invited, answers: syncAnswers(invited) });
+  // סימון ידני של תשובה בשם המרצה — נשמר בבקשת הזמינות; "זמין" ראשון מעביר אוטומטית לבחירת מרצה.
+  const markResponse = async (lecturerId, status) => {
+    const r = responses.find((x) => x.lecturerId === lecturerId);
+    try {
+      await updateInvitationStatus(r.id, status);
+      await reload();
+    } catch (err) {
+      toast.error(errorText(err) || "עדכון התשובה נכשל");
+    }
   };
 
   const handleRemind = () => {
@@ -102,16 +107,5 @@ const STATUS_CFG = {
   declined: { Icon: X, color: "text-red-500", label: "לא זמין", cls: "border-border" },
   pending: { Icon: Clock, color: "text-muted-foreground", label: "ממתין לתשובה", cls: "border-border" },
 };
-
-function buildResponses(o) {
-  if (o.invited?.length > 0) return o.invited;
-  const preferred = o.preferred || [];
-  const approvedCount = o.answers?.approved || 0;
-  const declinedCount = o.answers?.declined || 0;
-  return preferred.map((id, i) => ({
-    lecturerId: id,
-    status: i < approvedCount ? "approved" : i < approvedCount + declinedCount ? "declined" : "pending",
-  }));
-}
 
 export default StageWaiting;

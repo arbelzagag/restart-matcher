@@ -3,9 +3,12 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { PageShell } from "@/components/PageShell";
 import { ClipboardList, Clock, CalendarDays, Wallet } from "lucide-react";
 import { STAGES } from "@/lib/stages";
-import { opportunities, openOpportunities, lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 
 export function Overview() {
+  const { opportunities } = useOpportunityStore();
+  const openOpportunities = opportunities.filter((o) => o.status !== "בוצעה");
   const byStatus = useMemo(() => {
     const m = {};
     STAGES.forEach((s) => (m[s.num] = 0));
@@ -14,16 +17,17 @@ export function Overview() {
       if (stage) m[stage.num] += 1;
     });
     return STAGES.map((s) => ({ name: s.label, value: m[s.num], color: `hsl(${s.fg})` }));
-  }, []);
+  }, [opportunities]);
 
   const byMonth = useMemo(() => {
     const m = {};
     opportunities.forEach((o) => {
+      if (!o.date) return;
       const mon = o.date.slice(0, 7);
       m[mon] = (m[mon] || 0) + 1;
     });
     return Object.keys(m).sort().map((k) => ({ month: k.slice(5) + "/" + k.slice(2, 4), count: m[k] }));
-  }, []);
+  }, [opportunities]);
 
   const waitingAnswers = openOpportunities.filter((o) => o.status === "ממתין לתשובות" && o.answers.pending > 0).length;
   const upcoming = opportunities.filter((o) => o.status === "אושרה" || o.status === "מרצה נבחר").slice(0, 6);

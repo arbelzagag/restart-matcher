@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
-import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
+import { formatDateLong, daysFromToday, relativeLabel, formatMoney } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
@@ -14,7 +14,8 @@ const BTN_ALT = "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00] hover:bg-[#fdeecd]
 // כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (מסומנת בפס טורקיז).
 export function AvailabilityRequestCard({ request, primary, onRespond }) {
   const [showAlt, setShowAlt] = useState(false);
-  const days = daysFromToday(request.date);
+  const days = request.date ? daysFromToday(request.date) : null;
+  const participants = request.participants == null ? "—" : `${request.participants} משתתפים`;
 
   return (
     <article
@@ -23,22 +24,28 @@ export function AvailabilityRequestCard({ request, primary, onRespond }) {
       }`}
     >
       <div className="mb-4 flex items-start justify-between gap-4">
-        <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.topic}</h3>
-        <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
-          {relativeLabel(days)}
-        </span>
+        <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.topic || "נושא יימסר בהמשך"}</h3>
+        {days != null && (
+          <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
+            {relativeLabel(days)}
+          </span>
+        )}
       </div>
 
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
-        <Row label="תאריך" value={formatDateLong(request.date)} />
-        <Row label="שעה" value={request.time} />
-        <Row label="קהל" value={`${request.participants} משתתפים`} />
-        <Row label="מיקום" value={request.location} />
-        <Row label="ארגון" value={request.org} />
+        <Row label="תאריך" value={request.date ? formatDateLong(request.date) : "יימסר בהמשך"} />
+        <Row label="שעה" value={request.time || "—"} />
+        <Row label="משתתפים" value={participants} />
+        <Row label="מיקום" value={request.location || "—"} />
+        <Row label="ארגון" value={request.org || "—"} />
+        <Row label="קהל" value={request.audience || "—"} />
+        <Row label="הסכום שהוצע" value={request.fee != null ? formatMoney(request.fee) : "—"} />
       </dl>
 
       <AnimatePresence initial={false}>
-        {showAlt ? (
+        {request.locked ? (
+          <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות.</p>
+        ) : showAlt ? (
           <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (
           <div key="actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">

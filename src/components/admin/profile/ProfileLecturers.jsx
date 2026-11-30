@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle, Loader2,
@@ -53,7 +53,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     for (const id of poolSelection) {
       const t = tracking[id] || {};
       try {
-        await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent");
+        await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent", t.offeredFee ?? null);
       } catch (err) {
         errors.push(errorText(err) || id);
       }

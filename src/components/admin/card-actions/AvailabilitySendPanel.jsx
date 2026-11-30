@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import OfferedFeeInput from "@/components/admin/OfferedFeeInput";
 import { Send, Mail, MessageCircle, Smartphone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { lecturerById } from "@/lib/live-data";
@@ -13,6 +14,7 @@ import { errorText } from "@/lib/schema/client";
 export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabled }) {
   const [message, setMessage] = useState(() => buildDefaultMessage(opportunity));
   const [channel, setChannel] = useState("email");
+  const [offeredFee, setOfferedFee] = useState("");
   const [sending, setSending] = useState(false);
   const [results, setResults] = useState(null);
 
@@ -62,7 +64,7 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
     for (const l of recipients) {
       const t = tracking[l.id];
       try {
-        await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus);
+        await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus, opportunity.isVolunteer ? null : Number(offeredFee) || null);
       } catch (err) {
         persistErrors.push(errorText(err) ? `${l.name}: ${errorText(err)}` : l.id);
       }
@@ -121,6 +123,8 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
           </div>
         </div>
       )}
+
+      <OfferedFeeInput value={offeredFee} onChange={setOfferedFee} disabled={opportunity.isVolunteer} />
 
       {/* גוף ההודעה — לא רלוונטי לערוץ אפליקציה (המרצה רואה פרטים מובנים) */}
       {channel !== "app" && (

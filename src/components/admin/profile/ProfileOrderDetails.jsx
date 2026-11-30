@@ -3,28 +3,32 @@ import { Edit3, Calendar, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const FIELDS = [
+// שם הארגון ואיש הקשר נשלפים מהלקוח ומאיש הקשר — מוצגים, לא נערכים כאן.
+const READONLY = [
   { key: "org", label: "ארגון", type: "text" },
   { key: "contact", label: "איש קשר", type: "text" },
+];
+const FIELDS = [
   { key: "topic", label: "נושא ההרצאה", type: "text" },
   { key: "audience", label: "קהל יעד", type: "text" },
   { key: "date", label: "תאריך מבוקש", type: "date" },
   { key: "time", label: "שעה", type: "time" },
+  { key: "location", label: "מיקום", type: "text" },
   { key: "participants", label: "מספר משתתפים", type: "number" },
   { key: "fee", label: "מחיר ללקוח (₪)", type: "number" },
-  { key: "source", label: "מקור הפנייה", type: "text" },
 ];
 
-// פרטי ההזמנה — שמירה אוטומטית בכל שינוי.
+// פרטי ההזמנה — נשמרים ביציאה מכל שדה.
 export function ProfileOrderDetails({ opportunity, onUpdate }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ ...opportunity });
 
-  const set = (key, val) => {
+  const set = (key, val) => setDraft((d) => ({ ...d, [key]: val }));
+  const commit = (key) => {
     const isNum = FIELDS.find((f) => f.key === key)?.type === "number";
-    const cleanVal = isNum ? Number(val) || 0 : val;
-    setDraft((d) => ({ ...d, [key]: cleanVal }));
-    onUpdate({ [key]: cleanVal });
+    const raw = draft[key];
+    const clean = isNum ? (raw === "" || raw == null ? null : Number(raw)) : raw;
+    if (clean !== (opportunity[key] ?? (isNum ? null : ""))) onUpdate({ [key]: clean });
   };
 
   const handleStartEdit = () => {
@@ -60,18 +64,19 @@ export function ProfileOrderDetails({ opportunity, onUpdate }) {
                   type={f.type}
                   value={draft[f.key] ?? ""}
                   onChange={(e) => set(f.key, e.target.value)}
+                  onBlur={() => commit(f.key)}
                   className="h-9 text-[15px]"
                 />
               </div>
             ))}
           </div>
           <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <Check className="h-3.5 w-3.5 text-green-600" /> נשמר אוטומטית
+            <Check className="h-3.5 w-3.5 text-green-600" /> נשמר אוטומטית ביציאה מהשדה
           </p>
         </>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-x-6">
-          {FIELDS.map((f) => (
+          {[...READONLY, ...FIELDS].map((f) => (
             <DetailField key={f.key} label={f.label} value={formatValue(f, opportunity[f.key])} />
           ))}
         </div>

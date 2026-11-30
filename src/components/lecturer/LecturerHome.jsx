@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck, Loader2 } from "lucide-react";
-import { myAvailabilityRequests, myUpcomingLectures } from "@/lib/sample-data";
+import { listMyLectures } from "@/lib/view-fns";
+import { errorText } from "@/lib/schema/client";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
@@ -14,7 +15,6 @@ import {
   loadMyInvitations,
   updateInvitationResponse,
   subscribeMyInvitations,
-  dbToRequest,
   dbStatusToAnswer,
 } from "@/lib/invitationService";
 
@@ -37,9 +37,12 @@ export function LecturerHome() {
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
+  const [upcoming, setUpcoming] = useState([]);
+
   const reload = useCallback(async () => {
-    const rows = await loadMyInvitations();
+    const [rows, lectures] = await Promise.all([loadMyInvitations(), listMyLectures()]);
     setDbInvitations(rows);
+    setUpcoming(lectures.upcoming);
     setDbLoaded(true);
   }, []);
 
@@ -51,27 +54,22 @@ export function LecturerHome() {
     return unsubscribe;
   }, [reload]);
 
-  // פניות ממסד הנתונים, עם נפילה לנתוני דגמה כשאין רשומות.
-  const dbRequests = dbInvitations.map(dbToRequest);
-  const hasDb = dbLoaded && dbRequests.length > 0;
-  const allRequests = hasDb
-    ? dbRequests
-    : [...myAvailabilityRequests].sort((a, b) => a.date.localeCompare(b.date));
-
-  const pending = allRequests.filter((r) => !hasDb || r.status === "pending");
-  const answered = hasDb
-    ? allRequests.filter((r) => r.status === "approved" || r.status === "declined")
-    : [];
+  // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.
+  const allRequests = dbInvitations;
+  const pending = allRequests.filter((r) => r.status === "pending");
+  const answered = allRequests.filter((r) => r.status === "approved" || r.status === "declined");
+  const closed = allRequests.filter((r) => r.status === "cancelled");
 
   const respond = async (req, payload) => {
-    if (hasDb && req.id) {
+    if (req.id) {
       setResponding(true);
       try {
         const status = payload.answer === "available" ? "approved" : "declined";
         await updateInvitationResponse(req.id, status);
         reload();
       } catch (err) {
-        toast.error(err?.fieldErrors ? Object.values(err.fieldErrors)[0] : "שמירת התגובה נכשלה — נסה שוב");
+        toast.error(errorText(err) || "שמירת התגובה נכשלה — נסה שוב");
+        reload();
         return;
       } finally {
         setResponding(false);
@@ -83,12 +81,12 @@ export function LecturerHome() {
   };
 
   const undo = async (req) => {
-    if (hasDb && req.id) {
+    if (req.id) {
       try {
         await updateInvitationResponse(req.id, "pending");
         reload();
       } catch (err) {
-        toast.error(err?.fieldErrors ? Object.values(err.fieldErrors)[0] : "עדכון התגובה נכשל");
+        toast.error(errorText(err) || "עדכון התגובה נכשל");
       }
     }
   };
@@ -165,13 +163,22 @@ export function LecturerHome() {
                     </AnimatePresence>
                   </motion.section>
                 )}
+
+                {closed.length > 0 && (
+                  <section className="mt-11">
+                    <SectionHeading title="בקשות שנסגרו" />
+                    {closed.map((r) => (
+                      <AnsweredRequestRow key={r.id} request={r} answer={{ answer: "closed" }} />
+                    ))}
+                  </section>
+                )}
               </>
             )}
           </div>
 
           <aside>
             <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.4 }} className="lg:sticky lg:top-6">
-              <UpcomingLecturesRail lectures={myUpcomingLectures} />
+              <UpcomingLecturesRail lectures={upcoming} />
             </motion.div>
           </aside>
         </div>

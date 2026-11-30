@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { myPerformedLectures, myUpcomingLectures } from "@/lib/sample-data";
+import { useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { listMyLectures } from "@/lib/view-fns";
 import { PageShell } from "@/components/PageShell";
 import { parseDate } from "@/lib/lecturer-format";
 import { PaySummary } from "@/components/lecturer/PaySummary";
@@ -19,9 +20,13 @@ export function MyLectures() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  const [data, setData] = useState(null);
+  useEffect(() => { listMyLectures().then(setData); }, []);
+  const myPerformedLectures = data?.performed || [];
+
   const upcoming = useMemo(
-    () => [...myUpcomingLectures].sort((a, b) => String(a.date).localeCompare(String(b.date))),
-    []
+    () => [...(data?.upcoming || [])].sort((a, b) => String(a.date).localeCompare(String(b.date))),
+    [data]
   );
 
   const filtered = useMemo(() => {
@@ -46,7 +51,18 @@ export function MyLectures() {
       const d = parseDate(l.date);
       return d && d >= start && d <= now;
     });
-  }, [range, from, to]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, from, to, data]);
+
+  if (!data) {
+    return (
+      <PageShell title="ההרצאות והשכר שלי">
+        <div className="flex items-center justify-center py-20 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span>
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell title="ההרצאות והשכר שלי" subtitle="כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם">

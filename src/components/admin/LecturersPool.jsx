@@ -44,6 +44,11 @@ export function LecturersPool() {
         <span className="mr-auto text-[14px] text-muted-foreground">{filtered.length} מרצים</span>
       </div>
 
+      {filtered.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-[15px] text-muted-foreground">
+          {lecturers.length === 0 ? "עדיין אין מרצים במאגר" : "לא נמצאו מרצים שמתאימים לחיפוש"}
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map(({ l, rank }) => (
           <LecturerCard key={l.id} lecturer={l} rank={rank} compact to={`/lecturers/${l.id}`} />

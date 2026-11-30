@@ -1,9 +1,8 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+// ארגון ואיש קשר נשלפים מהלקוח — לא נערכים כאן.
 const FIELDS = [
-  { key: "org", label: "ארגון", type: "text" },
-  { key: "contact", label: "איש קשר", type: "text" },
   { key: "topic", label: "נושא", type: "text" },
   { key: "audience", label: "קהל יעד", type: "text" },
   { key: "date", label: "תאריך", type: "date" },
