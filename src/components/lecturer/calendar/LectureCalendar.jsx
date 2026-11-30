@@ -8,7 +8,7 @@ import CalendarDayAgenda from "@/components/lecturer/calendar/CalendarDayAgenda"
 
 // לוח הרצאות חודשי — משמש גם כמסך מלא וגם בשכבה מתוך פנייה.
 // focusDate: היום שנפתח ומודגש; highlightId: האירוע שממנו נפתח הלוח.
-export default function LectureCalendar({ events, focusDate, highlightId, wide = false }) {
+export default function LectureCalendar({ events, focusDate, highlightId, wide = false, footer = null }) {
   const today = format(new Date(), "yyyy-MM-dd");
   const [month, setMonth] = useState(() => startOfMonth(parseDate(focusDate) || new Date()));
   const [selected, setSelected] = useState(focusDate || today);
@@ -36,7 +36,10 @@ export default function LectureCalendar({ events, focusDate, highlightId, wide =
         <CalendarLegend />
         <CalendarGrid month={month} byDate={byDate} today={today} selectedDate={selected} highlightDate={focusDate} onSelect={select} />
       </div>
-      <CalendarDayAgenda date={selected} events={byDate.get(selected) || []} highlightId={highlightId} />
+      <div className="flex flex-col gap-8">
+        <CalendarDayAgenda date={selected} events={byDate.get(selected) || []} highlightId={highlightId} />
+        {footer}
+      </div>
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck, Loader2 } from "lucide-react";
-import { listMyLectures } from "@/lib/view-fns";
 import { errorText } from "@/lib/schema/client";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
@@ -11,7 +10,6 @@ import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
 import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
 import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import HistoryRow from "@/components/lecturer/HistoryRow";
-import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import {
@@ -42,12 +40,9 @@ export function LecturerHome() {
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
-  const [upcoming, setUpcoming] = useState([]);
-
   const reload = useCallback(async () => {
-    const [rows, lectures] = await Promise.all([loadMyInvitations(), listMyLectures()]);
+    const rows = await loadMyInvitations();
     setDbInvitations(rows);
-    setUpcoming(lectures.upcoming);
     setDbLoaded(true);
   }, []);
 
@@ -112,7 +107,7 @@ export function LecturerHome() {
           awaitingCount={awaitingAssignment.length}
         />
 
-        <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
+        <div className="mx-auto max-w-[860px]">
           <div>
             {!dbLoaded ? (
               <div className="flex items-center justify-center py-20 text-[#5d7378]">
@@ -183,11 +178,6 @@ export function LecturerHome() {
             )}
           </div>
 
-          <aside>
-            <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.4 }} className="lg:sticky lg:top-6">
-              <UpcomingLecturesRail lectures={upcoming} />
-            </motion.div>
-          </aside>
         </div>
       </div>
       <CalendarOverlay focus={calendarFocus} onClose={() => setCalendarFocus(null)} />

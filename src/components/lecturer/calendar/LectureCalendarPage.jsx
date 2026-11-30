@@ -1,10 +1,19 @@
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useMyCalendar } from "@/lib/use-my-calendar";
+import { listMyLectures } from "@/lib/view-fns";
 import LectureCalendar from "@/components/lecturer/calendar/LectureCalendar";
+import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 
-// מסך "לוח הרצאות" — הלוח הוא עיקר המסך.
+// מסך "לוח הרצאות" — הלוח הוא עיקר המסך, ומתחת לפירוט היום: ההרצאות הקרובות.
 export default function LectureCalendarPage() {
   const events = useMyCalendar();
+  const [upcoming, setUpcoming] = useState([]);
+
+  useEffect(() => {
+    listMyLectures().then((l) => setUpcoming(l.upcoming));
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#EEF4F4] px-5 py-8 md:px-10 md:py-10 lg:px-16">
       <div className="mx-auto max-w-[1180px]">
@@ -19,7 +28,7 @@ export default function LectureCalendarPage() {
               <span className="mr-3 text-[15px]">טוען את הלוח…</span>
             </div>
           ) : (
-            <LectureCalendar events={events} wide />
+            <LectureCalendar events={events} wide footer={<UpcomingLecturesRail lectures={upcoming} />} />
           )}
         </div>
       </div>
