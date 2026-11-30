@@ -76,7 +76,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, children 
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
-      <aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-card lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex">
         <div className="flex h-16 items-center border-b border-border px-5">
           <RestartLogo />
         </div>
@@ -91,7 +91,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, children 
       {/* תוכן ראשי */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* פס עליון למובייל/טאבלט */}
-        <header className="flex h-14 items-center gap-3 border-b border-border bg-card px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-4 lg:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <button className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-border text-foreground" aria-label="פתח תפריט">
