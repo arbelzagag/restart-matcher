@@ -7,8 +7,10 @@ import { lecturerById } from "@/lib/live-data";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 
 export function Overview() {
-  const { opportunities } = useOpportunityStore();
-  const openOpportunities = opportunities.filter((o) => o.status !== "בוצעה");
+  const { opportunities: all } = useOpportunityStore();
+  // בספירות ובגרפים: רק מה שבלוח (פתוחות + אחרי ההרצאה). סגורות ולא מוכרות — לא נספרות.
+  const opportunities = all.filter((o) => o.boardState === "open" || o.boardState === "done");
+  const openOpportunities = opportunities.filter((o) => o.boardState === "open");
   const byStatus = useMemo(() => {
     const m = {};
     STAGES.forEach((s) => (m[s.num] = 0));

@@ -16,6 +16,9 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
 
   const reload = useCallback(async () => {
     const data = await adminLoadBoard();
+    data.opportunities
+      .filter((o) => o.boardState === "unknown")
+      .forEach((o) => console.error("צירוף סטטוסים לא מוכר — לא מוצג בלוח", { id: o.id, sales_status: o.salesStatus, operational_status: o.opStatus }));
     setLiveData(data);
     setBoard(data);
     setLoading(false);
@@ -70,7 +73,7 @@ export function useOpportunity(id) {
 
 export function useOpenOpportunities() {
   const { opportunities } = useOpportunityStore();
-  return opportunities.filter((o) => o.status !== "בוצעה");
+  return opportunities.filter((o) => o.boardState === "open");
 }
 
 export default OpportunityStoreProvider;

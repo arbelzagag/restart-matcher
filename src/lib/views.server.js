@@ -6,7 +6,35 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
 const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
 
-// סטטוס התצוגה (שלבי הלוח) נגזר מסטטוס המכירה והסטטוס התפעולי.
+// מיפוי מפורש של כל צירוף לשלב בלוח, או לסגורה. צירוף שלא מופיע כאן — לא מוכר ולא מוצג בלוח.
+const CLOSED = "closed";
+const STAGE_BY_SALES = {
+  new: "חדשה",
+  in_review: "פרטים אושרו",
+  proposal: "פרטים אושרו",
+  closing: "פרטים אושרו",
+  did_not_happen: CLOSED,
+  future_opportunity: CLOSED,
+};
+const STAGE_BY_APPROVED_OP = {
+  not_started: "ממתין לתשובות",
+  awaiting_assignment: "ממתין לתשובות",
+  coordinating: "ממתין לתשובות",
+  availability_received: "מרצה נבחר",
+  assigned: "אושרה",
+  completed: "בוצעה",
+  cancelled: CLOSED,
+  not_held: CLOSED,
+};
+// מצב בלוח: open (בעמודה פעילה), done (אחרי ההרצאה), closed, unknown.
+export function boardOf(o) {
+  const stage = o.sales_status === "approved" ? STAGE_BY_APPROVED_OP[o.operational_status] : STAGE_BY_SALES[o.sales_status];
+  if (!stage) return { boardState: "unknown", stage: null };
+  if (stage === CLOSED) return { boardState: "closed", stage: null };
+  return { boardState: stage === "בוצעה" ? "done" : "open", stage };
+}
+
+// שלב לתצוגות שמחוץ ללוח עבור סגורות/לא מוכרות — כמו קודם.
 const STAGE_BY_OP = {
   not_started: "פרטים אושרו",
   awaiting_assignment: "פרטים אושרו",
@@ -17,7 +45,8 @@ const STAGE_BY_OP = {
   not_held: "בוצעה",
   cancelled: "בוצעה",
 };
-export const stageOf = (o) => (o.sales_status !== "approved" ? "חדשה" : STAGE_BY_OP[o.operational_status] || "חדשה");
+const legacyStageOf = (o) => (o.sales_status !== "approved" ? "חדשה" : STAGE_BY_OP[o.operational_status] || "חדשה");
+export const stageOf = (o) => boardOf(o).stage || legacyStageOf(o);
 
 const ANSWER = { available: "approved", unavailable: "declined", pending: "pending", cancelled: "cancelled" };
 // סטטוס עסקי להצגה: עד האישור — סטטוס המכירה; אחרי האישור — הסטטוס התפעולי. התוויות מ-enum-labels.js.
@@ -127,6 +156,7 @@ export async function listOpportunityViews(service, query = {}) {
       fee: o.quoted_amount ?? null,
       lecturerFee: o.lecturer_fee ?? null,
       status: stageOf(o),
+      boardState: boardOf(o).boardState,
       salesStatus: o.sales_status,
       opStatus: o.operational_status,
       lecturer: o.assigned_lecturer_id || "",

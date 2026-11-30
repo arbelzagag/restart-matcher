@@ -96,7 +96,7 @@ export function AdminHome() {
             const shown = expanded ? items : items.slice(0, 4);
             const hidden = items.length - shown.length;
             const yourTurn = items.filter((o) => isYourTurn(o)).length;
-            const urgent = items.filter((o) => daysUntil(o.date) <= 14 && o.status !== "בוצעה").length;
+            const urgent = items.filter((o) => isUrgent(o)).length;
             return (
               <div key={stage.num} className="flex flex-col lg:w-[210px] lg:shrink-0">
                 <div className="rounded-2xl px-3 py-3" style={{ background: `hsl(${stage.bg})` }}>
@@ -228,7 +228,7 @@ function TaskRow({ task, index, onClick }) {
 
 function KanbanCard({ opportunity, stage, onAction }) {
   const o = opportunity;
-  const urgent = daysUntil(o.date) <= 14 && o.status !== "בוצעה";
+  const urgent = isUrgent(o);
   const actionLabel =
     o.status === "מרצה נבחר" && !o.lecturer ? "בחירת מרצה" : ACTION_LABELS[o.status];
   return (
@@ -344,7 +344,7 @@ function buildTasks(rows) {
       icon,
       date: o.date,
       daysLeft,
-      urgent: daysLeft <= 14 && daysLeft >= 0,
+      urgent: o.boardState === "open" && daysLeft <= 14 && daysLeft >= 0,
       status: o.status,
     });
   });
@@ -373,6 +373,11 @@ function isYourTurn(o) {
     default:
       return false;
   }
+}
+
+// דחוף — רק להזדמנות פתוחה, לפי כלל התאריך הקיים.
+function isUrgent(o) {
+  return o.boardState === "open" && daysUntil(o.date) <= 14;
 }
 
 function daysUntil(dateStr) {
