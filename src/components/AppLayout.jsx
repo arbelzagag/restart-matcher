@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { RestartLogo } from "@/components/RestartLogo";
 import {
@@ -11,10 +11,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-function SidebarNav({ navItems, area, pathname, onNavigate }) {
+function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
   return (
     <>
-      {area && (
+      {area && !collapsed && (
         <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
       )}
       {navItems.map((item) => {
@@ -25,13 +25,19 @@ function SidebarNav({ navItems, area, pathname, onNavigate }) {
             key={item.to}
             to={item.to}
             onClick={onNavigate}
-            className={`flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold transition-colors ${
+            title={collapsed ? item.label : undefined}
+            className={`relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold transition-colors ${
+              collapsed ? "justify-center" : ""
+            } ${
               active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
             }`}
           >
             <Icon className="h-[18px] w-[18px] shrink-0" />
-            {item.label}
-            {item.badge ? (
+            {!collapsed && item.label}
+            {collapsed && item.badge ? (
+              <span className="absolute left-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+            ) : null}
+            {!collapsed && item.badge ? (
               <span className={`mr-auto rounded-full px-2 py-0.5 text-[13px] font-bold ${active ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"}`}>
                 {item.badge}
               </span>
@@ -43,8 +49,20 @@ function SidebarNav({ navItems, area, pathname, onNavigate }) {
   );
 }
 
-function UserCard({ userName, role, avatarUrl }) {
+function UserCard({ userName, role, avatarUrl, collapsed }) {
   const { logout } = useAuth();
+  if (collapsed) {
+    return (
+      <button
+        onClick={() => logout("/login")}
+        className="flex w-full justify-center py-2 text-muted-foreground transition-colors hover:text-foreground"
+        aria-label="התנתק"
+        title="התנתק"
+      >
+        <LogOut className="h-4 w-4" />
+      </button>
+    );
+  }
   return (
     <div className="flex items-center gap-3 rounded-[10px] px-2 py-2">
       {avatarUrl ? (
@@ -72,19 +90,28 @@ function UserCard({ userName, role, avatarUrl }) {
 export function AppLayout({ navItems, role, userName, area, avatarUrl, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex">
-        <div className="flex h-16 items-center border-b border-border px-5">
-          <RestartLogo />
+      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
+        <div className={`flex h-16 items-center border-b border-border ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
+          {!collapsed && <RestartLogo />}
+          <button
+            onClick={() => setCollapsed((c) => !c)}
+            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            aria-label={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
+            title={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
+          >
+            {collapsed ? <PanelRightOpen className="h-[18px] w-[18px]" /> : <PanelRightClose className="h-[18px] w-[18px]" />}
+          </button>
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
-          <SidebarNav navItems={navItems} area={area} pathname={pathname} />
+          <SidebarNav navItems={navItems} area={area} pathname={pathname} collapsed={collapsed} />
         </nav>
         <div className="border-t border-border p-3">
-          <UserCard userName={userName} role={role} avatarUrl={avatarUrl} />
+          <UserCard userName={userName} role={role} avatarUrl={avatarUrl} collapsed={collapsed} />
         </div>
       </aside>
 
