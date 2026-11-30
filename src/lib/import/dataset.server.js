@@ -6,13 +6,14 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { parseCsv } from "@/lib/import/csv";
 
 export const ORDER = [
-  ["Value", 34], ["Account", 74], ["Contact", 69], ["ContactAccount", 69], ["Lecturer", 20],
-  ["LecturerTopic", 48], ["LecturerContent", 13], ["Opportunity", 128], ["OpportunityValue", 166], ["AvailabilityCheck", 128],
+  ["Value", 34], ["Account", 74], ["Contact", 60], ["ContactAccount", 60], ["Lecturer", 20],
+  ["LecturerTopic", 48], ["LecturerContent", 13], ["Opportunity", 128], ["OpportunityValue", 166], ["AvailabilityCheck", 130],
 ];
 const SKIP = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
 const DEFERRED = { Account: "primary_contact_id" };
 // טבלאות קישור בלי עמודת id: מפתח לפי מספר שורה (אף ישות לא מצביעה עליהן).
 const keyOf = (row, line) => ("id" in row ? row.id.trim() : `#${line}`);
+const BATCH = 8;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const reasonOf = (errors) => Object.entries(errors).map(([f, m]) => `${f}: ${m}`).join("; ");
@@ -127,11 +128,16 @@ async function write(service, parsed, idMap, created) {
     if (!id) { idMap[entity].set(origId, res.record.id); created.push([entity, res.record.id]); }
     return null;
   };
+  // אצוות קטנות במקביל בתוך כל ישות; הישויות עצמן לפי הסדר, כך שהקישורים כבר ממופים.
   for (const [entity] of ORDER) {
-    for (const { line, row } of parsed[entity]) {
-      const data = convert(entity, row);
-      if (DEFERRED[entity]) delete data[DEFERRED[entity]];
-      const failure = await save(entity, line, keyOf(row, line), data);
+    const rows = parsed[entity];
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const results = await Promise.all(rows.slice(i, i + BATCH).map(({ line, row }) => {
+        const data = convert(entity, row);
+        if (DEFERRED[entity]) delete data[DEFERRED[entity]];
+        return save(entity, line, keyOf(row, line), data);
+      }));
+      const failure = results.find(Boolean);
       if (failure) return failure;
     }
     if (entity === "Contact") {
