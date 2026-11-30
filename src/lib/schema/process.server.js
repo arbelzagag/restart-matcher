@@ -4,6 +4,8 @@ import { isEmpty } from "@/lib/schema/fields";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
+const ANSWER_LOCK_OP = ["completed", "cancelled", "not_held"];
+export const isAnswerLocked = (opp) => !!opp && (!isEmpty(opp.assigned_lecturer_id) || ANSWER_LOCK_OP.includes(opp.operational_status));
 const anyChanged = (changed, fields) => fields.some(changed);
 
 async function isCurrentLink(db, contactId, accountId) {
@@ -122,9 +124,9 @@ export const PROCESS = {
         err("availability_request_status", "רק המרצה עצמו, או מנהל בשמו, יכולים לשנות את התשובה");
       else if (before.availability_request_status === "cancelled")
         err("availability_request_status", "הבקשה בוטלה — אי אפשר לענות עליה");
-      // נעילה: אחרי שיבוץ אין תשובות בבקשות של שאר המרצים — גם לא למנהל.
+      // נעילה: אחרי שיבוץ או סיום — אין שינוי תשובה באף בקשה, כולל של המרצה המשובץ וגם לא למנהל.
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      if (!isEmpty(opp?.assigned_lecturer_id) && opp.assigned_lecturer_id !== rec.lecturer_id)
+      if (isAnswerLocked(opp))
         err("availability_request_status", "השיבוץ להזדמנות הזו נסגר — אי אפשר לשנות תשובה");
     }
   },

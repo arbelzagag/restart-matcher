@@ -207,7 +207,7 @@ export async function listRequestCards(service, lecturerId) {
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
         awaitingAssignment: o.operational_status === "availability_received" && ["available", "unavailable"].includes(c.availability_request_status),
-        locked: !!assigned && assigned !== lecturerId,
+        locked: !!assigned || ["completed", "cancelled", "not_held"].includes(o.operational_status),
         assignedToMe: assigned === lecturerId,
       };
     });

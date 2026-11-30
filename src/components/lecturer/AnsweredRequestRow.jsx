@@ -13,7 +13,7 @@ const BTN =
 // פנייה שכבר נענתה — שורה שקטה עם אפשרות לשנות תשובה.
 export function AnsweredRequestRow({ request, answer, onUndo }) {
   const locked = request.locked || answer.answer === "closed";
-  const s = STATES[locked && !request.assignedToMe ? "closed" : answer.answer] || STATES.available;
+  const s = STATES[locked ? "closed" : answer.answer] || STATES.available;
 
   return (
     <div className="mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
