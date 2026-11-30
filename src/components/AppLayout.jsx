@@ -49,8 +49,48 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
   );
 }
 
-function UserCard({ userName, role, avatarUrl, collapsed }) {
+function Avatar({ userName, avatarUrl }) {
+  return avatarUrl ? (
+    <img src={avatarUrl} alt={userName || "תמונת משתמש"} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+  ) : (
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
+      {userName?.charAt(0) || "נ"}
+    </div>
+  );
+}
+
+function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, onNavigate }) {
   const { logout } = useAuth();
+  if (profileTo) {
+    const active = pathname === profileTo;
+    return (
+      <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : ""}`}>
+        <Link
+          to={profileTo}
+          onClick={onNavigate}
+          title="הפרופיל שלי"
+          aria-label="הפרופיל שלי"
+          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-2 ${collapsed ? "justify-center" : ""}`}
+        >
+          <span className={`shrink-0 rounded-full border border-border p-0.5 shadow-sm transition-shadow group-hover:shadow ${active ? "shadow" : ""}`}>
+            <Avatar userName={userName} avatarUrl={avatarUrl} />
+          </span>
+          {!collapsed && (
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
+          )}
+        </Link>
+        {!collapsed && <span className="h-8 w-px shrink-0 bg-border" aria-hidden />}
+        <button
+          onClick={() => logout("/login")}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+          aria-label="התנתק"
+          title="התנתק"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
   if (collapsed) {
     return (
       <button
@@ -87,7 +127,7 @@ function UserCard({ userName, role, avatarUrl, collapsed }) {
   );
 }
 
-export function AppLayout({ navItems, role, userName, area, avatarUrl, children }) {
+export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -111,7 +151,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, children 
           <SidebarNav navItems={navItems} area={area} pathname={pathname} collapsed={collapsed} />
         </nav>
         <div className="border-t border-border p-3">
-          <UserCard userName={userName} role={role} avatarUrl={avatarUrl} collapsed={collapsed} />
+          <UserCard userName={userName} role={role} avatarUrl={avatarUrl} collapsed={collapsed} profileTo={profileTo} pathname={pathname} />
         </div>
       </aside>
 
@@ -140,7 +180,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, children 
                 />
               </nav>
               <div className="border-t border-border p-3">
-                <UserCard userName={userName} role={role} avatarUrl={avatarUrl} />
+                <UserCard userName={userName} role={role} avatarUrl={avatarUrl} profileTo={profileTo} pathname={pathname} onNavigate={() => setMobileOpen(false)} />
               </div>
             </SheetContent>
           </Sheet>
