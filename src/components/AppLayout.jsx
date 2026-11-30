@@ -70,9 +70,11 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
           onClick={onNavigate}
           title="הפרופיל שלי"
           aria-label="הפרופיל שלי"
-          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] border px-2 py-2 transition-colors ${collapsed ? "justify-center" : ""} border-border bg-card shadow-sm hover:shadow ${active ? "shadow" : ""}`}
+          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-2 ${collapsed ? "justify-center" : ""}`}
         >
-          <Avatar userName={userName} avatarUrl={avatarUrl} />
+          <span className={`shrink-0 rounded-full border border-border p-0.5 shadow-sm transition-shadow group-hover:shadow ${active ? "shadow" : ""}`}>
+            <Avatar userName={userName} avatarUrl={avatarUrl} />
+          </span>
           {!collapsed && (
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{userName || "ניר"}</span>
           )}
