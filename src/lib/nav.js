@@ -10,5 +10,4 @@ export const adminNav = () => [
 export const lecturerNav = () => [
   { to: "/lecturer/requests", label: "פניות אליי", icon: Inbox },
   { to: "/lecturer/lectures", label: "הרצאות ושכר", icon: Wallet },
-  { to: "/lecturer/profile", label: "הפרופיל שלי", icon: User },
 ];

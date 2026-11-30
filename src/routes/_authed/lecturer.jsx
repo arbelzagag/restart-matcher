@@ -23,6 +23,7 @@ function LecturerLayout() {
       role="מרצה"
       userName={profile.name}
       area="אזור המרצה"
+      profileTo="/lecturer/profile"
       avatarUrl={photoUrl}
     >
       {access.status === "test" && <TestModeBanner name={access.name} />}
