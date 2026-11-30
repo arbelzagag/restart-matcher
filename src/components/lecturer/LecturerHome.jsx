@@ -13,6 +13,7 @@ import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import HistoryRow from "@/components/lecturer/HistoryRow";
 import { UpcomingLecturesRail } from "@/components/lecturer/UpcomingLecturesRail";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
+import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import {
   loadMyInvitations,
   updateInvitationResponse,
@@ -37,6 +38,7 @@ export function LecturerHome() {
   const [dbLoaded, setDbLoaded] = useState(false);
   const [responding, setResponding] = useState(false);
   const [awaitingFilter, setAwaitingFilter] = useState("all");
+  const [calendarFocus, setCalendarFocus] = useState(null);
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
@@ -137,6 +139,7 @@ export function LecturerHome() {
                             request={r}
                             primary={i === 0}
                             onRespond={(p) => respond(r, p)}
+                            onShowCalendar={() => setCalendarFocus(r)}
                           />
                         </motion.div>
                       ))}
@@ -159,7 +162,7 @@ export function LecturerHome() {
                       <AnimatePresence initial={false} mode="popLayout">
                         {awaitingShown.map((r) => (
                           <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} />
+                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} onShowCalendar={() => setCalendarFocus(r)} />
                           </motion.div>
                         ))}
                       </AnimatePresence>
@@ -187,6 +190,7 @@ export function LecturerHome() {
           </aside>
         </div>
       </div>
+      <CalendarOverlay focus={calendarFocus} onClose={() => setCalendarFocus(null)} />
     </div>
   );
 }

@@ -1,0 +1,41 @@
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, format, isSameMonth } from "date-fns";
+import CalendarDayCell from "@/components/lecturer/calendar/CalendarDayCell";
+
+const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+const key = (d) => format(d, "yyyy-MM-dd");
+
+// רשת חודשית, שבוע שמתחיל ביום ראשון (בכיוון ימין-לשמאל).
+export default function CalendarGrid({ month, byDate, today, selectedDate, highlightDate, onSelect }) {
+  const start = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });
+  const end = endOfWeek(endOfMonth(month), { weekStartsOn: 0 });
+  const days = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+
+  return (
+    <div>
+      <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[#7b8f93] md:gap-2">
+        {WEEKDAYS.map((w) => (
+          <span key={w}>{w}</span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1.5 md:gap-2">
+        {days.map((d) => {
+          const k = key(d);
+          return (
+            <CalendarDayCell
+              key={k}
+              day={d}
+              inMonth={isSameMonth(d, month)}
+              isToday={k === today}
+              isPast={k < today}
+              selected={k === selectedDate}
+              highlighted={k === highlightDate}
+              events={byDate.get(k) || []}
+              onSelect={() => onSelect(k)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
