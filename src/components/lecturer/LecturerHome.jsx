@@ -129,7 +129,7 @@ export function LecturerHome() {
               <>
                 {pending.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}>
-                  <CollapsibleSection title="ממתינות לבירור זמינות" count={pending.length} className="mb-11">
+                  <CollapsibleSection title="ממתינות לאישור" count={pending.length} className="mb-11">
                     <AnimatePresence initial={false} mode="popLayout">
                       {pending.map((r, i) => (
                         <motion.div key={r.id} layout {...ITEM}>
@@ -147,7 +147,7 @@ export function LecturerHome() {
 
                 {awaitingAssignment.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
-                    <CollapsibleSection title="ממתינות לאישור שיבוץ" count={awaitingAssignment.length} className="mb-11">
+                    <CollapsibleSection title="ממתינות לאישור השיבוץ" count={awaitingAssignment.length} className="mb-11">
                       <AwaitingFilter
                         value={awaitingFilter}
                         onChange={setAwaitingFilter}
