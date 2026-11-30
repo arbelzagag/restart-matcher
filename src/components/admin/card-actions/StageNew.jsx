@@ -4,7 +4,7 @@ import { Save, ChevronLeft } from "lucide-react";
 import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerSummonsButton } from "./LecturerSummonsButton";
-import { recommendLecturers } from "@/lib/sample-data";
+import { recommendLecturers } from "@/lib/live-data";
 import { FLOW } from "@/lib/flow";
 
 export function StageNew({ opportunity, onClose, onUpdate }) {

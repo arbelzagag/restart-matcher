@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Send, Mail, MessageCircle, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { openWhatsAppBulk, openEmail, personalizeMessage, CHANNEL_LABELS } from "@/lib/summons";
 
 // דיאלוג עריכת הודעת זימון — בחירת ערוץ (מייל/וואטסאפ) בכל שליחה.

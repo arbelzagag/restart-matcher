@@ -1,0 +1,198 @@
+// ערכים מחושבים לתצוגה — לא נשמרים. כל מסך מקבל אותם מחושבים מחדש מהישויות.
+import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
+const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
+
+// סטטוס התצוגה (שלבי הלוח) נגזר מסטטוס המכירה והסטטוס התפעולי.
+const STAGE_BY_OP = {
+  not_started: "פרטים אושרו",
+  awaiting_assignment: "פרטים אושרו",
+  coordinating: "ממתין לתשובות",
+  availability_received: "מרצה נבחר",
+  assigned: "אושרה",
+  completed: "בוצעה",
+  not_held: "בוצעה",
+  cancelled: "בוצעה",
+};
+export const stageOf = (o) => (o.sales_status !== "approved" ? "חדשה" : STAGE_BY_OP[o.operational_status] || "חדשה");
+
+const ANSWER = { available: "approved", unavailable: "declined", pending: "pending", cancelled: "cancelled" };
+const PAY_LABEL = { paid: "שולם", invoiced: "חשבונית נשלחה", pending: "ממתין", not_required: "לא נדרש" };
+const datePart = (dt) => (dt ? String(dt).slice(0, 10) : "");
+const timePart = (dt) => (dt ? String(dt).slice(11, 16) : "");
+
+// 1+2: דירוג ומספר הרצאות — מהזדמנויות שהושלמו עם המרצה. 6: נושאים פעילים מ-LecturerTopic.
+export async function lecturerStats(service) {
+  const E = service.entities;
+  const [done, rated, topics, values] = await Promise.all([
+    E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
+    E.Opportunity.aggregate({ query: { operational_status: "completed", client_rating: { $gte: 1 } }, groupBy: "assigned_lecturer_id", sum: ["client_rating"] }),
+    all(E.LecturerTopic, { is_active: true }),
+    all(E.Value),
+  ]);
+  const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+  const stats = new Map();
+  const get = (id) => stats.get(id) || stats.set(id, { lecturesDone: 0, rating: null, ratingCount: 0, topics: [] }).get(id);
+  for (const r of done.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).lecturesDone = r.count;
+  for (const r of rated.rows || []) {
+    if (!r.assigned_lecturer_id) continue;
+    const s = get(r.assigned_lecturer_id);
+    s.ratingCount = r.count;
+    s.rating = r.count ? Math.round((r.sum_client_rating / r.count) * 10) / 10 : null;
+  }
+  for (const t of topics) if (valueName.has(t.value_id)) get(t.lecturer_id).topics.push(valueName.get(t.value_id));
+  return { stats, topicValues: values.filter((v) => v.value_type === "topic").map((v) => v.value_name) };
+}
+
+const EMPTY_STATS = { lecturesDone: 0, rating: null, ratingCount: 0, topics: [] };
+
+export function lecturerView(l, stats) {
+  return {
+    id: l.id,
+    name: l.full_name,
+    phone: l.phone || "",
+    email: l.email || "",
+    user_id: l.user_id || null,
+    stageKey: l.lecturer_stage,
+    stage: toLabel(LECTURER_STAGES, l.lecturer_stage),
+    ...(stats.get(l.id) || EMPTY_STATS),
+  };
+}
+
+export async function listLecturerViews(service) {
+  const [lecturers, { stats, topicValues }] = await Promise.all([all(service.entities.Lecturer), lecturerStats(service)]);
+  return { lecturers: lecturers.map((l) => lecturerView(l, stats)), topicValues };
+}
+
+// נושא ההזדמנות: requested_topic + הערכים מ-OpportunityValue.
+function topicOf(o, oppValues, valueName) {
+  const names = oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean);
+  return [o.requested_topic, ...names].filter(Boolean).join(" · ");
+}
+
+// 3+4: הזדמנויות עם שם הלקוח ואיש הקשר (נשלפים), והמרצים שהוזמנו (מ-AvailabilityCheck).
+export async function listOpportunityViews(service, query = {}) {
+  const E = service.entities;
+  const opps = await all(E.Opportunity, query, 500);
+  if (!opps.length) return [];
+  const ids = opps.map((o) => o.id);
+  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
+    all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
+    all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
+    all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
+    all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
+    all(E.Value),
+  ]);
+  const acc = byId(accounts);
+  const con = byId(contacts);
+  const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+
+  return opps.map((o) => {
+    const invited = checks
+      .filter((c) => c.opportunity_id === o.id)
+      .map((c) => ({
+        id: c.id,
+        lecturerId: c.lecturer_id,
+        status: ANSWER[c.availability_request_status] || "pending",
+        channel: c.delivery_channel,
+        sendStatus: c.delivery_status,
+        sentAt: c.sent_at,
+        offeredFee: c.offered_fee ?? null,
+      }));
+    const answers = { approved: 0, declined: 0, pending: 0 };
+    invited.forEach((r) => { if (answers[r.status] !== undefined) answers[r.status] += 1; });
+    const contact = con.get(o.requester_contact_id);
+    return {
+      id: o.id,
+      title: o.opportunity_title,
+      org: acc.get(o.account_id)?.account_name || "",
+      accountId: o.account_id,
+      contact: contact?.full_name || "",
+      contactPhone: contact?.phone || "",
+      contactEmail: contact?.email || "",
+      topic: topicOf(o, oppValues, valueName),
+      audience: o.audience_description || "",
+      date: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || "",
+      time: o.confirmed_datetime ? timePart(o.confirmed_datetime) : o.requested_time || "",
+      location: o.confirmed_location || o.requested_location || "",
+      participants: o.estimated_attendees ?? null,
+      attendeesRange: o.attendees_range || "",
+      fee: o.quoted_amount ?? null,
+      lecturerFee: o.lecturer_fee ?? null,
+      status: stageOf(o),
+      salesStatus: o.sales_status,
+      opStatus: o.operational_status,
+      lecturer: o.assigned_lecturer_id || "",
+      preferred: o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
+      invited,
+      answers,
+      callNotes: o.internal_notes || "",
+      isVolunteer: o.is_volunteer === true,
+      executionDate: datePart(o.completed_at),
+      paymentStatus: PAY_LABEL[o.client_payment_status] || "",
+      lecturerPaymentLabel: PAY_LABEL[o.lecturer_payment_status] || "",
+      actualAttendees: o.actual_attendees ?? null,
+      clientRating: o.client_rating ?? null,
+      source: o.inquiry_source || "",
+    };
+  });
+}
+
+// 5: כרטיס בקשת זמינות למרצה — רק השדות המותרים, רק בבקשות שנשלחו אליו.
+export async function listRequestCards(service, lecturerId) {
+  const E = service.entities;
+  const checks = rowsOf(await E.AvailabilityCheck.filter({ lecturer_id: lecturerId, delivery_status: { $ne: "draft" } }, { sort: "-created_date", limit: 200 }));
+  if (!checks.length) return [];
+  const opps = byId(await all(E.Opportunity, { id: { $in: [...new Set(checks.map((c) => c.opportunity_id))] } }));
+  const [accounts, oppValues, values] = await Promise.all([
+    all(E.Account, { id: { $in: [...new Set([...opps.values()].map((o) => o.account_id))] } }),
+    all(E.OpportunityValue, { opportunity_id: { $in: [...opps.keys()] } }, 2000),
+    all(E.Value),
+  ]);
+  const acc = byId(accounts);
+  const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+
+  return checks
+    .filter((c) => opps.has(c.opportunity_id))
+    .map((c) => {
+      const o = opps.get(c.opportunity_id);
+      const assigned = o.assigned_lecturer_id || null;
+      return {
+        id: c.id,
+        status: ANSWER[c.availability_request_status] || "pending",
+        org: acc.get(o.account_id)?.account_name || "",
+        topic: topicOf(o, oppValues, valueName),
+        location: o.confirmed_location || o.requested_location || "",
+        audience: o.audience_description || "",
+        participants: o.estimated_attendees ?? o.attendees_range ?? null,
+        date: datePart(c.proposed_datetime),
+        time: timePart(c.proposed_datetime),
+        fee: c.offered_fee ?? null,
+        locked: !!assigned && assigned !== lecturerId,
+        assignedToMe: assigned === lecturerId,
+      };
+    });
+}
+
+// ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — עם השכר שלו בלבד.
+export async function listMyLectureViews(service, lecturerId) {
+  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
+  const toLecture = (o) => ({
+    id: o.id,
+    date: o.date,
+    time: o.time,
+    topic: o.topic,
+    org: o.org,
+    location: o.location,
+    participants: o.actualAttendees ?? o.participants ?? 0,
+    fee: o.lecturerFee,
+    rating: o.clientRating,
+    paymentStatus: o.lecturerPaymentLabel,
+  });
+  return {
+    upcoming: opps.filter((o) => o.opStatus === "assigned").map(toLecture),
+    performed: opps.filter((o) => o.opStatus === "completed").map(toLecture),
+  };
+}

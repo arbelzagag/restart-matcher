@@ -24,7 +24,7 @@ export const adminSaveRecord = createServerFn({ method: "POST" })
       id: data.id,
       data: data.data,
       mode: "app",
-      actor: { userId: context.user.id },
+      actor: { userId: context.user.id, isAdmin: true },
     })
   );
 

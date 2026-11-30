@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Send, Loader2, CheckCircle2, AlertCircle, Mail, User, Calendar, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { sendConfirmationEmails } from "@/lib/emailSend";
 
 // חלונית אישור ושליחה — נפתחת מיד אחרי בחירת מרצה, מציגה סיכום ושולחת אישור למרצה וללקוח.

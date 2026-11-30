@@ -1,6 +1,6 @@
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { ConversationGuide } from "./ConversationGuide";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { FLOW } from "@/lib/flow";
 
 export function StageConfirmed({ opportunity, onClose, onUpdate }) {

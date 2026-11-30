@@ -4,7 +4,7 @@ import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
 import { AvailabilitySendPanel } from "./AvailabilitySendPanel";
-import { recommendLecturers } from "@/lib/sample-data";
+import { recommendLecturers } from "@/lib/live-data";
 import { FLOW, syncAnswers } from "@/lib/flow";
 
 export function StageDetails({ opportunity, onClose, onUpdate }) {

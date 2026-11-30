@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Send, Mail, Users, UserCheck, CheckCircle2 } from "lucide-react";
 import { ConversationGuide } from "./ConversationGuide";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { sendConfirmationEmails } from "@/lib/emailSend";
 import { FLOW } from "@/lib/flow";
 

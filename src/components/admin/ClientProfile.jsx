@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { STAGES, stageByStatus } from "@/lib/stages";
-import { OPPORTUNITY_STATUSES } from "@/lib/sample-data";
+import { OPPORTUNITY_STATUSES } from "@/lib/live-data";
 import { ProfileGuidance } from "./profile/ProfileGuidance";
 import { ProfileOrderDetails } from "./profile/ProfileOrderDetails";
 import { ProfileLecturers } from "./profile/ProfileLecturers";

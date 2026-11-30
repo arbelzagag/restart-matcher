@@ -1,72 +1,60 @@
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
-import { opportunities as sampleOpportunities } from "@/lib/sample-data";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { adminLoadBoard, adminUpdateOpportunity } from "@/lib/view-fns";
+import { setLiveData } from "@/lib/live-data";
 
 const OpportunityStoreContext = createContext(null);
-const STORAGE_KEY = "restart_opportunities_v1";
+const FIELD_LABELS = { client_rating: "דירוג", actual_attendees: "משתתפים בפועל" };
 
-function loadStored() {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
+// נתוני הלוח מגיעים מהשרת (Opportunity + Account + Contact + AvailabilityCheck), ומתרעננים בכל שינוי.
+export function OpportunityStoreProvider({ isAdmin, children }) {
+  const [board, setBoard] = useState({ opportunities: [], lecturers: [], topicValues: [] });
+  const [loading, setLoading] = useState(isAdmin);
+  const timer = useRef(null);
 
-// מתחיל מנתוני הדגימה ומשלב דריסות שמורות לפי מזהה — שומר על כל השדות המקוריים.
-// מעבר אוטומטי ל"מרצה נבחר" (שלב "בחירת מרצה") ברגע שלפחות מרצה אחד אישר זמינות —
-// גם אם מרצים נוספים עדיין לא ענו, כדי שניר ידע שהוא צריך לסגור את השיבוץ.
-function normalizeAdvance(o) {
-  if (o.status !== "ממתין לתשובות") return o;
-  const invitedApproved = (o.invited || []).filter((r) => r.status === "approved").length;
-  const approvedCount = invitedApproved || (o.answers?.approved || 0);
-  if (approvedCount > 0) return { ...o, status: "מרצה נבחר" };
-  return o;
-}
-
-function buildInitial() {
-  const stored = loadStored();
-  const map = new Map(sampleOpportunities.map((o) => [o.id, { ...o }]));
-  if (stored) {
-    for (const s of stored) {
-      if (map.has(s.id)) map.set(s.id, { ...map.get(s.id), ...s });
-    }
-  }
-  return Array.from(map.values()).map(normalizeAdvance);
-}
-
-export function OpportunityStoreProvider({ children }) {
-  const [opportunities, setOpportunities] = useState(buildInitial);
+  const reload = useCallback(async () => {
+    const data = await adminLoadBoard();
+    setLiveData(data);
+    setBoard(data);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(opportunities));
-    } catch {
-      /* נכשל בשקיטה — אין מקום באחסון */
+    if (!isAdmin) return;
+    reload();
+    const later = () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(reload, 400);
+    };
+    const offs = ["Opportunity", "AvailabilityCheck", "Lecturer", "Account", "Contact"].map((e) => base44.entities[e].subscribe(later));
+    return () => { clearTimeout(timer.current); offs.forEach((off) => off()); };
+  }, [isAdmin, reload]);
+
+  // כל עדכון עובר בשרת דרך שכבת השמירה; אחרי שמירה הלוח נטען מחדש עם הסטטוסים המחושבים.
+  const updateOpportunity = useCallback(async (id, patch) => {
+    const res = await adminUpdateOpportunity({ data: { id: String(id), patch } });
+    if (res?.ok === false) {
+      const [field, msg] = Object.entries(res.errors || {})[0] || [];
+      toast.error(msg || "השמירה נכשלה", { description: FIELD_LABELS[field] });
+      return res;
     }
-  }, [opportunities]);
+    if (res?.changed) await reload();
+    return res;
+  }, [reload]);
 
-  const updateOpportunity = useCallback((id, patch) => {
-    setOpportunities((prev) =>
-      prev.map((o) => {
-        if (o.id !== String(id)) return o;
-        return normalizeAdvance({ ...o, ...patch });
-      })
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <span className="mr-3 text-[15px]">טוען נתונים…</span>
+      </div>
     );
-  }, []);
+  }
 
-  const resetStore = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setOpportunities(sampleOpportunities.map((o) => ({ ...o })));
-  }, []);
-
-  const value = { opportunities, updateOpportunity, resetStore };
-  return (
-    <OpportunityStoreContext.Provider value={value}>
-      {children}
-    </OpportunityStoreContext.Provider>
-  );
+  const value = { ...board, updateOpportunity, reload };
+  return <OpportunityStoreContext.Provider value={value}>{children}</OpportunityStoreContext.Provider>;
 }
 
 export function useOpportunityStore() {

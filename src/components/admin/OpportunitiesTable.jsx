@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
-import { OPPORTUNITY_STATUSES, lecturerById } from "@/lib/sample-data";
+import { OPPORTUNITY_STATUSES, lecturerById } from "@/lib/live-data";
 
 const PER_PAGE = 8;
 

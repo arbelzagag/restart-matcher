@@ -15,8 +15,18 @@ async function eligibleLecturer(db, id) {
   return lecturer && ELIGIBLE_STAGES.includes(lecturer.lecturer_stage);
 }
 
+// בקשה שעוברת עכשיו מטיוטה לנשלחה (או נוצרת כנשלחה).
+export const isSending = ({ rec, before, changed, isCreate }) =>
+  rec.delivery_status !== "draft" && (isCreate || (changed("delivery_status") && before.delivery_status === "draft"));
+
 export const PROCESS = {
   async Account({ rec, err, changed, db, id, isCreate }) {
+    // לקוח פרטי חדש: נוצר ממנו איש קשר, ולאיש קשר חובה אימייל או טלפון.
+    if (isCreate && rec.customer_type === "individual" && isEmpty(rec.email) && isEmpty(rec.phone)) {
+      err("email", "ללקוח פרטי יש למלא אימייל או טלפון — נוצר ממנו איש קשר");
+      err("phone", "ללקוח פרטי יש למלא אימייל או טלפון — נוצר ממנו איש קשר");
+    }
+
     if (anyChanged(changed, ["registration_number_type", "customer_type"]) &&
         rec.registration_number_type === "national_id" && rec.customer_type !== "individual")
       err("registration_number_type", "ת״ז מותרת רק ללקוח פרטי");
@@ -38,7 +48,13 @@ export const PROCESS = {
     if (byAccount.length) err("account_id", "ללקוח כבר יש איש קשר משויך");
   },
 
-  async Opportunity({ rec, err, changed, db }) {
+  async Opportunity({ rec, err, changed, db, id, actor }) {
+    // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
+    if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
+      const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
+      if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
+    }
+
     const approved = rec.sales_status === "approved";
     if (anyChanged(changed, ["operational_status", "sales_status"]) && rec.operational_status !== "not_started" && !approved)
       err("operational_status", "אפשר להתקדם בסטטוס התפעולי רק אחרי שהמכירה אושרה");
@@ -82,8 +98,7 @@ export const PROCESS = {
     if (!isCreate && anyChanged(changed, ["lecturer_id", "opportunity_id"]))
       err("lecturer_id", "אי אפשר להעביר בקשה קיימת — יוצרים בקשה חדשה");
 
-    const sending = rec.delivery_status !== "draft" && (isCreate || (changed("delivery_status") && before.delivery_status === "draft"));
-    if (sending) {
+    if (isSending({ rec, before, changed, isCreate })) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בשלב מוכן / מרצה / מרצה בכיר");
       const opp = await db.get("Opportunity", rec.opportunity_id);
       if (opp?.sales_status !== "approved") err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
@@ -94,9 +109,17 @@ export const PROCESS = {
       if (isEmpty(lecturer?.user_id)) err("delivery_channel", "למרצה אין משתמש במערכת — אי אפשר לשלוח באפליקציה");
     }
 
-    // לא דורסים תשובה קיימת. רק המרצה עצמו מתקן את תשובתו, או ביטול הבקשה.
-    if (!isCreate && ANSWERED.includes(before.availability_request_status) && changed("availability_request_status") &&
-        rec.availability_request_status !== "cancelled" && actor.lecturerId !== rec.lecturer_id)
-      err("availability_request_status", "המרצה כבר ענה — לא דורסים תשובה קיימת");
+    // מי משנה תשובה: המרצה עצמו, או מנהל בשמו. פעולות מערכת (ביטול בשיבוץ) פטורות.
+    const answering = changed("availability_request_status") && (!isCreate || rec.availability_request_status !== "pending");
+    if (answering && !actor.system) {
+      if (!actor.isAdmin && actor.lecturerId !== rec.lecturer_id)
+        err("availability_request_status", "רק המרצה עצמו, או מנהל בשמו, יכולים לשנות את התשובה");
+      else if (!actor.isAdmin && before.availability_request_status === "cancelled")
+        err("availability_request_status", "הבקשה בוטלה — אי אפשר לענות עליה");
+      // נעילה: אחרי שיבוץ אין תשובות בבקשות של שאר המרצים — גם לא למנהל.
+      const opp = await db.get("Opportunity", rec.opportunity_id);
+      if (!isEmpty(opp?.assigned_lecturer_id) && opp.assigned_lecturer_id !== rec.lecturer_id)
+        err("availability_request_status", "השיבוץ להזדמנות הזו נסגר — אי אפשר לשנות תשובה");
+    }
   },
 };

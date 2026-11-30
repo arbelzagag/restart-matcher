@@ -1,7 +1,7 @@
 import { Bell, CheckCircle2, Clock, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConversationGuide } from "./ConversationGuide";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { syncAnswers } from "@/lib/flow";
 
 export function StageWaiting({ opportunity, onClose, onUpdate }) {

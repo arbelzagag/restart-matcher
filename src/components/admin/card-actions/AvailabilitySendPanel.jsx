@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Send, Mail, MessageCircle, Smartphone, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 import { openWhatsAppBulk, openEmail, CHANNEL_LABELS } from "@/lib/summons";
 import { upsertInvitation } from "@/lib/invitationService";
 import { errorText } from "@/lib/schema/client";

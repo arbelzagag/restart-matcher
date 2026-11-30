@@ -1,0 +1,92 @@
+// פונקציות שרת לתצוגות המחושבות — מנהל: לוח ההזדמנויות והמרצים. מרצה: הבקשות וההרצאות שלו בלבד.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth-middleware";
+import { saveRecord } from "@/lib/schema/writer.server";
+import { findMyLecturer } from "@/lib/server-fns";
+import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, lecturerStats, lecturerView } from "@/lib/views.server";
+
+function requireAdmin(context) {
+  if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
+  return context.getBase44().asServiceRole;
+}
+
+export const adminLoadBoard = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const service = requireAdmin(context);
+    const [opportunities, { lecturers, topicValues }] = await Promise.all([listOpportunityViews(service), listLecturerViews(service)]);
+    return { opportunities, lecturers, topicValues };
+  });
+
+// שדות התצוגה → שדות הישות. שם לקוח ואיש קשר נשלפים, ולכן לא נשמרים מכאן.
+const FIELD = {
+  callNotes: "internal_notes",
+  topic: "requested_topic",
+  audience: "audience_description",
+  date: "requested_date",
+  time: "requested_time",
+  participants: "estimated_attendees",
+  fee: "quoted_amount",
+  location: "requested_location",
+  actualAttendees: "actual_attendees",
+  clientRating: "client_rating",
+};
+
+function translate(patch, current) {
+  const data = {};
+  for (const [key, field] of Object.entries(FIELD)) if (key in patch) data[field] = patch[key] === "" ? null : patch[key];
+  if ("fee" in patch && !patch.fee) data.quoted_amount = null;
+  if (data.quoted_amount && !current.currency) data.currency = "ILS";
+  if ("lecturer" in patch) data.assigned_lecturer_id = patch.lecturer || null;
+  if (patch.status === "פרטים אושרו" && current.sales_status !== "approved") data.sales_status = "approved";
+  if (patch.status === "בוצעה") data.operational_status = "completed";
+  return Object.fromEntries(
+    Object.entries(data).filter(([f, v]) => JSON.stringify(current[f] ?? null) !== JSON.stringify(v ?? null))
+  );
+}
+
+// עדכון הזדמנות מהמסכים — דרך שכבת השמירה, כולל כל הפעולות האוטומטיות.
+export const adminUpdateOpportunity = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64), patch: z.record(z.string(), z.any()) }))
+  .handler(async ({ data, context }) => {
+    const service = requireAdmin(context);
+    const current = await service.entities.Opportunity.get(data.id);
+    const changes = translate(data.patch, current);
+    if (!Object.keys(changes).length) return { ok: true, changed: false };
+    const res = await saveRecord({
+      service,
+      entity: "Opportunity",
+      id: data.id,
+      data: changes,
+      actor: { userId: context.user.id, isAdmin: true },
+    });
+    return res.ok ? { ok: true, changed: true } : res;
+  });
+
+export const listMyRequestCards = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return [];
+    return listRequestCards(context.getBase44().asServiceRole, me.id);
+  });
+
+export const listMyLectures = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return { upcoming: [], performed: [] };
+    return listMyLectureViews(context.getBase44().asServiceRole, me.id);
+  });
+
+// הדירוג, מספר ההרצאות והנושאים של המרצה המחובר.
+export const getMyLecturerSummary = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return null;
+    const { stats } = await lecturerStats(context.getBase44().asServiceRole);
+    return lecturerView(me, stats);
+  });

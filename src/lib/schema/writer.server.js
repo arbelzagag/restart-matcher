@@ -6,6 +6,7 @@ import { makeDb } from "@/lib/schema/db.server";
 import { checkIntegrity } from "@/lib/schema/integrity.server";
 import { PROCESS } from "@/lib/schema/process.server";
 import { AUTOFILL } from "@/lib/schema/autofill.server";
+import { AFTER } from "@/lib/schema/automation.server";
 
 const BUILTIN = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
 const canon = (v) => JSON.stringify(isEmpty(v) ? null : v);
@@ -46,7 +47,7 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   const ctx = { db, id, isCreate, before, rec, patch, changed, set, err, errors, actor };
 
   if (mode === "app") {
-    AUTOFILL[entity]?.(ctx);
+    await AUTOFILL[entity]?.(ctx);
     if (spec.monday_item_id && changed("monday_item_id"))
       err("monday_item_id", "מזהה Monday נקבע רק בסנכרון או בייבוא — ריק ברשומות שנוצרו במערכת");
   }
@@ -55,12 +56,23 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   if (mode === "app" && !Object.keys(errors).length) await PROCESS[entity]?.(ctx);
   if (Object.keys(errors).length) return fail(errors);
 
+  let record;
   if (isCreate) {
     const payload = Object.fromEntries(Object.entries(patch).filter(([, v]) => !isEmpty(v)));
-    return { ok: true, record: await db.create(entity, payload) };
+    record = await db.create(entity, payload);
+  } else if (!Object.keys(patch).length) {
+    return { ok: true, record: before };
+  } else {
+    record = await db.update(entity, id, patch);
   }
-  if (!Object.keys(patch).length) return { ok: true, record: before };
-  return { ok: true, record: await db.update(entity, id, patch) };
+
+  // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
+  if (mode === "app" && AFTER[entity]) {
+    const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
+    const follow = await AFTER[entity]({ ...ctx, record, save });
+    if (follow?.ok === false) return { ok: true, record, warnings: follow.errors };
+  }
+  return { ok: true, record };
 }
 
 export async function deleteRecord({ service, entity, id }) {

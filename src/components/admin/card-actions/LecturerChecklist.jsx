@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { lecturerById } from "@/lib/sample-data";
+import { lecturerById } from "@/lib/live-data";
 
 export function LecturerChecklist({ lecturerIds, selectedIds, onChange }) {
   return (

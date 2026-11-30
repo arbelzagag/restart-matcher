@@ -4,16 +4,10 @@ import {
   Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { lecturers, lecturerById, recommendLecturers } from "@/lib/sample-data";
+import { lecturers, lecturerById, recommendLecturers, ratingText } from "@/lib/live-data";
 import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
-import {
-  loadOpportunityInvitations,
-  upsertInvitation,
-  updateInvitationStatus,
-  subscribeOpportunityInvitations,
-  dbToResponse,
-} from "@/lib/invitationService";
-import { syncAnswers } from "@/lib/flow";
+import { upsertInvitation, updateInvitationStatus } from "@/lib/invitationService";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 import { errorText } from "@/lib/schema/client";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
@@ -21,51 +15,10 @@ import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 // ניהול מרצים מלא: המלצות, בחירה ידנית, תצוגה מהירה של נבחרים, עריכת הודעת זימון, מעקב תשובות, בחירת מרצה.
 // מקור האמת לזימונים: מסד הנתונים (LecturerInvitation). נתוני הדגמה משמשים כשאין רשומות.
 export function ProfileLecturers({ opportunity, onUpdate }) {
-  const [dbInvitations, setDbInvitations] = useState([]);
-  const [dbLoaded, setDbLoaded] = useState(false);
-
-  const reloadInvitations = useCallback(async () => {
-    const rows = await loadOpportunityInvitations(opportunity.id);
-    setDbInvitations(rows);
-    setDbLoaded(true);
-  }, [opportunity.id]);
-
-  useEffect(() => {
-    reloadInvitations();
-    const unsubscribe = subscribeOpportunityInvitations(opportunity.id, () => {
-      reloadInvitations();
-    });
-    return unsubscribe;
-  }, [reloadInvitations, opportunity.id]);
-
-  // תגובות: ממסד הנתונים (אם יש רשומות), אחרת נפילה לנתוני הדגמה.
-  const responses = useMemo(() => {
-    if (dbLoaded && dbInvitations.length > 0) {
-      return dbInvitations.map(dbToResponse);
-    }
-    return buildResponses(opportunity);
-  }, [dbInvitations, dbLoaded, opportunity]);
-
-  // סנכרון תשובות מהמסד להזדמנות — כשמרצה מאשר (ידנית או מעצמו),
-  // עדכון invited/answers גורם ללוח להציג "בחירת מרצה" כשלב הבא.
-  useEffect(() => {
-    if (!dbLoaded || dbInvitations.length === 0) return;
-    const invited = dbInvitations.map((inv) => ({ lecturerId: inv.lecturer_id, status: inv.status || "pending" }));
-    const answers = syncAnswers(invited);
-    const cur = opportunity.invited || [];
-    const sameInvited =
-      invited.length === cur.length &&
-      invited.every((r, i) => r.lecturerId === cur[i]?.lecturerId && r.status === cur[i]?.status);
-    const curAns = opportunity.answers || {};
-    const sameAnswers =
-      answers.approved === (curAns.approved || 0) &&
-      answers.declined === (curAns.declined || 0) &&
-      answers.pending === (curAns.pending || 0);
-    if (!sameInvited || !sameAnswers) {
-      onUpdate({ invited, answers });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dbLoaded, dbInvitations]);
+  const { reload: reloadInvitations } = useOpportunityStore();
+  // המרצים שהוזמנו — מחושבים מבקשות הזמינות (AvailabilityCheck) של ההזדמנות.
+  const responses = opportunity.invited || [];
+  const locked = !!opportunity.lecturer;
 
   const approved = responses.filter((r) => r.status === "approved");
   const pending = responses.filter((r) => r.status === "pending");
@@ -126,7 +79,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
 
   // עדכון סטטוס תגובה ידני — מעדכן את רשומת ה-DB.
   const setResponse = async (lecturerId, status) => {
-    const dbInv = dbInvitations.find((i) => i.lecturer_id === lecturerId);
+    const dbInv = responses.find((i) => i.lecturerId === lecturerId);
     if (dbInv) {
       try {
         await updateInvitationStatus(dbInv.id, status);
@@ -298,7 +251,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                 <div className="flex items-center gap-3">
                   <div className="text-left">
                     <div className="text-[14px] font-semibold text-foreground">{lec.lecturesDone} הרצאות</div>
-                    <div className="text-[13px] text-muted-foreground">⭐ {lec.rating}</div>
+                    <div className="text-[13px] text-muted-foreground">⭐ {ratingText(lec)}</div>
                   </div>
                   {isInvited ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[12px] font-semibold text-accent-foreground">
@@ -397,6 +350,9 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
                   <SendMeta r={r} />
+                  {locked && r.lecturerId !== opportunity.lecturer ? (
+                    <p className="mt-2 pr-8 text-[12px] text-muted-foreground">השיבוץ נסגר — התשובה נעולה</p>
+                  ) : r.status !== "cancelled" && (
                   <div className="mt-2 flex flex-wrap gap-2 pr-8">
                     <button
                       onClick={() => setResponse(r.lecturerId, "approved")}
@@ -423,6 +379,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                       טרם ענה
                     </button>
                   </div>
+                  )}
                 </div>
               );
             })}
@@ -502,18 +459,8 @@ const STATUS_CFG = {
   approved: { Icon: CheckCircle2, color: "text-green-600", label: "אישר זמינות", cls: "border-green-300 bg-green-50/50", textColor: "text-green-700" },
   declined: { Icon: X, color: "text-red-500", label: "לא זמין", cls: "border-red-200 bg-red-50/40", textColor: "text-red-600" },
   pending: { Icon: Clock, color: "text-muted-foreground", label: "ממתין לתשובה", cls: "border-border", textColor: "text-muted-foreground" },
+  cancelled: { Icon: XCircle, color: "text-muted-foreground", label: "בוטלה", cls: "border-border bg-muted/30", textColor: "text-muted-foreground" },
 };
-
-function buildResponses(o) {
-  if (o.invited?.length > 0) return o.invited;
-  const preferred = o.preferred || [];
-  const approvedCount = o.answers?.approved || 0;
-  const declinedCount = o.answers?.declined || 0;
-  return preferred.map((id, i) => ({
-    lecturerId: id,
-    status: i < approvedCount ? "approved" : i < approvedCount + declinedCount ? "declined" : "pending",
-  }));
-}
 
 // תצוגת ערוץ/סטטוס/תאריך של השליחה האחרונה בכרטיס המרצה.
 function SendMeta({ r }) {

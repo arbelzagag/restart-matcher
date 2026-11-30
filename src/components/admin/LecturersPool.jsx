@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { LecturerCard } from "@/components/LecturerCard";
 import { PageShell } from "@/components/PageShell";
-import { TOPIC_THEMES } from "@/lib/sample-data";
+import { TOPIC_THEMES } from "@/lib/live-data";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 
 export function LecturersPool() {

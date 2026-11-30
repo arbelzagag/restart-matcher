@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeysStrict, toLabel, toLabels } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 
-async function findMyLecturer(context) {
+export async function findMyLecturer(context) {
   const rows = await context.getBase44().asServiceRole.entities.Lecturer.filter({ user_id: context.user.id });
   return Array.isArray(rows) ? rows[0] : rows?.items?.[0];
 }

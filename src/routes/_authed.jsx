@@ -10,8 +10,9 @@ export const Route = createFileRoute("/_authed")({
 });
 
 function AuthedLayout() {
+  const { user } = Route.useRouteContext();
   return (
-    <OpportunityStoreProvider>
+    <OpportunityStoreProvider isAdmin={user?.role === "admin"}>
       <Outlet />
     </OpportunityStoreProvider>
   );
