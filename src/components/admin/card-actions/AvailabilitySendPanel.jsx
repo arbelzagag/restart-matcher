@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { lecturerById } from "@/lib/live-data";
 import { openWhatsAppBulk, openEmail, CHANNEL_LABELS } from "@/lib/summons";
 import { upsertInvitation } from "@/lib/invitationService";
-import { errorText } from "@/lib/schema/client";
+import { invitationErrorText } from "@/lib/invitation-errors";
 
 // פאנל שליחת בקשות זמינות רב-ערוצי — מייל / WhatsApp / אפליקציה.
 // משמש את דיאלוג „פנייה למרצים” בלוח הבקרה, כדי שאפשר יהיה לשלוח מכאן
@@ -66,7 +66,7 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       try {
         await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus, opportunity.isVolunteer ? null : Number(offeredFee) || null);
       } catch (err) {
-        persistErrors.push(errorText(err) ? `${l.name}: ${errorText(err)}` : l.id);
+        persistErrors.push(`${l.name}: ${invitationErrorText(err)}`);
       }
     }
 
@@ -82,8 +82,8 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
     }
     if (persistErrors.length > 0) {
-      toast.error(`${persistErrors.length} זימונים לא נשמרו במסד`, {
-        description: persistErrors.filter((e) => e.includes(":")).slice(0, 3).join(" · ") || undefined,
+      toast.error(`${persistErrors.length} זימונים לא נשמרו`, {
+        description: persistErrors.slice(0, 3).join(" · "),
       });
     }
 

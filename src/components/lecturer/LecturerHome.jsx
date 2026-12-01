@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck, Loader2 } from "lucide-react";
-import { errorText } from "@/lib/schema/client";
+import { invitationErrorText } from "@/lib/invitation-errors";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
@@ -72,7 +72,7 @@ export function LecturerHome() {
         await updateInvitationResponse(req.id, status);
         reload();
       } catch (err) {
-        toast.error(errorText(err) || "שמירת התגובה נכשלה — נסה שוב");
+        toast.error("שמירת התגובה נכשלה", { description: invitationErrorText(err) });
         reload();
         return;
       } finally {
@@ -90,7 +90,7 @@ export function LecturerHome() {
         await updateInvitationResponse(req.id, "pending");
         reload();
       } catch (err) {
-        toast.error(errorText(err) || "עדכון התגובה נכשל");
+        toast.error("עדכון התגובה נכשל", { description: invitationErrorText(err) });
       }
     }
   };

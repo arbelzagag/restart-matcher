@@ -5,7 +5,7 @@ import { ConversationGuide } from "./ConversationGuide";
 import { lecturerById } from "@/lib/live-data";
 import { updateInvitationStatus } from "@/lib/invitationService";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { errorText } from "@/lib/schema/client";
+import { invitationErrorText } from "@/lib/invitation-errors";
 
 export function StageWaiting({ opportunity }) {
   const { reload } = useOpportunityStore();
@@ -19,7 +19,7 @@ export function StageWaiting({ opportunity }) {
       await updateInvitationStatus(r.id, status);
       await reload();
     } catch (err) {
-      toast.error(errorText(err) || "עדכון התשובה נכשל");
+      toast.error("עדכון התשובה נכשל", { description: invitationErrorText(err) });
     }
   };
 

@@ -9,7 +9,7 @@ import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
 import { labelOf } from "@/lib/enum-labels";
 import { upsertInvitation, updateInvitationStatus } from "@/lib/invitationService";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { errorText } from "@/lib/schema/client";
+import { invitationErrorText } from "@/lib/invitation-errors";
 import { InvitationMessageDialog } from "./InvitationMessageDialog";
 import { ConfirmationSendDialog } from "./ConfirmationSendDialog";
 
@@ -56,17 +56,20 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       try {
         await upsertInvitation(opportunity, id, t.channel || "email", t.sendStatus || "sent", t.offeredFee ?? null);
       } catch (err) {
-        errors.push(errorText(err) || id);
+        const name = lecturerById(id)?.name;
+        errors.push({ name, text: invitationErrorText(err) });
       }
     }
     setSaving(false);
 
+    const describe = (e) => (e.name ? `${e.name}: ${e.text}` : e.text);
     if (errors.length > 0 && errors.length === poolSelection.length) {
-      toast.error("השמירה במסד הנתונים נכשלה — הזימון לא נרשם");
+      const sameReason = errors.every((e) => e.text === errors[0].text);
+      toast.error("הזימון לא נשמר", { description: sameReason ? errors[0].text : errors.slice(0, 3).map(describe).join(" · ") });
       return;
     }
     if (errors.length > 0) {
-      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`, { description: errors[0] });
+      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`, { description: errors.slice(0, 3).map(describe).join(" · ") });
     }
 
     // עדכון סטטוס ההזדמנות בלבד — פרטי הזימון נשמרים במסד.
@@ -86,7 +89,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         await updateInvitationStatus(dbInv.id, status);
         reloadInvitations();
       } catch (err) {
-        toast.error(errorText(err) || "עדכון הסטטוס נכשל");
+        toast.error("עדכון התשובה נכשל", { description: invitationErrorText(err) });
       }
     }
   };
