@@ -99,7 +99,7 @@ export function AdminHome() {
 
       {/* ── כל הפניות ── */}
       <h2 className="mb-4 mt-10 text-[24px] font-black leading-tight md:text-[34px]">כל הפניות</h2>
-      <div className="grid grid-cols-2 gap-4 lg:flex lg:gap-[18px] lg:overflow-x-auto lg:pb-2">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:flex xl:gap-[18px] xl:overflow-x-auto xl:pb-2">
         {STAGES.map((stage) => {
           const items = byStage[stage.num] || [];
           const expanded = expandedCols[stage.num];
@@ -110,7 +110,7 @@ export function AdminHome() {
           const fg = `hsl(${stage.fg})`;
           const bg = `hsl(${stage.bg})`;
           return (
-            <div key={stage.num} className="flex flex-col lg:min-w-0 lg:flex-1">
+            <div key={stage.num} className="flex flex-col xl:min-w-0 xl:flex-1">
               {/* progress bar */}
               <div
                 className="mb-3 h-2 overflow-hidden rounded-full"
