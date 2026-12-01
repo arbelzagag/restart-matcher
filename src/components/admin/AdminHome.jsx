@@ -20,8 +20,8 @@ export function AdminHome() {
   const openDialog = (o) => setDialogOpp(o);
   const closeDialog = () => setDialogOpp(null);
 
-  const tasks = useMemo(() => buildTasks(opps), [opps]);
-  const urgentCount = tasks.filter((t) => t.urgent).length;
+  const tasks = useMemo(() => buildTasks(opps).filter((t) => t.urgent), [opps]);
+  const urgentCount = tasks.length;
   const visibleTasks = showAllTasks ? tasks : tasks.slice(0, 5);
   const hiddenTasks = tasks.length - 5;
 
@@ -44,7 +44,7 @@ export function AdminHome() {
       title="בוקר טוב, ניר"
       subtitle={
         <>
-          {tasks.length} פניות מחכות לך
+          {opps.length} פניות מחכות לך
           {urgentCount > 0 && (
             <span>
               , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
@@ -81,7 +81,7 @@ export function AdminHome() {
             </button>
           )}
           {tasks.length === 0 && (
-            <div className="py-12 text-center text-[16px] text-muted-foreground">אין פניות שדורשות פעולה כרגע</div>
+            <div className="py-12 text-center text-[16px] text-muted-foreground">אין פניות דחופות כרגע</div>
           )}
         </div>
       </section>
@@ -209,7 +209,11 @@ function TaskRow({ task, index, onClick }) {
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-[14px] text-muted-foreground">{task.desc}</p>
+        <div className="mt-0.5 flex items-center gap-2 text-[14px] text-muted-foreground">
+          <p>{task.desc}</p>
+          <span>·</span>
+          <span className="font-semibold text-foreground">{formatDate(task.date)}</span>
+        </div>
       </div>
       <button
         onClick={(e) => {
