@@ -181,6 +181,14 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
             </Field>
             <Field label="טלפון" error={errors.phone}>
               <div className="flex gap-2">
+                <Input
+                  value={form.phoneLocal}
+                  onChange={(e) => set("phoneLocal", e.target.value)}
+                  onBlur={() => handleBlur("phone")}
+                  dir="ltr"
+                  placeholder="501234567"
+                  className={inputClass(errors.phone)}
+                />
                 <select
                   value={form.phonePrefix}
                   onChange={(e) => set("phonePrefix", e.target.value)}
@@ -191,14 +199,6 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
                     <option key={c.code + c.label} value={c.code}>{c.code}</option>
                   ))}
                 </select>
-                <Input
-                  value={form.phoneLocal}
-                  onChange={(e) => set("phoneLocal", e.target.value)}
-                  onBlur={() => handleBlur("phone")}
-                  dir="ltr"
-                  placeholder="501234567"
-                  className={inputClass(errors.phone)}
-                />
               </div>
             </Field>
           </div>
