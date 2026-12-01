@@ -228,6 +228,38 @@ export async function listRequestCards(service, lecturerId) {
     });
 }
 
+// היסטוריית ההרצאות של מרצה: מה שהתקיים, מה שבוטל, מה שלא התקיים ומה שמתוכנן.
+const HISTORY_STATUS = {
+  completed: { key: "performed", label: "התקיימה" },
+  cancelled: { key: "cancelled", label: "בוטלה" },
+  not_held: { key: "not_held", label: "לא התקיימה" },
+  assigned: { key: "scheduled", label: "מתוכננת" },
+};
+
+export async function listLecturerHistoryViews(service, lecturerId) {
+  const opps = await listOpportunityViews(service, {
+    assigned_lecturer_id: lecturerId,
+    operational_status: { $in: ["assigned", "completed", "cancelled", "not_held"] },
+  });
+  return opps
+    .filter((o) => HISTORY_STATUS[o.opStatus])
+    .map((o) => ({
+      id: o.id,
+      date: o.date,
+      time: o.time,
+      topic: o.topic,
+      org: o.org,
+      location: o.location,
+      participants: o.actualAttendees ?? o.participants ?? 0,
+      fee: o.lecturerFee,
+      rating: o.clientRating,
+      paymentStatus: o.lecturerPaymentLabel,
+      statusKey: HISTORY_STATUS[o.opStatus].key,
+      statusLabel: HISTORY_STATUS[o.opStatus].label,
+    }))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
 // ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — עם השכר שלו בלבד.
 export async function listMyLectureViews(service, lecturerId) {
   const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });

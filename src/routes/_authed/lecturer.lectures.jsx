@@ -3,6 +3,6 @@ import { MyLectures } from "@/components/lecturer/MyLectures";
 
 export const Route = createFileRoute("/_authed/lecturer/lectures")({
   ssr: false,
-  head: () => ({ meta: [{ title: "הרצאות ושכר — RESTART" }] }),
+  head: () => ({ meta: [{ title: "ההרצאות שלי — RESTART" }] }),
   component: MyLectures,
 });
