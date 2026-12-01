@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle } from "lucide-react";
+import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle, Plus } from "lucide-react";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
 import { UpdatesPopover } from "./UpdatesPopover";
+import { NewOpportunityDialog } from "./NewOpportunityDialog";
 
 const BG_IMG =
   "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/0765fa5c69e676909cf439e4af4747d0_generated_44617e8a.jpg";
@@ -12,6 +13,7 @@ const BG_IMG =
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
+  const [newOppOpen, setNewOppOpen] = useState(false);
   const { updateOpportunity } = useOpportunityStore();
   const opps = useOpenOpportunities();
   const [dialogOpp, setDialogOpp] = useState(null);
@@ -75,6 +77,9 @@ export function AdminHome() {
             <HeroStat value={urgentCount} label="דחוף" />
             <HeroStat value={yourTurnCount} label="תורך" />
           </div>
+          <button onClick={() => setNewOppOpen(true)} className="btn-primary">
+            <Plus className="h-4 w-4" /> הוספת פנייה
+          </button>
           <div className="updates-hero">
             <UpdatesPopover />
           </div>
@@ -231,6 +236,7 @@ export function AdminHome() {
         </div>
 
         <CardActionDialog opportunity={dialogOppCurrent} onClose={closeDialog} onUpdate={updateOpp} />
+        <NewOpportunityDialog open={newOppOpen} onClose={() => setNewOppOpen(false)} />
       </div>
     </div>
   );
