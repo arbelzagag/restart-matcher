@@ -1,8 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { PageShell } from "@/components/PageShell";
 import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle } from "lucide-react";
-import { toast } from "sonner";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
@@ -16,7 +14,6 @@ export function AdminHome() {
   const [dialogOpp, setDialogOpp] = useState(null);
 
   const updateOpp = updateOpportunity;
-
   const openDialog = (o) => setDialogOpp(o);
   const closeDialog = () => setDialogOpp(null);
 
@@ -24,8 +21,8 @@ export function AdminHome() {
   const urgentCount = tasks.length;
   const visibleTasks = showAllTasks ? tasks : tasks.slice(0, 5);
   const hiddenTasks = tasks.length - 5;
+  const yourTurnCount = useMemo(() => opps.filter(isYourTurn).length, [opps]);
 
-  // Get fresh opportunity from state for the dialog (so it reflects updates)
   const dialogOppCurrent = dialogOpp ? opps.find((o) => o.id === dialogOpp.id) : null;
 
   const byStage = useMemo(() => {
@@ -39,180 +36,233 @@ export function AdminHome() {
   }, [opps]);
 
   return (
-    <PageShell
-      width="wide"
-      title="בוקר טוב, ניר"
-      subtitle={
-        <>
-          {opps.length} פניות מחכות לך
-          {urgentCount > 0 && (
-            <span>
-              , <span className="font-semibold text-foreground">{urgentCount} דחופות</span>
-            </span>
-          )}
-        </>
-      }
-      actions={<UpdatesPopover />}
-    >
-
-      {/* תורך עכשיו */}
-      <section className="mb-8">
-        <h2 className="mb-4 text-[20px] font-bold text-foreground">תורך עכשיו</h2>
-        <div className="surface-card overflow-hidden">
-          {visibleTasks.map((t, i) => (
-            <TaskRow key={t.id} task={t} index={i} onClick={() => openDialog(t)} />
-          ))}
-          {hiddenTasks > 0 && !showAllTasks && (
-            <button
-              onClick={() => setShowAllTasks(true)}
-              className="flex w-full items-center justify-center gap-2 border-t border-border py-3 text-[14px] font-semibold text-primary transition-colors hover:bg-accent"
-            >
-              <ChevronDown className="h-4 w-4" />
-              הצגת עוד {hiddenTasks} משימות
-            </button>
-          )}
-          {showAllTasks && tasks.length > 5 && (
-            <button
-              onClick={() => setShowAllTasks(false)}
-              className="flex w-full items-center justify-center gap-2 border-t border-border py-3 text-[14px] font-semibold text-primary transition-colors hover:bg-accent"
-            >
-              <ChevronDown className="h-4 w-4 rotate-180" />
-              הצג פחות
-            </button>
-          )}
-          {tasks.length === 0 && (
-            <div className="py-12 text-center text-[16px] text-muted-foreground">אין פניות דחופות כרגע</div>
-          )}
+    <div className="px-6 py-7 md:px-10 md:py-9">
+      {/* ── Hero ── */}
+      <div
+        className="rise-anim-hero mb-10 rounded-3xl p-7 text-white md:px-13 md:py-11"
+        style={{
+          background: "linear-gradient(135deg,#172E3B 0%,#126C72 100%)",
+          boxShadow: "0 18px 40px rgba(23,46,59,0.18)",
+        }}
+      >
+        <div className="flex flex-wrap items-end justify-between gap-8">
+          <div className="min-w-0">
+            <h1 className="text-[32px] font-black leading-[1.1] tracking-tight md:text-[60px]">בוקר טוב, ניר</h1>
+            <p className="mt-3 text-lg font-semibold md:text-2xl" style={{ color: "#CFE6E8" }}>
+              {opps.length} פניות מחכות לך{urgentCount > 0 && <>, {urgentCount} דחופות</>}
+            </p>
+          </div>
+          <div className="flex gap-4 md:gap-5">
+            <HeroStat value={opps.length} label="פניות" />
+            <HeroStat value={urgentCount} label="דחוף" />
+            <HeroStat value={yourTurnCount} label="תורך" />
+          </div>
+          <div className="updates-hero">
+            <UpdatesPopover />
+          </div>
         </div>
-      </section>
+      </div>
 
-      {/* כל הפניות */}
-      <section>
-        <h2 className="mb-4 text-[20px] font-bold text-foreground">כל הפניות</h2>
-        <div className="grid grid-cols-2 gap-4 lg:flex lg:gap-4 lg:overflow-x-auto lg:pb-2">
-          {STAGES.map((stage) => {
-            const items = byStage[stage.num] || [];
-            const expanded = expandedCols[stage.num];
-            const shown = expanded ? items : items.slice(0, 4);
-            const hidden = items.length - shown.length;
-            const yourTurn = items.filter((o) => isYourTurn(o)).length;
-            const urgent = items.filter((o) => isUrgent(o)).length;
-            return (
-              <div key={stage.num} className="flex flex-col lg:w-[210px] lg:shrink-0">
-                <div className="rounded-2xl px-3 py-3" style={{ background: `hsl(${stage.bg})` }}>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-bold text-white"
-                      style={{ background: `hsl(${stage.fg})` }}
-                    >
-                      {stage.num}
-                    </span>
-                    <span className="text-[15px] font-bold" style={{ color: `hsl(${stage.fg})` }}>
-                      {stage.label}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2 text-[13px]" style={{ color: `hsl(${stage.fg})` }}>
-                    {yourTurn > 0 && <span className="font-semibold">{yourTurn} תורך</span>}
-                    {urgent > 0 && (
-                      <>
-                        {yourTurn > 0 && <span>·</span>}
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <AlertCircle className="h-3 w-3" />
-                          {urgent} דחוף
-                        </span>
-                      </>
-                    )}
-                    {yourTurn === 0 && urgent === 0 && <span className="opacity-60">{items.length} פניות</span>}
-                  </div>
+      {/* ── תורך עכשיו ── */}
+      <h2 className="mb-4 mt-10 text-[24px] font-black leading-tight md:text-[34px]">תורך עכשיו</h2>
+      <div
+        className="overflow-hidden rounded-[20px] border border-border bg-card"
+        style={{ boxShadow: "0 6px 20px rgba(23,46,59,0.06)" }}
+      >
+        {visibleTasks.map((t, i) => (
+          <TaskRow key={t.id} task={t} index={i} onClick={() => openDialog(t)} />
+        ))}
+        {hiddenTasks > 0 && !showAllTasks && (
+          <button
+            onClick={() => setShowAllTasks(true)}
+            className="flex w-full items-center justify-center gap-2 border-t border-border py-3.5 text-base font-bold text-primary transition-colors hover:bg-accent"
+          >
+            <ChevronDown className="h-4 w-4" />
+            הצגת עוד {hiddenTasks} משימות
+          </button>
+        )}
+        {showAllTasks && tasks.length > 5 && (
+          <button
+            onClick={() => setShowAllTasks(false)}
+            className="flex w-full items-center justify-center gap-2 border-t border-border py-3.5 text-base font-bold text-primary transition-colors hover:bg-accent"
+          >
+            <ChevronDown className="h-4 w-4 rotate-180" />
+            הצג פחות
+          </button>
+        )}
+        {tasks.length === 0 && (
+          <div className="border-t border-border py-6 text-center text-base text-muted-foreground">
+            אין פניות דחופות כרגע
+          </div>
+        )}
+      </div>
+
+      {/* ── כל הפניות ── */}
+      <h2 className="mb-4 mt-10 text-[24px] font-black leading-tight md:text-[34px]">כל הפניות</h2>
+      <div className="grid grid-cols-2 gap-4 lg:flex lg:gap-[18px] lg:overflow-x-auto lg:pb-2">
+        {STAGES.map((stage) => {
+          const items = byStage[stage.num] || [];
+          const expanded = expandedCols[stage.num];
+          const shown = expanded ? items : items.slice(0, 4);
+          const hidden = items.length - shown.length;
+          const yourTurn = items.filter((o) => isYourTurn(o)).length;
+          const urgent = items.filter((o) => isUrgent(o)).length;
+          const fg = `hsl(${stage.fg})`;
+          const bg = `hsl(${stage.bg})`;
+          return (
+            <div key={stage.num} className="flex flex-col lg:min-w-0 lg:flex-1">
+              {/* progress bar */}
+              <div
+                className="mb-3 h-2 overflow-hidden rounded-full"
+                style={{ background: "#DCE4E8" }}
+              >
+                <div
+                  className="fill-anim h-full rounded-full"
+                  style={{
+                    background: fg,
+                    transformOrigin: "right",
+                    animationDelay: `${0.1 + stage.num * 0.1}s`,
+                  }}
+                />
+              </div>
+
+              {/* column header */}
+              <div className="rounded-2xl px-4 py-4" style={{ background: bg }}>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-[30px] w-[30px] items-center justify-center rounded-full text-base font-black text-white"
+                    style={{ background: fg }}
+                  >
+                    {stage.num}
+                  </span>
+                  <span className="text-lg font-black md:text-xl" style={{ color: fg }}>
+                    {stage.label}
+                  </span>
                 </div>
-
-                <div className="mt-3 space-y-2">
-                  {shown.map((o) => (
-                    <KanbanCard key={o.id} opportunity={o} stage={stage} onAction={() => openDialog(o)} />
-                  ))}
-                  {shown.length === 0 && (
-                    <div className="rounded-xl border border-dashed border-border py-8 text-center text-[13px] text-muted-foreground">
-                      אין פניות
-                    </div>
+                <div className="mt-3 flex items-baseline gap-2.5 text-base font-bold" style={{ color: fg }}>
+                  <big className="text-[36px] leading-none font-black md:text-[44px]">{items.length}</big>
+                  {yourTurn > 0 && <span>{yourTurn} תורך</span>}
+                  {yourTurn > 0 && urgent > 0 && <span>·</span>}
+                  {urgent > 0 && (
+                    <span className="inline-flex items-center gap-1">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      {urgent} דחוף
+                    </span>
                   )}
-                  {hidden > 0 && (
-                    <button
-                      onClick={() => setExpandedCols((p) => ({ ...p, [stage.num]: !p[stage.num] }))}
-                      className="flex w-full items-center justify-center rounded-xl border border-border bg-card py-2.5 text-[14px] font-semibold text-primary transition-colors hover:bg-accent"
-                    >
-                      עוד {hidden}
-                    </button>
+                  {yourTurn === 0 && urgent === 0 && (
+                    <span className="opacity-70">{items.length} פניות</span>
                   )}
                 </div>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Legend */}
-        <div className="mt-4 flex items-center gap-6 text-[14px] text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <span className="h-4 w-4 rounded-full" style={{ background: "hsl(142 52% 30%)" }} />
-            זמין
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-4 w-4 rounded-full" style={{ background: "hsl(11 74% 45%)" }} />
-            לא זמין
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="h-4 w-4 rounded-full border-2 border-muted-foreground/50 bg-card" />
-            טרם ענה
-          </span>
-        </div>
-      </section>
+              {/* cards */}
+              <div className="mt-3.5 flex flex-col gap-2.5">
+                {shown.map((o) => (
+                  <KanbanCard key={o.id} opportunity={o} stage={stage} onAction={() => openDialog(o)} />
+                ))}
+                {shown.length === 0 && (
+                  <div
+                    className="rounded-[14px] border-[1.5px] border-dashed py-7 text-center text-[15px] text-muted-foreground"
+                    style={{ borderColor: "#C6D2D8" }}
+                  >
+                    אין פניות
+                  </div>
+                )}
+                {hidden > 0 && (
+                  <button
+                    onClick={() => setExpandedCols((p) => ({ ...p, [stage.num]: !p[stage.num] }))}
+                    className="rounded-[14px] border border-border bg-card py-3 text-center text-[15px] font-bold text-primary transition-colors hover:bg-accent"
+                  >
+                    עוד {hidden}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
-      <CardActionDialog
-        opportunity={dialogOppCurrent}
-        onClose={closeDialog}
-        onUpdate={updateOpp}
-      />
-    </PageShell>
+      {/* Legend */}
+      <div className="mt-6 flex flex-wrap gap-7 text-base font-semibold text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <span className="h-[18px] w-[18px] rounded-full" style={{ background: "#1F6B3A" }} />
+          זמין
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="h-[18px] w-[18px] rounded-full" style={{ background: "#B83A1E" }} />
+          לא זמין
+        </span>
+        <span className="flex items-center gap-2">
+          <span
+            className="h-[18px] w-[18px] rounded-full border-2 bg-card"
+            style={{ borderColor: "#7A8D97" }}
+          />
+          טרם ענה
+        </span>
+      </div>
+
+      <CardActionDialog opportunity={dialogOppCurrent} onClose={closeDialog} onUpdate={updateOpp} />
+    </div>
+  );
+}
+
+function HeroStat({ value, label }) {
+  return (
+    <div
+      className="min-w-[130px] rounded-[18px] px-7 py-5 text-center md:min-w-[170px] md:px-8"
+      style={{
+        background: "rgba(255,255,255,0.1)",
+        border: "1px solid rgba(255,255,255,0.22)",
+      }}
+    >
+      <b className="block text-[52px] leading-none font-black md:text-[76px]">{value}</b>
+      <span className="mt-2.5 block text-base font-bold md:text-lg" style={{ color: "#CFE6E8" }}>
+        {label}
+      </span>
+    </div>
   );
 }
 
 function TaskRow({ task, index, onClick }) {
   const Icon = task.icon;
   const stage = stageByStatus(task.status);
+  const fg = `hsl(${stage.fg})`;
   return (
     <div
       onClick={onClick}
-      className={`flex cursor-pointer items-center gap-4 px-5 py-4 transition-colors hover:bg-accent/50 ${index > 0 ? "border-t border-border" : ""}`}
+      className={`rise-anim flex cursor-pointer items-center gap-4 px-5 py-5 transition-colors hover:bg-[#F3F9F9] md:gap-5 md:px-7 ${index > 0 ? "border-t border-border" : ""}`}
+      style={{ animationDelay: `${0.1 + index * 0.08}s` }}
     >
       <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-white"
-        style={{ background: `hsl(${stage.fg})` }}
+        className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-xl font-black text-white"
+        style={{ background: fg }}
       >
         {index + 1}
       </span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-3">
           <Link
             to="/opportunities/$id"
             params={{ id: task.id }}
             onClick={(e) => e.stopPropagation()}
-            className="text-[16px] font-bold text-foreground transition-colors hover:text-primary hover:underline"
+            className="text-[18px] font-extrabold text-foreground transition-colors hover:text-primary hover:underline md:text-[21px]"
           >
             {task.org}
           </Link>
           {task.urgent && (
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold"
-              style={{ color: "hsl(11 74% 40%)", background: "hsl(13 88% 94%)" }}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[14px] font-bold md:text-[15px]"
+              style={{ background: "#FDE8E2", color: "#A8341C" }}
             >
-              <AlertCircle className="h-3 w-3" />
+              <AlertCircle className="h-3.5 w-3.5" />
               דחוף · בעוד {task.daysLeft} יום
             </span>
           )}
         </div>
-        <div className="mt-0.5 flex items-center gap-2 text-[14px] text-muted-foreground">
-          <p>{task.desc}</p>
+        <div className="mt-1 flex items-center gap-2.5 text-[15px] text-muted-foreground md:text-[17px]">
+          <span>{task.desc}</span>
           <span>·</span>
-          <span className="font-semibold text-foreground">{formatDate(task.date)}</span>
+          <b className="font-semibold text-foreground">{formatDate(task.date)}</b>
         </div>
       </div>
       <button
@@ -220,8 +270,8 @@ function TaskRow({ task, index, onClick }) {
           e.stopPropagation();
           onClick();
         }}
-        className="shrink-0 inline-flex items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
-        style={{ height: 40, background: `hsl(${stage.fg})` }}
+        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[10px] px-5 text-[15px] font-bold text-white transition-opacity hover:opacity-90 md:text-base"
+        style={{ background: fg }}
       >
         <Icon className="h-4 w-4" />
         <span className="hidden min-[420px]:inline">{task.action}</span>
@@ -235,60 +285,71 @@ function KanbanCard({ opportunity, stage, onAction }) {
   const urgent = isUrgent(o);
   const actionLabel =
     o.status === "מרצה נבחר" && !o.lecturer ? "בחירת מרצה" : ACTION_LABELS[o.status];
+  const fg = `hsl(${stage.fg})`;
   return (
     <div
       onClick={onAction}
-      className="w-full cursor-pointer rounded-xl border border-border bg-card p-3 text-right transition-all hover:border-primary/40 hover:shadow-sm"
+      className="cursor-pointer rounded-[14px] border border-border bg-card p-3.5 transition-all hover:border-primary hover:shadow-[0_6px_16px_rgba(23,46,59,0.1)]"
     >
       <div className="flex items-start justify-between gap-2">
         <Link
           to="/opportunities/$id"
           params={{ id: o.id }}
           onClick={(e) => e.stopPropagation()}
-          className="text-[15px] font-bold text-foreground leading-tight transition-colors hover:text-primary hover:underline"
+          className="text-[16px] font-extrabold leading-tight text-foreground transition-colors hover:text-primary hover:underline md:text-[18px]"
         >
           {o.org}
         </Link>
         {urgent && (
           <span
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold"
-            style={{ color: "hsl(11 74% 40%)", background: "hsl(13 88% 94%)" }}
+            className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold md:text-[13px]"
+            style={{ background: "#FDE8E2", color: "#A8341C" }}
           >
             דחוף
           </span>
         )}
       </div>
-      <div className="mt-1.5 text-[13px] text-muted-foreground">
-        {formatDate(o.date)} · {o.time}
+      <div className="mt-2 text-[14px] text-muted-foreground md:text-[15px]">
+        {formatDate(o.date)}{o.time ? ` · ${o.time}` : ""}
       </div>
-      {/* Answer indicators for stages 3-4 */}
-      {(stage.num === 3 || stage.num === 4) && (o.answers?.approved > 0 || o.answers?.declined > 0 || o.answers?.pending > 0) && (
-        <div className="mt-2.5 flex items-center gap-2">
-          {Array.from({ length: o.answers.approved }).map((_, i) => (
-            <span key={`a${i}`} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: "hsl(142 52% 30%)" }} />
-          ))}
-          {Array.from({ length: o.answers.declined }).map((_, i) => (
-            <span key={`d${i}`} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: "hsl(11 74% 45%)" }} />
-          ))}
-          {Array.from({ length: o.answers.pending }).map((_, i) => (
-            <span key={`p${i}`} className="h-4 w-4 rounded-full border-2 border-muted-foreground/50 bg-card ring-2 ring-white" />
-          ))}
-        </div>
-      )}
-      {/* Single action button — opens the smart dialog */}
+      {/* Answer dots for stages 3-4 */}
+      {(stage.num === 3 || stage.num === 4) &&
+        (o.answers?.approved > 0 || o.answers?.declined > 0 || o.answers?.pending > 0) && (
+          <div className="mt-2.5 flex gap-2">
+            {Array.from({ length: o.answers.approved }).map((_, i) => (
+              <span
+                key={`a${i}`}
+                className="h-[18px] w-[18px] rounded-full"
+                style={{ background: "#1F6B3A", boxShadow: "0 0 0 2px #fff" }}
+              />
+            ))}
+            {Array.from({ length: o.answers.declined }).map((_, i) => (
+              <span
+                key={`d${i}`}
+                className="h-[18px] w-[18px] rounded-full"
+                style={{ background: "#B83A1E", boxShadow: "0 0 0 2px #fff" }}
+              />
+            ))}
+            {Array.from({ length: o.answers.pending }).map((_, i) => (
+              <span
+                key={`p${i}`}
+                className="h-[18px] w-[18px] rounded-full border-2 bg-card"
+                style={{ borderColor: "#7A8D97", boxShadow: "0 0 0 2px #fff" }}
+              />
+            ))}
+          </div>
+        )}
       {actionLabel && (
-        <div className="mt-3">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onAction();
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] px-3 text-[14px] font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ height: 36, background: `hsl(${stage.fg})` }}
-          >
-            {actionLabel}
-          </button>
-        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onAction();
+          }}
+          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-3 text-[14px] font-bold text-white transition-opacity hover:opacity-90 md:text-[15px]"
+          style={{ background: fg }}
+        >
+          {actionLabel}
+        </button>
       )}
     </div>
   );
