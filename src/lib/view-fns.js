@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/server-fns";
+import { listCalendarEvents } from "@/lib/calendar.server";
 import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, lecturerStats, lecturerView } from "@/lib/views.server";
 
 function requireAdmin(context) {
@@ -79,6 +80,15 @@ export const listMyLectures = createServerFn({ method: "GET" })
     const me = await findMyLecturer(context);
     if (!me) return { upcoming: [], performed: [] };
     return listMyLectureViews(context.getBase44().asServiceRole, me.id);
+  });
+
+// לוח ההרצאות של המרצה המחובר — רק ההרצאות והפניות שלו.
+export const listMyCalendar = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return [];
+    return listCalendarEvents(context.getBase44().asServiceRole, me.id);
   });
 
 // הדירוג, מספר ההרצאות והנושאים של המרצה המחובר.

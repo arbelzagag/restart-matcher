@@ -3,6 +3,7 @@ import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel, formatMoney } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
+import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
 const BTN =
@@ -12,7 +13,7 @@ const BTN_NO = "border-[#e3b4ae] bg-[#fdf1f0] text-[#a8322a] hover:bg-[#fbe4e1] 
 const BTN_ALT = "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00] hover:bg-[#fdeecd] hover:border-[#dcbc82]";
 
 // כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (מסומנת בפס טורקיז).
-export function AvailabilityRequestCard({ request, primary, onRespond }) {
+export function AvailabilityRequestCard({ request, primary, onRespond, onShowCalendar }) {
   const [showAlt, setShowAlt] = useState(false);
   const days = request.date ? daysFromToday(request.date) : null;
   const participants = request.participants == null ? "—" : `${request.participants} משתתפים`;
@@ -25,11 +26,14 @@ export function AvailabilityRequestCard({ request, primary, onRespond }) {
     >
       <div className="mb-4 flex items-start justify-between gap-4">
         <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.topic || "נושא יימסר בהמשך"}</h3>
-        {days != null && (
-          <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
-            {relativeLabel(days)}
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+          {days != null && (
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
+              {relativeLabel(days)}
+            </span>
+          )}
+        </div>
       </div>
 
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
