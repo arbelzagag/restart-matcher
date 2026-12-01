@@ -3,10 +3,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Search, Check, Plus, AlertCircle, ChevronRight, Building2, User, Phone } from "lucide-react";
+import { Loader2, Search, Check, Plus, AlertCircle, Building2, Phone } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { adminSaveRecord } from "@/lib/data-fns";
-import { normalizePhone, isEmpty } from "@/lib/schema/fields";
+import { normalizePhone } from "@/lib/schema/fields";
 import { toast } from "sonner";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -60,12 +60,6 @@ export function NewOpportunityDialog({ open, onClose }) {
     }) || null;
   }, [form.phone, contacts]);
 
-  // באיזה לקוח איש הקשר שנמצא משויך
-  const phoneMatchAccount = useMemo(() => {
-    if (!phoneMatch) return null;
-    return accounts.find((a) => a.id === phoneMatch.id) || null; // not how — need ContactAccount
-  }, [phoneMatch, accounts]);
-
   // טעינת שיוכי איש הקשר שנמצא
   const [phoneMatchAccounts, setPhoneMatchAccounts] = useState([]);
   useEffect(() => {
@@ -105,18 +99,21 @@ export function NewOpportunityDialog({ open, onClose }) {
 
       // 3. שיוך איש קשר ללקוח אם לא קיים
       const existingLinks = rowsOf(await base44.entities.ContactAccount.filter({ contact_id: contactId, account_id: accountId }, { limit: 10 }));
+      let contactIsCurrent = existingLinks.some((l) => l.contact_account_status === "current");
       if (!existingLinks.length) {
         let res = await adminSaveRecord({ data: { entity: "ContactAccount", data: { contact_id: contactId, account_id: accountId, contact_account_status: "current" } } });
-        if (!res.ok) {
+        if (res.ok) {
+          contactIsCurrent = true;
+        } else {
           res = await adminSaveRecord({ data: { entity: "ContactAccount", data: { contact_id: contactId, account_id: accountId, contact_account_status: "historical" } } });
+          if (!res.ok) { toast.error("שגיאה בשיוך איש קשר ללקוח", { description: Object.values(res.errors || {})[0] }); setSaving(false); return; }
         }
-        if (!res.ok) { toast.error("שגיאה בשיוך איש קשר ללקוח", { description: Object.values(res.errors || {})[0] }); setSaving(false); return; }
       }
 
-      // 4. יצירת פנייה
+      // 4. יצירת פנייה — איש קשר רק אם הוא "עכשווי" של הלקוח
       const oppData = {
         account_id: accountId,
-        requester_contact_id: contactId,
+        requester_contact_id: contactIsCurrent ? contactId : null,
         opportunity_title: form.topic.trim() || form.orgName.trim(),
         requested_topic: form.topic.trim() || null,
         requested_date: form.date || null,

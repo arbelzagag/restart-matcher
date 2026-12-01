@@ -3,7 +3,6 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight, Building2, Users, Inbox, Phone, Mail, Loader2, GitMerge, ChevronLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
-import { StatusBadge } from "@/components/StatusBadge";
 import { MergeAccountsDialog } from "./MergeAccountsDialog";
 import { stageByStatus } from "@/lib/stages";
 
