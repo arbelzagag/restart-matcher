@@ -18,7 +18,7 @@ export function AccountDossier({ account, opportunityCount, onEdit }) {
 
   return (
     <section className="rise-anim rounded-2xl border border-[#d6e0e2] bg-white p-6 shadow-[0_6px_24px_rgba(28,44,49,0.07)] md:p-8">
-      {/* שורה עליונה: זהות + מונה + עריכה */}
+      {/* שורה עליונה: זהות + מונה */}
       <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-5">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#e3f1f2] shadow-[inset_0_0_0_2px_#00707a] md:h-20 md:w-20">
@@ -30,17 +30,9 @@ export function AccountDossier({ account, opportunityCount, onEdit }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-3 rounded-full bg-[#1c2c31] px-5 py-2.5 text-base font-bold text-white">
-            פניות <span className="rounded-full bg-[#00707a] px-3 py-0.5 text-sm">{opportunityCount}</span>
-          </span>
-          <button
-            onClick={onEdit}
-            className="inline-flex h-12 items-center gap-2.5 rounded-xl bg-[#00707a] px-7 text-base font-bold text-white transition-all hover:bg-[#005a62] hover:shadow-[0_4px_12px_rgba(0,112,122,0.3)] active:bg-[#004a51]"
-          >
-            <Pencil className="h-5 w-5" /> עדכון פרטי לקוח
-          </button>
-        </div>
+        <span className="inline-flex items-center gap-3 self-start rounded-full bg-[#1c2c31] px-5 py-2.5 text-base font-bold text-white md:self-auto">
+          פניות <span className="rounded-full bg-[#00707a] px-3 py-0.5 text-sm">{opportunityCount}</span>
+        </span>
       </div>
 
       {/* נקודות קשר + פרטי רישום */}
@@ -76,6 +68,14 @@ export function AccountDossier({ account, opportunityCount, onEdit }) {
           </div>
         )}
       </div>
+
+      {/* כפתור עריכה — קטן בתחתית הכרטיס */}
+      <button
+        onClick={onEdit}
+        className="mt-6 inline-flex h-9 items-center gap-2 rounded-lg border border-[#00707a] bg-white px-4 text-sm font-semibold text-[#00707a] transition-all hover:bg-[#e3f1f2] active:bg-[#c9e6e9]"
+      >
+        <Pencil className="h-4 w-4" /> עדכון פרטי לקוח
+      </button>
     </section>
   );
 }
