@@ -29,9 +29,14 @@ export function validatePhone(prefix, local) {
   const digits = String(local || "").replace(/\D/g, "");
   if (!digits && !prefix) return "";
   const country = COUNTRY_BY_CODE.get(prefix);
-  if (!country) return "קידומת מדינה לא מוכרת";
-  if (digits.length < country.min) return `חסרות ספרות — נדרש ${country.min}–${country.max}`;
-  if (digits.length > country.max) return `הרבה ספרות — נדרש ${country.min}–${country.max}`;
+  if (country) {
+    if (digits.length < country.min) return `חסרות ספרות — נדרש ${country.min}–${country.max}`;
+    if (digits.length > country.max) return `הרבה ספרות — נדרש ${country.min}–${country.max}`;
+    return "";
+  }
+  // קידומת חופשית — פורמט +dd עד +dddd ומספר מקומי סביר
+  if (!/^\+\d{1,4}$/.test(prefix)) return "קידומת לא תקינה (למשל +972)";
+  if (digits.length < 3) return "מספר מקומי קצר מדי";
   return "";
 }
 
@@ -63,6 +68,9 @@ export function splitPhone(fullPhone) {
   for (const c of sorted) {
     if (s.startsWith(c.code)) return { prefix: c.code, local: s.slice(c.code.length).trim() };
   }
+  // קידומת חופשית — מתחילה ב-+ ואז ספרות
+  const m = s.match(/^(\+\d{1,4})(.*)$/);
+  if (m) return { prefix: m[1], local: m[2].trim() };
   return { prefix: "+972", local: s };
 }
 

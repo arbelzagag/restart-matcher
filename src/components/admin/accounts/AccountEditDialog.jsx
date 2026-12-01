@@ -189,16 +189,20 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
                   placeholder="501234567"
                   className={inputClass(errors.phone)}
                 />
-                <select
+                <input
+                  list="phone-prefixes"
                   value={form.phonePrefix}
                   onChange={(e) => set("phonePrefix", e.target.value)}
                   onBlur={() => handleBlur("phone")}
-                  className="h-9 shrink-0 rounded-md border border-input bg-background px-2 text-sm font-medium"
-                >
+                  dir="ltr"
+                  placeholder="+972"
+                  className="h-9 w-24 shrink-0 rounded-md border border-input bg-background px-2 text-center text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <datalist id="phone-prefixes">
                   {COUNTRY_CODES.map((c) => (
-                    <option key={c.code + c.label} value={c.code}>{c.code}</option>
+                    <option key={c.code + c.label} value={c.code}>{c.label}</option>
                   ))}
-                </select>
+                </datalist>
               </div>
             </Field>
           </div>
