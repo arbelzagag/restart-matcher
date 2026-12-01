@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { lecturerById, ratingText } from "@/lib/live-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
+import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
 import { adminSaveRecord } from "@/lib/data-fns";
@@ -133,6 +134,12 @@ export function AdminLecturerProfile({ lecturerId }) {
           <button onClick={() => setEditing(true)} className="btn-primary mx-auto mt-4">
             <Pencil className="h-4 w-4" /> צור וערוך פרופיל
           </button>
+        </div>
+      )}
+
+      {!editing && (
+        <div className="mt-6">
+          <AdminLecturerHistory lecturerId={lecturerId} />
         </div>
       )}
 
