@@ -10,20 +10,21 @@ const FILTERS = [
   { key: "scheduled", label: "מתוכננות" },
 ];
 
+// צבעים סמנטיים מקובלים: ירוק = הצלחה, אדום = ביטול, אפור = ניטרלי, כחול = מתוכנן.
 const STATUS_STYLE = {
-  performed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  cancelled: "bg-rose-50 text-rose-700 ring-rose-200",
-  not_held: "bg-muted text-muted-foreground ring-border",
-  scheduled: "bg-sky-50 text-sky-700 ring-sky-200",
+  performed: { badge: "bg-emerald-50 text-emerald-800 ring-emerald-200", dot: "bg-emerald-500" },
+  cancelled: { badge: "bg-red-50 text-red-800 ring-red-200", dot: "bg-red-500" },
+  not_held: { badge: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400" },
+  scheduled: { badge: "bg-blue-50 text-blue-800 ring-blue-200", dot: "bg-blue-500" },
 };
 
 function StatusBadge({ item }) {
+  const style = STATUS_STYLE[item.statusKey] || STATUS_STYLE.not_held;
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
-        STATUS_STYLE[item.statusKey] || STATUS_STYLE.not_held
-      }`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${style.badge}`}
     >
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} aria-hidden />
       {item.statusLabel}
     </span>
   );
@@ -64,6 +65,14 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                 : "bg-card text-foreground/75 ring-border hover:bg-accent"
             }`}
           >
+            {f.key !== "all" && (
+              <span
+                className={`ml-1.5 inline-block h-1.5 w-1.5 rounded-full ${
+                  filter === f.key ? "bg-primary-foreground" : STATUS_STYLE[f.key].dot
+                }`}
+                aria-hidden
+              />
+            )}
             {f.label}
             <span className="mr-1.5 opacity-70">{counts[f.key] || 0}</span>
           </button>
