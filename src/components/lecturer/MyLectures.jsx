@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { listMyLectures } from "@/lib/view-fns";
+import { listMyLectures, listMyLectureHistory } from "@/lib/view-fns";
 import { PageShell } from "@/components/PageShell";
 import { parseDate } from "@/lib/lecturer-format";
 import { PaySummary } from "@/components/lecturer/PaySummary";
-import { PerformedLecturesTable } from "@/components/lecturer/PerformedLecturesTable";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
 import { FeaturedLectureCard } from "@/components/lecturer/FeaturedLectureCard";
+import { LecturerHistoryPanel } from "@/components/lecturer/LecturerHistoryPanel";
 
 const RANGES = [
   { key: "month", label: "חודש אחרון" },
@@ -15,26 +15,35 @@ const RANGES = [
   { key: "custom", label: "טווח מותאם" },
 ];
 
+// כל ההרצאות של המרצה במקום אחד: מתוכננות, היסטוריה מלאה ושכר.
 export function MyLectures() {
   const [range, setRange] = useState("quarter");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-
   const [data, setData] = useState(null);
-  useEffect(() => { listMyLectures().then(setData); }, []);
-  const myPerformedLectures = data?.performed || [];
+  const [history, setHistory] = useState(null);
+
+  useEffect(() => {
+    listMyLectures().then(setData);
+    listMyLectureHistory().then((rows) => setHistory(rows || []));
+  }, []);
 
   const upcoming = useMemo(
     () => [...(data?.upcoming || [])].sort((a, b) => String(a.date).localeCompare(String(b.date))),
     [data]
   );
 
-  const filtered = useMemo(() => {
+  const performed = useMemo(
+    () => (history || []).filter((l) => l.statusKey === "performed"),
+    [history]
+  );
+
+  const paidInRange = useMemo(() => {
     if (range === "custom") {
       const start = from ? parseDate(from) : null;
       const end = to ? parseDate(to) : new Date();
-      if (!start) return myPerformedLectures;
-      return myPerformedLectures.filter((l) => {
+      if (!start) return performed;
+      return performed.filter((l) => {
         const d = parseDate(l.date);
         return d && d >= start && d <= end;
       });
@@ -47,16 +56,15 @@ export function MyLectures() {
     else if (range === "quarter") start.setMonth(start.getMonth() - 3);
     else if (range === "year") start.setFullYear(start.getFullYear() - 1);
 
-    return myPerformedLectures.filter((l) => {
+    return performed.filter((l) => {
       const d = parseDate(l.date);
       return d && d >= start && d <= now;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [range, from, to, data]);
+  }, [range, from, to, performed]);
 
-  if (!data) {
+  if (!data || !history) {
     return (
-      <PageShell title="ההרצאות והשכר שלי">
+      <PageShell title="ההרצאות שלי">
         <div className="flex items-center justify-center py-20 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span>
         </div>
@@ -65,7 +73,7 @@ export function MyLectures() {
   }
 
   return (
-    <PageShell title="ההרצאות והשכר שלי" subtitle="כל מה שאושר לך, מה שכבר ביצעת ומה שכבר שולם">
+    <PageShell title="ההרצאות שלי" subtitle="ההרצאות שאושרו, ההיסטוריה המלאה והשכר שלך">
 
       {upcoming.length === 0 ? (
         <div className="mb-8 rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -90,9 +98,9 @@ export function MyLectures() {
         </>
       )}
 
-      <section>
+      <section className="mb-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-foreground">ההרצאות שביצעתי</h2>
+          <h2 className="text-sm font-semibold text-foreground">השכר שלי</h2>
 
           <div className="flex flex-wrap items-center gap-2">
             {RANGES.map((r) => (
@@ -128,15 +136,16 @@ export function MyLectures() {
           </div>
         </div>
 
-        <PaySummary lectures={filtered} />
-
-        <div className="mt-6">
-          <PerformedLecturesTable lectures={filtered} />
-        </div>
+        <PaySummary lectures={paidInRange} />
 
         <p className="mt-4 text-xs text-muted-foreground">
           מוצג רק השכר האישי שלך. התשלום מתקבל בחודש שאחרי ביצוע ההרצאות.
         </p>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-sm font-semibold text-foreground">היסטוריית הרצאות</h2>
+        <LecturerHistoryPanel lectures={history} />
       </section>
     </PageShell>
   );
