@@ -4,6 +4,7 @@ import { ArrowRight, Loader2, Star, Banknote, Briefcase, User, Pencil } from "lu
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
 import { lecturerById, ratingText } from "@/lib/live-data";
+import { DEFAULT_LECTURER_LOGO } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
@@ -101,15 +102,30 @@ export function AdminLecturerProfile({ lecturerId }) {
           {/* כרטיס זהות רחב */}
           <div className="lp-id rounded-3xl border border-border bg-card p-8 shadow-lg md:p-10">
             <div className="flex flex-wrap items-center gap-6 md:gap-8">
-              <div className="h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-accent shadow-md md:h-36 md:w-36">
-                {photoUrl ? (
+              {photoUrl ? (
+                <div
+                  className="h-32 w-32 shrink-0 overflow-hidden rounded-full md:h-36 md:w-36"
+                  style={{ boxShadow: "0 0 0 1.5px #00707A", border: "2px solid #fff" }}
+                >
                   <img src={photoUrl} alt={displayName} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-accent text-4xl font-bold text-primary">
-                    {displayName?.charAt(0) || "מ"}
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div
+                  className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full md:h-36 md:w-36"
+                  style={{
+                    background: "linear-gradient(135deg,#cfe6e8,#e9f3f4)",
+                    boxShadow: "0 0 0 1.5px #00707A",
+                    border: "2px solid #fff",
+                  }}
+                >
+                  <img
+                    src={DEFAULT_LECTURER_LOGO}
+                    alt={displayName ? `לוגו RESTART — ${displayName}` : "לוגו RESTART"}
+                    className="rounded-full object-cover"
+                    style={{ width: "80%", height: "80%" }}
+                  />
+                </div>
+              )}
               <div className="min-w-0">
                 <h2 className="text-3xl font-extrabold leading-tight text-foreground md:text-4xl">{displayName}</h2>
                 <p className="mt-1.5 text-lg text-muted-foreground">{stage}</p>
