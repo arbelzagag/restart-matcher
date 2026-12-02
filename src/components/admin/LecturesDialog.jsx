@@ -1,6 +1,7 @@
 // חלונית הצגת ההרצאות שהמרצה העביר — כותרות ההזדמנויות שהושלמו.
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Loader2, ExternalLink } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,7 @@ import { adminLoadLecturerHistory } from "@/lib/view-fns";
 
 export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange }) {
   const loadHistory = useServerFn(adminLoadLecturerHistory);
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -29,6 +31,12 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [open, lecturerId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // פותח את ההזדמנות המשויכת להרצאה וסוגר את החלונית.
+  const openOpportunity = (id) => {
+    onOpenChange(false);
+    navigate({ to: `/opportunities/${id}` });
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,17 +61,27 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
         ) : (
           <ul className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
             {items.map((r) => (
-              <li
-                key={r.id}
-                className="rounded-xl p-3"
-                style={{ background: "#F3F6F6", border: "1px solid #e3ebed" }}
-              >
-                <p className="text-[15px] font-semibold leading-snug" style={{ color: "#12363b" }}>
-                  {r.topic || "ללא כותרת"}
-                </p>
-                <p className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>
-                  {[r.org, r.date].filter(Boolean).join(" · ")}
-                </p>
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => openOpportunity(r.id)}
+                  className="group w-full rounded-xl p-3 text-right transition-colors"
+                  style={{ background: "#F3F6F6", border: "1px solid #e3ebed" }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[15px] font-semibold leading-snug" style={{ color: "#12363b" }}>
+                      {r.topic || "ללא כותרת"}
+                    </p>
+                    <ExternalLink
+                      className="h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                      style={{ color: "#00707A" }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>
+                    {[r.org, r.date].filter(Boolean).join(" · ")}
+                  </p>
+                </button>
               </li>
             ))}
           </ul>
