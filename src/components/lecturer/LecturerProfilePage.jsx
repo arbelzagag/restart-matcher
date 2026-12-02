@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, Loader2, Star } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
 import { getMyLecturerSummary } from "@/lib/view-fns";
-import { ratingText } from "@/lib/live-data";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
@@ -18,7 +17,7 @@ const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
 
 export function LecturerProfilePage() {
-  // שלב, דירוג, מספר הרצאות ונושאים — מחושבים בשרת.
+  // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
   const [lecturer, setLecturer] = useState(null);
   useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
   const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Star, Phone, Mail, MessageCircle } from "lucide-react";
-import { ratingText } from "@/lib/live-data";
+import { Phone, Mail, MessageCircle } from "lucide-react";
 
 export function LecturerCard({ lecturer, rank, footer, selected, compact, onClick, to }) {
   return (
@@ -36,10 +35,6 @@ export function LecturerCard({ lecturer, rank, footer, selected, compact, onClic
         <div className="flex items-baseline gap-1.5">
           <span className="text-xl font-bold text-primary">{lecturer.lecturesDone}</span>
           <span className="text-muted-foreground">הרצאות</span>
-        </div>
-        <div className="flex items-center gap-1 text-muted-foreground">
-          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-          <span className="font-semibold text-foreground">{ratingText(lecturer)}</span>
         </div>
         {!compact && (
           <div className="mr-auto flex items-center gap-3 text-muted-foreground">

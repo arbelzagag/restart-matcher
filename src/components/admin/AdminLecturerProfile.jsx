@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Loader2, Star, Banknote, Briefcase, User, Pencil } from "lucide-react";
+import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
-import { lecturerById, ratingText } from "@/lib/live-data";
+import { lecturerById } from "@/lib/live-data";
 import { DEFAULT_LECTURER_LOGO } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
@@ -16,7 +16,7 @@ import { unwrap } from "@/lib/schema/client";
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
 export function AdminLecturerProfile({ lecturerId }) {
-  // דירוג, מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
+  // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -130,9 +130,7 @@ export function AdminLecturerProfile({ lecturerId }) {
                 <h2 className="text-3xl font-extrabold leading-tight text-foreground md:text-4xl">{displayName}</h2>
                 <p className="mt-1.5 text-lg text-muted-foreground">{stage}</p>
                 <div className="mt-2 flex items-center gap-2 text-base">
-                  <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
-                  <b className="font-bold text-foreground">{ratingText(sample)}</b>
-                  <span className="text-muted-foreground">· {lecturesDone} הרצאות</span>
+                  <span className="text-muted-foreground">{lecturesDone} הרצאות</span>
                 </div>
               </div>
             </div>

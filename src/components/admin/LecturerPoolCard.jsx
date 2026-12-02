@@ -20,7 +20,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         animation: `lpRise .7s cubic-bezier(.2,.8,.2,1) ${0.3 + index * 0.1}s both`,
       }}
     >
-      {/* ימין: דירוג, תמונה, שם, סטטוס, תיאור, נושאים */}
+      {/* ימין: תמונה, שם, סטטוס, תיאור, נושאים */}
       <div className="flex items-start gap-4 min-w-0">
         <RankBadge rank={rank} />
         <Avatar url={lecturer.profile_media_url} name={lecturer.name} />

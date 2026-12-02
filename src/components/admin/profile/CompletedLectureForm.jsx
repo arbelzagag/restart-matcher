@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import StarRating from "./StarRating";
 
-// נפתח רק אחרי שההרצאה התקיימה: משתתפים בפועל ודירוג הלקוח.
+// נפתח רק אחרי שההרצאה התקיימה: משתתפים בפועל.
 export default function CompletedLectureForm({ opportunity, onUpdate }) {
   const [attendees, setAttendees] = useState(opportunity.actualAttendees ?? "");
   useEffect(() => setAttendees(opportunity.actualAttendees ?? ""), [opportunity.actualAttendees]);
@@ -31,10 +30,6 @@ export default function CompletedLectureForm({ opportunity, onUpdate }) {
             className="h-9 w-32 text-[15px]"
           />
         </label>
-        <div className="space-y-1">
-          <span className="block text-[13px] text-muted-foreground">דירוג הלקוח</span>
-          <StarRating value={opportunity.clientRating} onChange={(n) => onUpdate({ clientRating: n })} />
-        </div>
       </div>
     </section>
   );

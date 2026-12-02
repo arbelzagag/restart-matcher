@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Star } from "lucide-react";
 import { formatDate, formatMoney } from "@/lib/lecturer-format";
 
 const FILTERS = [
@@ -26,16 +25,6 @@ function StatusBadge({ item }) {
     >
       <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} aria-hidden />
       {item.statusLabel}
-    </span>
-  );
-}
-
-function Rating({ value }) {
-  if (!value) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-      <span className="text-foreground">{value}</span>
     </span>
   );
 }
@@ -95,7 +84,6 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                   <th className="px-4 py-3 text-start font-medium">מיקום</th>
                   <th className="px-4 py-3 text-center font-medium">סטטוס</th>
                   <th className="px-4 py-3 text-start font-medium">השכר שלי</th>
-                  <th className="px-4 py-3 text-center font-medium">דירוג</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,7 +97,6 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                     <td className="px-4 py-3 text-foreground/80">{l.location || "—"}</td>
                     <td className="px-4 py-3 text-center"><StatusBadge item={l} /></td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold text-primary">{formatMoney(l.fee)}</td>
-                    <td className="px-4 py-3 text-center"><Rating value={l.rating} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -129,7 +116,6 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span>{formatDate(l.date)}{l.time ? ` · ${l.time}` : ""}</span>
                   {l.location ? <span>{l.location}</span> : null}
-                  <Rating value={l.rating} />
                 </div>
                 <div className="mt-2 text-sm font-semibold text-primary">{formatMoney(l.fee)}</div>
               </div>
