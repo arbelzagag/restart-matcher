@@ -1,15 +1,15 @@
-// כרטיס מרצה אופקי למאגר המרצים — זהות ונושאים מימין, מדדי הרצאות ודירוג משמאל.
+// כרטיס מרצה אופקי למאגר המרצים — זהות ונושאים מימין, מספר הרצאות לחיצן משמאל.
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Star } from "lucide-react";
 import { Image } from "@/components/ui/image";
+import { LecturesDialog } from "@/components/admin/LecturesDialog";
 
 const MAX_TAGS = 5;
 
 export function LecturerPoolCard({ lecturer, rank, index }) {
+  const [lecturesOpen, setLecturesOpen] = useState(false);
   const tags = lecturer.topics || [];
   const shown = tags.slice(0, MAX_TAGS);
-  const extra = tags.length - shown.length;
-  const hasRating = lecturer.ratingCount > 0;
 
   return (
     <div
@@ -56,43 +56,31 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
                   {t}
                 </span>
               ))}
-              {extra > 0 && (
-                <span
-                  className="rounded-full px-[11px] py-[4px] text-[13px] font-semibold"
-                  style={{ background: "#fbf1d9", color: "#8a6414" }}
-                >
-                  ועוד {extra}
-                </span>
-              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* שמאל: מדדים */}
-      <div className="flex items-center gap-3.5">
-        <div
-          className="flex min-w-[96px] flex-col items-center rounded-[14px] px-[18px] py-3"
-          style={{ background: "#fff", border: "1.5px solid #00707A" }}
-        >
-          <span className="text-[26px] font-bold leading-none" style={{ color: "#00707A" }}>
-            {lecturer.lecturesDone || 0}
-          </span>
-          <span className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>הרצאות</span>
-        </div>
-        <div
-          className="flex min-w-[96px] flex-col items-center rounded-[14px] px-[18px] py-3"
-          style={{ background: "#F3F6F6" }}
-        >
-          <span className="flex items-center gap-1.5 text-[20px] font-bold leading-none" style={{ color: "#12363b" }}>
-            <Star className="h-5 w-5" style={{ fill: "#D6A84F", color: "#D6A84F" }} />
-            {hasRating ? lecturer.rating.toFixed(1) : "—"}
-          </span>
-          <span className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>
-            {hasRating ? `${lecturer.ratingCount} דירוגים` : "אין דירוג"}
-          </span>
-        </div>
-      </div>
+      {/* שמאל: מספר הרצאות לחיצן */}
+      <button
+        type="button"
+        onClick={() => setLecturesOpen(true)}
+        className="flex min-w-[96px] cursor-pointer flex-col items-center rounded-[14px] px-[18px] py-3 transition-colors hover:bg-accent"
+        style={{ background: "#fff", border: "1.5px solid #00707A" }}
+        aria-label={`הצג הרצאות שהעביר — ${lecturer.name}`}
+      >
+        <span className="text-[26px] font-bold leading-none" style={{ color: "#00707A" }}>
+          {lecturer.lecturesDone || 0}
+        </span>
+        <span className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>הרצאות</span>
+      </button>
+
+      <LecturesDialog
+        lecturerId={lecturer.id}
+        lecturerName={lecturer.name}
+        open={lecturesOpen}
+        onOpenChange={setLecturesOpen}
+      />
     </div>
   );
 }
@@ -100,21 +88,22 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
 function RankBadge({ rank }) {
   if (!rank) return null;
   const styles = {
-    1: { background: "#fbf1d9", color: "#8a6414", ring: "#D6A84F" },
-    2: { background: "#eceff1", color: "#56636a", ring: "#c3ccd1" },
-    3: { background: "#f8e8dc", color: "#9a5326", ring: "#dfb090" },
+    1: { bg: "linear-gradient(135deg,#f8e8dc,#fdf4ec)", color: "#9a5326", ring: "#dfb090" },
+    2: { bg: "linear-gradient(135deg,#eceff1,#f5f7f8)", color: "#56636a", ring: "#c3ccd1" },
+    3: { bg: "linear-gradient(135deg,#e3f1f2,#eef7f8)", color: "#00707A", ring: "#9fcfd3" },
   };
-  const s = styles[rank] || { background: "#eef2f2", color: "#4b6468", ring: "#cfd9da" };
+  const s = styles[rank] || { bg: "linear-gradient(135deg,#eef2f2,#f4f7f7)", color: "#4b6468", ring: "#cfd9da" };
   return (
     <div
-      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold"
-      style={{ background: s.background, color: s.color, boxShadow: `inset 0 0 0 1px ${s.ring}` }}
+      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[17px] font-bold"
+      style={{ background: s.bg, color: s.color, boxShadow: `inset 0 0 0 1px ${s.ring}` }}
     >
       {rank}
     </div>
   );
 }
 
+// תמונת הפרופיל של המרצה, או לוגו RESTART (סמל ה-3 פסים) כשאין תמונה.
 function Avatar({ url, name }) {
   if (url) {
     return (
@@ -123,18 +112,23 @@ function Avatar({ url, name }) {
       </div>
     );
   }
-  const initial = (name || "?").trim().charAt(0);
   return (
     <div
-      className="flex h-16 w-16 shrink-0 items-end justify-center overflow-hidden rounded-full text-2xl font-bold"
+      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full"
       style={{
         background: "linear-gradient(135deg,#cfe6e8,#e9f3f4)",
-        color: "#00707A",
         boxShadow: "0 0 0 1.5px #00707A",
         border: "2px solid #fff",
       }}
+      aria-label={name || "מרצה"}
     >
-      {initial}
+      <svg width="26" height="22" viewBox="0 0 40 32" fill="none" aria-hidden="true">
+        <g fill="#00707A">
+          <rect x="3" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 6.5 16)" />
+          <rect x="16.5" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 20 16)" />
+          <rect x="30" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 33.5 16)" />
+        </g>
+      </svg>
     </div>
   );
 }
