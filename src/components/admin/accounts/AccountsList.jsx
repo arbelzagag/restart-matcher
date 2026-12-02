@@ -50,10 +50,16 @@ export function AccountsList() {
     return m;
   }, [links, contacts]);
 
+  // רק פניות שמקושרות ללקוח קיים ב-DB — יתומות לא נספרות.
+  const validOpps = useMemo(() => {
+    const accIds = new Set(accounts.map((a) => a.id));
+    return opps.filter((o) => o.account_id && accIds.has(o.account_id));
+  }, [opps, accounts]);
+
   // סטטיסטיקות הזדמנויות לפי account_id
   const statsByAccount = useMemo(() => {
     const m = {};
-    opps.forEach((o) => {
+    validOpps.forEach((o) => {
       if (!o.account_id) return;
       if (!m[o.account_id]) m[o.account_id] = { active: 0, completed: 0, cancelled: 0, total: 0, activeStages: [] };
       const s = m[o.account_id];
@@ -69,7 +75,7 @@ export function AccountsList() {
       }
     });
     return m;
-  }, [opps]);
+  }, [validOpps]);
 
   // תווית השלב לכרטיס — השלב המתקדם ביותר מבין ההזדמנויות הפעילות
   const stageInfoByAccount = useMemo(() => {
@@ -91,16 +97,16 @@ export function AccountsList() {
 
   // סיכום כללי
   const summary = useMemo(() => {
-    const total = opps.length;
+    const total = validOpps.length;
     let active = 0, completed = 0, cancelled = 0;
-    opps.forEach((o) => {
+    validOpps.forEach((o) => {
       const { boardState } = boardOf(o);
       if (boardState === "open") active++;
       else if (boardState === "done") completed++;
       else if (boardState === "closed") cancelled++;
     });
     return { accounts: accounts.length, total, active, completed, cancelled };
-  }, [opps, accounts]);
+  }, [validOpps, accounts]);
 
   // ספירות מסננים
   const filterCounts = useMemo(() => {
