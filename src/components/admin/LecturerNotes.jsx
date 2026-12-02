@@ -13,7 +13,7 @@ export function LecturerNotes({ record, onSave }) {
 
   if (!record?.id) {
     return (
-      <div className="mt-6 rounded-2xl border border-dashed border-border bg-card p-5 text-center text-[14px] text-muted-foreground">
+      <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground md:p-8">
         הערות זמינות לאחר יצירת רשומת מרצה במסד.
       </div>
     );
@@ -34,14 +34,14 @@ export function LecturerNotes({ record, onSave }) {
   const dirty = text !== (record.internal_notes || "");
 
   return (
-    <div className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="mb-4 text-[16px] font-bold text-foreground">הערות פנימיות</h2>
+    <div className="lp-card lp-card-d4 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+      <h2 className="mb-5 text-lg font-bold text-foreground">הערות פנימיות</h2>
       <AutoTextarea
         value={text}
         onChange={(e) => { setText(e.target.value); setSaved(false); }}
         placeholder="הערות פנימיות על המרצה…"
         minRows={5}
-        className="w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-[15px] text-foreground outline-none transition-colors focus:border-primary"
+        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
       />
       <div className="mt-2 flex items-center justify-end gap-3">
         {saved && !dirty && (
