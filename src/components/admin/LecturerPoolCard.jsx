@@ -103,7 +103,10 @@ function RankBadge({ rank }) {
   );
 }
 
-// תמונת הפרופיל של המרצה, או לוגו RESTART (סמל ה-3 פסים) כשאין תמונה.
+// תמונת הפרופיל של המרצה, או לוגו RESTART כשאין תמונה — על רקע תכלת תואם לרקע הקיים.
+const DEFAULT_LECTURER_LOGO =
+  "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/94b0e48861f6de2858332b3aa8f72b5a_restart-default-lecturer.png";
+
 function Avatar({ url, name }) {
   if (url) {
     return (
@@ -122,13 +125,11 @@ function Avatar({ url, name }) {
       }}
       aria-label={name || "מרצה"}
     >
-      <svg width="26" height="22" viewBox="0 0 40 32" fill="none" aria-hidden="true">
-        <g fill="#00AAB5">
-          <rect x="5" y="3" width="7" height="26" rx="3.5" transform="rotate(12 8.5 16)" />
-          <rect x="16.5" y="3" width="7" height="26" rx="3.5" transform="rotate(12 20 16)" />
-          <rect x="28" y="3" width="7" height="26" rx="3.5" transform="rotate(12 31.5 16)" />
-        </g>
-      </svg>
+      <img
+        src={DEFAULT_LECTURER_LOGO}
+        alt={name ? `לוגו RESTART — ${name}` : "לוגו RESTART"}
+        className="h-[52px] w-[52px] rounded-full object-cover"
+      />
     </div>
   );
 }
