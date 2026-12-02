@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { formatDate, formatMoney } from "@/lib/lecturer-format";
 
 const FILTERS = [
@@ -32,6 +33,8 @@ function StatusBadge({ item }) {
 // פאנל היסטוריית הרצאות של מרצה — מקבל את הפריטים המחושבים בשרת.
 export function LecturerHistoryPanel({ lectures = [] }) {
   const [filter, setFilter] = useState("all");
+  const navigate = useNavigate();
+  const openLead = (id) => navigate({ to: `/opportunities/${id}` });
 
   const counts = useMemo(() => {
     const c = { all: lectures.length };
@@ -88,9 +91,14 @@ export function LecturerHistoryPanel({ lectures = [] }) {
               </thead>
               <tbody>
                 {shown.map((l) => (
-                  <tr key={l.id} className="border-b border-border/60 transition-colors last:border-0 hover:bg-accent/40">
+                  <tr
+                    key={l.id}
+                    onClick={() => openLead(l.id)}
+                    className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/60"
+                  >
                     <td className="whitespace-nowrap px-4 py-3 text-foreground/80">
-                      {formatDate(l.date)}{l.time ? <span className="mr-1 text-muted-foreground">{l.time}</span> : null}
+                      <span>{formatDate(l.date)}</span>
+                      {l.time && <span className="text-muted-foreground"> · {l.time}</span>}
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground">{l.topic || "—"}</td>
                     <td className="px-4 py-3 text-foreground/80">{l.org || "—"}</td>
@@ -105,7 +113,12 @@ export function LecturerHistoryPanel({ lectures = [] }) {
 
           <div className="space-y-2 md:hidden">
             {shown.map((l) => (
-              <div key={l.id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => openLead(l.id)}
+                className="w-full rounded-xl border border-border bg-card p-4 text-right shadow-sm transition-colors hover:bg-accent/50"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-foreground">{l.topic || "—"}</div>
@@ -118,7 +131,7 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                   {l.location ? <span>{l.location}</span> : null}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-primary">{formatMoney(l.fee)}</div>
-              </div>
+              </button>
             ))}
           </div>
         </>
