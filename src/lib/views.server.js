@@ -91,6 +91,8 @@ export function lecturerView(l, stats) {
     user_id: l.user_id || null,
     stageKey: l.lecturer_stage,
     stage: toLabel(LECTURER_STAGES, l.lecturer_stage),
+    bio: l.bio || "",
+    profile_media_url: l.profile_media_url || "",
     ...(stats.get(l.id) || EMPTY_STATS),
   };
 }
