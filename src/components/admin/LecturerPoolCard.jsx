@@ -113,12 +113,23 @@ function Avatar({ url, name }) {
     );
   }
   return (
-    <img
-      src="https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/c44b987f1f8912cf28312022fc96c295_restart-logo.png"
-      alt={name || "מרצה"}
-      className="h-16 w-16 shrink-0 rounded-full object-cover"
-      style={{ boxShadow: "0 0 0 1.5px #00707A" }}
-    />
+    <div
+      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full"
+      style={{
+        background: "linear-gradient(135deg,#cfe6e8,#e9f3f4)",
+        boxShadow: "0 0 0 1.5px #00707A",
+        border: "2px solid #fff",
+      }}
+      aria-label={name || "מרצה"}
+    >
+      <svg width="26" height="22" viewBox="0 0 40 32" fill="none" aria-hidden="true">
+        <g fill="#00AAB5">
+          <rect x="3" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 6.5 16)" />
+          <rect x="16.5" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 20 16)" />
+          <rect x="30" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 33.5 16)" />
+        </g>
+      </svg>
+    </div>
   );
 }
 
