@@ -10,10 +10,10 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { adminLoadLecturerHistory } from "@/lib/view-fns";
+import { adminLoadLecturerPerformed } from "@/lib/view-fns";
 
 export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange }) {
-  const loadHistory = useServerFn(adminLoadLecturerHistory);
+  const loadHistory = useServerFn(adminLoadLecturerPerformed);
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -25,7 +25,7 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
     loadHistory({ data: { lecturerId } })
       .then((rows) => {
         if (!active) return;
-        setItems((rows || []).filter((r) => r.statusKey === "performed"));
+        setItems(rows || []);
       })
       .catch(() => active && setItems([]))
       .finally(() => active && setLoading(false));

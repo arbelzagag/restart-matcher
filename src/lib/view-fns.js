@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/server-fns";
 import { listCalendarEvents } from "@/lib/calendar.server";
-import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, listLecturerHistoryViews, lecturerStats, lecturerView } from "@/lib/views.server";
+import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, listLecturerHistoryViews, listPerformedLecturesLean, lecturerStats, lecturerView } from "@/lib/views.server";
 
 function requireAdmin(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -98,6 +98,15 @@ export const adminLoadLecturerHistory = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const service = requireAdmin(context);
     return listLecturerHistoryViews(service, data.lecturerId);
+  });
+
+// ההרצאות שהתקיימו למרצה נבחר — לאדמין בלבד. גרסה רזה לחלונית במאגר המרצים.
+export const adminLoadLecturerPerformed = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ lecturerId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const service = requireAdmin(context);
+    return listPerformedLecturesLean(service, data.lecturerId);
   });
 
 // לוח ההרצאות של המרצה המחובר — רק ההרצאות והפניות שלו.
