@@ -1,0 +1,95 @@
+// עמוד תיק לקוח — שורת ארגון קומפקטית וטבלת הזדמנויות. אנשי קשר מוסתרים.
+import { useState, useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { AccountDossier } from "./AccountDossier";
+import { OpportunitiesLedger } from "./OpportunitiesLedger";
+import { AccountEditDialog } from "./AccountEditDialog";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+
+export function AccountDetail({ accountId }) {
+  const navigate = useNavigate();
+  const [account, setAccount] = useState(null);
+  const [contacts, setContacts] = useState([]);
+  const [opportunities, setOpportunities] = useState([]);
+  const [lecturers, setLecturers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      base44.entities.Account.get(accountId).catch(() => null),
+      base44.entities.ContactAccount.filter({ account_id: accountId }, { limit: 100 }).then((r) => {
+        const links = rowsOf(r);
+        if (!links.length) return [];
+        return base44.entities.Contact.filter({ id: { $in: links.map((l) => l.contact_id) } }, { limit: 100 }).then(rowsOf);
+      }),
+      base44.entities.Opportunity.filter({ account_id: accountId }, { limit: 200, sort: "-created_date" }).then(rowsOf),
+      base44.entities.Lecturer.filter({}, { limit: 500 }).then(rowsOf),
+    ]).then(([acc, cons, opps, lecs]) => {
+      setAccount(acc);
+      setContacts(cons);
+      setOpportunities(opps);
+      setLecturers(lecs);
+      setLoading(false);
+    });
+  }, [accountId]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f3f6f6]">
+        <Loader2 className="h-6 w-6 animate-spin text-[#00707a]" />
+        <span className="mr-3 text-base text-[#4d646b]">טוען…</span>
+      </div>
+    );
+  }
+
+  if (!account) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f3f6f6]">
+        <p className="text-base text-[#4d646b]">הלקוח לא נמצא</p>
+        <button onClick={() => navigate({ to: "/accounts" })} className="btn-secondary">חזרה ללקוחות</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f3f6f6] px-6 py-10 md:px-12 lg:px-16">
+      <div className="mx-auto max-w-[1400px]">
+        {/* כותרת עליונה */}
+        <div className="rise-anim" style={{ animationDelay: "0.05s" }}>
+          <button
+            onClick={() => navigate({ to: "/accounts" })}
+            className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
+          >
+            <ArrowRight className="h-5 w-5" /> חזרה ללקוחות
+          </button>
+          <h1 className="mt-5 text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
+          <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+        </div>
+
+        {/* שורת פרטי ארגון */}
+        <div className="mt-8" style={{ animationDelay: "0.2s" }}>
+          <AccountDossier account={account} opportunityCount={opportunities.length} onEdit={() => setEditOpen(true)} />
+        </div>
+
+        {/* טבלת הזדמנויות */}
+        <div className="mt-6" style={{ animationDelay: "0.35s" }}>
+          <OpportunitiesLedger opportunities={opportunities} contacts={contacts} lecturers={lecturers} />
+        </div>
+      </div>
+
+      <AccountEditDialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        account={account}
+        onSaved={(updated) => setAccount(updated)}
+      />
+    </div>
+  );
+}
+
+export default AccountDetail;

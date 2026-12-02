@@ -123,7 +123,8 @@ export async function listOpportunityViews(service, query = {}) {
   const con = byId(contacts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
 
-  return opps.map((o) => {
+  // הסתר פניות שמקושרות ללקוח שאינו קיים ב-DB — לא מציגים אותן במסך.
+  return opps.filter((o) => acc.has(o.account_id)).map((o) => {
     const invited = checks
       .filter((c) => c.opportunity_id === o.id)
       .map((c) => ({

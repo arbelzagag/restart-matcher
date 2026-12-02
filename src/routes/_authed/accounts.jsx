@@ -1,17 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
-import { Overview } from "@/components/admin/Overview";
+import { AccountsList } from "@/components/admin/accounts/AccountsList";
 import { adminNav } from "@/lib/nav";
 
-export const Route = createFileRoute("/_authed/overview")({
-  head: () => ({ meta: [{ title: "מבט על — RESTART" }] }),
-  component: OverviewPage,
+export const Route = createFileRoute("/_authed/accounts")({
+  ssr: false,
+  head: () => ({ meta: [{ title: "לקוחות — RESTART" }] }),
+  component: AccountsPage,
 });
 
-function OverviewPage() {
+function AccountsPage() {
   return (
     <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
-      <Overview />
+      <AccountsList />
     </AppLayout>
   );
 }

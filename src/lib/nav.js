@@ -1,8 +1,8 @@
-import { LayoutDashboard, BarChart3, Users, Inbox, Wallet, User, CalendarDays } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2 } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
-  { to: "/overview", label: "מבט על", icon: BarChart3 },
+  { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
 ];
 
