@@ -3,13 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Star, Phone, Mail, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
+import { useServerFn } from "@tanstack/react-start";
 import { lecturerById, ratingText } from "@/lib/live-data";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
+import { BankRequestStatusBadge } from "@/components/admin/BankUpdateRequestSection";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
-import { adminSaveRecord } from "@/lib/data-fns";
+import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
@@ -20,6 +22,8 @@ export function AdminLecturerProfile({ lecturerId }) {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [bankRequests, setBankRequests] = useState([]);
+  const loadBankRequests = useServerFn(adminLoadBankRequests);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -33,7 +37,20 @@ export function AdminLecturerProfile({ lecturerId }) {
     }
   }, [lecturerId]);
 
+  const reloadBankRequests = useCallback(async () => {
+    if (!record?.id) return;
+    try {
+      const rows = await loadBankRequests({ data: { lecturer_id: record.id } });
+      setBankRequests(rows || []);
+    } catch {
+      setBankRequests([]);
+    }
+  }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { reloadBankRequests(); }, [reloadBankRequests]);
+
+  const pendingBankRequest = bankRequests.find((r) => r.request_status === "pending");
 
   // כל שמירה עוברת בשרת דרך שכבת האכיפה; שגיאות חוזרות לפי שדה.
   const handleSave = async (patch) => {
@@ -100,6 +117,8 @@ export function AdminLecturerProfile({ lecturerId }) {
           sample={sample}
           onSave={handleSave}
           onCancel={() => setEditing(false)}
+          pendingRequest={pendingBankRequest}
+          onBankRequestSent={reloadBankRequests}
         />
       ) : record ? (
         <div className="mt-6 space-y-4">
@@ -116,6 +135,11 @@ export function AdminLecturerProfile({ lecturerId }) {
           </Section>
 
           <Section icon={Banknote} title="פרטי תשלום וחשבונית">
+            {pendingBankRequest && (
+              <div className="mb-2">
+                <BankRequestStatusBadge request={pendingBankRequest} />
+              </div>
+            )}
             <Field label="בעל החשבון" value={record.account_holder} />
             <Field label="בנק" value={record.bank_name} />
             <Field label="סניף" value={[record.bank_branch, record.bank_branch_name].filter(Boolean).join(" — ")} />

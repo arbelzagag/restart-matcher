@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef } from "react";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 import { EditSection, EditField, SaveStatus, inputCls } from "@/components/admin/LecturerEditParts";
+import { BankUpdateRequestSection } from "@/components/admin/BankUpdateRequestSection";
 import AutoTextarea from "@/components/AutoTextarea";
-import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
 
 const labelsOf = (list) => list.map((o) => o.label);
 
 // טופס עריכת פרטי המרצה — אדמין בלבד, שמירה אוטומטית בדבאונס 800ms. השרת אוכף את כללי הסכמה.
-export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
+// פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה. פרטי בנק נשלחים כבקשה לאישור המרצה.
+export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingRequest, onBankRequestSent }) {
   const [form, setForm] = useState(() => buildForm(record, sample));
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error
   const [errors, setErrors] = useState({});
@@ -68,21 +70,11 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
         </EditField>
       </EditSection>
 
-      <EditSection title="פרטי תשלום וחשבונית">
-        <EditField label="בעל החשבון" error={errors.account_holder}><input {...text("account_holder")} /></EditField>
-        <EditField label="בנק" error={errors.bank_name}><input {...text("bank_name")} /></EditField>
-        <EditField label="מספר סניף" error={errors.bank_branch}><input {...text("bank_branch")} /></EditField>
-        <EditField label="שם סניף" error={errors.bank_branch_name}><input {...text("bank_branch_name")} /></EditField>
-        <EditField label="מספר חשבון" error={errors.bank_account_number}><input {...text("bank_account_number")} /></EditField>
-        <EditField label="סוג חשבונית" error={errors.invoice_type}>
-          <select {...text("invoice_type")}>
-            <option value="">—</option>
-            {INVOICE_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </EditField>
-        <EditField label="שם לחשבונית" error={errors.invoice_name}><input {...text("invoice_name")} /></EditField>
-        <EditField label="עוסק/חברה (מספר)" error={errors.business_id}><input {...text("business_id")} /></EditField>
-      </EditSection>
+      <BankUpdateRequestSection
+        record={record}
+        pendingRequest={pendingRequest}
+        onSent={onBankRequestSent}
+      />
 
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
         <SaveStatus status={status} />
@@ -92,9 +84,9 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
   );
 }
 
+// פרטי בנק לא נכללים כאן — הם נשלחים כבקשה נפרדת לאישור המרצה.
 const TEXT_FIELDS = [
-  "full_name", "phone", "email", "lecturer_stage", "bio", "account_holder", "bank_name", "bank_branch",
-  "bank_branch_name", "bank_account_number", "invoice_type", "invoice_name", "business_id",
+  "full_name", "phone", "email", "lecturer_stage", "bio",
 ];
 
 function buildForm(record, sample) {

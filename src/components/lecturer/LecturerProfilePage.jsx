@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
 import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetailsForm";
+import { BankUpdateRequestNotice } from "@/components/lecturer/BankUpdateRequestNotice";
 
 const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
@@ -139,6 +140,7 @@ export function LecturerProfilePage() {
           </TabsContent>
 
           <TabsContent value="payment" className="mt-5">
+            <BankUpdateRequestNotice />
             <PaymentDetailsForm
               profile={profile}
               saving={saving}
