@@ -5,7 +5,9 @@ import { Loader2, Send, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { adminRequestBankUpdate } from "@/lib/data-fns";
 import { INVOICE_TYPES } from "@/lib/lecturer-enums";
 import { EditSection, EditField, inputCls } from "@/components/admin/LecturerEditParts";
+import { BankBranchPicker } from "@/components/lecturer/profile/BankBranchPicker";
 import { unwrap } from "@/lib/schema/client";
+import { digitsOnly } from "@/lib/input-sanitize";
 
 const BANK_FIELDS = [
   "account_holder", "bank_name", "bank_branch", "bank_branch_name",
@@ -23,7 +25,8 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
 
   useEffect(() => { setForm(emptyForm(record)); }, [record]);
 
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const set = (field, sanitize) => (e) => setForm((f) => ({ ...f, [field]: sanitize ? sanitize(e.target.value) : e.target.value }));
+  const patchForm = (values) => { setForm((f) => ({ ...f, ...values })); setError(""); };
 
   const submit = async () => {
     if (saving) return;
@@ -55,11 +58,11 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
       )}
 
       <EditSection title="פרטי תשלום וחשבונית — בקשת עדכון למרצה">
-        <EditField label="בעל החשבון"><input className={inputCls} value={form.account_holder} onChange={set("account_holder")} /></EditField>
-        <EditField label="בנק"><input className={inputCls} value={form.bank_name} onChange={set("bank_name")} /></EditField>
-        <EditField label="מספר סניף"><input className={inputCls} value={form.bank_branch} onChange={set("bank_branch")} /></EditField>
-        <EditField label="שם סניף"><input className={inputCls} value={form.bank_branch_name} onChange={set("bank_branch_name")} /></EditField>
-        <EditField label="מספר חשבון"><input className={inputCls} value={form.bank_account_number} onChange={set("bank_account_number")} /></EditField>
+        <EditField label="בעל החשבון" full><input className={inputCls} value={form.account_holder} onChange={set("account_holder")} /></EditField>
+        <div className="sm:col-span-2">
+          <BankBranchPicker value={form} onChange={patchForm} disabled={saving} />
+        </div>
+        <EditField label="מספר חשבון"><input className={inputCls} inputMode="numeric" value={form.bank_account_number} onChange={set("bank_account_number", digitsOnly)} /></EditField>
         <EditField label="סוג חשבונית">
           <select className={inputCls} value={form.invoice_type} onChange={set("invoice_type")}>
             <option value="">—</option>
@@ -67,7 +70,7 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
           </select>
         </EditField>
         <EditField label="שם לחשבונית"><input className={inputCls} value={form.invoice_name} onChange={set("invoice_name")} /></EditField>
-        <EditField label="עוסק/חברה (מספר)"><input className={inputCls} value={form.business_id} onChange={set("business_id")} /></EditField>
+        <EditField label="עוסק/חברה (מספר)"><input className={inputCls} inputMode="numeric" value={form.business_id} onChange={set("business_id", digitsOnly)} /></EditField>
         <div className="sm:col-span-2">
           <p className="mb-2 text-[12px] text-muted-foreground">
             שינוי פרטי בנק נשלח כבקשה למרצה ויאושו רק לאחר הסכמתו. פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה.

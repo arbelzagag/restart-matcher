@@ -4,6 +4,7 @@ import { EditSection, EditField, SaveStatus, inputCls } from "@/components/admin
 import { BankUpdateRequestSection } from "@/components/admin/BankUpdateRequestSection";
 import AutoTextarea from "@/components/AutoTextarea";
 import { LECTURE_MODES, REGIONS, LANGUAGES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
+import { digitsOnly, asciiOnly } from "@/lib/input-sanitize";
 
 const labelsOf = (list) => list.map((o) => o.label);
 
@@ -21,6 +22,8 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingR
     setErrors((e) => ({ ...e, [field]: undefined }));
   };
   const text = (field) => ({ className: inputCls, value: form[field], "aria-invalid": !!errors[field], onChange: (e) => set(field, e.target.value) });
+  const digits = (field) => ({ ...text(field), inputMode: "numeric", onChange: (e) => set(field, digitsOnly(e.target.value)) });
+  const ascii = (field) => ({ ...text(field), onChange: (e) => set(field, asciiOnly(e.target.value)) });
 
   useEffect(() => {
     const snapshot = JSON.stringify(form);
@@ -48,8 +51,8 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingR
       {errors._form && <p role="alert" className="text-[13px] font-medium text-destructive">{errors._form}</p>}
       <EditSection title="פרטים אישיים">
         <EditField label="שם מלא" error={errors.full_name}><input {...text("full_name")} /></EditField>
-        <EditField label="טלפון" error={errors.phone}><input dir="ltr" {...text("phone")} placeholder="050-1234567" /></EditField>
-        <EditField label="אימייל" error={errors.email}><input dir="ltr" {...text("email")} /></EditField>
+        <EditField label="טלפון" error={errors.phone}><input dir="ltr" {...digits("phone")} placeholder="0501234567" /></EditField>
+        <EditField label="אימייל" error={errors.email}><input dir="ltr" {...ascii("email")} /></EditField>
         <EditField label="שלב" error={errors.lecturer_stage}>
           <select {...text("lecturer_stage")}>
             {LECTURER_STAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

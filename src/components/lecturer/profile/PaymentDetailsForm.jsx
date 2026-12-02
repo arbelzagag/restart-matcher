@@ -3,6 +3,7 @@ import { AlertCircle, ShieldCheck } from "lucide-react";
 import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSection";
 import { SelectField, TextField } from "@/components/lecturer/profile/ProfileFields";
 import { BankBranchPicker } from "@/components/lecturer/profile/BankBranchPicker";
+import { digitsOnly } from "@/lib/input-sanitize";
 
 const INVOICE_TYPES = ["", "עוסק פטור", "עוסק מורשה", "חברה"];
 
@@ -53,7 +54,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
     setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(values).map((k) => [k, undefined])) }));
   };
 
-  const set = (key) => (event) => patch({ [key]: event.target.value });
+  const set = (key, sanitize) => (event) => patch({ [key]: sanitize ? sanitize(event.target.value) : event.target.value });
 
   const submit = async () => {
     if (saving) return;
@@ -115,7 +116,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
             inputMode="numeric"
             inputDir="rtl"
             value={form.bank_account_number}
-            onChange={set("bank_account_number")}
+            onChange={set("bank_account_number", digitsOnly)}
           />
         </div>
       </SectionCard>
@@ -135,7 +136,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
             inputMode="numeric"
             inputDir="rtl"
             value={form.business_id}
-            onChange={set("business_id")}
+            onChange={set("business_id", digitsOnly)}
           />
           <TextField
             label="השם שיופיע בחשבונית"

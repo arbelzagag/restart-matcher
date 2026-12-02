@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSection";
 import { TextField } from "@/components/lecturer/profile/ProfileFields";
+import { digitsOnly, asciiOnly } from "@/lib/input-sanitize";
 
 // פרטים אישיים — שם ודרכי קשר. אותם פרטים מופיעים אצל ניר ובכל המערכת.
 export function PersonalDetailsForm({ profile, saving, onSave }) {
@@ -18,8 +19,8 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
     setForm({ name: profile.name || "", phone: profile.phone || "", email: profile.email || "" });
   }, [profile.name, profile.phone, profile.email]);
 
-  const set = (key) => (event) => {
-    const value = event.target.value;
+  const set = (key, sanitize) => (event) => {
+    const value = sanitize ? sanitize(event.target.value) : event.target.value;
     setForm((prev) => ({ ...prev, [key]: value }));
     setSaved(false);
     setError("");
@@ -51,8 +52,8 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
           type="tel"
           inputDir="ltr"
           value={form.phone}
-          onChange={set("phone")}
-          placeholder="050-0000000"
+          onChange={set("phone", digitsOnly)}
+          placeholder="0500000000"
         />
         <TextField
           label="אימייל"
@@ -62,7 +63,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
           type="email"
           inputDir="ltr"
           value={form.email}
-          onChange={set("email")}
+          onChange={set("email", asciiOnly)}
         />
       </div>
 
