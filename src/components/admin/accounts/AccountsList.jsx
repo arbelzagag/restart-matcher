@@ -1,11 +1,10 @@
 // מאגר לקוחות — רשימת כרטיסים עם סיכום, מסנני פעילות, חיפוש וכפתור לקוח חדש.
 import { useState, useEffect, useMemo } from "react";
-import { UserPlus, GitMerge, Loader2, Search, ChevronDown } from "lucide-react";
+import { UserPlus, Loader2, Search, ChevronDown } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
 import { AccountCard } from "./AccountCard";
 import { NewAccountDialog } from "./NewAccountDialog";
-import { MergeAccountsDialog } from "./MergeAccountsDialog";
 import { boardOf } from "@/lib/board";
 import { STAGES } from "@/lib/stages";
 
@@ -20,7 +19,6 @@ export function AccountsList() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all"); // all | active | inactive
   const [sortBy, setSortBy] = useState("active"); // active | total | name
-  const [mergeOpen, setMergeOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
 
   useEffect(() => {
@@ -172,9 +170,6 @@ export function AccountsList() {
           >
             <UserPlus className="h-4 w-4" /> לקוח חדש
           </button>
-          <button onClick={() => setMergeOpen(true)} className="btn-secondary">
-            <GitMerge className="h-4 w-4" /> איחוד כרטיסים
-          </button>
         </div>
       }
     >
@@ -243,7 +238,6 @@ export function AccountsList() {
       )}
 
       <NewAccountDialog open={newOpen} onClose={() => setNewOpen(false)} />
-      <MergeAccountsDialog open={mergeOpen} onClose={() => setMergeOpen(false)} />
     </PageShell>
   );
 }
