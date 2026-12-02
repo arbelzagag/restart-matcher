@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
 import { AccountCard } from "./AccountCard";
 import { NewAccountDialog } from "./NewAccountDialog";
+import { Pagination } from "@/components/Pagination";
 import { boardOf } from "@/lib/board";
 import { STAGES } from "@/lib/stages";
 
@@ -20,6 +21,8 @@ export function AccountsList() {
   const [filter, setFilter] = useState("all"); // all | active | inactive
   const [sortBy, setSortBy] = useState("active"); // active | total | name
   const [newOpen, setNewOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(16);
 
   useEffect(() => {
     Promise.all([
@@ -154,6 +157,14 @@ export function AccountsList() {
     return sorted;
   }, [accounts, search, filter, sortBy, statsByAccount, contactsByAccount]);
 
+  // איפוס לעמוד 1 כשחיפוש/מסנן/מיון משתנים
+  useEffect(() => setPage(1), [search, filter, sortBy]);
+
+  // עמוד נוכחי מתוך הרשימה המסוננת
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   const subtitle = `${summary.accounts} לקוחות · ${summary.total} הזדמנויות: ${summary.active} פעילות, ${summary.completed} התקיימו, ${summary.cancelled} בוטלו`;
 
   const filterButtons = [
@@ -231,7 +242,7 @@ export function AccountsList() {
         <div className="py-16 text-center text-[15px] text-muted-foreground">אין לקוחות</div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((a) => (
+          {paged.map((a) => (
             <AccountCard
               key={a.id}
               account={a}
@@ -242,6 +253,15 @@ export function AccountsList() {
           ))}
         </div>
       )}
+
+      <Pagination
+        page={safePage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        total={filtered.length}
+        onPageChange={setPage}
+        onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+      />
 
       <NewAccountDialog open={newOpen} onClose={() => setNewOpen(false)} />
     </PageShell>

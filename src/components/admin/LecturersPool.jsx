@@ -1,13 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { LecturerCard } from "@/components/LecturerCard";
 import { PageShell } from "@/components/PageShell";
+import { Pagination } from "@/components/Pagination";
 import { TOPIC_THEMES } from "@/lib/live-data";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 
 export function LecturersPool() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(16);
   const lecturers = useLecturersPool();
 
   const filtered = useMemo(() => {
@@ -20,6 +23,13 @@ export function LecturersPool() {
         return matchQ && matchT;
       });
   }, [query, topic, lecturers]);
+
+  // איפוס לעמוד 1 כשהחיפוש/נושא משתנים
+  useEffect(() => setPage(1), [query, topic]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <PageShell title="מאגר מרצים" subtitle="מדורגים לפי כמות הרצאות שבוצעו בלבד — אחיד בכל המסכים">
@@ -50,10 +60,19 @@ export function LecturersPool() {
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map(({ l, rank }) => (
+        {paged.map(({ l, rank }) => (
           <LecturerCard key={l.id} lecturer={l} rank={rank} compact to={`/lecturers/${l.id}`} />
         ))}
       </div>
+
+      <Pagination
+        page={safePage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        total={filtered.length}
+        onPageChange={setPage}
+        onPageSizeChange={(s) => { setPageSize(s); setPage(1); }}
+      />
     </PageShell>
   );
 }
