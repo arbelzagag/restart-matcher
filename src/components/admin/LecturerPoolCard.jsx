@@ -124,9 +124,9 @@ function Avatar({ url, name }) {
     >
       <svg width="26" height="22" viewBox="0 0 40 32" fill="none" aria-hidden="true">
         <g fill="#00AAB5">
-          <rect x="3" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 6.5 16)" />
-          <rect x="16.5" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 20 16)" />
-          <rect x="30" y="3" width="7" height="26" rx="3.5" transform="rotate(-22 33.5 16)" />
+          <rect x="3" y="3" width="7" height="26" rx="3.5" transform="rotate(22 6.5 16)" />
+          <rect x="16.5" y="3" width="7" height="26" rx="3.5" transform="rotate(22 20 16)" />
+          <rect x="30" y="3" width="7" height="26" rx="3.5" transform="rotate(22 33.5 16)" />
         </g>
       </svg>
     </div>
