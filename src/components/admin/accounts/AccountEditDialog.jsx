@@ -172,7 +172,7 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
             <Field label="אימייל" error={errors.email}>
               <Input
                 value={form.email}
-                onChange={(e) => set("email", e.target.value)}
+                onChange={(e) => set("email", e.target.value.replace(/[\u0590-\u05FF]/g, ""))}
                 onBlur={() => handleBlur("email")}
                 dir="ltr"
                 placeholder="name@example.com"
@@ -183,10 +183,9 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
               <div className="flex gap-2">
                 <Input
                   value={form.phoneLocal}
-                  onChange={(e) => set("phoneLocal", e.target.value)}
+                  onChange={(e) => set("phoneLocal", e.target.value.replace(/\D/g, ""))}
                   onBlur={() => handleBlur("phone")}
                   dir="ltr"
-                  placeholder="501234567"
                   className={inputClass(errors.phone)}
                 />
                 <input
@@ -220,7 +219,7 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
             <Field label="מספר רישום (ח.פ / ת.ז)">
               <Input
                 value={form.registration_number}
-                onChange={(e) => set("registration_number", e.target.value)}
+                onChange={(e) => set("registration_number", e.target.value.replace(/\D/g, ""))}
                 onBlur={() => handleBlur("registration_number")}
                 className={inputClass(errors.registration_number)}
               />
@@ -277,7 +276,7 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
           <Field label="אתר אינטרנט" error={errors.website_domain}>
             <Input
               value={form.website_domain}
-              onChange={(e) => set("website_domain", e.target.value)}
+              onChange={(e) => set("website_domain", e.target.value.replace(/[\u0590-\u05FF]/g, ""))}
               onBlur={() => handleBlur("website_domain")}
               dir="ltr"
               placeholder="www.example.com"
