@@ -68,6 +68,8 @@ export const encodePlace = (s) => (s ? `${s.placeId};${s.lat};${s.lng}` : "");
 
 // בחירת מרצים — רשימת מזהים (עד 3).
 export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+// אפשרות "נבחר יחד" בבחירת המרצים — במקום מרצים ספציפיים.
+export const CHOOSE_TOGETHER = { id: "__together", name: "שנחשוב על זה ביחד?" };
 
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
 export function validateAnswers(fields, answers, lecturers = [], values = []) {
@@ -81,8 +83,9 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
       continue;
     }
     if (f.type === "lecturer") {
-      const ids = lecturerIdsOf(answers[f.id]);
-      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות מרצה אחד";
+      const all = lecturerIdsOf(answers[f.id]);
+      const ids = all.filter((id) => id !== CHOOSE_TOGETHER.id);
+      if (f.required && !all.length) errors[f.id] = "יש לבחור לפחות מרצה אחד";
       else if (ids.length > MAX_LECTURERS) errors[f.id] = `אפשר לבחור עד ${MAX_LECTURERS} מרצים`;
       else if (ids.some((id) => !lecturers.some((l) => l.id === id))) errors[f.id] = "יש לבחור מרצים מהרשימה";
       continue;

@@ -1,6 +1,6 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
-import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey } from "@/lib/contact-form-defaults";
+import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
 import { parsePickedPlace } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -43,7 +43,9 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     }
     if (f.type === "lecturer") {
       // העדפות הלקוח בלבד — ניר מאשר את הפנייה, שולח בקשות זמינות ומחליט על השיבוץ.
-      const ids = lecturerIdsOf(answers[f.id]).filter((id) => !preferred.includes(id));
+      const all = lecturerIdsOf(answers[f.id]);
+      if (all.includes(CHOOSE_TOGETHER.id)) { notes.push(`${f.label}: ${CHOOSE_TOGETHER.name} (מעוניינים לבחור מרצה יחד איתנו)`); continue; }
+      const ids = all.filter((id) => !preferred.includes(id));
       preferred.push(...ids);
       if (ids.length) notes.push(`${f.label}: ${ids.map((id) => lecturers.find((l) => l.id === id)?.name || id).join(", ")}`);
       continue;
