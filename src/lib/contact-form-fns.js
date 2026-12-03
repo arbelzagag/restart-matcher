@@ -64,7 +64,7 @@ export const saveContactForm = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
-    const selects = data.fields.filter((f) => f.type === "select" && !f.options.length);
+    const selects = data.fields.filter((f) => (f.type === "select" || f.type === "radio") && !f.options.length);
     if (selects.length) return { ok: false, error: `לשדה "${selects[0].label}" חסרות אפשרויות בחירה` };
     if (new Set(data.fields.map((f) => f.id)).size !== data.fields.length) return { ok: false, error: "יש שדות כפולים בטופס" };
     const service = context.getBase44().asServiceRole;

@@ -1,5 +1,6 @@
 import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
 import ValueChips from "@/components/contact-form/ValueChips";
+import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
 import AddressAutocomplete from "@/components/contact-form/AddressAutocomplete";
 import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
@@ -44,6 +45,8 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         <p className="mt-1.5 text-[13px] text-muted-foreground">התחילו להקליד ובחרו מההצעות. אם הכתובת לא מופיעה, אפשר להשאיר אותה כפי שהקלדתם.</p>
       </>
     );
+  } else if (field.type === "radio") {
+    control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "phone") {
     control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "yesno") {
@@ -60,7 +63,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   } else {
     control = <input id={id} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
-  const wide = field.type === "textarea" || field.type === "yesno" || field.type === "lecturer" || field.type === "values" || field.type === "address";
+  const wide = field.type === "textarea" || field.type === "yesno" || field.type === "radio" || field.type === "lecturer" || field.type === "values" || field.type === "address";
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
       <label htmlFor={id} className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-foreground">

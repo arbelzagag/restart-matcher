@@ -33,7 +33,7 @@ export default function FieldEditorRow({ field, index, total, onChange, onMove, 
           שדה חובה
         </label>
       </div>
-      {field.type === "select" && (
+      {(field.type === "select" || field.type === "radio") && (
         <input
           value={(field.options || []).join(", ")}
           onChange={(e) => set("options", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}

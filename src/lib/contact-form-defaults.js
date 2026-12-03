@@ -10,6 +10,7 @@ export const FIELD_TYPES = [
   { value: "time", label: "שעה" },
   { value: "select", label: "בחירה מרשימה" },
   { value: "yesno", label: "כן / לא" },
+  { value: "radio", label: "בחירה אחת (עיגולים)" },
   { value: "address", label: "כתובת (עם השלמה אוטומטית)" },
   { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
   { value: "values", label: "ערכים ונושאים (ממאגר המרצים)" },
@@ -44,6 +45,7 @@ export const DEFAULT_FORM = {
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
+    { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "address", required: false, maps_to: "requested_location" },
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
@@ -89,7 +91,7 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
     else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה. לדוגמה: name@company.co.il";
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
-    else if (v && f.type === "select" && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
+    else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }
   return errors;
 }
