@@ -3,30 +3,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeysStrict, toLabel, toLabels } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { TEST_LECTURER_MODE, TEST_LECTURER_ID, TEST_LECTURER_NAME, TEST_LECTURER_MISSING } from "@/lib/test-lecturer";
-
-const isTestAdmin = (context) => TEST_LECTURER_MODE && context.user.role === "admin";
-
-// מרצה הבדיקה, רק אם המזהה קיים ושייך לשם הצפוי. אחרת null.
-async function loadTestLecturer(service) {
-  const rec = await service.entities.Lecturer.get(TEST_LECTURER_ID).catch((e) => {
-    if (e?.status === 404) return null;
-    throw e;
-  });
-  return rec && rec.full_name?.trim() === TEST_LECTURER_NAME ? rec : null;
-}
-
-// המרצה שעמודי המרצה פועלים עליו: למנהל במצב בדיקה — מרצה הבדיקה; לאחרים — לפי user_id.
-export async function findMyLecturer(context) {
-  const service = context.getBase44().asServiceRole;
-  if (isTestAdmin(context)) {
-    const rec = await loadTestLecturer(service);
-    if (!rec) throw new Error(TEST_LECTURER_MISSING);
-    return rec;
-  }
-  const rows = await service.entities.Lecturer.filter({ user_id: context.user.id });
-  return Array.isArray(rows) ? rows[0] : rows?.items?.[0];
-}
+import { TEST_LECTURER_NAME, TEST_LECTURER_MISSING } from "@/lib/test-lecturer";
+import { isTestAdmin, loadTestLecturer, findMyLecturer } from "@/lib/lecturer-access.server";
 
 const actorFor = (context, me) => ({ userId: context.user.id, lecturerId: me?.id, isAdmin: context.user.role === "admin" });
 
@@ -39,7 +17,7 @@ export const getLecturerAccess = createServerFn({ method: "GET" })
       return rec ? { status: "test", name: TEST_LECTURER_NAME, record: rec } : { status: "test_missing", message: TEST_LECTURER_MISSING };
     }
     const me = await findMyLecturer(context);
-    return me ? { status: "lecturer", record: me } : { status: "denied" };
+    return me ? { status: "lecturer", record: me } : { status: "denied", email: context.user.email || "" };
   });
 
 // בקשות הזמינות של המרצה המחובר בלבד.

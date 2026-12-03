@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { findMyLecturer } from "@/lib/server-fns";
+import { findMyLecturer } from "@/lib/lecturer-access.server";
 import { listCalendarEvents } from "@/lib/calendar.server";
 import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, listLecturerHistoryViews, listPerformedLecturesLean, lecturerStats, lecturerView } from "@/lib/views.server";
 
