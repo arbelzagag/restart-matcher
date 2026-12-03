@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Edit3, Calendar, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import LocationLinks from "@/components/LocationLinks";
 
 // שם הארגון ואיש הקשר נשלפים מהלקוח ומאיש הקשר — מוצגים, לא נערכים כאן.
 const READONLY = [
@@ -77,7 +78,10 @@ export function ProfileOrderDetails({ opportunity, onUpdate }) {
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-x-6">
           {[...READONLY, ...FIELDS].map((f) => (
-            <DetailField key={f.key} label={f.label} value={formatValue(f, opportunity[f.key])} />
+            <DetailField key={f.key} label={f.label} value={formatValue(f, opportunity[f.key])}
+              extra={f.key === "location" && opportunity.location ? (
+                <LocationLinks address={opportunity.location} placeId={opportunity.locationPlaceId} lat={opportunity.locationLat} lng={opportunity.locationLng} />
+              ) : null} />
           ))}
         </div>
       )}
@@ -85,11 +89,14 @@ export function ProfileOrderDetails({ opportunity, onUpdate }) {
   );
 }
 
-function DetailField({ label, value }) {
+function DetailField({ label, value, extra }) {
   return (
-    <div className="flex items-center justify-between border-b border-border py-2.5 last:border-0">
-      <span className="text-[14px] text-muted-foreground">{label}</span>
-      <span className="text-[16px] font-semibold text-foreground">{value}</span>
+    <div className="border-b border-border py-2.5 last:border-0">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[14px] text-muted-foreground">{label}</span>
+        <span className="text-left text-[16px] font-semibold text-foreground">{value}</span>
+      </div>
+      {extra && <div className="mt-2 flex justify-end">{extra}</div>}
     </div>
   );
 }

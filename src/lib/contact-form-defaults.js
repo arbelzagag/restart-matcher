@@ -10,6 +10,7 @@ export const FIELD_TYPES = [
   { value: "time", label: "שעה" },
   { value: "select", label: "בחירה מרשימה" },
   { value: "yesno", label: "כן / לא" },
+  { value: "address", label: "כתובת (עם השלמה אוטומטית)" },
   { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
   { value: "values", label: "ערכים ונושאים (ממאגר המרצים)" },
 ];
@@ -43,7 +44,7 @@ export const DEFAULT_FORM = {
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
-    { id: "location", label: "מיקום ההרצאה", type: "text", required: false, maps_to: "requested_location" },
+    { id: "location", label: "מיקום ההרצאה", type: "address", required: false, maps_to: "requested_location" },
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
@@ -56,6 +57,11 @@ export const isFieldRequired = (f) => !!f.required || f.maps_to === "email" || f
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
 export const MAX_VALUES = 5;
+
+// שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
+export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
+export const placeKey = (fieldId) => `${fieldId}__place`;
+export const sessionKey = (fieldId) => `${fieldId}__session`;
 
 // בחירת מרצים — רשימת מזהים (עד 3).
 export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);

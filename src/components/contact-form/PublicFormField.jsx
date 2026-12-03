@@ -1,15 +1,16 @@
 import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
 import ValueChips from "@/components/contact-form/ValueChips";
 import PhoneInput from "@/components/contact-form/PhoneInput";
-import { isFieldRequired } from "@/lib/contact-form-defaults";
+import AddressAutocomplete from "@/components/contact-form/AddressAutocomplete";
+import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
 
 const INPUT =
   "w-full rounded-xl border bg-card px-4 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
-export default function PublicFormField({ field: rawField, value, error, onChange, lecturers = [], values = [] }) {
-  const field = { ...rawField, required: isFieldRequired(rawField) };
+export default function PublicFormField({ field: rawField, value, error, onChange, onPick, picked, lecturers = [], values = [] }) {
+  const field = { ...rawField, required: isFieldRequired(rawField), type: isAddressField(rawField) ? "address" : rawField.type };
   const cls = `${INPUT} ${error ? "border-destructive" : "border-border"}`;
   const id = `f-${field.id}`;
   let control;
@@ -36,6 +37,13 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         <p className="mt-1.5 text-[13px] text-muted-foreground">מומלץ לבחור. זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים.</p>
       </>
     );
+  } else if (field.type === "address") {
+    control = (
+      <>
+        <AddressAutocomplete id={id} value={value} onChange={onChange} onPick={onPick || (() => {})} picked={picked} invalid={!!error} />
+        <p className="mt-1.5 text-[13px] text-muted-foreground">התחילו להקליד ובחרו מההצעות. אם הכתובת לא מופיעה, אפשר להשאיר אותה כפי שהקלדתם.</p>
+      </>
+    );
   } else if (field.type === "phone") {
     control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "yesno") {
@@ -52,7 +60,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   } else {
     control = <input id={id} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
-  const wide = field.type === "textarea" || field.type === "yesno" || field.type === "lecturer" || field.type === "values";
+  const wide = field.type === "textarea" || field.type === "yesno" || field.type === "lecturer" || field.type === "values" || field.type === "address";
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
       <label htmlFor={id} className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-foreground">

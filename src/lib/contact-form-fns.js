@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { loadFormConfig, createInquiry, loadFormLecturers, loadFormValues } from "@/lib/contact-form.server";
 import { validateAnswers, FIELD_TYPES, MAPS_TO } from "@/lib/contact-form-defaults";
+import { autocompleteAddress } from "@/lib/places.server";
 
 const publicView = (c) => ({
   title: c.title, description: c.description || "", submit_label: c.submit_label, success_message: c.success_message,
@@ -32,6 +33,14 @@ export const submitContactForm = createServerFn({ method: "POST" })
     const errors = validateAnswers(config.fields, data.answers, lecturers, values);
     if (Object.keys(errors).length) return { ok: false, errors };
     return createInquiry(service, config.fields, data.answers, lecturers, values);
+  });
+
+// הצעות כתובת לשדה המיקום בטופס הציבורי — קלט מוגבל, בישראל ובעברית בלבד.
+export const suggestAddresses = createServerFn({ method: "POST" })
+  .validator(z.object({ input: z.string().trim().min(2).max(120), sessionToken: z.string().min(8).max(64) }))
+  .handler(async ({ data, context }) => {
+    const res = await autocompleteAddress(context.getBase44().asServiceRole, data.input, data.sessionToken).catch(() => ({ ok: false, suggestions: [] }));
+    return { suggestions: res.suggestions.slice(0, 5) };
   });
 
 const Field = z.object({

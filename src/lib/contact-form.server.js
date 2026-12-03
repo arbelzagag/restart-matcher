@@ -1,6 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
-import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf } from "@/lib/contact-form-defaults";
+import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, sessionKey } from "@/lib/contact-form-defaults";
+import { placeDetails } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -52,6 +53,19 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     if (f.maps_to && !(f.maps_to in mapped)) mapped[f.maps_to] = v;
     else notes.push(`${f.label}: ${v}`);
   }
+  // כתובת שנבחרה מההצעות — נשמרת באופן מובנה (כתובת מלאה + קואורדינטות) לפתיחה במפות.
+  const place = {};
+  const addressField = fields.find((f) => isAddressField(f) && String(answers[placeKey(f.id)] || "").trim());
+  if (addressField) {
+    const placeId = String(answers[placeKey(addressField.id)]).slice(0, 300);
+    const details = await placeDetails(service, placeId, String(answers[sessionKey(addressField.id)] || "").slice(0, 64)).catch(() => null);
+    if (details) {
+      place.requested_location_place_id = details.placeId;
+      place.requested_location_lat = details.lat;
+      place.requested_location_lng = details.lng;
+      if (details.address && addressField.maps_to === "requested_location") mapped.requested_location = details.address;
+    }
+  }
   if (mapped.requested_date && !/^\d{4}-\d{2}-\d{2}$/.test(mapped.requested_date)) { notes.push(`תאריך מבוקש: ${mapped.requested_date}`); delete mapped.requested_date; }
   if (mapped.requested_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(mapped.requested_time)) { notes.push(`שעה מבוקשת: ${mapped.requested_time}`); delete mapped.requested_time; }
 
@@ -86,6 +100,7 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     requested_date: mapped.requested_date,
     requested_time: mapped.requested_time,
     requested_location: mapped.requested_location,
+    ...place,
     audience_description: mapped.audience_description,
     requested_lecturer_id: preferred[0],
     preferred_lecturer_ids: preferred.slice(0, MAX_LECTURERS),

@@ -154,6 +154,10 @@ export async function listOpportunityViews(service, query = {}) {
       date: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || "",
       time: o.confirmed_datetime ? timePart(o.confirmed_datetime) : o.requested_time || "",
       location: o.confirmed_location || o.requested_location || "",
+      // הקואורדינטות שייכות לכתובת המבוקשת — רק כשאין מיקום מאושר אחר.
+      locationPlaceId: o.confirmed_location ? null : o.requested_location_place_id || null,
+      locationLat: o.confirmed_location ? null : o.requested_location_lat ?? null,
+      locationLng: o.confirmed_location ? null : o.requested_location_lng ?? null,
       participants: o.estimated_attendees ?? null,
       attendeesRange: o.attendees_range || "",
       fee: o.quoted_amount ?? null,

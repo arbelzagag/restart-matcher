@@ -39,6 +39,12 @@ function translate(patch, current) {
   for (const [key, field] of Object.entries(FIELD)) if (key in patch) data[field] = patch[key] === "" ? null : patch[key];
   if ("fee" in patch && !patch.fee) data.quoted_amount = null;
   if (data.quoted_amount && !current.currency) data.currency = "ILS";
+  // כתובת שנערכה ידנית — הקואורדינטות הישנות כבר לא שייכות אליה.
+  if ("location" in patch && (patch.location || null) !== (current.requested_location || null)) {
+    data.requested_location_place_id = null;
+    data.requested_location_lat = null;
+    data.requested_location_lng = null;
+  }
   if ("lecturer" in patch) data.assigned_lecturer_id = patch.lecturer || null;
   if (patch.status === "פרטים אושרו" && current.sales_status !== "approved") data.sales_status = "approved";
   if (patch.status === "בוצעה") data.operational_status = "completed";

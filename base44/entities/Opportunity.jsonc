@@ -32,13 +32,6 @@
       "type": "string",
       "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
     },
-    "preferred_lecturer_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "\u05e2\u05d3 3 \u05de\u05e8\u05e6\u05d9\u05dd \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d1\u05d7\u05e8 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8 (\u05d4\u05e2\u05d3\u05e4\u05d4 \u05d1\u05dc\u05d1\u05d3) \u2192 Lecturer"
-    },
     "allow_alternatives": {
       "type": "boolean"
     },
@@ -236,6 +229,23 @@
     "next_followup_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "preferred_lecturer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "\u05e2\u05d3 3 \u05de\u05e8\u05e6\u05d9\u05dd \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d1\u05d7\u05e8 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8 (\u05d4\u05e2\u05d3\u05e4\u05d4 \u05d1\u05dc\u05d1\u05d3) \u2192 Lecturer"
+    },
+    "requested_location_place_id": {
+      "type": "string",
+      "description": "\u05de\u05d6\u05d4\u05d4 \u05d4\u05de\u05e7\u05d5\u05dd \u05d1-Google Maps (\u05db\u05e9\u05d4\u05db\u05ea\u05d5\u05d1\u05ea \u05e0\u05d1\u05d7\u05e8\u05d4 \u05de\u05d4\u05d4\u05e6\u05e2\u05d5\u05ea)"
+    },
+    "requested_location_lat": {
+      "type": "number"
+    },
+    "requested_location_lng": {
+      "type": "number"
     }
   },
   "required": [
