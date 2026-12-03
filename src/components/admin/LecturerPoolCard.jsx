@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
-import { StageBadge } from "@/components/lecturer/StageBadge";
+import { StageBadge, getStageColor } from "@/components/lecturer/StageBadge";
 
 const MAX_TAGS = 5;
 
@@ -23,7 +23,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
     >
       {/* ימין: תמונה, שם, סטטוס, תיאור, נושאים */}
       <div className="flex items-start gap-4 min-w-0">
-        <RankBadge rank={rank} />
+        <RankBadge rank={rank} stage={lecturer.stage} />
         <Avatar url={lecturer.profile_media_url} name={lecturer.name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
@@ -81,18 +81,14 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
   );
 }
 
-function RankBadge({ rank }) {
+function RankBadge({ rank, stage }) {
   if (!rank) return null;
-  const styles = {
-    1: { bg: "linear-gradient(135deg,#f8e8dc,#fdf4ec)", color: "#9a5326", ring: "#dfb090" },
-    2: { bg: "linear-gradient(135deg,#eceff1,#f5f7f8)", color: "#56636a", ring: "#c3ccd1" },
-    3: { bg: "linear-gradient(135deg,#e3f1f2,#eef7f8)", color: "#00707A", ring: "#9fcfd3" },
-  };
-  const s = styles[rank] || { bg: "linear-gradient(135deg,#eef2f2,#f4f7f7)", color: "#4b6468", ring: "#cfd9da" };
+  // צבע המספר תואם לצבע השלב של המרצה — מקנה עקביות חזותית עם תווית השלב.
+  const c = getStageColor(stage);
   return (
     <div
-      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[17px] font-bold"
-      style={{ background: s.bg, color: s.color, boxShadow: `inset 0 0 0 1px ${s.ring}` }}
+      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-white text-[17px] font-bold"
+      style={{ color: c.color, boxShadow: `inset 0 0 0 1.5px ${c.ring}` }}
     >
       {rank}
     </div>

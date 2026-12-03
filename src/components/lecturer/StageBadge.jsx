@@ -15,6 +15,12 @@ const STAGE_COLORS = {
 
 const DEFAULT_COLOR = { bg: "#eef2f2", color: "#4b6468", ring: "#cfd9da" };
 
+// מחזיר את צבעי השלב (bg, color, ring) לפי מפתח/תווית — לשימוש ברכיבים אחרים (למשל עיגול המספר).
+export function getStageColor(stage) {
+  const key = toKey(LECTURER_STAGES, stage);
+  return STAGE_COLORS[key] || DEFAULT_COLOR;
+}
+
 export function StageBadge({ stage, size = "md", className = "" }) {
   const key = toKey(LECTURER_STAGES, stage);
   const c = STAGE_COLORS[key] || DEFAULT_COLOR;
