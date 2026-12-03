@@ -8,6 +8,7 @@ export const FIELD_TYPES = [
   { value: "time", label: "שעה" },
   { value: "select", label: "בחירה מרשימה" },
   { value: "yesno", label: "כן / לא" },
+  { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
 ];
 
 // לאן ערך השדה נכנס בפנייה שנוצרת. שדה בלי שיוך נשמר בהערות הפנייה.
@@ -37,6 +38,7 @@ export const DEFAULT_FORM = {
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
+    { id: "lecturer", label: "מרצה מועדף", type: "lecturer", required: false, maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "text", required: false, maps_to: "requested_location" },
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
@@ -47,7 +49,7 @@ export const DEFAULT_FORM = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
-export function validateAnswers(fields, answers) {
+export function validateAnswers(fields, answers, lecturers = []) {
   const errors = {};
   for (const f of fields) {
     const v = String(answers[f.id] ?? "").trim();
@@ -55,6 +57,7 @@ export function validateAnswers(fields, answers) {
     else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה";
     else if (v && f.type === "phone" && v.replace(/\D/g, "").length < 9) errors[f.id] = "מספר טלפון לא תקין";
     else if (v && f.type === "select" && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
+    else if (v && f.type === "lecturer" && !lecturers.some((l) => l.id === v)) errors[f.id] = "יש לבחור מרצה מהרשימה";
   }
   const contactFields = fields.filter((f) => f.maps_to === "email" || f.maps_to === "phone");
   if (contactFields.length && contactFields.every((f) => !String(answers[f.id] ?? "").trim())) {

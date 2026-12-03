@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { loadFormConfig, createInquiry } from "@/lib/contact-form.server";
+import { loadFormConfig, createInquiry, loadFormLecturers } from "@/lib/contact-form.server";
 import { validateAnswers, FIELD_TYPES, MAPS_TO } from "@/lib/contact-form-defaults";
 
 const publicView = (c) => ({
@@ -10,9 +10,12 @@ const publicView = (c) => ({
 });
 
 // הטופס כפי שמוצג לציבור — ללא התחברות.
-export const getContactForm = createServerFn({ method: "GET" }).handler(async ({ context }) =>
-  publicView(await loadFormConfig(context.getBase44().asServiceRole))
-);
+// כולל את רשימת המרצים הזמינים לבחירה (שם ומזהה בלבד) — מתוך מאגר המרצים.
+export const getContactForm = createServerFn({ method: "GET" }).handler(async ({ context }) => {
+  const service = context.getBase44().asServiceRole;
+  const config = publicView(await loadFormConfig(service));
+  return { ...config, lecturers: await loadFormLecturers(service) };
+});
 
 // שליחת הטופס הציבורי — בודק מול ההגדרות השמורות ויוצר פנייה חדשה.
 export const submitContactForm = createServerFn({ method: "POST" })
@@ -20,9 +23,10 @@ export const submitContactForm = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
     const config = await loadFormConfig(service);
-    const errors = validateAnswers(config.fields, data.answers);
+    const lecturers = config.fields.some((f) => f.type === "lecturer") ? await loadFormLecturers(service) : [];
+    const errors = validateAnswers(config.fields, data.answers, lecturers);
     if (Object.keys(errors).length) return { ok: false, errors };
-    return createInquiry(service, config.fields, data.answers);
+    return createInquiry(service, config.fields, data.answers, lecturers);
   });
 
 const Field = z.object({

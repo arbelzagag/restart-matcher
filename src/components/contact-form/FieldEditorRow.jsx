@@ -19,9 +19,13 @@ export default function FieldEditorRow({ field, index, total, onChange, onMove, 
         <select value={field.type} onChange={(e) => set("type", e.target.value)} className={INPUT}>
           {FIELD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
-        <select value={field.maps_to || ""} onChange={(e) => set("maps_to", e.target.value)} className={INPUT} title="לאן הערך נכנס בפנייה">
-          {MAPS_TO.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-        </select>
+        {field.type === "lecturer" ? (
+          <div className="flex h-10 items-center rounded-lg border border-border bg-card px-3 text-[13px] text-muted-foreground">נכנס כ"מרצה מבוקש" בפנייה</div>
+        ) : (
+          <select value={field.maps_to || ""} onChange={(e) => set("maps_to", e.target.value)} className={INPUT} title="לאן הערך נכנס בפנייה">
+            {MAPS_TO.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+        )}
         <label className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-[14px] font-semibold">
           <input type="checkbox" checked={field.required} onChange={(e) => set("required", e.target.checked)} className="h-4 w-4 accent-primary" />
           שדה חובה

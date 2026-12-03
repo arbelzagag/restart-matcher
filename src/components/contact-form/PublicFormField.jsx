@@ -3,7 +3,7 @@ const INPUT =
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
-export default function PublicFormField({ field, value, error, onChange }) {
+export default function PublicFormField({ field, value, error, onChange, lecturers = [] }) {
   const cls = `${INPUT} ${error ? "border-destructive" : "border-border"}`;
   const id = `f-${field.id}`;
   let control;
@@ -15,6 +15,16 @@ export default function PublicFormField({ field, value, error, onChange }) {
         <option value="">בחירה…</option>
         {(field.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
+    );
+  } else if (field.type === "lecturer") {
+    control = (
+      <>
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
+          <option value="">אין העדפה</option>
+          {lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+        <p className="mt-1 text-[12px] text-muted-foreground">ההעדפה תועבר לצוות. השיבוץ הסופי נקבע לפי זמינות והתאמה.</p>
+      </>
     );
   } else if (field.type === "yesno") {
     control = (

@@ -13,7 +13,7 @@ export default function PublicContactForm({ config, onSubmit }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const errs = validateAnswers(config.fields, answers);
+    const errs = validateAnswers(config.fields, answers, config.lecturers);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSending(true);
@@ -39,7 +39,7 @@ export default function PublicContactForm({ config, onSubmit }) {
             {config.description && <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">{config.description}</p>}
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
               {config.fields.map((f) => (
-                <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]}
+                <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers}
                   onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))} />
               ))}
             </div>

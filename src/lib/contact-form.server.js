@@ -9,14 +9,29 @@ export async function loadFormConfig(service) {
   return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
 }
 
+// מרצים שאפשר לבקש — רק בשלבים שמותר לשבץ בהם (מוכן / מרצה / מרצה בכיר).
+export async function loadFormLecturers(service) {
+  const rows = rowsOf(await service.entities.Lecturer.filter(
+    { lecturer_stage: { $in: ["ready", "lecturer", "senior_lecturer"] } },
+    { sort: "full_name", limit: 500 }
+  ));
+  return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
+}
+
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה. נסו שוב או צרו קשר בטלפון.";
 
-export async function createInquiry(service, fields, answers) {
+export async function createInquiry(service, fields, answers, lecturers = []) {
   const mapped = {};
   const notes = [];
   for (const f of fields) {
     const v = String(answers[f.id] ?? "").trim();
     if (!v) continue;
+    if (f.type === "lecturer") {
+      // העדפת הלקוח בלבד — ניר מחליט על השיבוץ, וחלופות מותרות.
+      if (!mapped.requested_lecturer_id) mapped.requested_lecturer_id = v;
+      notes.push(`${f.label}: ${lecturers.find((l) => l.id === v)?.name || v}`);
+      continue;
+    }
     if (f.maps_to && !(f.maps_to in mapped)) mapped[f.maps_to] = v;
     else notes.push(`${f.label}: ${v}`);
   }
@@ -55,6 +70,8 @@ export async function createInquiry(service, fields, answers) {
     requested_time: mapped.requested_time,
     requested_location: mapped.requested_location,
     audience_description: mapped.audience_description,
+    requested_lecturer_id: mapped.requested_lecturer_id,
+    allow_alternatives: mapped.requested_lecturer_id ? true : undefined,
     inquiry_source: "website",
     lead_source: "restart_website",
     internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
