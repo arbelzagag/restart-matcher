@@ -151,6 +151,9 @@ const ROWS = [
   ["availability_request_status", "available", "זמין", "final", ""],
   ["availability_request_status", "unavailable", "לא זמין", "final", ""],
   ["availability_request_status", "cancelled", "בוטלה", "final", ""],
+  ["bank_request_status", "pending", "ממתין לאישור", "final", ""],
+  ["bank_request_status", "approved", "אושר", "final", ""],
+  ["bank_request_status", "rejected", "נדחה", "final", ""],
 ];
 
 // הבדלי תצוגה בלבד לפי הקשר (המפתחות זהים). payment_status משמש גם ל-lecturer_payment_status.

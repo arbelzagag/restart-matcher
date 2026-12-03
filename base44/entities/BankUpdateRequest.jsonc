@@ -1,0 +1,74 @@
+{
+  "name": "BankUpdateRequest",
+  "type": "object",
+  "properties": {
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "account_holder": {
+      "type": "string"
+    },
+    "bank_name": {
+      "type": "string"
+    },
+    "bank_branch": {
+      "type": "string"
+    },
+    "bank_branch_name": {
+      "type": "string"
+    },
+    "bank_account_number": {
+      "type": "string"
+    },
+    "invoice_type": {
+      "type": "string",
+      "enum": [
+        "exempt_dealer",
+        "licensed_dealer",
+        "company"
+      ]
+    },
+    "invoice_name": {
+      "type": "string"
+    },
+    "business_id": {
+      "type": "string"
+    },
+    "request_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pending"
+    },
+    "requested_by_id": {
+      "type": "string"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "lecturer_id",
+    "request_status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

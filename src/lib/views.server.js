@@ -91,6 +91,8 @@ export function lecturerView(l, stats) {
     user_id: l.user_id || null,
     stageKey: l.lecturer_stage,
     stage: toLabel(LECTURER_STAGES, l.lecturer_stage),
+    bio: l.bio || "",
+    profile_media_url: l.profile_media_url || "",
     ...(stats.get(l.id) || EMPTY_STATS),
   };
 }
@@ -257,6 +259,31 @@ export async function listLecturerHistoryViews(service, lecturerId) {
       paymentStatus: o.lecturerPaymentLabel,
       statusKey: HISTORY_STATUS[o.opStatus].key,
       statusLabel: HISTORY_STATUS[o.opStatus].label,
+    }))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+}
+
+// חלונית "ההרצאות שהעביר" במאגר המרצים — רק מה שהתקיים, רק השדות שמוצגים (נושא, ארגון, תאריך, מזהה לפתיחת הליד).
+// מדלג על אנשי קשר, בקשות זמינות, דירוגים ושאר סטטוסים כדי לקצר את זמן הטעינה.
+export async function listPerformedLecturesLean(service, lecturerId) {
+  const E = service.entities;
+  const opps = await all(E.Opportunity, { assigned_lecturer_id: lecturerId, operational_status: "completed" }, 200);
+  if (!opps.length) return [];
+  const ids = opps.map((o) => o.id);
+  const [accounts, oppValues, values] = await Promise.all([
+    all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
+    all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 1000),
+    all(E.Value),
+  ]);
+  const acc = byId(accounts);
+  const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+  return opps
+    .filter((o) => acc.has(o.account_id))
+    .map((o) => ({
+      id: o.id,
+      topic: topicOf(o, oppValues, valueName),
+      org: acc.get(o.account_id)?.account_name || "",
+      date: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || "",
     }))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Star } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { formatDate, formatMoney } from "@/lib/lecturer-format";
 
 const FILTERS = [
@@ -30,19 +30,11 @@ function StatusBadge({ item }) {
   );
 }
 
-function Rating({ value }) {
-  if (!value) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-      <span className="text-foreground">{value}</span>
-    </span>
-  );
-}
-
 // פאנל היסטוריית הרצאות של מרצה — מקבל את הפריטים המחושבים בשרת.
 export function LecturerHistoryPanel({ lectures = [] }) {
   const [filter, setFilter] = useState("all");
+  const navigate = useNavigate();
+  const openLead = (id) => navigate({ to: `/opportunities/${id}` });
 
   const counts = useMemo(() => {
     const c = { all: lectures.length };
@@ -95,21 +87,24 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                   <th className="px-4 py-3 text-start font-medium">מיקום</th>
                   <th className="px-4 py-3 text-center font-medium">סטטוס</th>
                   <th className="px-4 py-3 text-start font-medium">השכר שלי</th>
-                  <th className="px-4 py-3 text-center font-medium">דירוג</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((l) => (
-                  <tr key={l.id} className="border-b border-border/60 transition-colors last:border-0 hover:bg-accent/40">
+                  <tr
+                    key={l.id}
+                    onClick={() => openLead(l.id)}
+                    className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/60"
+                  >
                     <td className="whitespace-nowrap px-4 py-3 text-foreground/80">
-                      {formatDate(l.date)}{l.time ? <span className="mr-1 text-muted-foreground">{l.time}</span> : null}
+                      <span>{formatDate(l.date)}</span>
+                      {l.time && <span className="text-muted-foreground"> · {l.time}</span>}
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground">{l.topic || "—"}</td>
                     <td className="px-4 py-3 text-foreground/80">{l.org || "—"}</td>
                     <td className="px-4 py-3 text-foreground/80">{l.location || "—"}</td>
                     <td className="px-4 py-3 text-center"><StatusBadge item={l} /></td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold text-primary">{formatMoney(l.fee)}</td>
-                    <td className="px-4 py-3 text-center"><Rating value={l.rating} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -118,7 +113,12 @@ export function LecturerHistoryPanel({ lectures = [] }) {
 
           <div className="space-y-2 md:hidden">
             {shown.map((l) => (
-              <div key={l.id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => openLead(l.id)}
+                className="w-full rounded-xl border border-border bg-card p-4 text-right shadow-sm transition-colors hover:bg-accent/50"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-foreground">{l.topic || "—"}</div>
@@ -129,10 +129,9 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span>{formatDate(l.date)}{l.time ? ` · ${l.time}` : ""}</span>
                   {l.location ? <span>{l.location}</span> : null}
-                  <Rating value={l.rating} />
                 </div>
                 <div className="mt-2 text-sm font-semibold text-primary">{formatMoney(l.fee)}</div>
-              </div>
+              </button>
             ))}
           </div>
         </>

@@ -5,9 +5,9 @@ export const inputCls =
 
 export function EditSection({ title, children }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <h2 className="mb-4 text-[16px] font-bold text-foreground">{title}</h2>
-      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">{children}</div>
+    <div className="lp-card rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+      <h2 className="mb-5 text-lg font-bold text-foreground">{title}</h2>
+      <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">{children}</div>
     </div>
   );
 }

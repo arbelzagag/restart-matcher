@@ -142,6 +142,20 @@ export const SPECS = {
     duration_minutes: { t: "int", min: 1 },
     is_active: { t: "bool", required: true, default: true },
   },
+  BankUpdateRequest: {
+    lecturer_id: ref("Lecturer", true),
+    account_holder: s,
+    bank_name: s,
+    bank_branch: s,
+    bank_branch_name: s,
+    bank_account_number: s,
+    invoice_type: en("invoice_type"),
+    invoice_name: s,
+    business_id: s,
+    request_status: { ...en("bank_request_status", true), default: "pending" },
+    requested_by_id: s,
+    decided_at: dt,
+  },
 };
 
 // צירופים ייחודיים (ישויות קישור ומאגר הערכים).
@@ -173,4 +187,5 @@ export const ENTITY_LABELS = {
   Account: "לקוח", Contact: "איש קשר", ContactAccount: "שיוך איש קשר ללקוח", Opportunity: "הזדמנות",
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
+  BankUpdateRequest: "בקשת עדכון בנק",
 };

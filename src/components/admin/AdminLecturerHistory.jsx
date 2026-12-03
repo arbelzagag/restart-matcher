@@ -16,15 +16,15 @@ export function AdminLecturerHistory({ lecturerId }) {
   }, [lecturerId]);
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-      <div className="mb-4 flex items-center gap-2">
-        <History className="h-4 w-4 text-primary" />
-        <h2 className="text-[16px] font-bold text-foreground">היסטוריית הרצאות</h2>
+    <div className="lp-card lp-card-d3 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+      <div className="mb-5 flex items-center gap-3">
+        <History className="h-5 w-5 text-primary" />
+        <h2 className="text-lg font-bold text-foreground">היסטוריית הרצאות</h2>
       </div>
 
       {!items ? (
         <div className="flex items-center justify-center py-10 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span>
+          <Loader2 className="h-5 w-5 animate-spin text-primary" /><span className="mr-2 text-sm">טוען…</span>
         </div>
       ) : (
         <LecturerHistoryPanel lectures={items} />

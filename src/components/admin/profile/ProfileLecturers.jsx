@@ -4,7 +4,7 @@ import {
   Send, Users, CheckCircle2, Clock, X, UserCheck, ChevronDown, ChevronUp, Mail, MessageCircle, AlertCircle, Check, Eye, Trash2, RefreshCw, XCircle, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { lecturers, lecturerById, recommendLecturers, ratingText } from "@/lib/live-data";
+import { lecturers, lecturerById, recommendLecturers } from "@/lib/live-data";
 import { CHANNEL_LABELS, SEND_STATUS_LABELS } from "@/lib/summons";
 import { labelOf } from "@/lib/enum-labels";
 import { upsertInvitation, updateInvitationStatus } from "@/lib/invitationService";
@@ -255,7 +255,6 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                 <div className="flex items-center gap-3">
                   <div className="text-left">
                     <div className="text-[14px] font-semibold text-foreground">{lec.lecturesDone} הרצאות</div>
-                    <div className="text-[13px] text-muted-foreground">⭐ {ratingText(lec)}</div>
                   </div>
                   {isInvited ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[12px] font-semibold text-accent-foreground">

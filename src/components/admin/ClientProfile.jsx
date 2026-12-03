@@ -31,11 +31,11 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
     <div className="mx-auto max-w-[1100px] px-8 py-8">
       {/* חזרה */}
       <button
-        onClick={() => navigate({ to: "/dashboard" })}
+        onClick={() => window.history.back()}
         className="mb-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowRight className="h-4 w-4" />
-        חזרה ללוח
+        חזרה
       </button>
 
       {/* כותרת קומפקטית */}
