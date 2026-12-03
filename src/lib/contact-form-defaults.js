@@ -1,3 +1,5 @@
+import { phoneError } from "@/lib/phone-countries";
+
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
   { value: "text", label: "טקסט קצר" },
@@ -33,8 +35,8 @@ export const DEFAULT_FORM = {
   success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם.",
   fields: [
     { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
-    { id: "email", label: "אימייל", type: "email", required: false, maps_to: "email" },
-    { id: "phone", label: "טלפון", type: "phone", required: false, maps_to: "phone" },
+    { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
+    { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
     { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: false, maps_to: "" },
@@ -47,6 +49,9 @@ export const DEFAULT_FORM = {
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
   ],
 };
+
+// אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
+export const isFieldRequired = (f) => !!f.required || f.maps_to === "email" || f.maps_to === "phone";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
@@ -74,14 +79,10 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
       continue;
     }
     const v = String(answers[f.id] ?? "").trim();
-    if (f.required && !v) errors[f.id] = "שדה חובה";
-    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה";
-    else if (v && f.type === "phone" && v.replace(/\D/g, "").length < 9) errors[f.id] = "מספר טלפון לא תקין";
+    if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
+    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה. לדוגמה: name@company.co.il";
+    else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
     else if (v && f.type === "select" && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
-  }
-  const contactFields = fields.filter((f) => f.maps_to === "email" || f.maps_to === "phone");
-  if (contactFields.length && contactFields.every((f) => !String(answers[f.id] ?? "").trim())) {
-    contactFields.forEach((f) => { errors[f.id] = errors[f.id] || "יש למלא אימייל או טלפון (לפחות אחד)"; });
   }
   return errors;
 }

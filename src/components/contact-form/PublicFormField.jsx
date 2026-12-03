@@ -1,12 +1,15 @@
 import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
 import ValueChips from "@/components/contact-form/ValueChips";
+import PhoneInput from "@/components/contact-form/PhoneInput";
+import { isFieldRequired } from "@/lib/contact-form-defaults";
 
 const INPUT =
   "w-full rounded-xl border bg-card px-4 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
-export default function PublicFormField({ field, value, error, onChange, lecturers = [], values = [] }) {
+export default function PublicFormField({ field: rawField, value, error, onChange, lecturers = [], values = [] }) {
+  const field = { ...rawField, required: isFieldRequired(rawField) };
   const cls = `${INPUT} ${error ? "border-destructive" : "border-border"}`;
   const id = `f-${field.id}`;
   let control;
@@ -33,6 +36,8 @@ export default function PublicFormField({ field, value, error, onChange, lecture
         <p className="mt-1.5 text-[13px] text-muted-foreground">מומלץ לבחור. זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים.</p>
       </>
     );
+  } else if (field.type === "phone") {
+    control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "yesno") {
     control = (
       <div className="flex gap-2">
