@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Phone, Mail, MessageCircle } from "lucide-react";
+import { StageBadge } from "@/components/lecturer/StageBadge";
 
 export function LecturerCard({ lecturer, rank, footer, selected, compact, onClick, to }) {
   return (
@@ -22,7 +23,7 @@ export function LecturerCard({ lecturer, rank, footer, selected, compact, onClic
                 lecturer.name
               )}
             </h4>
-            <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-muted-foreground">{lecturer.stage}</span>
+            <StageBadge stage={lecturer.stage} size="sm" />
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {lecturer.topics.map((t) => (

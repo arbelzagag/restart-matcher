@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
+import { StageBadge } from "@/components/lecturer/StageBadge";
 
 const MAX_TAGS = 5;
 
@@ -33,12 +34,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
             >
               {lecturer.name}
             </Link>
-            <span
-              className="rounded-full px-[11px] py-[3px] text-[13px] font-semibold"
-              style={{ background: "#eef2f2", color: "#4b6468" }}
-            >
-              {lecturer.stage}
-            </span>
+            <StageBadge stage={lecturer.stage} />
           </div>
           {lecturer.bio && (
             <p className="mt-1.5 text-[14px] leading-[1.5] max-w-[560px]" style={{ color: "#4b6468" }}>

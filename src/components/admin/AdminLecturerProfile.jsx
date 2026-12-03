@@ -10,6 +10,7 @@ import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
 import { BankRequestStatusBadge } from "@/components/admin/BankUpdateRequestSection";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { StageBadge } from "@/components/lecturer/StageBadge";
 import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 
@@ -128,7 +129,7 @@ export function AdminLecturerProfile({ lecturerId }) {
               )}
               <div className="min-w-0">
                 <h2 className="text-3xl font-extrabold leading-tight text-foreground md:text-4xl">{displayName}</h2>
-                <p className="mt-1.5 text-lg text-muted-foreground">{stage}</p>
+                <div className="mt-1.5"><StageBadge stage={stage} /></div>
                 <div className="mt-2 flex items-center gap-2 text-base">
                   <span className="text-muted-foreground">{lecturesDone} הרצאות</span>
                 </div>

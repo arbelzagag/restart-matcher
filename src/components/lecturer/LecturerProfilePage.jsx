@@ -7,6 +7,7 @@ import { getMyLecturerSummary } from "@/lib/view-fns";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
+import { StageBadge } from "@/components/lecturer/StageBadge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
@@ -86,7 +87,7 @@ export function LecturerProfilePage() {
             <div className="text-lg font-semibold text-foreground">{profile.name}</div>
             {lecturer && (
               <>
-                <div className="text-xs text-muted-foreground">{lecturer.stage}</div>
+                <StageBadge stage={lecturer.stage} size="sm" />
                 <div className="mt-1 flex items-center gap-1 text-sm">
                   <span className="text-muted-foreground">{lecturer.lecturesDone} הרצאות</span>
                 </div>
