@@ -31,7 +31,6 @@ const FIELD = {
   fee: "quoted_amount",
   location: "requested_location",
   actualAttendees: "actual_attendees",
-  clientRating: "client_rating",
 };
 
 function translate(patch, current) {
