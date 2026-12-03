@@ -3,17 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, MapPin, PenLine } from "lucide-react";
 import { suggestAddresses } from "@/lib/contact-form-fns";
 
-const newToken = () => (globalThis.crypto?.randomUUID?.() || String(Math.random()).slice(2));
-
-// שדה כתובת עם הצעות מ-Google Maps בזמן הקלדה. אפשר תמיד להשאיר טקסט חופשי.
-// value: טקסט הכתובת · onPick({ placeId, sessionToken }) כשנבחרה הצעה, onPick(null) בהקלדה ידנית.
+// שדה כתובת עם הצעות מ-OpenStreetMap בזמן הקלדה. אפשר תמיד להשאיר טקסט חופשי.
+// value: טקסט הכתובת · onPick({ placeId, lat, lng }) כשנבחרה הצעה, onPick(null) בהקלדה ידנית.
 export default function AddressAutocomplete({ id, value, onChange, onPick, invalid, picked }) {
   const suggest = useServerFn(suggestAddresses);
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
-  const token = useRef(null);
   const skip = useRef(false);
 
   useEffect(() => {
@@ -21,9 +18,8 @@ export default function AddressAutocomplete({ id, value, onChange, onPick, inval
     const q = String(value || "").trim();
     if (q.length < 2) { setItems([]); return; }
     const t = setTimeout(async () => {
-      token.current = token.current || newToken();
       setLoading(true);
-      const res = await suggest({ data: { input: q, sessionToken: token.current } }).catch(() => ({ suggestions: [] }));
+      const res = await suggest({ data: { input: q } }).catch(() => ({ suggestions: [] }));
       setLoading(false);
       setItems(res.suggestions || []);
       setActive(-1);
@@ -34,8 +30,7 @@ export default function AddressAutocomplete({ id, value, onChange, onPick, inval
   const choose = (s) => {
     skip.current = true;
     onChange(s.text);
-    onPick({ placeId: s.placeId, sessionToken: token.current });
-    token.current = null;
+    onPick({ placeId: s.placeId, lat: s.lat, lng: s.lng });
     setOpen(false);
   };
 

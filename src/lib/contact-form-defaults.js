@@ -61,7 +61,8 @@ export const MAX_VALUES = 5;
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
 export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
 export const placeKey = (fieldId) => `${fieldId}__place`;
-export const sessionKey = (fieldId) => `${fieldId}__session`;
+// "מזהה;קו רוחב;קו אורך" של ההצעה שנבחרה.
+export const encodePlace = (s) => (s ? `${s.placeId};${s.lat};${s.lng}` : "");
 
 // בחירת מרצים — רשימת מזהים (עד 3).
 export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);

@@ -37,9 +37,9 @@ export const submitContactForm = createServerFn({ method: "POST" })
 
 // הצעות כתובת לשדה המיקום בטופס הציבורי — קלט מוגבל, בישראל ובעברית בלבד.
 export const suggestAddresses = createServerFn({ method: "POST" })
-  .validator(z.object({ input: z.string().trim().min(2).max(120), sessionToken: z.string().min(8).max(64) }))
-  .handler(async ({ data, context }) => {
-    const res = await autocompleteAddress(context.getBase44().asServiceRole, data.input, data.sessionToken).catch(() => ({ ok: false, suggestions: [] }));
+  .validator(z.object({ input: z.string().trim().min(2).max(120) }))
+  .handler(async ({ data }) => {
+    const res = await autocompleteAddress(data.input).catch(() => ({ ok: false, suggestions: [] }));
     return { suggestions: res.suggestions.slice(0, 5) };
   });
 

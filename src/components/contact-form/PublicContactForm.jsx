@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import PublicFormField from "@/components/contact-form/PublicFormField";
-import { validateAnswers, placeKey, sessionKey } from "@/lib/contact-form-defaults";
+import { validateAnswers, placeKey, encodePlace } from "@/lib/contact-form-defaults";
 
 // הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
 export default function PublicContactForm({ config, onSubmit }) {
@@ -45,7 +45,7 @@ export default function PublicContactForm({ config, onSubmit }) {
                 <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
                   onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
                   picked={!!answers[placeKey(f.id)]}
-                  onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: p?.placeId || "", [sessionKey(f.id)]: p?.sessionToken || "" }))} />
+                  onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
               ))}
             </div>
             {Object.keys(errors).length > 0 && (
