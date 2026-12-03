@@ -19,8 +19,10 @@ export default function FieldEditorRow({ field, index, total, onChange, onMove, 
         <select value={field.type} onChange={(e) => set("type", e.target.value)} className={INPUT}>
           {FIELD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
-        {field.type === "lecturer" ? (
-          <div className="flex h-10 items-center rounded-lg border border-border bg-card px-3 text-[13px] text-muted-foreground">נכנס כ"מרצה מבוקש" בפנייה</div>
+        {field.type === "lecturer" || field.type === "values" ? (
+          <div className="flex h-10 items-center rounded-lg border border-border bg-card px-3 text-[13px] text-muted-foreground">
+            {field.type === "lecturer" ? 'נכנס כ"מרצה מבוקש" בפנייה' : "נכנס כנושאי הפנייה"}
+          </div>
         ) : (
           <select value={field.maps_to || ""} onChange={(e) => set("maps_to", e.target.value)} className={INPUT} title="לאן הערך נכנס בפנייה">
             {MAPS_TO.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}

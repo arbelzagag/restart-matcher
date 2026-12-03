@@ -9,6 +9,7 @@ export const FIELD_TYPES = [
   { value: "select", label: "בחירה מרשימה" },
   { value: "yesno", label: "כן / לא" },
   { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
+  { value: "values", label: "ערכים ונושאים (ממאגר המרצים)" },
 ];
 
 // לאן ערך השדה נכנס בפנייה שנוצרת. שדה בלי שיוך נשמר בהערות הפנייה.
@@ -17,7 +18,7 @@ export const MAPS_TO = [
   { value: "full_name", label: "שם איש הקשר" },
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
-  { value: "org_name", label: "שם הארגון" },
+  { value: "org_name", label: "שם הארגון / חברה" },
   { value: "requested_topic", label: "נושא ההרצאה" },
   { value: "requested_date", label: "תאריך מבוקש" },
   { value: "requested_time", label: "שעה מבוקשת" },
@@ -34,8 +35,9 @@ export const DEFAULT_FORM = {
     { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
     { id: "email", label: "אימייל", type: "email", required: false, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: false, maps_to: "phone" },
-    { id: "org_name", label: "שם הארגון", type: "text", required: true, maps_to: "org_name" },
+    { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
+    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: false, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
@@ -48,14 +50,22 @@ export const DEFAULT_FORM = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
+export const MAX_VALUES = 5;
 
 // בחירת מרצים — רשימת מזהים (עד 3).
 export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
-export function validateAnswers(fields, answers, lecturers = []) {
+export function validateAnswers(fields, answers, lecturers = [], values = []) {
   const errors = {};
   for (const f of fields) {
+    if (f.type === "values") {
+      const ids = lecturerIdsOf(answers[f.id]);
+      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
+      else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
+      else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
+      continue;
+    }
     if (f.type === "lecturer") {
       const ids = lecturerIdsOf(answers[f.id]);
       if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות מרצה אחד";

@@ -1,6 +1,6 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
-import { DEFAULT_FORM, MAX_LECTURERS, lecturerIdsOf } from "@/lib/contact-form-defaults";
+import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf } from "@/lib/contact-form-defaults";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -18,13 +18,28 @@ export async function loadFormLecturers(service) {
   return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
 }
 
+// ערכים ונושאים שלפחות מרצה פעיל אחד מעביר — מקושרים למאגר המרצים.
+export async function loadFormValues(service) {
+  const [values, links] = await Promise.all([
+    service.entities.Value.list({ sort: "value_name", limit: 500 }),
+    service.entities.LecturerTopic.filter({ is_active: true }, { limit: 2000 }),
+  ]);
+  const used = new Set(rowsOf(links).map((l) => l.value_id));
+  return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
+}
+
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה. נסו שוב או צרו קשר בטלפון.";
 
-export async function createInquiry(service, fields, answers, lecturers = []) {
+export async function createInquiry(service, fields, answers, lecturers = [], values = []) {
   const mapped = {};
   const notes = [];
   const preferred = [];
+  const valueIds = [];
   for (const f of fields) {
+    if (f.type === "values") {
+      valueIds.push(...lecturerIdsOf(answers[f.id]).filter((id) => !valueIds.includes(id)));
+      continue;
+    }
     if (f.type === "lecturer") {
       // העדפות הלקוח בלבד — ניר מאשר את הפנייה, שולח בקשות זמינות ומחליט על השיבוץ.
       const ids = lecturerIdsOf(answers[f.id]).filter((id) => !preferred.includes(id));
@@ -79,5 +94,10 @@ export async function createInquiry(service, fields, answers, lecturers = []) {
     lead_source: "restart_website",
     internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
   });
-  return opp.ok ? { ok: true } : { ok: false, errors: { _form: FRIENDLY } };
+  if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
+  // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
+  for (const value_id of valueIds.slice(0, MAX_VALUES)) {
+    if (values.some((v) => v.id === value_id)) await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
+  }
+  return { ok: true };
 }

@@ -13,7 +13,7 @@ export default function PublicContactForm({ config, onSubmit }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const errs = validateAnswers(config.fields, answers, config.lecturers);
+    const errs = validateAnswers(config.fields, answers, config.lecturers, config.values);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSending(true);
@@ -37,9 +37,12 @@ export default function PublicContactForm({ config, onSubmit }) {
           <motion.form key="form" onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <h1 className="text-[28px] font-bold leading-tight text-foreground sm:text-[32px]">{config.title}</h1>
             {config.description && <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">{config.description}</p>}
+            <p className="mt-3 text-[13px] text-muted-foreground">
+              שדות המסומנים ב-<span className="font-bold text-destructive">*</span> הם שדות חובה
+            </p>
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
               {config.fields.map((f) => (
-                <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers}
+                <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
                   onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))} />
               ))}
             </div>

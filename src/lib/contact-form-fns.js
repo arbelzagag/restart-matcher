@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { loadFormConfig, createInquiry, loadFormLecturers } from "@/lib/contact-form.server";
+import { loadFormConfig, createInquiry, loadFormLecturers, loadFormValues } from "@/lib/contact-form.server";
 import { validateAnswers, FIELD_TYPES, MAPS_TO } from "@/lib/contact-form-defaults";
 
 const publicView = (c) => ({
@@ -14,19 +14,24 @@ const publicView = (c) => ({
 export const getContactForm = createServerFn({ method: "GET" }).handler(async ({ context }) => {
   const service = context.getBase44().asServiceRole;
   const config = publicView(await loadFormConfig(service));
-  return { ...config, lecturers: await loadFormLecturers(service) };
+  const [lecturers, values] = await Promise.all([loadFormLecturers(service), loadFormValues(service)]);
+  return { ...config, lecturers, values };
 });
 
 // שליחת הטופס הציבורי — בודק מול ההגדרות השמורות ויוצר פנייה חדשה.
 export const submitContactForm = createServerFn({ method: "POST" })
-  .validator(z.object({ answers: z.record(z.string().max(40), z.union([z.string().max(2000), z.array(z.string().max(64)).max(3)])) }))
+  .validator(z.object({ answers: z.record(z.string().max(40), z.union([z.string().max(2000), z.array(z.string().max(64)).max(5)])) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
     const config = await loadFormConfig(service);
-    const lecturers = config.fields.some((f) => f.type === "lecturer") ? await loadFormLecturers(service) : [];
-    const errors = validateAnswers(config.fields, data.answers, lecturers);
+    const has = (type) => config.fields.some((f) => f.type === type);
+    const [lecturers, values] = await Promise.all([
+      has("lecturer") ? loadFormLecturers(service) : [],
+      has("values") ? loadFormValues(service) : [],
+    ]);
+    const errors = validateAnswers(config.fields, data.answers, lecturers, values);
     if (Object.keys(errors).length) return { ok: false, errors };
-    return createInquiry(service, config.fields, data.answers, lecturers);
+    return createInquiry(service, config.fields, data.answers, lecturers, values);
   });
 
 const Field = z.object({
