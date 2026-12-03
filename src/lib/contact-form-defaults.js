@@ -1,0 +1,64 @@
+// הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
+export const FIELD_TYPES = [
+  { value: "text", label: "טקסט קצר" },
+  { value: "textarea", label: "טקסט ארוך" },
+  { value: "phone", label: "טלפון" },
+  { value: "email", label: "אימייל" },
+  { value: "date", label: "תאריך" },
+  { value: "time", label: "שעה" },
+  { value: "select", label: "בחירה מרשימה" },
+  { value: "yesno", label: "כן / לא" },
+];
+
+// לאן ערך השדה נכנס בפנייה שנוצרת. שדה בלי שיוך נשמר בהערות הפנייה.
+export const MAPS_TO = [
+  { value: "", label: "ללא — יישמר בהערות הפנייה" },
+  { value: "full_name", label: "שם איש הקשר" },
+  { value: "email", label: "אימייל איש הקשר" },
+  { value: "phone", label: "טלפון איש הקשר" },
+  { value: "org_name", label: "שם הארגון" },
+  { value: "requested_topic", label: "נושא ההרצאה" },
+  { value: "requested_date", label: "תאריך מבוקש" },
+  { value: "requested_time", label: "שעה מבוקשת" },
+  { value: "requested_location", label: "מיקום" },
+  { value: "audience_description", label: "תיאור הקהל" },
+];
+
+export const DEFAULT_FORM = {
+  title: "הזמנת הרצאה מ-RESTART",
+  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה.",
+  submit_label: "שליחת פנייה",
+  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם.",
+  fields: [
+    { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
+    { id: "email", label: "אימייל", type: "email", required: false, maps_to: "email" },
+    { id: "phone", label: "טלפון", type: "phone", required: false, maps_to: "phone" },
+    { id: "org_name", label: "שם הארגון", type: "text", required: true, maps_to: "org_name" },
+    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
+    { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
+    { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
+    { id: "location", label: "מיקום ההרצאה", type: "text", required: false, maps_to: "requested_location" },
+    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
+    { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
+    { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
+  ],
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
+export function validateAnswers(fields, answers) {
+  const errors = {};
+  for (const f of fields) {
+    const v = String(answers[f.id] ?? "").trim();
+    if (f.required && !v) errors[f.id] = "שדה חובה";
+    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה";
+    else if (v && f.type === "phone" && v.replace(/\D/g, "").length < 9) errors[f.id] = "מספר טלפון לא תקין";
+    else if (v && f.type === "select" && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
+  }
+  const contactFields = fields.filter((f) => f.maps_to === "email" || f.maps_to === "phone");
+  if (contactFields.length && contactFields.every((f) => !String(answers[f.id] ?? "").trim())) {
+    contactFields.forEach((f) => { errors[f.id] = errors[f.id] || "יש למלא אימייל או טלפון (לפחות אחד)"; });
+  }
+  return errors;
+}
