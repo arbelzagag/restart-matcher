@@ -38,7 +38,7 @@ export const DEFAULT_FORM = {
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
-    { id: "lecturer", label: "מרצה מועדף", type: "lecturer", required: false, maps_to: "" },
+    { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "text", required: false, maps_to: "requested_location" },
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
@@ -47,17 +47,27 @@ export const DEFAULT_FORM = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_LECTURERS = 3;
+
+// בחירת מרצים — רשימת מזהים (עד 3).
+export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
 export function validateAnswers(fields, answers, lecturers = []) {
   const errors = {};
   for (const f of fields) {
+    if (f.type === "lecturer") {
+      const ids = lecturerIdsOf(answers[f.id]);
+      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות מרצה אחד";
+      else if (ids.length > MAX_LECTURERS) errors[f.id] = `אפשר לבחור עד ${MAX_LECTURERS} מרצים`;
+      else if (ids.some((id) => !lecturers.some((l) => l.id === id))) errors[f.id] = "יש לבחור מרצים מהרשימה";
+      continue;
+    }
     const v = String(answers[f.id] ?? "").trim();
     if (f.required && !v) errors[f.id] = "שדה חובה";
     else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה";
     else if (v && f.type === "phone" && v.replace(/\D/g, "").length < 9) errors[f.id] = "מספר טלפון לא תקין";
     else if (v && f.type === "select" && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
-    else if (v && f.type === "lecturer" && !lecturers.some((l) => l.id === v)) errors[f.id] = "יש לבחור מרצה מהרשימה";
   }
   const contactFields = fields.filter((f) => f.maps_to === "email" || f.maps_to === "phone");
   if (contactFields.length && contactFields.every((f) => !String(answers[f.id] ?? "").trim())) {

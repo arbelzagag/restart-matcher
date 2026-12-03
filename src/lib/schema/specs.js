@@ -52,6 +52,7 @@ export const SPECS = {
     inquiry_source: en("inquiry_source"),
     requested_topic: s,
     requested_lecturer_id: ref("Lecturer"),
+    preferred_lecturer_ids: { t: "strings" },
     allow_alternatives: bool,
     requested_date: { t: "date" },
     requested_time: { t: "time" },

@@ -19,7 +19,7 @@ export const getContactForm = createServerFn({ method: "GET" }).handler(async ({
 
 // שליחת הטופס הציבורי — בודק מול ההגדרות השמורות ויוצר פנייה חדשה.
 export const submitContactForm = createServerFn({ method: "POST" })
-  .validator(z.object({ answers: z.record(z.string().max(40), z.string().max(2000)) }))
+  .validator(z.object({ answers: z.record(z.string().max(40), z.union([z.string().max(2000), z.array(z.string().max(64)).max(3)])) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
     const config = await loadFormConfig(service);

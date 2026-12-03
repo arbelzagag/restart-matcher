@@ -1,3 +1,5 @@
+import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
+
 const INPUT =
   "w-full rounded-xl border bg-card px-4 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
@@ -19,11 +21,8 @@ export default function PublicFormField({ field, value, error, onChange, lecture
   } else if (field.type === "lecturer") {
     control = (
       <>
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
-          <option value="">אין העדפה</option>
-          {lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <p className="mt-1 text-[12px] text-muted-foreground">ההעדפה תועבר לצוות. השיבוץ הסופי נקבע לפי זמינות והתאמה.</p>
+        <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} />
+        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 מרצים. נבדוק את הזמינות שלהם ונחזור אליכם. הבחירה היא העדפה בלבד, והשיבוץ הסופי תלוי בזמינות ובהתאמה.</p>
       </>
     );
   } else if (field.type === "yesno") {
@@ -40,7 +39,7 @@ export default function PublicFormField({ field, value, error, onChange, lecture
   } else {
     control = <input id={id} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
-  const wide = field.type === "textarea" || field.type === "yesno";
+  const wide = field.type === "textarea" || field.type === "yesno" || field.type === "lecturer";
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
       <label htmlFor={id} className="mb-1.5 block text-[14px] font-semibold text-foreground">
