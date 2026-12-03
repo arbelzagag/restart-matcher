@@ -74,7 +74,6 @@ export const SPECS = {
     lecturer_fee: money,
     lecturer_payment_status: en("payment_status"),
     actual_attendees: { t: "int", min: 0 },
-    client_rating: { t: "int", min: 1, max: 5 },
     approved_at: dt,
     assigned_lecturer_id: ref("Lecturer"),
     confirmed_datetime: dt,

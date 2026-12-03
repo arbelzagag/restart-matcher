@@ -6,7 +6,7 @@ import { adminLoadBoard, adminUpdateOpportunity } from "@/lib/view-fns";
 import { setLiveData } from "@/lib/live-data";
 
 const OpportunityStoreContext = createContext(null);
-const FIELD_LABELS = { client_rating: "דירוג", actual_attendees: "משתתפים בפועל" };
+const FIELD_LABELS = { actual_attendees: "משתתפים בפועל" };
 
 // נתוני הלוח מגיעים מהשרת (Opportunity + Account + Contact + AvailabilityCheck), ומתרעננים בכל שינוי.
 export function OpportunityStoreProvider({ isAdmin, children }) {
