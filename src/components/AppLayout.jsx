@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useSecureLogout } from "@/lib/use-secure-logout";
 import { RestartLogo } from "@/components/RestartLogo";
 import {
   Sheet,
@@ -60,7 +61,8 @@ function Avatar({ displayName, avatarUrl }) {
 }
 
 function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, onNavigate }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const logout = useSecureLogout();
   // השם נגזר מהחשבון הפעיל — לא מוקשח למנהל. נופלים לאימייל רק אם אין שם מלא.
   const displayName = userName || user?.full_name || user?.email || "";
   if (profileTo) {

@@ -25,3 +25,13 @@ export function readLastLecturerPath() {
     return null;
   }
 }
+
+// ניקוי זיכרון הנתיב — ביציאה, כדי שהמשתמש הבא לא יופנה לעמוד של הקודם.
+export function clearLastPath() {
+  if (!isBrowser) return;
+  try {
+    window.sessionStorage.removeItem(KEY);
+  } catch {
+    // sessionStorage לא זמין — מתעלמים
+  }
+}

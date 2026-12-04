@@ -1,9 +1,9 @@
 import { Hourglass, LogOut, RefreshCw } from "lucide-react";
-import { useAuth } from "@/lib/AuthContext";
+import { useSecureLogout } from "@/lib/use-secure-logout";
 
 // מוצג למשתמש מחובר שעדיין לא שויך לרשומת מרצה — בלי גישה לנתונים.
 export default function PendingLinkScreen({ email }) {
-  const { logout } = useAuth();
+  const logout = useSecureLogout();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-5" dir="rtl">
       <div className="surface-card w-full max-w-[460px] px-8 py-12 text-center">
