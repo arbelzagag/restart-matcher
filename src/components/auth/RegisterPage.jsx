@@ -112,7 +112,7 @@ export function RegisterPage() {
 
   if (step === "otp") {
     return (
-      <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
+      <AuthLayout icon={Mail} title="אימות כתובת המייל" subtitle="שלב אחרון בהרשמה ל-RESTART">
         <form onSubmit={verify}>
           <p className="mb-4 text-sm text-muted-foreground">
             שלחנו קוד בן 6 ספרות אל <span className="font-medium text-foreground">{email}</span>.
