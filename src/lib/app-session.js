@@ -23,6 +23,32 @@ export function readAppUserToken() {
   }
 }
 
+// סימון שהתחברות חיצונית (Google וכו') יצאה מהאפליקציה — כדי שהטוקן שיחזור ב-URL
+// יזוהה כטוקן המשתמש שהתחבר, ולא יתבלבל עם טוקן הבונה של תצוגת העורך.
+const PENDING_KEY = "restart:pending-social-login";
+
+export function markPendingSocialLogin() {
+  if (!isBrowser) return;
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, "1");
+  } catch {
+    // אחסון לא זמין — מתעלמים
+  }
+}
+
+// אם חזרנו מהתחברות חיצונית עם טוקן ב-URL — שומרים אותו כטוקן המשתמש. מחזיר את הטוקן או null.
+export function claimSocialLoginToken(urlToken) {
+  if (!isBrowser || !urlToken) return null;
+  try {
+    if (window.sessionStorage.getItem(PENDING_KEY) !== "1") return null;
+    window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    return null;
+  }
+  saveAppUserToken(urlToken);
+  return urlToken;
+}
+
 export function clearAppUserToken() {
   if (!isBrowser) return;
   try {
