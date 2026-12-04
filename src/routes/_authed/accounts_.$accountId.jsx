@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/accounts_/$accountId")({
 function AccountDetailPage() {
   const { accountId } = Route.useParams();
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <AccountDetail accountId={accountId} />
     </AppLayout>
   );

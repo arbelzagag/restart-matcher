@@ -17,7 +17,7 @@ function OpportunityPage() {
   const opportunity = useOpportunity(id);
   const { updateOpportunity } = useOpportunityStore();
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <ClientProfile opportunity={opportunity} onUpdate={updateOpportunity} />
     </AppLayout>
   );

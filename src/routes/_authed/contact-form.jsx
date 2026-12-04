@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authed/contact-form")({
 function ContactFormPage() {
   const config = Route.useLoaderData();
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-8">
         <h1 className="text-[28px] font-bold text-foreground">טופס פנייה לאתר</h1>
         <p className="mt-1 text-[15px] text-muted-foreground">כל שליחה של הטופס פותחת פנייה חדשה בלוח הראשי, בשלב "חדשה".</p>

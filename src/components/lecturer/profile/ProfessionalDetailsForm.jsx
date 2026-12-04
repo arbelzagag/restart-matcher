@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSection";
 import { Field, FIELD, SelectField } from "@/components/lecturer/profile/ProfileFields";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
@@ -19,8 +19,11 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
   const [duration, setDuration] = useState(profile.duration_minutes ? String(profile.duration_minutes) : "");
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState({});
+  // טיוטה מקומית — כל עוד המשתמש ערך ולא שמר, עדכון ממסך אחר לא דורס את הטקסט.
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
+    if (dirtyRef.current) return; // אל תדרוס עריכה שטרם נשמרה
     setBio(profile.bio || "");
     setModes(profile.lecture_modes || []);
     setRegions(profile.regions || []);
@@ -31,6 +34,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
   const change = (setter, field) => (value) => {
     setter(value);
     setSaved(false);
+    dirtyRef.current = true;
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
@@ -45,6 +49,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
       });
       setSaved(true);
       setErrors({});
+      dirtyRef.current = false;
     } catch (err) {
       setErrors(err?.fieldErrors || {});
     }

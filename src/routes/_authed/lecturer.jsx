@@ -9,7 +9,9 @@ import PendingLinkScreen from "@/components/lecturer/PendingLinkScreen";
 
 export const Route = createFileRoute("/_authed/lecturer")({
   ssr: false,
+  // סטטוס הגישה תמיד מתעדכן מהשרת — לא מופעל מטמון שעלול להראות סטטוס של משתמש אחר.
   loader: () => getLecturerAccess(),
+  staleTime: 0,
   component: LecturerLayout,
 });
 

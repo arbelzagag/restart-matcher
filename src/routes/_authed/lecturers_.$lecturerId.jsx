@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authed/lecturers_/$lecturerId")({
 function LecturerProfileRoute() {
   const { lecturerId } = Route.useParams();
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <AdminLecturerProfile lecturerId={lecturerId} />
     </AppLayout>
   );
