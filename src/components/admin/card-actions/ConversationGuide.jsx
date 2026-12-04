@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, MessageCircle, Target, ArrowLeft } from "lucide-r
 import { STAGE_GUIDES } from "@/lib/stage-guides";
 
 // הפרטים שכדאי לוודא בכל שלב — מה קיים ומה חסר.
-const FIELDS_BY_STATUS = {
+export const FIELDS_BY_STATUS = {
   "חדשה": [
     { key: "org", label: "ארגון" },
     { key: "contact", label: "איש קשר" },
