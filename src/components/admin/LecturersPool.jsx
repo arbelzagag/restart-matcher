@@ -1,9 +1,11 @@
 // מאגר מרצים — עיצוב "טורקיז אלגנטי": hero, חיפוש, מסנני נושא, כרטיסים אופקיים וניווט עמודים.
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import { LecturerPoolCard } from "@/components/admin/LecturerPoolCard";
+import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
 import { TOPIC_THEMES } from "@/lib/live-data";
 import { useLecturersPool } from "@/lib/lecturers-pool";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 
 const HERO_IMG = "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/cdc91d7380e1aa97a7f8daeef4d1df98_generated_4ac5a4b3.jpg";
 const PAGE_SIZES = [9, 16, 24];
@@ -13,7 +15,18 @@ export function LecturersPool() {
   const [topic, setTopic] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(16);
+  const [addOpen, setAddOpen] = useState(false);
   const lecturers = useLecturersPool();
+  const { reload } = useOpportunityStore();
+
+  // מפת אימיילים → מזהה מרצה, למניעת כפילות בטרם שמירה.
+  const existingEmails = useMemo(
+    () =>
+      lecturers
+        .filter((l) => l.email)
+        .map((l) => ({ email: l.email.trim().toLowerCase(), id: l.id })),
+    [lecturers]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim();
@@ -43,13 +56,31 @@ export function LecturersPool() {
       </div>
 
       <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-6">
-        {/* כותרת */}
-        <h1
-          className="text-[40px] font-semibold leading-tight"
-          style={{ color: "#00707A", animation: "lpRise .7s cubic-bezier(.2,.8,.2,1) both" }}
-        >
-          מאגר מרצים
-        </h1>
+        {/* כותרת + פעולה */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1
+              className="text-[40px] font-semibold leading-tight"
+              style={{ color: "#00707A", animation: "lpRise .7s cubic-bezier(.2,.8,.2,1) both" }}
+            >
+              מאגר מרצים
+            </h1>
+          </div>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="btn-primary"
+            style={{ animation: "lpRise .7s .1s cubic-bezier(.2,.8,.2,1) both" }}
+          >
+            <UserPlus className="h-4 w-4" />
+            הוספת מרצה
+          </button>
+        </div>
+        <AddLecturerDialog
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          existingEmails={existingEmails}
+          onCreated={async () => { await reload(); }}
+        />
         <p
           className="mt-2.5 text-[16px] leading-relaxed"
           style={{ color: "#4b6468", animation: "lpRise .7s .1s cubic-bezier(.2,.8,.2,1) both" }}
