@@ -1,23 +1,19 @@
 import { useEffect, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Lock } from "lucide-react";
 import { SectionCard, SaveBar } from "@/components/lecturer/profile/ProfileSection";
 import { TextField } from "@/components/lecturer/profile/ProfileFields";
-import { digitsOnly, asciiOnly } from "@/lib/input-sanitize";
+import { digitsOnly } from "@/lib/input-sanitize";
 
-// פרטים אישיים — שם ודרכי קשר. אותם פרטים מופיעים אצל ניר ובכל המערכת.
+// פרטים אישיים — שם וטלפון לעריכה. המייל משמש לשיוך החשבון ולכן מוצג לקריאה בלבד.
 export function PersonalDetailsForm({ profile, saving, onSave }) {
-  const [form, setForm] = useState({
-    name: profile.name || "",
-    phone: profile.phone || "",
-    email: profile.email || "",
-  });
+  const [form, setForm] = useState({ name: profile.name || "", phone: profile.phone || "" });
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setForm({ name: profile.name || "", phone: profile.phone || "", email: profile.email || "" });
-  }, [profile.name, profile.phone, profile.email]);
+    setForm({ name: profile.name || "", phone: profile.phone || "" });
+  }, [profile.name, profile.phone]);
 
   const set = (key, sanitize) => (event) => {
     const value = sanitize ? sanitize(event.target.value) : event.target.value;
@@ -30,10 +26,9 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
   const submit = async () => {
     if (saving) return;
     if (!form.name.trim()) return setError("נשמח שנמלא את השם");
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError("כתובת האימייל לא נראית תקינה");
     setError("");
     try {
-      await onSave({ name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() });
+      await onSave({ name: form.name.trim(), phone: form.phone.trim() });
       setSaved(true);
       setFieldErrors({});
     } catch (err) {
@@ -55,16 +50,15 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
           onChange={set("phone", digitsOnly)}
           placeholder="0500000000"
         />
-        <TextField
-          label="אימייל"
-          error={fieldErrors.email}
-          hint="לכאן יגיעו פניות והזמנות להרצאות"
-          className="sm:col-span-2"
-          type="email"
-          inputDir="ltr"
-          value={form.email}
-          onChange={set("email", asciiOnly)}
-        />
+        <div className="sm:col-span-2">
+          <div className="flex items-center gap-1 text-sm font-medium text-foreground">
+            <Lock className="h-3.5 w-3.5 text-muted-foreground" /> אימייל
+          </div>
+          <div dir="ltr" className="mt-1.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-right text-[15px] text-muted-foreground">
+            {profile.email || "—"}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">המייל מקשר את החשבון שלך לכרטיס המרצה. לשינוי יש לפנות לניר.</p>
+        </div>
       </div>
 
       {error && (
