@@ -1,0 +1,100 @@
+import { phoneError } from "@/lib/phone-countries";
+
+// הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
+export const FIELD_TYPES = [
+  { value: "text", label: "טקסט קצר" },
+  { value: "textarea", label: "טקסט ארוך" },
+  { value: "phone", label: "טלפון" },
+  { value: "email", label: "אימייל" },
+  { value: "date", label: "תאריך" },
+  { value: "time", label: "שעה" },
+  { value: "select", label: "בחירה מרשימה" },
+  { value: "yesno", label: "כן / לא" },
+  { value: "radio", label: "בחירה אחת (עיגולים)" },
+  { value: "address", label: "כתובת (עם השלמה אוטומטית)" },
+  { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
+  { value: "values", label: "ערכים ונושאים (ממאגר המרצים)" },
+];
+
+// לאן ערך השדה נכנס בפנייה שנוצרת. שדה בלי שיוך נשמר בהערות הפנייה.
+export const MAPS_TO = [
+  { value: "", label: "ללא — יישמר בהערות הפנייה" },
+  { value: "full_name", label: "שם איש הקשר" },
+  { value: "email", label: "אימייל איש הקשר" },
+  { value: "phone", label: "טלפון איש הקשר" },
+  { value: "org_name", label: "שם הארגון / חברה" },
+  { value: "requested_topic", label: "נושא ההרצאה" },
+  { value: "requested_date", label: "תאריך מבוקש" },
+  { value: "requested_time", label: "שעה מבוקשת" },
+  { value: "requested_location", label: "מיקום" },
+  { value: "audience_description", label: "תיאור הקהל" },
+];
+
+export const DEFAULT_FORM = {
+  title: "הזמנת הרצאה מ-RESTART",
+  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה.",
+  submit_label: "שליחת פנייה",
+  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם.",
+  fields: [
+    { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
+    { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
+    { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
+    { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
+    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
+    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: false, maps_to: "" },
+    { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
+    { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
+    { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
+    { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
+    { id: "location", label: "מיקום ההרצאה", type: "address", required: false, maps_to: "requested_location" },
+    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
+    { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
+    { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
+  ],
+};
+
+// אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
+export const isFieldRequired = (f) => !!f.required || f.maps_to === "email" || f.maps_to === "phone";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_LECTURERS = 3;
+export const MAX_VALUES = 5;
+
+// שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
+export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
+export const placeKey = (fieldId) => `${fieldId}__place`;
+// "מזהה;קו רוחב;קו אורך" של ההצעה שנבחרה.
+export const encodePlace = (s) => (s ? `${s.placeId};${s.lat};${s.lng}` : "");
+
+// בחירת מרצים — רשימת מזהים (עד 3).
+export const lecturerIdsOf = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+// אפשרות "נבחר יחד" בבחירת המרצים — במקום מרצים ספציפיים.
+export const CHOOSE_TOGETHER = { id: "__together", name: "שנחשוב על זה ביחד?" };
+
+// בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
+export function validateAnswers(fields, answers, lecturers = [], values = []) {
+  const errors = {};
+  for (const f of fields) {
+    if (f.type === "values") {
+      const ids = lecturerIdsOf(answers[f.id]);
+      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
+      else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
+      else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
+      continue;
+    }
+    if (f.type === "lecturer") {
+      const all = lecturerIdsOf(answers[f.id]);
+      const ids = all.filter((id) => id !== CHOOSE_TOGETHER.id);
+      if (f.required && !all.length) errors[f.id] = "יש לבחור לפחות מרצה אחד";
+      else if (ids.length > MAX_LECTURERS) errors[f.id] = `אפשר לבחור עד ${MAX_LECTURERS} מרצים`;
+      else if (ids.some((id) => !lecturers.some((l) => l.id === id))) errors[f.id] = "יש לבחור מרצים מהרשימה";
+      continue;
+    }
+    const v = String(answers[f.id] ?? "").trim();
+    if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
+    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה. לדוגמה: name@company.co.il";
+    else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
+    else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
+  }
+  return errors;
+}

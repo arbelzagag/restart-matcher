@@ -1,0 +1,116 @@
+// יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
+import { saveRecord } from "@/lib/schema/writer.server";
+import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
+import { parsePickedPlace } from "@/lib/places.server";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+
+export async function loadFormConfig(service) {
+  const [row] = rowsOf(await service.entities.ContactFormConfig.list("-updated_date", 1));
+  return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
+}
+
+// מרצים שאפשר לבקש — רק בשלבים שמותר לשבץ בהם (מוכן / מרצה / מרצה בכיר).
+export async function loadFormLecturers(service) {
+  const rows = rowsOf(await service.entities.Lecturer.filter(
+    { lecturer_stage: { $in: ["ready", "lecturer", "senior_lecturer"] } },
+    { sort: "full_name", limit: 500 }
+  ));
+  return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
+}
+
+// ערכים ונושאים שלפחות מרצה פעיל אחד מעביר — מקושרים למאגר המרצים.
+export async function loadFormValues(service) {
+  const [values, links] = await Promise.all([
+    service.entities.Value.list({ sort: "value_name", limit: 500 }),
+    service.entities.LecturerTopic.filter({ is_active: true }, { limit: 2000 }),
+  ]);
+  const used = new Set(rowsOf(links).map((l) => l.value_id));
+  return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
+}
+
+const FRIENDLY = "לא הצלחנו לשמור את הפנייה. נסו שוב או צרו קשר בטלפון.";
+
+export async function createInquiry(service, fields, answers, lecturers = [], values = []) {
+  const mapped = {};
+  const notes = [];
+  const preferred = [];
+  const valueIds = [];
+  for (const f of fields) {
+    if (f.type === "values") {
+      valueIds.push(...lecturerIdsOf(answers[f.id]).filter((id) => !valueIds.includes(id)));
+      continue;
+    }
+    if (f.type === "lecturer") {
+      // העדפות הלקוח בלבד — ניר מאשר את הפנייה, שולח בקשות זמינות ומחליט על השיבוץ.
+      const all = lecturerIdsOf(answers[f.id]);
+      if (all.includes(CHOOSE_TOGETHER.id)) { notes.push(`${f.label}: ${CHOOSE_TOGETHER.name} (מעוניינים לבחור מרצה יחד איתנו)`); continue; }
+      const ids = all.filter((id) => !preferred.includes(id));
+      preferred.push(...ids);
+      if (ids.length) notes.push(`${f.label}: ${ids.map((id) => lecturers.find((l) => l.id === id)?.name || id).join(", ")}`);
+      continue;
+    }
+    const v = String(answers[f.id] ?? "").trim();
+    if (!v) continue;
+    if (f.maps_to && !(f.maps_to in mapped)) mapped[f.maps_to] = v;
+    else notes.push(`${f.label}: ${v}`);
+  }
+  // כתובת שנבחרה מההצעות — נשמרת באופן מובנה (כתובת מלאה + קואורדינטות) לפתיחה במפות.
+  const place = {};
+  const addressField = fields.find((f) => isAddressField(f) && String(answers[placeKey(f.id)] || "").trim());
+  const picked = addressField && parsePickedPlace(answers[placeKey(addressField.id)]);
+  if (picked) {
+    place.requested_location_place_id = picked.placeId;
+    place.requested_location_lat = picked.lat;
+    place.requested_location_lng = picked.lng;
+  }
+  if (mapped.requested_date && !/^\d{4}-\d{2}-\d{2}$/.test(mapped.requested_date)) { notes.push(`תאריך מבוקש: ${mapped.requested_date}`); delete mapped.requested_date; }
+  if (mapped.requested_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(mapped.requested_time)) { notes.push(`שעה מבוקשת: ${mapped.requested_time}`); delete mapped.requested_time; }
+
+  const actor = { system: true, isAdmin: true };
+  const save = (entity, data) => saveRecord({ service, entity, data, mode: "app", actor });
+  const name = mapped.full_name || mapped.org_name || "פונה מהאתר";
+  const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
+
+  let accountId, contactId;
+  if (mapped.org_name) {
+    const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
+    if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+    accountId = acc.record.id;
+    const con = await save("Contact", contactData);
+    if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
+    contactId = con.record.id;
+    const link = await save("ContactAccount", { contact_id: contactId, account_id: accountId, contact_account_status: "current" });
+    if (!link.ok) contactId = null;
+  } else {
+    // לקוח פרטי — איש הקשר נוצר אוטומטית מתוך הלקוח.
+    const acc = await save("Account", { account_name: name, customer_type: "individual", email: mapped.email, phone: mapped.phone });
+    if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+    accountId = acc.record.id;
+    contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
+  }
+
+  const opp = await save("Opportunity", {
+    account_id: accountId,
+    requester_contact_id: contactId,
+    opportunity_title: mapped.requested_topic || mapped.org_name || name,
+    requested_topic: mapped.requested_topic,
+    requested_date: mapped.requested_date,
+    requested_time: mapped.requested_time,
+    requested_location: mapped.requested_location,
+    ...place,
+    audience_description: mapped.audience_description,
+    requested_lecturer_id: preferred[0],
+    preferred_lecturer_ids: preferred.slice(0, MAX_LECTURERS),
+    allow_alternatives: preferred.length ? true : undefined,
+    inquiry_source: "website",
+    lead_source: "restart_website",
+    internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
+  });
+  if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
+  // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
+  for (const value_id of valueIds.slice(0, MAX_VALUES)) {
+    if (values.some((v) => v.id === value_id)) await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
+  }
+  return { ok: true };
+}

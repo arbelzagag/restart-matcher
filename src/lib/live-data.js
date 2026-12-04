@@ -29,9 +29,3 @@ export function recommendLecturers(opportunity, n = 3) {
     .slice(0, n)
     .map((s) => s.l);
 }
-
-// דירוג: ספרה אחת אחרי הנקודה ומספר הדירוגים.
-export function ratingText(l) {
-  if (!l?.ratingCount) return "אין דירוג עדיין";
-  return `${l.rating.toFixed(1)} (${l.ratingCount} דירוגים)`;
-}

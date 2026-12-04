@@ -4,6 +4,7 @@ import { OrderDetailsForm } from "./OrderDetailsForm";
 import { ConversationGuide } from "./ConversationGuide";
 import { LecturerChecklist } from "./LecturerChecklist";
 import { AvailabilitySendPanel } from "./AvailabilitySendPanel";
+import { ClientPreferredLecturers } from "./ClientPreferredLecturers";
 import { recommendLecturers } from "@/lib/live-data";
 import { FLOW, syncAnswers } from "@/lib/flow";
 import AutoTextarea from "@/components/AutoTextarea";
@@ -81,6 +82,7 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
   return (
     <div className="space-y-5">
       <ConversationGuide opportunity={opportunity} />
+      <ClientPreferredLecturers opportunity={opportunity} />
       <div>
         <h3 className="mb-3 flex items-center gap-2 text-[16px] font-bold text-foreground">
           פרטי ההזמנה

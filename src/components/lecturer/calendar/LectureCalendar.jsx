@@ -4,7 +4,7 @@ import { parseDate } from "@/lib/lecturer-format";
 import CalendarMonthHeader from "@/components/lecturer/calendar/CalendarMonthHeader";
 import CalendarLegend from "@/components/lecturer/calendar/CalendarLegend";
 import CalendarGrid from "@/components/lecturer/calendar/CalendarGrid";
-import CalendarDayAgenda from "@/components/lecturer/calendar/CalendarDayAgenda";
+import CalendarDaySheet from "@/components/lecturer/calendar/CalendarDaySheet";
 
 // לוח הרצאות חודשי — משמש גם כמסך מלא וגם בשכבה מתוך פנייה.
 // focusDate: היום שנפתח ומודגש; highlightId: האירוע שממנו נפתח הלוח.
@@ -19,27 +19,35 @@ export default function LectureCalendar({ events, focusDate, highlightId, wide =
     return m;
   }, [events]);
 
+  const [openDate, setOpenDate] = useState(null);
+
   const select = (k) => {
     setSelected(k);
     setMonth(startOfMonth(parseDate(k)));
   };
 
   return (
-    <div className={wide ? "grid gap-6 lg:grid-cols-[1fr_320px]" : "flex flex-col gap-5"}>
-      <div className="flex flex-col gap-4">
-        <CalendarMonthHeader
-          month={month}
-          onPrev={() => setMonth((m) => addMonths(m, -1))}
-          onNext={() => setMonth((m) => addMonths(m, 1))}
-          onToday={() => select(today)}
-        />
-        <CalendarLegend />
-        <CalendarGrid month={month} byDate={byDate} today={today} selectedDate={selected} highlightDate={focusDate} onSelect={select} />
-      </div>
-      <div className="flex flex-col gap-8">
-        <CalendarDayAgenda date={selected} events={byDate.get(selected) || []} highlightId={highlightId} />
-        {footer}
-      </div>
+    <div className="flex flex-col gap-4">
+      <CalendarMonthHeader
+        month={month}
+        onPrev={() => setMonth((m) => addMonths(m, -1))}
+        onNext={() => setMonth((m) => addMonths(m, 1))}
+        onToday={() => select(today)}
+      />
+      <CalendarLegend />
+      <CalendarGrid
+        month={month}
+        byDate={byDate}
+        today={today}
+        selectedDate={selected}
+        highlightDate={focusDate}
+        onSelect={(k) => {
+          select(k);
+          setOpenDate(k);
+        }}
+      />
+      {footer}
+      <CalendarDaySheet date={openDate} events={byDate.get(openDate) || []} highlightId={highlightId} onClose={() => setOpenDate(null)} />
     </div>
   );
 }

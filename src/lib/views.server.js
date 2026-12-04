@@ -60,27 +60,20 @@ const timePart = (dt) => (dt ? String(dt).slice(11, 16) : "");
 // 1+2: דירוג ומספר הרצאות — מהזדמנויות שהושלמו עם המרצה. 6: נושאים פעילים מ-LecturerTopic.
 export async function lecturerStats(service) {
   const E = service.entities;
-  const [done, rated, topics, values] = await Promise.all([
+  const [done, topics, values] = await Promise.all([
     E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
-    E.Opportunity.aggregate({ query: { operational_status: "completed", client_rating: { $gte: 1 } }, groupBy: "assigned_lecturer_id", sum: ["client_rating"] }),
     all(E.LecturerTopic, { is_active: true }),
     all(E.Value),
   ]);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
   const stats = new Map();
-  const get = (id) => stats.get(id) || stats.set(id, { lecturesDone: 0, rating: null, ratingCount: 0, topics: [] }).get(id);
+  const get = (id) => stats.get(id) || stats.set(id, { lecturesDone: 0, topics: [] }).get(id);
   for (const r of done.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).lecturesDone = r.count;
-  for (const r of rated.rows || []) {
-    if (!r.assigned_lecturer_id) continue;
-    const s = get(r.assigned_lecturer_id);
-    s.ratingCount = r.count;
-    s.rating = r.count ? Math.round((r.sum_client_rating / r.count) * 10) / 10 : null;
-  }
   for (const t of topics) if (valueName.has(t.value_id)) get(t.lecturer_id).topics.push(valueName.get(t.value_id));
   return { stats, topicValues: values.filter((v) => v.value_type === "topic").map((v) => v.value_name) };
 }
 
-const EMPTY_STATS = { lecturesDone: 0, rating: null, ratingCount: 0, topics: [] };
+const EMPTY_STATS = { lecturesDone: 0, topics: [] };
 
 export function lecturerView(l, stats) {
   return {
@@ -154,6 +147,10 @@ export async function listOpportunityViews(service, query = {}) {
       date: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || "",
       time: o.confirmed_datetime ? timePart(o.confirmed_datetime) : o.requested_time || "",
       location: o.confirmed_location || o.requested_location || "",
+      // הקואורדינטות שייכות לכתובת המבוקשת — רק כשאין מיקום מאושר אחר.
+      locationPlaceId: o.confirmed_location ? null : o.requested_location_place_id || null,
+      locationLat: o.confirmed_location ? null : o.requested_location_lat ?? null,
+      locationLng: o.confirmed_location ? null : o.requested_location_lng ?? null,
       participants: o.estimated_attendees ?? null,
       attendeesRange: o.attendees_range || "",
       fee: o.quoted_amount ?? null,
@@ -163,7 +160,8 @@ export async function listOpportunityViews(service, query = {}) {
       salesStatus: o.sales_status,
       opStatus: o.operational_status,
       lecturer: o.assigned_lecturer_id || "",
-      preferred: o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
+      preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
+      fromWebsiteForm: o.inquiry_source === "website" && (o.preferred_lecturer_ids?.length || 0) > 0,
       invited,
       answers,
       callNotes: o.internal_notes || "",
@@ -173,7 +171,6 @@ export async function listOpportunityViews(service, query = {}) {
       paymentStatus: labelOf("payment_status", o.client_payment_status),
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
-      clientRating: o.client_rating ?? null,
       source: o.inquiry_source || "",
     };
   });
@@ -255,8 +252,7 @@ export async function listLecturerHistoryViews(service, lecturerId) {
       location: o.location,
       participants: o.actualAttendees ?? o.participants ?? 0,
       fee: o.lecturerFee,
-      rating: o.clientRating,
-      paymentStatus: o.lecturerPaymentLabel,
+        paymentStatus: o.lecturerPaymentLabel,
       statusKey: HISTORY_STATUS[o.opStatus].key,
       statusLabel: HISTORY_STATUS[o.opStatus].label,
     }))
@@ -300,7 +296,6 @@ export async function listMyLectureViews(service, lecturerId) {
     location: o.location,
     participants: o.actualAttendees ?? o.participants ?? 0,
     fee: o.lecturerFee,
-    rating: o.clientRating,
     paymentStatus: o.lecturerPaymentLabel,
   });
   return {

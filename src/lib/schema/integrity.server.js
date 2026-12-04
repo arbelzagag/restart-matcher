@@ -77,7 +77,6 @@ const RULES = {
 
     if (rec.operational_status !== "completed") {
       if (!isEmpty(rec.actual_attendees)) err("actual_attendees", "משתתפים בפועל רק אחרי שההרצאה התקיימה");
-      if (!isEmpty(rec.client_rating)) err("client_rating", "דירוג הלקוח רק אחרי שההרצאה התקיימה");
     }
   },
 
