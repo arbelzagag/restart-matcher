@@ -159,6 +159,14 @@ export const SPECS = {
     requested_by_id: s,
     decided_at: dt,
   },
+  LecturerNotification: {
+    lecturer_id: ref("Lecturer", true),
+    opportunity_id: ref("Opportunity", true),
+    kind: { t: "string", required: true },
+    title: { t: "string", required: true },
+    message: { t: "string", required: true },
+    read_at: dt,
+  },
 };
 
 // צירופים ייחודיים (ישויות קישור ומאגר הערכים).
@@ -167,6 +175,7 @@ export const UNIQUE = {
   LecturerTopic: [["lecturer_id", "value_id"]],
   OpportunityValue: [["opportunity_id", "value_id"]],
   Value: [["value_type", "value_name"]],
+  LecturerNotification: [["lecturer_id", "opportunity_id", "kind"]],
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
@@ -191,4 +200,5 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
+  LecturerNotification: "הודעה למרצה",
 };

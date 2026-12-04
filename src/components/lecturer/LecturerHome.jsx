@@ -13,6 +13,8 @@ import HistoryRow from "@/components/lecturer/HistoryRow";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import FocusedRequest from "@/components/lecturer/FocusedRequest";
+import ClosureNotices from "@/components/lecturer/ClosureNotices";
+import { listMyNotifications, dismissMyNotification } from "@/lib/server-fns";
 import {
   loadMyInvitations,
   updateInvitationResponse,
@@ -41,11 +43,19 @@ export function LecturerHome({ focusId }) {
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
+  const [notices, setNotices] = useState([]);
+
   const reload = useCallback(async () => {
-    const rows = await loadMyInvitations();
+    const [rows, unread] = await Promise.all([loadMyInvitations(), listMyNotifications()]);
     setDbInvitations(rows);
+    setNotices(unread);
     setDbLoaded(true);
   }, []);
+
+  const dismissNotice = async (id) => {
+    setNotices((list) => list.filter((n) => n.id !== id));
+    await dismissMyNotification({ data: { id } });
+  };
 
   useEffect(() => {
     reload();
@@ -111,6 +121,7 @@ export function LecturerHome({ focusId }) {
 
         <div className="mx-auto max-w-[860px]">
           <div>
+            <ClosureNotices notices={notices} onDismiss={dismissNotice} />
             {!dbLoaded ? (
               <div className="flex items-center justify-center py-20 text-[#5d7378]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />

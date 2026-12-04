@@ -2,6 +2,25 @@
 // כל פעולה כותבת דרך saveRecord (save), ובודקת קודם מה כבר קיים — הרצה חוזרת לא משנה כלום.
 import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
+import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
+
+// שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
+// אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
+async function cancelOtherChecks({ record, before, patch, changed, db, save }) {
+  if (isEmpty(record.assigned_lecturer_id) || !(changed("assigned_lecturer_id") || changed("operational_status"))) return;
+  const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, availability_request_status: { $ne: "cancelled" } }, 500);
+  const done = [];
+  for (const check of checks) {
+    if (check.lecturer_id === record.assigned_lecturer_id) continue;
+    const res = await save({ entity: "AvailabilityCheck", id: check.id, data: { availability_request_status: "cancelled" } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
+    if (!res.ok) {
+      for (const c of done) await db.update("AvailabilityCheck", c.id, { availability_request_status: c.availability_request_status, responded_at: c.responded_at ?? null });
+      await db.update("Opportunity", record.id, Object.fromEntries(Object.keys(patch).map((f) => [f, before[f] ?? null])));
+      return { ok: false, rollback: true, errors: { _form: "ביטול בקשות הזמינות של שאר המרצים נכשל — השיבוץ לא נשמר. נסו שוב." } };
+    }
+    done.push(check);
+  }
+}
 
 export const AFTER = {
   // לקוח פרטי: איש קשר באותו שם, שיוך עכשווי, ואיש קשר ראשי.
@@ -25,22 +44,12 @@ export const AFTER = {
     if (record.primary_contact_id !== contactId) return save({ entity: "Account", id: record.id, data: { primary_contact_id: contactId } });
   },
 
-  // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
-  // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
-  async Opportunity({ record, before, patch, changed, db, save }) {
-    if (isEmpty(record.assigned_lecturer_id) || !(changed("assigned_lecturer_id") || changed("operational_status"))) return;
-    const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, availability_request_status: { $ne: "cancelled" } }, 500);
-    const done = [];
-    for (const check of checks) {
-      if (check.lecturer_id === record.assigned_lecturer_id) continue;
-      const res = await save({ entity: "AvailabilityCheck", id: check.id, data: { availability_request_status: "cancelled" } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
-      if (!res.ok) {
-        for (const c of done) await db.update("AvailabilityCheck", c.id, { availability_request_status: c.availability_request_status, responded_at: c.responded_at ?? null });
-        await db.update("Opportunity", record.id, Object.fromEntries(Object.keys(patch).map((f) => [f, before[f] ?? null])));
-        return { ok: false, rollback: true, errors: { _form: "ביטול בקשות הזמינות של שאר המרצים נכשל — השיבוץ לא נשמר. נסו שוב." } };
-      }
-      done.push(check);
-    }
+  async Opportunity(ctx) {
+    const res = await cancelOtherChecks(ctx);
+    if (res) return res;
+    // הודעה אישית לכל מי שקיבל זימון: נבחר מרצה או שההרצאה בוטלה. כשל בהודעות לא מבטל את השמירה.
+    const kind = closureKind(ctx);
+    if (kind) return sendClosureNotices({ ...ctx, kind }).catch(() => ({ ok: false, errors: { _form: "ההודעות למרצים לא נשלחו" } }));
   },
 
   // בקשה ראשונה שנשלחה → בתיאום. תשובה ראשונה כלשהי (זמין / לא זמין), של המרצה או של מנהל בשמו → התקבלה זמינות.

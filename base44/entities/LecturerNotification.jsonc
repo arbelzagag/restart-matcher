@@ -1,0 +1,52 @@
+{
+  "name": "LecturerNotification",
+  "type": "object",
+  "properties": {
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "opportunity_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Opportunity"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "lecturer_selected",
+        "lecture_cancelled"
+      ],
+      "enumColors": [
+        "blue",
+        "red"
+      ]
+    },
+    "title": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "read_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "lecturer_id",
+    "opportunity_id",
+    "kind",
+    "title",
+    "message"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

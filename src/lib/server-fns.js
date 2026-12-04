@@ -204,6 +204,31 @@ async function loadBranches() {
   return branchesCache;
 }
 
+// הודעות שלא נקראו למרצה המחובר — רק שלו (למשל: הזימון נסגר / ההרצאה בוטלה).
+export const listMyNotifications = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return [];
+    const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
+      { lecturer_id: me.id, read_at: { $exists: false } },
+      { sort: "-created_date", limit: 20 }
+    );
+    return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
+  });
+
+// סימון הודעה כנקראה — רק הודעה של המרצה המחובר.
+export const dismissMyNotification = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const me = await findMyLecturer(context);
+    const service = context.getBase44().asServiceRole;
+    const row = await service.entities.LecturerNotification.get(data.id);
+    if (!me || row.lecturer_id !== me.id) throw new Error("forbidden");
+    return saveRecord({ service, entity: "LecturerNotification", id: data.id, data: { read_at: new Date().toISOString() }, actor: actorFor(context, me) });
+  });
+
 // בקשות עדכון הבנק של המרצה המחובר — כדי שרואה ומאשר/דוחה.
 export const listMyBankUpdateRequests = createServerFn({ method: "GET" })
   .middleware([requireUser])

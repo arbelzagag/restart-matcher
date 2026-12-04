@@ -7,7 +7,7 @@ const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "avail
 const ANSWER_LOCK_OP = ["completed", "cancelled", "not_held"];
 // נעילה: הזדמנות סגורה, או שובץ מרצה אחר. המרצה המשובץ עצמו יכול לעדכן תשובה — ניר מקבל אזהרה.
 export const isAnswerLocked = (opp, lecturerId) => !!opp && (
-  ANSWER_LOCK_OP.includes(opp.operational_status) ||
+  ANSWER_LOCK_OP.includes(opp.operational_status) || opp.sales_status === "did_not_happen" ||
   (!isEmpty(opp.assigned_lecturer_id) && opp.assigned_lecturer_id !== lecturerId)
 );
 const anyChanged = (changed, fields) => fields.some(changed);
