@@ -5,7 +5,11 @@ import { isEmpty } from "@/lib/schema/fields";
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
 const ANSWER_LOCK_OP = ["completed", "cancelled", "not_held"];
-export const isAnswerLocked = (opp) => !!opp && (!isEmpty(opp.assigned_lecturer_id) || ANSWER_LOCK_OP.includes(opp.operational_status));
+// נעילה: הזדמנות סגורה, או שובץ מרצה אחר. המרצה המשובץ עצמו יכול לעדכן תשובה — ניר מקבל אזהרה.
+export const isAnswerLocked = (opp, lecturerId) => !!opp && (
+  ANSWER_LOCK_OP.includes(opp.operational_status) ||
+  (!isEmpty(opp.assigned_lecturer_id) && opp.assigned_lecturer_id !== lecturerId)
+);
 const anyChanged = (changed, fields) => fields.some(changed);
 
 async function isCurrentLink(db, contactId, accountId) {
@@ -137,7 +141,7 @@ export const PROCESS = {
         err("availability_request_status", "הבקשה בוטלה — אי אפשר לענות עליה");
       // נעילה: אחרי שיבוץ או סיום — אין שינוי תשובה באף בקשה, כולל של המרצה המשובץ וגם לא למנהל.
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      if (isAnswerLocked(opp))
+      if (isAnswerLocked(opp, rec.lecturer_id))
         err("availability_request_status", "השיבוץ להזדמנות הזו נסגר — אי אפשר לשנות תשובה");
     }
   },

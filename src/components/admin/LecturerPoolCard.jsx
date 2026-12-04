@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
+import { useSignedPhoto } from "@/lib/lecturer-photo";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
 import { StageBadge, getStageColor } from "@/components/lecturer/StageBadge";
 
@@ -99,7 +100,8 @@ function RankBadge({ rank, stage }) {
 const DEFAULT_LECTURER_LOGO =
   "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/94b0e48861f6de2858332b3aa8f72b5a_restart-default-lecturer.png";
 
-function Avatar({ url, name }) {
+function Avatar({ url: stored, name }) {
+  const url = useSignedPhoto(stored);
   if (url) {
     return (
       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full" style={{ boxShadow: "0 0 0 1.5px #00707A" }}>

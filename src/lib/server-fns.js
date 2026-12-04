@@ -94,6 +94,16 @@ async function upsertMyLecturer(context, patch) {
   });
 }
 
+// תמונת פרופיל — file_uri פרטי נשמר בכרטיס המרצה (לא קישור חתום, ולא כתובת חיצונית).
+export const saveMyLecturerPhoto = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ file_uri: z.string().trim().min(1).max(500).refine((v) => !/^https?:/i.test(v)) }))
+  .handler(async ({ data, context }) => {
+    const res = await upsertMyLecturer(context, { profile_media_url: data.file_uri });
+    if (!res.ok) return res;
+    return { profile_media_url: res.record.profile_media_url || "" };
+  });
+
 // פרטי תשלום — המרצה עורך בעצמו. האדמין רואה לקריאה בלבד (נאכף בשכבת התהליך).
 export const saveMyLecturerPayment = createServerFn({ method: "POST" })
   .middleware([requireUser])

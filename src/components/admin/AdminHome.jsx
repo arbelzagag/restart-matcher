@@ -6,6 +6,7 @@ import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
 import { UpdatesPopover } from "./UpdatesPopover";
 import { NewOpportunityDialog } from "./NewOpportunityDialog";
+import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 
 const BG_IMG =
   "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/0765fa5c69e676909cf439e4af4747d0_generated_44617e8a.jpg";
@@ -84,6 +85,8 @@ export function AdminHome() {
             <UpdatesPopover />
           </div>
         </div>
+
+        <AssignmentRiskAlert opps={opps} onOpen={openDialog} />
 
         {/* ── תורך עכשיו ── */}
         <h2 className="mb-2.5 mt-7 text-xl font-bold" style={{ color: "#23404b" }}>

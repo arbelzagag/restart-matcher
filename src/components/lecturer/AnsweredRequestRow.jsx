@@ -31,6 +31,9 @@ export function AnsweredRequestRow({ request, answer, onUndo, onShowCalendar }) 
           </button>
         )}
       </div>
+      {request.assignedToMe && !locked && (
+        <p className="mt-2 text-sm text-[#5d7378]">שובצת להרצאה הזו. אם משהו השתנה — אפשר לעדכן, וניר יקבל הודעה ויחזור אליך.</p>
+      )}
       {answer.answer === "alternative" && (
         <p className="mt-2 text-sm text-[#5d7378]">
           המועד שהצעת: {formatDateLong(answer.date)} · {answer.time}

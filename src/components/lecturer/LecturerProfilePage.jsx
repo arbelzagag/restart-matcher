@@ -50,7 +50,7 @@ export function LecturerProfilePage() {
     setUploading(true);
     try {
       const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
-      saveLecturerPhoto(file_uri);
+      await saveLecturerPhoto(file_uri);
       toast.success("התמונה עודכנה");
     } catch {
       toast.error("העלאת התמונה נכשלה — נסה שוב");

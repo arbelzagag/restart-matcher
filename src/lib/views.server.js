@@ -133,6 +133,10 @@ export async function listOpportunityViews(service, query = {}) {
       }));
     const answers = { approved: 0, declined: 0, pending: 0 };
     invited.forEach((r) => { if (answers[r.status] !== undefined) answers[r.status] += 1; });
+    // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
+    const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
+    const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
+      !!assignedAnswer && assignedAnswer !== "approved";
     const contact = con.get(o.requester_contact_id);
     return {
       id: o.id,
@@ -164,6 +168,7 @@ export async function listOpportunityViews(service, query = {}) {
       fromWebsiteForm: o.inquiry_source === "website" && (o.preferred_lecturer_ids?.length || 0) > 0,
       invited,
       answers,
+      assignmentAtRisk,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       executionDate: datePart(o.completed_at),
@@ -220,7 +225,7 @@ export async function listRequestCards(service, lecturerId) {
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
         awaitingAssignment: o.operational_status === "availability_received" && ["available", "unavailable"].includes(c.availability_request_status),
-        locked: !!assigned || ["completed", "cancelled", "not_held"].includes(o.operational_status),
+        locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status),
         assignedToMe: assigned === lecturerId,
         outcome: outcomeOf(o, c, lecturerId),
         oppDate: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || datePart(c.proposed_datetime),
