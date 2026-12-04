@@ -3,8 +3,10 @@ import { AppLayout } from "@/components/AppLayout";
 import FormBuilder from "@/components/contact-form/FormBuilder";
 import { getContactForm } from "@/lib/contact-form-fns";
 import { adminNav } from "@/lib/nav";
+import { requireAdminRoute } from "@/lib/route-guards";
 
 export const Route = createFileRoute("/_authed/contact-form")({
+  beforeLoad: requireAdminRoute,
   ssr: false,
   loader: () => getContactForm(),
   head: () => ({ meta: [{ title: "טופס פנייה — RESTART" }] }),
