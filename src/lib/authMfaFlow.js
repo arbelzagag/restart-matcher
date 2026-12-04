@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { getAppParams } from '@/lib/app-params';
+import { saveAppUserToken } from '@/lib/app-session';
 
 const appId = () => getAppParams().appId;
 
@@ -49,7 +50,7 @@ export function mfaSession(challenge) {
   const call = async (suffix, body, method) => {
     const result = await request(`mfa/${suffix}`, { method, body, token: credential });
     if (result.mfa_management_token) credential = result.mfa_management_token;
-    if (result.access_token) base44.auth.setToken(result.access_token);
+    if (result.access_token) { base44.auth.setToken(result.access_token); saveAppUserToken(result.access_token); }
     return result;
   };
   return {
@@ -89,7 +90,7 @@ export function resumeMfa() {
     const rest = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
     const result = await request('mfa/exchange', { body: { code, code_verifier: verifier } });
-    if (result.access_token) base44.auth.setToken(result.access_token);
+    if (result.access_token) { base44.auth.setToken(result.access_token); saveAppUserToken(result.access_token); }
     return result;
   })();
   return resumed;

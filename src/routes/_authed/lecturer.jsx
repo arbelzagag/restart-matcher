@@ -1,14 +1,17 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { ShieldAlert } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { lecturerNav } from "@/lib/nav";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { getLecturerAccess } from "@/lib/server-fns";
-import TestModeBanner from "@/components/lecturer/TestModeBanner";
+import PendingLinkScreen from "@/components/lecturer/PendingLinkScreen";
 
 export const Route = createFileRoute("/_authed/lecturer")({
   ssr: false,
+  // סטטוס הגישה תמיד מתעדכן מהשרת — לא מופעל מטמון שעלול להראות סטטוס של משתמש אחר.
   loader: () => getLecturerAccess(),
+  staleTime: 0,
   component: LecturerLayout,
 });
 
@@ -16,6 +19,9 @@ function LecturerLayout() {
   const access = Route.useLoaderData();
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
+
+  if (access.status === "denied") return <PendingLinkScreen email={access.email} />;
+  if (access.status === "admin") return <AdminNotice />;
 
   return (
     <AppLayout
@@ -26,14 +32,25 @@ function LecturerLayout() {
       profileTo="/lecturer/profile"
       avatarUrl={photoUrl}
     >
-      {access.status === "test" && <TestModeBanner name={access.name} />}
-      {access.status === "test_missing" && <Notice text={access.message} />}
-      {access.status === "denied" && <Notice text="אין לך גישה לאזור המרצה." />}
-      {(access.status === "test" || access.status === "lecturer") && <Outlet />}
+      <Outlet />
     </AppLayout>
   );
 }
 
-function Notice({ text }) {
-  return <div className="surface-card p-6 text-center text-base font-semibold text-destructive">{text}</div>;
+// מנהל אינו פועל בשם מרצה — אזור המרצה מיועד למרצים המקושרים לכרטיס שלהם בלבד.
+function AdminNotice() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-5" dir="rtl">
+      <div className="surface-card w-full max-w-[460px] px-8 py-12 text-center">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+          <ShieldAlert className="h-8 w-8" />
+        </span>
+        <h1 className="mt-6 text-2xl font-bold text-foreground">אזור המרצה מיועד למרצים</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+          חשבון מנהל אינו פועל בשם מרצה. כדי לעדכן תשובה או פרטים של מרצה, אפשר לעשות זאת ממסכי הניהול.
+        </p>
+        <Link to="/dashboard" className="btn-primary mt-8 w-full">חזרה ללוח הניהול</Link>
+      </div>
+    </div>
+  );
 }

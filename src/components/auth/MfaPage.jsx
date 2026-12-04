@@ -18,7 +18,8 @@ const PROVIDERS = [
 ];
 
 // The /mfa page: finishes a Google, Microsoft, Facebook, Apple or SSO sign-in that needs a second step
-// (?mfa_code=…), and opened directly it is the two-factor authentication settings page.
+// (?mfa_code=…). Opened directly without an active challenge, it redirects to login instead of
+// showing the two-factor settings screen.
 export function MfaPage() {
   const returnTo = safeReturnTo();
   const [challenge, setChallenge] = useState(null);
@@ -27,11 +28,17 @@ export function MfaPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    const hasMfaCode = new URLSearchParams(window.location.search).has("mfa_code");
     resumeMfa()
       .then((result) => {
         // A remembered device signs in straight away; otherwise continue the second step here.
         if (result?.access_token) return finishSignIn(result.access_token, returnTo);
         if (result) setChallenge(result);
+        // No challenge and no incoming mfa_code means a direct visit — hide the MFA screen.
+        if (!result && !hasMfaCode) {
+          window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+          return;
+        }
         setResuming(false);
       })
       .catch((err) => { setError(err); setResuming(false); });

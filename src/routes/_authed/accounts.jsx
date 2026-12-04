@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { AccountsList } from "@/components/admin/accounts/AccountsList";
 import { adminNav } from "@/lib/nav";
+import { requireAdminRoute } from "@/lib/route-guards";
 
 export const Route = createFileRoute("/_authed/accounts")({
+  beforeLoad: requireAdminRoute,
   ssr: false,
   head: () => ({ meta: [{ title: "לקוחות — RESTART" }] }),
   component: AccountsPage,
@@ -11,7 +13,7 @@ export const Route = createFileRoute("/_authed/accounts")({
 
 function AccountsPage() {
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <AccountsList />
     </AppLayout>
   );

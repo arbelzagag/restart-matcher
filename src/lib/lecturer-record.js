@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { base44 } from "@/api/base44Client";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toLabel, toLabels } from "@/lib/lecturer-enums";
 import {
   saveMyLecturerProfile,
   saveMyLecturerProfessional,
-  saveMyLecturerPayment,
   getLecturerAccess,
 } from "@/lib/server-fns";
 import { unwrap } from "@/lib/schema/client";
@@ -55,6 +55,7 @@ export function useLecturerProfile() {
   const [profile, setProfile] = useState(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const recordIdRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -63,7 +64,10 @@ export function useLecturerProfile() {
       try {
         const access = await getLecturerAccess();
         const record = access?.record;
-        if (active && record) setProfile(toProfile(record));
+        if (active && record) {
+          recordIdRef.current = record.id;
+          setProfile(toProfile(record));
+        }
       } catch {
         // אין רשומה זמינה — נשארים עם ברירת המחדל
       } finally {
@@ -73,9 +77,20 @@ export function useLecturerProfile() {
 
     const sync = (event) => event.detail && setProfile((prev) => ({ ...prev, ...event.detail }));
     window.addEventListener(EVENT, sync);
+
+    // סנכרון בזמן-אמת: עדכון רשומת המרצה ממסך אחר (למשל עריכת ניר בתיק) מרענן את הפרופיל.
+    const unsubscribe = base44.entities.Lecturer.subscribe((event) => {
+      if (event.type !== "update") return;
+      if (!recordIdRef.current || event.id !== recordIdRef.current) return;
+      const updated = toProfile(event.data);
+      setProfile((prev) => ({ ...prev, ...updated }));
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: updated }));
+    });
+
     return () => {
       active = false;
       window.removeEventListener(EVENT, sync);
+      if (typeof unsubscribe === "function") unsubscribe();
     };
   }, []);
 
@@ -86,10 +101,9 @@ export function useLecturerProfile() {
         data: {
           full_name: patch.name,
           phone: patch.phone || "",
-          email: patch.email || "",
         },
       }));
-      const next = { name: saved.full_name, phone: saved.phone, email: saved.email };
+      const next = { name: saved.full_name, phone: saved.phone };
       setProfile((prev) => ({ ...prev, ...next }));
       window.dispatchEvent(new CustomEvent(EVENT, { detail: next }));
       return next;
@@ -103,22 +117,12 @@ export function useLecturerProfile() {
     try {
       const saved = unwrap(await saveMyLecturerProfessional({ data: patch }));
       setProfile((prev) => ({ ...prev, ...saved }));
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: saved }));
       return saved;
     } finally {
       setSaving(false);
     }
   }, []);
 
-  const savePayment = useCallback(async (patch) => {
-    setSaving(true);
-    try {
-      const saved = unwrap(await saveMyLecturerPayment({ data: patch }));
-      setProfile((prev) => ({ ...prev, ...saved }));
-      return saved;
-    } finally {
-      setSaving(false);
-    }
-  }, []);
-
-  return { profile, loading, saving, save, saveProfessional, savePayment };
+  return { profile, loading, saving, save, saveProfessional };
 }

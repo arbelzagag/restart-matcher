@@ -12,6 +12,7 @@ import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import HistoryRow from "@/components/lecturer/HistoryRow";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
+import FocusedRequest from "@/components/lecturer/FocusedRequest";
 import {
   loadMyInvitations,
   updateInvitationResponse,
@@ -31,7 +32,7 @@ const SECTION = {
   animate: { opacity: 1, y: 0 },
 };
 
-export function LecturerHome() {
+export function LecturerHome({ focusId }) {
   const [dbInvitations, setDbInvitations] = useState([]);
   const [dbLoaded, setDbLoaded] = useState(false);
   const [responding, setResponding] = useState(false);
@@ -56,7 +57,8 @@ export function LecturerHome() {
 
   // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.
   const allRequests = dbInvitations;
-  const pending = allRequests.filter((r) => r.status === "pending" && !r.outcome);
+  const focused = focusId ? allRequests.find((r) => r.id === focusId) || null : undefined;
+  const pending = allRequests.filter((r) => r.status === "pending" && !r.outcome && !r.locked && r.id !== focusId);
   // ההזדמנות בסטטוס "התקבלה זמינות" והמרצה ענה זמין — ממתין להחלטת השיבוץ.
   const awaitingAssignment = allRequests.filter((r) => r.awaitingAssignment && !r.outcome);
   const awaitingAvailable = awaitingAssignment.filter((r) => r.status === "approved");
@@ -114,7 +116,12 @@ export function LecturerHome() {
                 <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
                 <span className="mr-3 text-[15px]">טוען פניות…</span>
               </div>
-            ) : allRequests.length === 0 ? (
+            ) : focused !== undefined && (
+              <div className="mb-11">
+                <FocusedRequest request={focused} onRespond={(p) => respond(focused, p)} onShowCalendar={() => setCalendarFocus(focused)} />
+              </div>
+            )}
+            {!dbLoaded ? null : allRequests.length === 0 ? (
               <div className="mx-auto max-w-[420px] rounded-2xl border border-[#d5e2e4] bg-white px-8 py-16 text-center">
                 <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e0f4f7] text-[#00808f]">
                   <CalendarCheck className="h-8 w-8" />

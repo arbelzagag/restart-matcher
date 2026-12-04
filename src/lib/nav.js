@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, FileText } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, FileText, IdCard } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
@@ -7,9 +7,10 @@ export const adminNav = () => [
   { to: "/contact-form", label: "טופס פנייה", icon: FileText },
 ];
 
-// אזור המרצה — שלושה מסכים נפרדים: פניות, הרצאות ושכר, פרופיל.
+// אזור המרצה — ארבעה מסכים: פניות, לוח הרצאות, ההרצאות שלי, הפרופיל שלי.
 export const lecturerNav = () => [
   { to: "/lecturer/requests", label: "פניות אליי", icon: Inbox },
   { to: "/lecturer/calendar", label: "לוח הרצאות", icon: CalendarDays },
   { to: "/lecturer/lectures", label: "ההרצאות שלי", icon: Wallet },
+  { to: "/lecturer/profile", label: "הפרופיל שלי", icon: IdCard },
 ];

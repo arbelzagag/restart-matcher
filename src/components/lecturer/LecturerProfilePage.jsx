@@ -21,7 +21,7 @@ export function LecturerProfilePage() {
   // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
   const [lecturer, setLecturer] = useState(null);
   useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
-  const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();
+  const { profile, loading, saving, save, saveProfessional } = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
@@ -141,11 +141,7 @@ export function LecturerProfilePage() {
 
           <TabsContent value="payment" className="mt-5">
             <BankUpdateRequestNotice />
-            <PaymentDetailsForm
-              profile={profile}
-              saving={saving}
-              onSave={(patch) => submit(() => savePayment(patch), "פרטי התשלום נשמרו")}
-            />
+            <PaymentDetailsForm profile={profile} />
           </TabsContent>
         </Tabs>
       )}

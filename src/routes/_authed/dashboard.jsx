@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/route-guards";
 import { AppLayout } from "@/components/AppLayout";
 import { AdminHome } from "@/components/admin/AdminHome";
 import { adminNav } from "@/lib/nav";
 
 export const Route = createFileRoute("/_authed/dashboard")({
+  // מי שאינו אדמין (מרצה שהצטרף בהזמנה) מגיע לאזור המרצה.
+  beforeLoad: requireAdminRoute,
   head: () => ({ meta: [{ title: "לוח ראשי — RESTART" }] }),
   component: DashboardPage,
 });
 
 function DashboardPage() {
   return (
-    <AppLayout navItems={adminNav()} role="אדמין" userName="ניר" area="אזור הניהול">
+    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <AdminHome />
     </AppLayout>
   );

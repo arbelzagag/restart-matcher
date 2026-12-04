@@ -5,13 +5,21 @@ import { base44 } from "@/api/base44Client";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { MfaFlow } from "@/components/auth/MfaFlow";
 import { MfaScreen } from "@/components/auth/MfaParts";
-import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
+import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { saveAppUserToken } from "@/lib/app-session";
 
 const isAlreadyVerified = (err) => err?.status === 400 && /already verified/i.test(err?.message ?? "");
+const isAlreadyRegistered = (err) => err?.status === 400 && /already (registered|exists)|exists|registered/i.test(err?.message ?? "");
+
+// הודעת שגיאה תואמת לכישלון הרשמה — לפי השגיאה בפועל, ללא הנחיית הזמנה.
+function registerErrorText(err) {
+  if (isAlreadyRegistered(err)) return "כתובת האימייל כבר רשומה. ניתן להתחבר או לאפס סיסמה.";
+  return "ההרשמה נכשלה. נסה שוב בעוד רגע.";
+}
 
 /**
  * The /register page: register → OTP → verifyOtp → setToken. Registration alone
@@ -28,12 +36,20 @@ export function RegisterPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState(null);
+  const [pwError, setPwError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
 
   async function register(e) {
     e.preventDefault();
     setError("");
+    setPwError("");
+    setConfirmError("");
+    if (password.length < 8) {
+      setPwError("יש להזין סיסמה באורך 8 תווים לפחות");
+      return;
+    }
     if (password !== confirm) {
-      setError("Passwords do not match");
+      setConfirmError("הסיסמאות אינן תואמות");
       return;
     }
     setBusy(true);
@@ -41,7 +57,7 @@ export function RegisterPage() {
       await base44.auth.register({ email, password });
       setStep("otp");
     } catch (err) {
-      setError(err.message || "Registration failed");
+      setError(registerErrorText(err));
     } finally {
       setBusy(false);
     }
@@ -57,13 +73,13 @@ export function RegisterPage() {
         setMfaChallenge(result);
         return;
       }
-      if (result?.access_token) base44.auth.setToken(result.access_token);
+      if (result?.access_token) { base44.auth.setToken(result.access_token); saveAppUserToken(result.access_token); }
       window.location.href = returnTo;
     } catch (err) {
       // Verified server-side but the answer never arrived: the code is spent and
       // there is no token, so the only way forward is a normal sign-in.
       if (isAlreadyVerified(err)) setStep("already_verified");
-      else setError(err.message || "Invalid verification code");
+      else setError("קוד האימות שגוי או שפג תוקפו");
       setBusy(false);
     }
   }
@@ -72,10 +88,10 @@ export function RegisterPage() {
     setError("");
     try {
       await base44.auth.resendOtp(email);
-      toast("Code sent", { description: "Check your email for the new code." });
+      toast("הקוד נשלח", { description: "בדקו את תיבת המייל לקוד החדש." });
     } catch (err) {
       if (isAlreadyVerified(err)) setStep("already_verified");
-      else setError(err.message || "Failed to resend code");
+      else setError("שליחת הקוד נכשלה");
     }
   }
 
@@ -84,12 +100,12 @@ export function RegisterPage() {
 
   if (step === "already_verified") {
     return (
-      <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
+      <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
         <p className="mb-4 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{email}</span> is already verified. Sign in to continue.
+          <span className="font-medium text-foreground">{email}</span> כבר אומת. יש להתחבר כדי להמשיך.
         </p>
         <AuthLink to="/login" returnTo={returnTo} className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          Sign in
+          כניסה
         </AuthLink>
       </AuthLayout>
     );
@@ -97,10 +113,10 @@ export function RegisterPage() {
 
   if (step === "otp") {
     return (
-      <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
+      <AuthLayout icon={Mail} title="אימות כתובת המייל" subtitle="שלב אחרון בהרשמה ל-RESTART">
         <form onSubmit={verify}>
           <p className="mb-4 text-sm text-muted-foreground">
-            We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
+            שלחנו קוד בן 6 ספרות אל <span className="font-medium text-foreground">{email}</span>.
           </p>
           <AuthError>{error}</AuthError>
           <div className="mb-6 flex justify-center">
@@ -112,13 +128,13 @@ export function RegisterPage() {
               </InputOTPGroup>
             </InputOTP>
           </div>
-          <SubmitButton busy={busy} busyLabel="Verifying..." disabled={busy || otpCode.length < 6}>
-            Verify
+          <SubmitButton busy={busy} busyLabel="מאמת..." disabled={busy || otpCode.length < 6}>
+            אימות
           </SubmitButton>
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Didn't receive the code?{" "}
+            לא קיבלת את הקוד?{" "}
             <button type="button" onClick={resend} className="font-medium text-primary hover:underline">
-              Resend
+              שליחה מחדש
             </button>
           </p>
         </form>
@@ -127,40 +143,44 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
-      <GoogleButton returnTo={returnTo} onError={setError} />
-      <OrDivider />
+    <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
+      <p className="mb-4 rounded-md bg-accent px-4 py-3 text-sm text-accent-foreground">
+        כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר.
+      </p>
       <AuthError>{error}</AuthError>
       <form onSubmit={register} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="register-email">Email</Label>
+          <Label htmlFor="register-email">אימייל</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input id="register-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 pl-10" disabled={busy} required />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="register-password">Password</Label>
+          <Label htmlFor="register-password">בחירת סיסמה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-10" disabled={busy} required />
+            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(""); }} className="h-12 pl-10" disabled={busy} required />
           </div>
+          <p className="text-xs text-muted-foreground">לפחות 8 תווים</p>
+          {pwError && <p className="text-sm text-destructive">{pwError}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="register-confirm">Confirm password</Label>
+          <Label htmlFor="register-confirm">אימות סיסמה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-12 pl-10" disabled={busy} required />
+            <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => { setConfirm(e.target.value); setConfirmError(""); }} className="h-12 pl-10" disabled={busy} required />
           </div>
+          {confirmError && <p className="text-sm text-destructive">{confirmError}</p>}
         </div>
-        <SubmitButton busy={busy} busyLabel="Creating account...">
-          Create account
+        <SubmitButton busy={busy} busyLabel="נרשם...">
+          המשך לאימות אימייל
         </SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        כבר נרשמת?{" "}
         <AuthLink to="/login" returnTo={returnTo}>
-          Log in
+          כניסה
         </AuthLink>
       </p>
     </AuthLayout>

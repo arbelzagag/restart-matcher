@@ -1,32 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKey, toKeysStrict, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, toKeysStrict, toLabels } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { TEST_LECTURER_MODE, TEST_LECTURER_ID, TEST_LECTURER_NAME, TEST_LECTURER_MISSING } from "@/lib/test-lecturer";
-
-const isTestAdmin = (context) => TEST_LECTURER_MODE && context.user.role === "admin";
-
-// מרצה הבדיקה, רק אם המזהה קיים ושייך לשם הצפוי. אחרת null.
-async function loadTestLecturer(service) {
-  const rec = await service.entities.Lecturer.get(TEST_LECTURER_ID).catch((e) => {
-    if (e?.status === 404) return null;
-    throw e;
-  });
-  return rec && rec.full_name?.trim() === TEST_LECTURER_NAME ? rec : null;
-}
-
-// המרצה שעמודי המרצה פועלים עליו: למנהל במצב בדיקה — מרצה הבדיקה; לאחרים — לפי user_id.
-export async function findMyLecturer(context) {
-  const service = context.getBase44().asServiceRole;
-  if (isTestAdmin(context)) {
-    const rec = await loadTestLecturer(service);
-    if (!rec) throw new Error(TEST_LECTURER_MISSING);
-    return rec;
-  }
-  const rows = await service.entities.Lecturer.filter({ user_id: context.user.id });
-  return Array.isArray(rows) ? rows[0] : rows?.items?.[0];
-}
+import { findMyLecturer } from "@/lib/lecturer-access.server";
 
 const actorFor = (context, me) => ({ userId: context.user.id, lecturerId: me?.id, isAdmin: context.user.role === "admin" });
 
@@ -34,12 +11,9 @@ const actorFor = (context, me) => ({ userId: context.user.id, lecturerId: me?.id
 export const getLecturerAccess = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    if (isTestAdmin(context)) {
-      const rec = await loadTestLecturer(context.getBase44().asServiceRole);
-      return rec ? { status: "test", name: TEST_LECTURER_NAME, record: rec } : { status: "test_missing", message: TEST_LECTURER_MISSING };
-    }
+    if (context.user.role === "admin") return { status: "admin" };
     const me = await findMyLecturer(context);
-    return me ? { status: "lecturer", record: me } : { status: "denied" };
+    return me ? { status: "lecturer", record: me } : { status: "denied", email: context.user.email || "" };
   });
 
 // בקשות הזמינות של המרצה המחובר בלבד.
@@ -76,21 +50,19 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
 
 // שמירת פרטי המרצה ברשומת ה-Lecturer המרכזית.
 // המרצה יכול לעדכן רק את הרשומה שלו (מזוהה לפי user_id) — לא רשומות של אחרים.
+// המייל משמש לשיוך החשבון ולכן אינו נשמר מכאן — רק מנהל מתקן אותו.
 export const saveMyLecturerProfile = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
       full_name: z.string().trim().min(1).max(120),
       phone: z.string().trim().max(40),
-      email: z.string().trim().max(160),
-      source_key: z.string().trim().max(40).optional(),
     })
   )
   .handler(async ({ data, context }) => {
     const res = await upsertMyLecturer(context, {
       full_name: data.full_name,
       phone: data.phone,
-      email: data.email,
     });
     if (!res.ok) return res;
     const saved = res.record;
@@ -108,7 +80,7 @@ export const saveMyLecturerProfile = createServerFn({ method: "POST" })
 async function upsertMyLecturer(context, patch) {
   const service = context.getBase44().asServiceRole;
   const existing = await findMyLecturer(context);
-  // רק מרצה קיים (או מנהל במצב בדיקה) מעדכן פרטים — אין יצירת רשומות מכאן.
+  // רק מרצה מקושר מעדכן פרטים — אין יצירת רשומות מכאן.
   if (!existing) throw Object.assign(new Error("Forbidden"), { status: 403 });
   return saveRecord({
     service,
@@ -150,47 +122,7 @@ export const saveMyLecturerProfessional = createServerFn({ method: "POST" })
     };
   });
 
-// פרטי תשלום — נשמרים על אותה רשומה, ומוצגים רק בלשונית הייעודית.
-export const saveMyLecturerPayment = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(
-    z.object({
-      account_holder: z.string().trim().max(120),
-      bank_name: z.string().trim().max(60),
-      bank_branch: z.string().trim().max(20),
-      bank_branch_name: z.string().trim().max(160),
-      bank_account_number: z.string().trim().max(30),
-      invoice_type: z.string().trim().max(30),
-      invoice_name: z.string().trim().max(120),
-      business_id: z.string().trim().max(20),
-      source_key: z.string().trim().max(40).optional(),
-    })
-  )
-  .handler(async ({ data, context }) => {
-    const res = await upsertMyLecturer(context, {
-      account_holder: data.account_holder,
-      bank_name: data.bank_name,
-      bank_branch: data.bank_branch,
-      bank_branch_name: data.bank_branch_name,
-      bank_account_number: data.bank_account_number,
-      invoice_type: toKey(INVOICE_TYPES, data.invoice_type) ?? data.invoice_type,
-      invoice_name: data.invoice_name,
-      business_id: data.business_id,
-    });
-    if (!res.ok) return res;
-    const saved = res.record;
-
-    return {
-      account_holder: saved.account_holder || "",
-      bank_name: saved.bank_name || "",
-      bank_branch: saved.bank_branch || "",
-      bank_account_number: saved.bank_account_number || "",
-      invoice_type: toLabel(INVOICE_TYPES, saved.invoice_type),
-      invoice_name: saved.invoice_name || "",
-      business_id: saved.business_id || "",
-      bank_branch_name: saved.bank_branch_name || "",
-    };
-  });
+// פרטי תשלום אינם נשמרים ישירות על ידי המרצה — רק דרך בקשת עדכון מהצוות שהמרצה מאשר (decideMyBankUpdate).
 
 // רשימת סניפי הבנקים הרשמית — מאגר המידע הממשלתי של בנק ישראל (data.gov.il).
 const BRANCHES_RESOURCE = "2202bada-4baf-45f5-aa61-8c5bad9646d3";

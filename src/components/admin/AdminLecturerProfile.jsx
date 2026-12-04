@@ -50,6 +50,16 @@ export function AdminLecturerProfile({ lecturerId }) {
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { reloadBankRequests(); }, [reloadBankRequests]);
 
+  // סנכרון בזמן-אמת: עדכון הרשומה מהמרצה מרענן את התיק. בזמן עריכה הטופס מחזיק מצב משלו ואינו נדרס.
+  useEffect(() => {
+    const unsubscribe = base44.entities.Lecturer.subscribe((event) => {
+      if (event.type !== "update") return;
+      if (event.id !== lecturerId) return;
+      setRecord(event.data);
+    });
+    return () => { if (typeof unsubscribe === "function") unsubscribe(); };
+  }, [lecturerId]);
+
   const pendingBankRequest = bankRequests.find((r) => r.request_status === "pending");
 
   // כל שמירה עוברת בשרת דרך שכבת האכיפה; שגיאות חוזרות לפי שדה.
