@@ -12,7 +12,11 @@ const PROVIDERS = [
   { id: "apple", flag: "enable_apple_login", name: "Apple" },
 ];
 
-// כפתורי ההתחברות החיצונית — רק השיטות שמופעלות באפליקציה.
+// השיטות שמוצגות כרגע במסך הכניסה. להחזרת שיטה — מוסיפים אותה לכאן (והיא חייבת להיות מופעלת גם בהגדרות האפליקציה).
+const SHOWN_IN_UI = ["google"];
+const SHOW_SSO = false;
+
+// כפתורי ההתחברות החיצונית — רק השיטות שמופעלות באפליקציה ומוצגות במסך.
 export function SocialButtons({ returnTo, onError }) {
   const [options, setOptions] = useState(null);
 
@@ -23,8 +27,8 @@ export function SocialButtons({ returnTo, onError }) {
   }, []);
 
   if (!options) return <div className="mb-6 h-12" />;
-  const providers = PROVIDERS.filter((p) => options[p.flag] ?? p.id === "google");
-  const sso = options.enable_sso_login || options.use_workspace_sso;
+  const providers = PROVIDERS.filter((p) => SHOWN_IN_UI.includes(p.id) && (options[p.flag] ?? p.id === "google"));
+  const sso = SHOW_SSO && (options.enable_sso_login || options.use_workspace_sso);
   if (!providers.length && !sso) return null;
 
   const go = (id) => startProviderSignIn(id, returnTo).catch((err) => onError(err.message || "ההתחברות נכשלה, נסו שוב"));
