@@ -3,6 +3,7 @@
 import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
+import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
 // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
@@ -47,6 +48,9 @@ export const AFTER = {
   async Opportunity(ctx) {
     const res = await cancelOtherChecks(ctx);
     if (res) return res;
+    // הודעה למרצה שנבחר. כשל בהודעה לא מבטל את השיבוץ — מוחזר כאזהרה.
+    const assigned = await sendAssignedNotice(ctx).catch(() => ({ ok: false }));
+    if (assigned?.ok === false) return { ok: false, errors: { _form: "ההודעה למרצה שנבחר לא נשמרה" } };
     // הודעה אישית לכל מי שקיבל זימון: נבחר מרצה או שההרצאה בוטלה. כשל בהודעות לא מבטל את השמירה.
     const kind = closureKind(ctx);
     if (kind) return sendClosureNotices({ ...ctx, kind }).catch(() => ({ ok: false, errors: { _form: "ההודעות למרצים לא נשלחו" } }));

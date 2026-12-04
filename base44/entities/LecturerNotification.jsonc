@@ -14,11 +14,13 @@
       "type": "string",
       "enum": [
         "lecturer_selected",
-        "lecture_cancelled"
+        "lecture_cancelled",
+        "lecture_assigned"
       ],
       "enumColors": [
         "blue",
-        "red"
+        "red",
+        "green"
       ]
     },
     "title": {

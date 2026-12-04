@@ -26,17 +26,4 @@ export async function sendAvailabilityEmails(opportunity, lecturerIds, message, 
   return { success: false, reason: "backend_not_available" };
 }
 
-// שליחת אישור הזמנה למרצה וללקוח + עדכון למרצים שלא נבחרו.
-export async function sendConfirmationEmails(opportunity, channel = "email") {
-  if (channel === "whatsapp") {
-    toast.error("חיבור WhatsApp Business טרם הוגדר — יתווסף בעתיד");
-    return { success: false, reason: "whatsapp_not_configured" };
-  }
-
-  // לאחר מיזוג: שליחת 3 סוגי אימייל:
-  // 1. LectureConfirmationLecturer למרצה הנבחר
-  // 2. LectureConfirmationClient ללקוח
-  // 3. LectureCancelled לשאר המרצים שהוזמנו
-  toast.error(NOT_AVAILABLE_MSG);
-  return { success: false, reason: "backend_not_available" };
-}
+// הודעות השיבוץ (למרצה וללקוח) מטופלות בשרת יחד עם השיבוץ — ראו assignment-fns.

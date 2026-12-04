@@ -60,6 +60,14 @@ export const PROCESS = {
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
       const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
       if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
+      else if (!(await eligibleLecturer(db, rec.assigned_lecturer_id))) err("assigned_lecturer_id", "המרצה אינו פעיל ולכן אי אפשר לשבץ אותו");
+      // התנגשות: אותו מרצה כבר משובץ להרצאה אחרת באותו יום.
+      const day = (rec.confirmed_datetime || rec.requested_date || "").slice(0, 10);
+      if (day) {
+        const others = await db.find("Opportunity", { assigned_lecturer_id: rec.assigned_lecturer_id, operational_status: "assigned" }, 200);
+        if (others.some((o) => o.id !== id && (o.confirmed_datetime || o.requested_date || "").slice(0, 10) === day))
+          err("assigned_lecturer_id", "המרצה כבר משובץ להרצאה אחרת באותו יום");
+      }
     }
 
     // מרצה משובץ ⇔ הסטטוס התפעולי כבר לא בשלב שלפני השיבוץ.

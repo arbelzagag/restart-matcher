@@ -107,11 +107,10 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     setConfirmDialogOpen(true);
   };
 
-  // נקרא רק לאחר שליחה מוצלחת מהדיאלוג — מעדכן מרצה ומעביר למתוכננת.
+  // נקרא אחרי שיבוץ מוצלח בשרת — רק מרענן את הנתונים.
   const handleConfirmSent = () => {
-    onUpdate({ lecturer: selectedLecturer, status: "אושרה" });
     setConfirmDialogOpen(false);
-    toast.success("האישור נשלח — התיק עבר לשלב מתוכננת");
+    reloadInvitations();
   };
 
   // החלפת מרצה — מאפס את הבחירה וחוזר להמתנה לתשובות.
