@@ -2,6 +2,7 @@ import { Lock, LogIn, Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
+import { UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MfaFlow } from "@/components/auth/MfaFlow";
@@ -32,7 +33,7 @@ export function LoginPage() {
       // A hard redirect: the app re-initializes with the new session.
       window.location.href = returnTo;
     } catch (err) {
-      setError("האימייל או הסיסמה שגויים. אם עדיין לא הצטרפת, יש להיכנס דרך קישור ההזמנה שנשלח אליך במייל.");
+      setError("האימייל או הסיסמה שגויים. אם עדיין לא נרשמת, ניתן להירשם עם כתובת האימייל שלך.");
       setBusy(false);
     }
   }
@@ -69,9 +70,13 @@ export function LoginPage() {
           כניסה
         </SubmitButton>
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        ההצטרפות למערכת בהזמנה בלבד. מרצה חדש מצטרף דרך קישור ההזמנה שנשלח אליו במייל.
-      </p>
+      <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <UserPlus className="h-4 w-4" aria-hidden="true" />
+        <span>פעם ראשונה כאן?</span>
+        <AuthLink to="/register" returnTo={returnTo}>
+          הרשמה עם אימייל
+        </AuthLink>
+      </div>
     </AuthLayout>
   );
 }

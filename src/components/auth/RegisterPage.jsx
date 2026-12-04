@@ -12,6 +12,13 @@ import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
 
 const isAlreadyVerified = (err) => err?.status === 400 && /already verified/i.test(err?.message ?? "");
+const isAlreadyRegistered = (err) => err?.status === 400 && /already (registered|exists)|exists|registered/i.test(err?.message ?? "");
+
+// הודעת שגיאה תואמת לכישלון הרשמה — לפי השגיאה בפועל, ללא הנחיית הזמנה.
+function registerErrorText(err) {
+  if (isAlreadyRegistered(err)) return "כתובת האימייל כבר רשומה. ניתן להתחבר או לאפס סיסמה.";
+  return "ההרשמה נכשלה. נסה שוב בעוד רגע.";
+}
 
 /**
  * The /register page: register → OTP → verifyOtp → setToken. Registration alone
@@ -41,7 +48,7 @@ export function RegisterPage() {
       await base44.auth.register({ email, password });
       setStep("otp");
     } catch (err) {
-      setError("ההצטרפות נכשלה. יש להשתמש באותה כתובת מייל שאליה נשלחה ההזמנה.");
+      setError(registerErrorText(err));
     } finally {
       setBusy(false);
     }
@@ -84,7 +91,7 @@ export function RegisterPage() {
 
   if (step === "already_verified") {
     return (
-      <AuthLayout icon={UserPlus} title="הצטרפות בהזמנה" subtitle="השלמת ההצטרפות ל-RESTART">
+      <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
         <p className="mb-4 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{email}</span> כבר אומת. יש להתחבר כדי להמשיך.
         </p>
@@ -97,7 +104,7 @@ export function RegisterPage() {
 
   if (step === "otp") {
     return (
-      <AuthLayout icon={UserPlus} title="הצטרפות בהזמנה" subtitle="השלמת ההצטרפות ל-RESTART">
+      <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
         <form onSubmit={verify}>
           <p className="mb-4 text-sm text-muted-foreground">
             שלחנו קוד בן 6 ספרות אל <span className="font-medium text-foreground">{email}</span>.
@@ -127,14 +134,14 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout icon={UserPlus} title="הצטרפות בהזמנה" subtitle="השלמת ההצטרפות ל-RESTART">
+    <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
       <p className="mb-4 rounded-md bg-accent px-4 py-3 text-sm text-accent-foreground">
-        ההצטרפות מיועדת למרצים שקיבלו הזמנה מניר בלבד. יש להירשם עם כתובת המייל שאליה נשלחה ההזמנה.
+        כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר.
       </p>
       <AuthError>{error}</AuthError>
       <form onSubmit={register} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="register-email">אימייל (הכתובת שאליה נשלחה ההזמנה)</Label>
+          <Label htmlFor="register-email">אימייל</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input id="register-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 pl-10" disabled={busy} required />
@@ -154,12 +161,12 @@ export function RegisterPage() {
             <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-12 pl-10" disabled={busy} required />
           </div>
         </div>
-        <SubmitButton busy={busy} busyLabel="מצטרף...">
-          השלמת הצטרפות
+        <SubmitButton busy={busy} busyLabel="נרשם...">
+          המשך לאימות אימייל
         </SubmitButton>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        כבר הצטרפת?{" "}
+        כבר נרשמת?{" "}
         <AuthLink to="/login" returnTo={returnTo}>
           כניסה
         </AuthLink>
