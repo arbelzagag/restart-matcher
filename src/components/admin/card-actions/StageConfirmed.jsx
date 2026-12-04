@@ -17,21 +17,22 @@ export function StageConfirmed({ opportunity, onClose, onUpdate }) {
       <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
         <div className="flex items-center gap-2 text-[15px] font-semibold text-yellow-800">
           <AlertCircle className="h-5 w-5" />
-          סמן כבוצעה רק לאחר שההרצאה התקיימה
+          מתעדים ביצוע רק אחרי שההרצאה התקיימה בפועל
         </div>
         <div className="mt-1 text-[14px] text-yellow-700">
-          אל תסמן אוטומטית לפי תאריך — הרצאות שבוטלו לא יסומנו.
+          לא לפי התאריך בלבד. הרצאה שבוטלה או לא התקיימה לא מתעדים כאן.
         </div>
       </div>
       <div className="rounded-lg border border-border p-4 space-y-2">
         <Row label="ארגון" value={opportunity.org} />
-        <Row label="מרצה" value={lecturer?.name} />
+        <Row label="מרצה משובץ" value={lecturer?.name} />
+        <Row label="מיקום" value={opportunity.location} />
         <Row label="תאריך" value={formatDate(opportunity.date)} />
         <Row label="שעה" value={opportunity.time} />
         <Row label="מחיר" value={opportunity.fee ? `${opportunity.fee}₪` : null} />
       </div>
       <button onClick={handleMark} className="btn-primary w-full">
-        <CheckCircle2 className="h-4 w-4" /> סימון כבוצעה
+        <CheckCircle2 className="h-4 w-4" /> ההרצאה התקיימה
       </button>
     </div>
   );

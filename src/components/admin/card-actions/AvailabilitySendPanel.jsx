@@ -82,7 +82,7 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
       toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
     }
     if (persistErrors.length > 0) {
-      toast.error(`${persistErrors.length} זימונים לא נשמרו`, {
+      toast.error(`${persistErrors.length} בקשות זמינות לא נשמרו`, {
         description: persistErrors.slice(0, 3).join(" · "),
       });
     }

@@ -33,7 +33,7 @@ export function StatusBadge({ status, size = "md" }) {
       }}
     >
       <Icon className="h-3.5 w-3.5" style={{ color: `hsl(${style.fg})` }} />
-      {status}
+      {stageByStatus(status).label}
     </span>
   );
 }

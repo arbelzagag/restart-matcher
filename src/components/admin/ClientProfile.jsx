@@ -52,7 +52,7 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
       {/* סרגל שלבים */}
       <Stepper current={o.status} />
 
-      {/* תורך עכשיו */}
+      {/* מה נדרש עכשיו */}
       <div className="mt-6">
         <ProfileGuidance opportunity={o} />
       </div>
@@ -147,7 +147,7 @@ function StageTimeline({ status }) {
                   active ? "font-bold text-foreground" : done ? "font-medium text-foreground" : "text-muted-foreground"
                 }`}
               >
-                {s}
+                {stage.label}
               </span>
             </li>
           );

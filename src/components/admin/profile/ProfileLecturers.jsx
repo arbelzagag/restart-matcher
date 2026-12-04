@@ -65,11 +65,11 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
     const describe = (e) => (e.name ? `${e.name}: ${e.text}` : e.text);
     if (errors.length > 0 && errors.length === poolSelection.length) {
       const sameReason = errors.every((e) => e.text === errors[0].text);
-      toast.error("הזימון לא נשמר", { description: sameReason ? errors[0].text : errors.slice(0, 3).map(describe).join(" · ") });
+      toast.error("בקשת הזמינות לא נשמרה", { description: sameReason ? errors[0].text : errors.slice(0, 3).map(describe).join(" · ") });
       return;
     }
     if (errors.length > 0) {
-      toast.error(`${errors.length} מתוך ${poolSelection.length} זימונים לא נשמרו`, { description: errors.slice(0, 3).map(describe).join(" · ") });
+      toast.error(`${errors.length} מתוך ${poolSelection.length} בקשות זמינות לא נשמרו`, { description: errors.slice(0, 3).map(describe).join(" · ") });
     }
 
     // עדכון סטטוס ההזדמנות בלבד — פרטי הזימון נשמרים במסד.
@@ -157,7 +157,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
               <div className="text-[14px] text-muted-foreground">{assignedLecturer.topics.join(" · ")}</div>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-[13px] font-semibold text-white">
-              <CheckCircle2 className="h-3.5 w-3.5" /> נבחר
+              <CheckCircle2 className="h-3.5 w-3.5" /> שובץ
             </span>
           </div>
           {opportunity.status !== "בוצעה" && (
@@ -180,7 +180,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
           >
             <span className="flex items-center gap-2 text-[15px] font-bold text-foreground">
               <Check className="h-4 w-4 text-primary" />
-              מרצים נבחרו לזימון ({poolSelection.length})
+              מרצים לבקשת זמינות ({poolSelection.length})
             </span>
             {showSelected ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -214,7 +214,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                 onClick={() => setMessageDialogOpen(true)}
                 className="btn-primary mt-2 w-full"
               >
-                <Send className="h-4 w-4" /> עריכת הודעה ושליחת זימונים
+                <Send className="h-4 w-4" /> עריכת הודעה ושליחת בקשות זמינות
               </button>
             </div>
           )}
@@ -272,7 +272,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                       className="btn-ghost"
                       style={{ height: 32, fontSize: 13, padding: "0 0.75rem" }}
                     >
-                      הוסף לזימון
+                      הוספה לבקשה
                     </button>
                   )}
                 </div>
@@ -400,7 +400,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
         <div className="mt-5 rounded-xl border border-primary/30 bg-accent/30 p-4">
           <h3 className="flex items-center gap-2 text-[15px] font-bold text-foreground">
             <UserCheck className="h-4 w-4 text-primary" />
-            בחירת מרצה מתוך המאשרים
+            שיבוץ מרצה מבין מי שאישרו זמינות
           </h3>
           <div className="mt-3 space-y-2">
             {approved.map((r) => {
@@ -426,7 +426,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
             })}
           </div>
           <button onClick={handleConfirmLecturer} disabled={!selectedLecturer} className="btn-primary mt-3 w-full">
-            <UserCheck className="h-4 w-4" /> אישור ושליחה
+            <UserCheck className="h-4 w-4" /> שיבוץ מרצה
           </button>
         </div>
       )}
@@ -434,7 +434,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       {responses.length === 0 && !assignedLecturer && (
         <div className="mt-5 flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-[14px] text-muted-foreground">
           <AlertCircle className="h-4 w-4" />
-          עדיין לא נשלחו זימונים — בחר מרצים מהרשימה המומלצת או מהמאגר.
+          עדיין לא נשלחו בקשות זמינות. בחר מרצים מהרשימה המומלצת או מהמאגר.
         </div>
       )}
 

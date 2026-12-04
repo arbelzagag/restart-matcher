@@ -88,7 +88,7 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
       <DialogContent className="max-w-[640px] max-h-[85vh] overflow-y-auto" dir="rtl">
         <DialogHeader className="text-right">
-          <DialogTitle className="text-right text-[20px]">עריכת הודעת זימון</DialogTitle>
+          <DialogTitle className="text-right text-[20px]">עריכת בקשת הזמינות</DialogTitle>
         </DialogHeader>
 
         {/* בחירת ערוץ שליחה */}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { UserCheck, CheckCircle2 } from "lucide-react";
 import { ConversationGuide } from "./ConversationGuide";
+import { MoreCandidates } from "./MoreCandidates";
 import { lecturerById } from "@/lib/live-data";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
@@ -26,10 +27,12 @@ export function StageSelected({ opportunity, onClose }) {
         </div>
       ) : (
         <div>
-          <h3 className="mb-1 text-[16px] font-bold">בחירת מרצה מתוך המאשרים</h3>
-          <p className="mb-3 text-[13px] text-muted-foreground">{approved.length} מרצים אישרו זמינות — בחר אחד לשיבוץ</p>
+          <h3 className="mb-1 text-[16px] font-bold">שיבוץ מרצה מבין מי שאישרו זמינות</h3>
+          <p className="mb-3 text-[13px] text-muted-foreground">
+            {approved.length > 0 ? `${approved.length} מרצים אישרו זמינות. בחר מרצה אחד לשיבוץ.` : "אין עדיין מרצים שאישרו זמינות."}
+          </p>
           <div className="space-y-2">
-            {approved.length === 0 && <p className="text-[14px] text-muted-foreground">אין עדיין מרצים שאישרו זמינות</p>}
+            {approved.length === 0 && <MoreCandidates opportunityId={opportunity.id} />}
             {approved.map((r) => {
               const l = lecturerById(r.lecturerId);
               if (!l) return null;
@@ -45,9 +48,11 @@ export function StageSelected({ opportunity, onClose }) {
               );
             })}
           </div>
-          <button onClick={() => setDialogOpen(true)} disabled={!selected} className="btn-primary mt-4 w-full">
-            <UserCheck className="h-4 w-4" /> שיבוץ המרצה
-          </button>
+          {approved.length > 0 && (
+            <button onClick={() => setDialogOpen(true)} disabled={!selected} className="btn-primary mt-4 w-full">
+              <UserCheck className="h-4 w-4" /> שיבוץ המרצה
+            </button>
+          )}
         </div>
       )}
       <ConfirmationSendDialog

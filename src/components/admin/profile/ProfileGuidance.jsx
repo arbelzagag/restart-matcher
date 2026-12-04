@@ -3,81 +3,14 @@ import { CheckCircle2, Circle, AlertCircle, Target, MessageCircle, ArrowLeft, Cl
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { stageByStatus } from "@/lib/stages";
 
-// תורך עכשיו — לוח הכוונה מדויק עם חלוניות ניתנות להסתרה.
-const GUIDE_BY_STATUS = {
-  "חדשה": {
-    goal: "לאמת פרטים ולסגור מחיר",
-    decision: "הפרטים שלמים והמחיר אושר?",
-    needsCall: true,
-    script: [
-      "שלום, ניר מ-RESTART. קיבלתי את הפנייה — לוודא כמה פרטים.",
-      "התאריך שביקשת הוא ___? יש גמישות?",
-      "כמה משתתפים ואיזה קהל?",
-      "התקציב בסביבות ___?",
-    ],
-    openItems: ["אימות פרטים", "אישור מחיר"],
-    nextStep: "מילוי פרטים ושמירה → בדיקת זמינות מרצים",
-  },
-  "פרטים אושרו": {
-    goal: "לבחור מרצים ולשלוח בקשות זמינות",
-    decision: "אילו מרצים לזמן?",
-    needsCall: false,
-    script: [
-      "בחר מרצים מומלצים לפי נושא וקהל.",
-      "המלצה: 3–5 מרצים.",
-      "הזמנה תישלח באימייל עם פרטי ההרצאה.",
-    ],
-    openItems: ["בחירת מרצים", "שליחת בקשות זמינות"],
-    nextStep: "שליחת בקשות זמינות → המתנה לתשובות",
-  },
-  "ממתין לתשובות": {
-    goal: "לעקוב אחר תשובות ולבחור מרצה",
-    decision: "איזה מרצה שאישר הכי מתאים?",
-    needsCall: false,
-    script: [
-      "בדוק כמה מרצים אישרו.",
-      "אם יש מאשר — בחר את המתאים ביותר.",
-      "אם אף אחד לא ענה — שלח תזכורת.",
-    ],
-    openItems: ["מעקב תשובות", "בחירת מרצה"],
-    nextStep: "בחירת מרצה → אישור ושליחת פרטים",
-  },
-  "מרצה נבחר": {
-    goal: "לשלוח אישור למרצה וללקוח",
-    decision: "כל הפרטים נכונים?",
-    needsCall: true,
-    script: [
-      "ללקוח: שיבצנו את המרצה ___ לתאריך ___.",
-      "למרצה: אישרת את התאריך. שולח אישור רשמי.",
-      "ודא שכתובות המייל נכונות.",
-    ],
-    openItems: ["אישור הזמנה", "שליחת פרטים למרצה וללקוח"],
-    nextStep: "שליחת אישורים → מתוכננת",
-  },
-  "אושרה": {
-    goal: "להמתין לביצוע ולסמן כבוצעה",
-    decision: "ההרצאה התקיימה?",
-    needsCall: false,
-    script: [
-      "סמן כבוצעה רק לאחר שהתקיימה.",
-      "אל תסמן אוטומטית לפי תאריך.",
-    ],
-    openItems: ["המתנה לביצוע", "סימון בוצעה"],
-    nextStep: "סימון בוצעה → התיק נסגר",
-  },
-  "בוצעה": {
-    goal: "התיק הושלם",
-    decision: "—",
-    needsCall: false,
-    script: [],
-    openItems: [],
-    nextStep: "ניתן לעדכן סטטוס תשלום ב-Monday",
-  },
-};
+import { STAGE_GUIDES } from "@/lib/stage-guides";
+import { nextActionOf } from "@/lib/next-action";
 
+// מה נדרש עכשיו — לוח הכוונה עם הגורם הממתין והפעולה הבאה.
 export function ProfileGuidance({ opportunity: o }) {
   const stage = stageByStatus(o.status);
-  const guide = GUIDE_BY_STATUS[o.status];
+  const guide = STAGE_GUIDES[o.status];
+  const next = nextActionOf(o);
   const missing = getMissingDetails(o);
   const done = getDoneSteps(o);
 
@@ -95,7 +28,9 @@ export function ProfileGuidance({ opportunity: o }) {
           {stage.num}
         </span>
         <div>
-          <div className="text-[13px] font-semibold text-muted-foreground">תורך עכשיו</div>
+          <div className="text-[13px] font-semibold text-muted-foreground">
+            שלב {stage.num} מתוך 6{next ? ` · ${next.waiting}` : ""}
+          </div>
           <h2 className="text-[20px] font-bold leading-tight" style={{ color: `hsl(${stage.fg})` }}>
             {stage.label}
           </h2>
@@ -213,7 +148,9 @@ export function ProfileGuidance({ opportunity: o }) {
           <ArrowLeft className="h-5 w-5 shrink-0" style={{ color: `hsl(${stage.fg})` }} />
           <div>
             <div className="text-[13px] font-bold" style={{ color: `hsl(${stage.fg})` }}>הצעד הבא</div>
-            <div className="text-[16px] text-foreground">{guide.nextStep}</div>
+            <div className="text-[16px] text-foreground">
+              {next ? <><b className="font-semibold">{next.action}</b> · {next.desc}</> : guide.nextStep}
+            </div>
           </div>
         </div>
       )}
@@ -236,11 +173,11 @@ function getDoneSteps(o) {
   const done = [];
   const order = ["חדשה", "פרטים אושרו", "ממתין לתשובות", "מרצה נבחר", "אושרה", "בוצעה"];
   const idx = order.indexOf(o.status);
-  if (idx >= 1) done.push("אימות פרטים");
-  if (idx >= 2) done.push("שליחת בקשות");
-  if (idx >= 3) done.push("בחירת מרצה");
-  if (idx >= 4) done.push("אישור הזמנה");
-  if (idx >= 5) done.push("ביצוע");
+  if (idx >= 1) done.push("בירור הצורך");
+  if (idx >= 2) done.push("שליחת בקשות זמינות");
+  if (idx >= 3) done.push("קבלת תשובות");
+  if (idx >= 4) done.push("שיבוץ מרצה");
+  if (idx >= 5) done.push("תיעוד ביצוע");
   return done;
 }
 

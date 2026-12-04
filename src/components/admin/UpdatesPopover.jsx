@@ -100,7 +100,7 @@ export function UpdatesPopover() {
                 <Inbox className="h-6 w-6" />
               </span>
               <p className="mt-4 text-[15px] font-semibold text-foreground">אין עדכונים חדשים</p>
-              <p className="mt-1 text-[13px] text-muted-foreground">תגובות מרצים על זימונים יופיעו כאן.</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">תשובות מרצים לבקשות זמינות יופיעו כאן.</p>
             </div>
           ) : (
             <ul className="divide-y divide-border">

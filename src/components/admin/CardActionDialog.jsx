@@ -9,10 +9,10 @@ import { StageProgress } from "./card-actions/StageProgress";
 
 const STAGE_VIEWS = {
   "חדשה": { comp: StageNew, label: "חזרה ללקוח" },
-  "פרטים אושרו": { comp: StageDetails, label: "פנייה למרצים" },
-  "ממתין לתשובות": { comp: StageWaiting, label: "בחירת מרצה" },
-  "מרצה נבחר": { comp: StageSelected, label: "אישור ושליחת פרטים" },
-  "אושרה": { comp: StageConfirmed, label: "סימון בוצעה" },
+  "פרטים אושרו": { comp: StageDetails, label: "שליחת בקשות זמינות" },
+  "ממתין לתשובות": { comp: StageWaiting, label: "תשובות מרצים" },
+  "מרצה נבחר": { comp: StageSelected, label: "שיבוץ מרצה" },
+  "אושרה": { comp: StageConfirmed, label: "פרטי ההרצאה ותיעוד ביצוע" },
 };
 
 export function CardActionDialog({ opportunity, onClose, onUpdate }) {
