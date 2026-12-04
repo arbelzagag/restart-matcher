@@ -105,8 +105,6 @@ export function AdminLecturerProfile({ lecturerId }) {
           sample={sample}
           onSave={handleSave}
           onCancel={() => setEditing(false)}
-          pendingRequest={pendingBankRequest}
-          onBankRequestSent={reloadBankRequests}
         />
       ) : record ? (
         <div className="space-y-6">

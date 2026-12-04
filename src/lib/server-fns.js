@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { LECTURE_MODES, REGIONS, LANGUAGES, toKeysStrict, toLabels } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 
@@ -13,7 +13,10 @@ export const getLecturerAccess = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     if (context.user.role === "admin") return { status: "admin" };
     const me = await findMyLecturer(context);
-    return me ? { status: "lecturer", record: me } : { status: "denied", email: context.user.email || "" };
+    if (!me) return { status: "denied", email: context.user.email || "" };
+    // הערות פנימיות של הצוות אינן נחשפות למרצה.
+    const { internal_notes, ...safe } = me;
+    return { status: "lecturer", record: safe };
   });
 
 // בקשות הזמינות של המרצה המחובר בלבד.
@@ -90,6 +93,47 @@ async function upsertMyLecturer(context, patch) {
     actor: actorFor(context, existing),
   });
 }
+
+// פרטי תשלום — המרצה עורך בעצמו. האדמין רואה לקריאה בלבד (נאכף בשכבת התהליך).
+export const saveMyLecturerPayment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      account_holder: z.string().trim().max(120),
+      bank_name: z.string().trim().max(60),
+      bank_branch: z.string().trim().max(20),
+      bank_branch_name: z.string().trim().max(160),
+      bank_account_number: z.string().trim().max(30),
+      invoice_type: z.string().trim().max(30),
+      invoice_name: z.string().trim().max(120),
+      business_id: z.string().trim().max(20),
+    })
+  )
+  .handler(async ({ data, context }) => {
+    const res = await upsertMyLecturer(context, {
+      account_holder: data.account_holder,
+      bank_name: data.bank_name,
+      bank_branch: data.bank_branch,
+      bank_branch_name: data.bank_branch_name,
+      bank_account_number: data.bank_account_number,
+      invoice_type: toKey(INVOICE_TYPES, data.invoice_type) || "",
+      invoice_name: data.invoice_name,
+      business_id: data.business_id,
+    });
+    if (!res.ok) return res;
+    const saved = res.record;
+
+    return {
+      account_holder: saved.account_holder || "",
+      bank_name: saved.bank_name || "",
+      bank_branch: saved.bank_branch || "",
+      bank_branch_name: saved.bank_branch_name || "",
+      bank_account_number: saved.bank_account_number || "",
+      invoice_type: saved.invoice_type || "",
+      invoice_name: saved.invoice_name || "",
+      business_id: saved.business_id || "",
+    };
+  });
 
 // פרטים מקצועיים — מה עוזר לשבץ את המרצה בהרצאה מתאימה.
 export const saveMyLecturerProfessional = createServerFn({ method: "POST" })

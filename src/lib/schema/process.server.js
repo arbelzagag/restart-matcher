@@ -102,6 +102,17 @@ export const PROCESS = {
     }
   },
 
+  // פרטי תשלום בכרטיס מרצה — ניתנים לעריכה רק על ידי המרצה עצמו (actor.lecturerId === id) או מערכת.
+  // האדמין יכול לצפות אך לא לשנות אותם.
+  async Lecturer({ err, changed, id, actor }) {
+    const PAYMENT = [
+      "account_holder", "bank_name", "bank_branch", "bank_branch_name",
+      "bank_account_number", "invoice_type", "invoice_name", "business_id",
+    ];
+    if (anyChanged(changed, PAYMENT) && !actor.system && actor.lecturerId !== id)
+      err("account_holder", "פרטי תשלום ניתנים לעריכה רק על ידי המרצה עצמו");
+  },
+
   async AvailabilityCheck({ rec, before, err, changed, db, isCreate, actor }) {
     if (!isCreate && anyChanged(changed, ["lecturer_id", "opportunity_id"]))
       err("lecturer_id", "אי אפשר להעביר בקשה קיימת — יוצרים בקשה חדשה");

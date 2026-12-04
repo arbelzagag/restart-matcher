@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 import { EditSection, EditField, SaveStatus, inputCls } from "@/components/admin/LecturerEditParts";
-import { BankUpdateRequestSection } from "@/components/admin/BankUpdateRequestSection";
 import AutoTextarea from "@/components/AutoTextarea";
 import { LECTURE_MODES, REGIONS, LANGUAGES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
 import { digitsOnly, asciiOnly } from "@/lib/input-sanitize";
@@ -10,7 +9,7 @@ const labelsOf = (list) => list.map((o) => o.label);
 
 // טופס עריכת פרטי המרצה — אדמין בלבד, שמירה אוטומטית בדבאונס 800ms. השרת אוכף את כללי הסכמה.
 // פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה. פרטי בנק נשלחים כבקשה לאישור המרצה.
-export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingRequest, onBankRequestSent }) {
+export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
   const [form, setForm] = useState(() => buildForm(record, sample));
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error
   const [errors, setErrors] = useState({});
@@ -73,12 +72,6 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingR
         </EditField>
       </EditSection>
 
-      <BankUpdateRequestSection
-        record={record}
-        pendingRequest={pendingRequest}
-        onSent={onBankRequestSent}
-      />
-
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
         <SaveStatus status={status} />
         <button type="button" onClick={onCancel} className="btn-ghost">סיום עריכה</button>
@@ -87,7 +80,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, pendingR
   );
 }
 
-// פרטי בנק לא נכללים כאן — הם נשלחים כבקשה נפרדת לאישור המרצה.
+// פרטי בנק אינם נכללים כאן — המרצה עורך אותם בעצמו בפרופיל שלו; האדמין רואה לקריאה בלבד.
 const TEXT_FIELDS = [
   "full_name", "phone", "email", "lecturer_stage", "bio",
 ];

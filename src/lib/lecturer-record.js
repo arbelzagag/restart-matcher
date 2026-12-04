@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toLabel, toLabels } from "@/lib/lecturer-enums";
+import { LECTURE_MODES, REGIONS, LANGUAGES, toLabels } from "@/lib/lecturer-enums";
 import {
   saveMyLecturerProfile,
   saveMyLecturerProfessional,
+  saveMyLecturerPayment,
   getLecturerAccess,
 } from "@/lib/server-fns";
 import { unwrap } from "@/lib/schema/client";
@@ -45,7 +46,7 @@ const toProfile = (record) => ({
   bank_branch: record.bank_branch || "",
   bank_branch_name: record.bank_branch_name || "",
   bank_account_number: record.bank_account_number || "",
-  invoice_type: toLabel(INVOICE_TYPES, record.invoice_type),
+  invoice_type: record.invoice_type || "",
   invoice_name: record.invoice_name || "",
   business_id: record.business_id || "",
 });
@@ -124,5 +125,17 @@ export function useLecturerProfile() {
     }
   }, []);
 
-  return { profile, loading, saving, save, saveProfessional };
+  const savePayment = useCallback(async (patch) => {
+    setSaving(true);
+    try {
+      const saved = unwrap(await saveMyLecturerPayment({ data: patch }));
+      setProfile((prev) => ({ ...prev, ...saved }));
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: saved }));
+      return saved;
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
+  return { profile, loading, saving, save, saveProfessional, savePayment };
 }

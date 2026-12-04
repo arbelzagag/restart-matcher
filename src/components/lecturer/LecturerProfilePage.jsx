@@ -12,7 +12,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
 import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetailsForm";
-import { BankUpdateRequestNotice } from "@/components/lecturer/BankUpdateRequestNotice";
 
 const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
@@ -21,7 +20,7 @@ export function LecturerProfilePage() {
   // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
   const [lecturer, setLecturer] = useState(null);
   useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
-  const { profile, loading, saving, save, saveProfessional } = useLecturerProfile();
+  const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
@@ -140,8 +139,11 @@ export function LecturerProfilePage() {
           </TabsContent>
 
           <TabsContent value="payment" className="mt-5">
-            <BankUpdateRequestNotice />
-            <PaymentDetailsForm profile={profile} />
+            <PaymentDetailsForm
+              profile={profile}
+              saving={saving}
+              onSave={(patch) => submit(() => savePayment(patch), "פרטי התשלום נשמרו")}
+            />
           </TabsContent>
         </Tabs>
       )}
