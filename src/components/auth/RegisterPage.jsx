@@ -35,12 +35,20 @@ export function RegisterPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState(null);
+  const [pwError, setPwError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
 
   async function register(e) {
     e.preventDefault();
     setError("");
+    setPwError("");
+    setConfirmError("");
+    if (password.length < 8) {
+      setPwError("יש להזין סיסמה באורך 8 תווים לפחות");
+      return;
+    }
     if (password !== confirm) {
-      setError("הסיסמאות אינן תואמות");
+      setConfirmError("הסיסמאות אינן תואמות");
       return;
     }
     setBusy(true);
@@ -151,15 +159,18 @@ export function RegisterPage() {
           <Label htmlFor="register-password">בחירת סיסמה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-10" disabled={busy} required />
+            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(""); }} className="h-12 pl-10" disabled={busy} required />
           </div>
+          <p className="text-xs text-muted-foreground">לפחות 8 תווים</p>
+          {pwError && <p className="text-sm text-destructive">{pwError}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="register-confirm">אימות סיסמה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-12 pl-10" disabled={busy} required />
+            <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => { setConfirm(e.target.value); setConfirmError(""); }} className="h-12 pl-10" disabled={busy} required />
           </div>
+          {confirmError && <p className="text-sm text-destructive">{confirmError}</p>}
         </div>
         <SubmitButton busy={busy} busyLabel="נרשם...">
           המשך לאימות אימייל
