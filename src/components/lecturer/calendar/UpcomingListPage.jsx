@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { listMyLectures } from "@/lib/view-fns";
 import { groupUpcoming } from "@/lib/upcoming-ranges";
-import CalendarPageFrame from "@/components/lecturer/calendar/CalendarPageFrame";
 import UpcomingRangeToggle from "@/components/lecturer/calendar/UpcomingRangeToggle";
 import UpcomingGroup from "@/components/lecturer/calendar/UpcomingGroup";
 
@@ -18,7 +17,6 @@ export default function UpcomingListPage() {
   const groups = lectures ? groupUpcoming(lectures, range) : [];
 
   return (
-    <CalendarPageFrame active="/lecturer/calendar/list">
       <div className="max-w-[860px] rounded-[18px] border border-[#d5e2e4] bg-white p-5 shadow-[0_4px_16px_rgba(37,56,61,0.06)] md:p-7">
         <UpcomingRangeToggle value={range} onChange={setRange} />
         {lectures === null ? (
@@ -34,6 +32,5 @@ export default function UpcomingListPage() {
           </div>
         )}
       </div>
-    </CalendarPageFrame>
   );
 }
