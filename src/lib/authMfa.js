@@ -1,5 +1,6 @@
 import { base44 } from "@/api/base44Client";
 import { getAppParams } from "@/lib/app-params";
+import { saveAppUserToken } from "@/lib/app-session";
 
 const appId = () => getAppParams().appId;
 
@@ -22,7 +23,7 @@ async function post(suffix, body, token) {
 
 export async function loginWithMfa(email, password) {
   const result = await post("login", { email, password });
-  if (result.access_token) base44.auth.setToken(result.access_token);
+  if (result.access_token) { base44.auth.setToken(result.access_token); saveAppUserToken(result.access_token); }
   return result;
 }
 

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { saveAppUserToken } from "@/lib/app-session";
 
 const isAlreadyVerified = (err) => err?.status === 400 && /already verified/i.test(err?.message ?? "");
 const isAlreadyRegistered = (err) => err?.status === 400 && /already (registered|exists)|exists|registered/i.test(err?.message ?? "");
@@ -72,7 +73,7 @@ export function RegisterPage() {
         setMfaChallenge(result);
         return;
       }
-      if (result?.access_token) base44.auth.setToken(result.access_token);
+      if (result?.access_token) { base44.auth.setToken(result.access_token); saveAppUserToken(result.access_token); }
       window.location.href = returnTo;
     } catch (err) {
       // Verified server-side but the answer never arrived: the code is spent and

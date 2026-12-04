@@ -1,3 +1,5 @@
+import { readAppUserToken, clearAppUserToken } from "@/lib/app-session";
+
 const isBrowser = typeof window !== "undefined";
 
 const isClearAccessTokenRequested = () =>
@@ -6,14 +8,12 @@ const isClearAccessTokenRequested = () =>
 const clearStoredAccessToken = () => {
   window.localStorage.removeItem("base44_access_token");
   window.localStorage.removeItem("token");
+  clearAppUserToken();
 };
 
-// בפריוויו של העורך מוזרק טוקן הבונה (?access_token=...) בכל רענון. ברירת המחדל של ה־SDK
-// (getAccessToken) קוראת את הטוקן מה־URL לפני localStorage ומשכתבת את הטוקן של המשתמש
-// שהתחבר לאפליקציה. לכן קוראים ישירות מ־localStorage: אם יש טוקן של משתמש אפליקציה — הוא
-// מנצח את טוקן הבונה מה־URL; רק אם אין טוקן שמור נופלים בחזרה לטוקן ה־URL כדי שהפריוויו
-// ימשיך לעבוד כשאין משתמש אפליקציה מחובר.
-function resolveStoredToken() {
+// הטוקן שה-SDK שמר (base44_access_token) — עלול להיות משכתב על-ידי getAccessToken
+// שקורא את טוקן הבונה מה-URL, ולכן הוא אמין פחות מהמפתח העצמאי של האפליקציה.
+function resolveSdkToken() {
   if (!isBrowser) return null;
   try {
     return window.localStorage.getItem("base44_access_token");
@@ -31,16 +31,37 @@ function resolveUrlToken() {
   }
 }
 
+// מסיר את טוקן הבונה מה-URL כשיש כבר משתמש מחובר, כדי ש-getAccessToken של ה-SDK
+// לא ימצא אותו ב-URL ולא ישכתב אותו על גבי הטוקן השמור.
+function stripUrlAccessToken() {
+  if (!isBrowser || !window.location) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("access_token")) return;
+    params.delete("access_token");
+    const rest = params.toString();
+    const hash = window.location.hash || "";
+    window.history.replaceState({}, document.title, `${window.location.pathname}${rest ? `?${rest}` : ""}${hash}`);
+  } catch {
+    // שגיאת היסטוריה — מתעלמים
+  }
+}
+
 export function getAppParams() {
   if (isClearAccessTokenRequested()) clearStoredAccessToken();
-  const stored = resolveStoredToken();
+  const appUserToken = readAppUserToken();
+  const sdkToken = resolveSdkToken();
   const urlToken = resolveUrlToken();
-  // עדיפות לטוקן המשתמש שהתחבר לאפליקציה (localStorage) על פני טוקן הבונה מה־URL.
-  const token = stored || urlToken;
+  // עדיפות לטוקן המשתמש המחובר (מפתח עצמאי), אחריו הטוקן של ה-SDK, ורק לבסוף טוקן הבונה מה-URL.
+  const token = appUserToken || sdkToken || urlToken;
+  // כשיש משתמש מחובר, מנקים את טוקן הבונה מה-URL כדי למנוע השתלטות על הזהות בטעות.
+  if (appUserToken && urlToken) stripUrlAccessToken();
   return {
     appId: import.meta.env.VITE_BASE44_APP_ID,
     token: token ?? undefined,
-    functionsVersion: (isBrowser && new URLSearchParams(window.location.search).get("functions_version")?.trim()) || import.meta.env.VITE_BASE44_FUNCTIONS_VERSION,
+    functionsVersion:
+      (isBrowser && new URLSearchParams(window.location.search).get("functions_version")?.trim()) ||
+      import.meta.env.VITE_BASE44_FUNCTIONS_VERSION,
     appBaseUrl: import.meta.env.VITE_BASE44_APP_BASE_URL,
   };
 }
