@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
-import { Search, ChevronDown, Info } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Search, ChevronDown } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { recommendLecturers } from "@/lib/live-data";
 import { textMatch } from "@/lib/text-match";
-import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES, MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES } from "@/lib/lecturer-ranking";
 import LecturerPickRow from "./LecturerPickRow";
 import LecturerSendBar from "./LecturerSendBar";
 
@@ -52,16 +51,6 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
             {(opportunity?.preferred || []).length ? "המרצים שהלקוח ביקש, והשלמה בהמלצות עד 3" : "3 המלצות לפי התאמה לערכי הלקוח"}
           </p>
         </div>
-        <Popover>
-          <PopoverTrigger asChild>
-            <button type="button" className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-primary">
-              <Info className="h-3.5 w-3.5" /> איך מדרגים?
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 text-[13px] leading-relaxed text-muted-foreground" dir="rtl">
-            הדירוג לפי מספר הערכים המשותפים עם בחירת הלקוח, ובהתאמה זהה לפי פחות שיבוצים ב-{MEASUREMENT_MONTHS} החודשים האחרונים. מקור הבחירה, תאריך, מיקום וזמינות לא משפיעים על המיקום; הזמינות נבדקת בשלב התיאום. זו המלצה בלבד, וההחלטה שלך.
-          </PopoverContent>
-        </Popover>
       </div>
 
       <div className="space-y-2.5">

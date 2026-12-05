@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
@@ -39,6 +39,15 @@ export default function InquiryWorkspace({ opportunity }) {
   const { lecturers } = useOpportunityStore();
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
+  // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
+  const editRef = useRef(0);
+  const [autoTick, setAutoTick] = useState(null);
+  useEffect(() => {
+    if (!autoTick || isNew) return;
+    const t = setTimeout(() => actions.autoSave(editRef), autoTick.delay);
+    return () => clearTimeout(t);
+  }, [autoTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const queueAutoSave = (delay) => setAutoTick({ delay, at: editRef.current });
 
   // נתונים שהתעדכנו בשרת נטענים מחדש — רק כשאין שינויים שלא נשמרו.
   useEffect(() => {
@@ -61,6 +70,8 @@ export default function InquiryWorkspace({ opportunity }) {
     if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : !was && !c.includes(key) ? [...c, key] : c));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
+    editRef.current += 1;
+    if (key === "notes") queueAutoSave(800);
   };
   // הסרת V = ״לבירור״ (הערך נשמר). סימון אינו משנה שלב או שיבוץ.
   const toggle = (key) => {
@@ -68,6 +79,8 @@ export default function InquiryWorkspace({ opportunity }) {
     setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
+    editRef.current += 1;
+    queueAutoSave(0);
   };
   const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -191,7 +204,7 @@ export default function InquiryWorkspace({ opportunity }) {
         <DecisionPanel
           deal={<ChecklistGroup group={GROUPS[2]} {...groupProps} />}
           clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
-          notes={<ConversationNotes notes={form.notes} set={set} />}
+          notes={<ConversationNotes notes={form.notes} set={set} saveState={isNew ? null : actions.saveState} />}
           step={step}
           onStep={onStep}
           busy={actions.busy}

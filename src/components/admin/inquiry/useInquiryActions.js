@@ -41,6 +41,20 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   };
 
+  // שמירה אוטומטית (סיכום שיחה / סימוני V): בלי הודעות קופצות, רק מצב שמירה.
+  // עריכה שנעשתה בזמן השמירה נשארת «לא שמורה» ולא נדרסת ברענון.
+  const [saveState, setSaveState] = useState(null);
+  const autoSave = async (editRef) => {
+    const version = editRef.current;
+    setSaveState("saving");
+    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed } } }).catch(() => null);
+    if (!res || res.ok === false) return setSaveState("error");
+    if (editRef.current !== version) return;
+    setDirty(false);
+    await reload();
+    setSaveState("saved");
+  };
+
   const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
 
   // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר.
@@ -113,5 +127,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, autoSave, busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

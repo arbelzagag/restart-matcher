@@ -7,6 +7,7 @@ export default function DecisionPanel({ deal, clientNotes, notes, step, onStep, 
     <aside className="rise-anim space-y-7 lg:sticky lg:top-8" style={{ animationDelay: "0.15s" }}>
       {deal}
       {clientNotes}
+      {notes}
 
       <div className="pt-1">
         <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">הצעד הבא</div>
@@ -22,8 +23,6 @@ export default function DecisionPanel({ deal, clientNotes, notes, step, onStep, 
           </button>
         )}
       </div>
-
-      {notes}
 
       {!isNew && opportunityId && stageNum < 6 && (
         <div className="border-t border-border/70 pt-5">
