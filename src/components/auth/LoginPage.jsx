@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
@@ -18,7 +18,6 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState(null);
 
   async function submit(e) {
@@ -43,7 +42,7 @@ export function LoginPage() {
   if (mfaChallenge) return <MfaScreen><MfaFlow challenge={mfaChallenge} returnTo={returnTo} /></MfaScreen>;
 
   return (
-    <AuthLayout photo title="כניסה לאזור האישי" subtitle="ברוכים השבים למרכז המרצים">
+    <AuthLayout photo eyebrow="שמחים לראות אותך שוב" title="כניסה לאזור האישי" subtitle="הבמה מחכה לך, בוא נמשיך מאיפה שהפסקנו">
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-5">
         <div className="space-y-2">
@@ -52,19 +51,14 @@ export function LoginPage() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="login-password" className="text-[14px] font-semibold">סיסמה</Label>
-          <div className="relative">
-            <Input id="login-password" type={showPassword ? "text" : "password"} dir="ltr" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 rounded-xl bg-card pl-11 text-right text-[15px]" required />
-            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "הסתרת הסיסמה" : "הצגת הסיסמה"} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-primary">
-              {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-            </button>
-          </div>
+          <PasswordInput id="login-password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <div className="flex justify-start">
             <AuthLink to="/forgot-password" returnTo={returnTo} className="text-[13px] text-muted-foreground underline underline-offset-4 transition-colors hover:text-primary">
               שכחתי סיסמה
             </AuthLink>
           </div>
         </div>
-        <SubmitButton busy={busy} busyLabel="מתחבר..." className="h-12 w-full rounded-xl text-[16px] font-semibold">
+        <SubmitButton busy={busy} busyLabel="מתחבר...">
           כניסה
         </SubmitButton>
       </form>
