@@ -4,7 +4,7 @@ import FieldInput from "./FieldInput";
 
 // קבוצת פרטים (לקוח / הרצאה / עסקה) — כותרת עדינה, שורות מופרדות בקווים דקים.
 // שדות החובה של מסלול הקליטה מוצגים וניתנים לעריכה, אבל אינם נספרים במונה.
-export default function ChecklistGroup({ group, form, confirmed, set, toggle, errors, skip, excluded = [], extra }) {
+export default function ChecklistGroup({ group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, compact }) {
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
   const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
@@ -24,6 +24,7 @@ export default function ChecklistGroup({ group, form, confirmed, set, toggle, er
             onToggle={() => toggle(f.key)}
             error={errors[f.key]}
             fixed={excluded.includes(f.key)}
+            compact={compact}
           >
             <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
             {extra?.[f.key]}

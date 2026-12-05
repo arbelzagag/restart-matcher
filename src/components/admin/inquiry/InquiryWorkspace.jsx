@@ -5,6 +5,7 @@ import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
 import ClientRequestsBlock from "./ClientRequestsBlock";
+import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { stageByStatus } from "@/lib/stages";
@@ -151,12 +152,17 @@ export default function InquiryWorkspace({ opportunity }) {
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
       <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
-      <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
-        <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
+      <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_300px] lg:gap-12">
+        <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
-          {GROUPS.map((g) => (
+          {[GROUPS.slice(0, 2), [GROUPS[2], "values"]].map((pair, i) => (
+            <div key={i} className="grid gap-10 md:grid-cols-2 md:gap-8">
+              {pair.map((g) => g === "values" ? (
+                <ClientValuesEditor key="values" value={form.valueIds} onChange={(v) => set("valueIds", v)} />
+              ) : (
             <ChecklistGroup
               key={g.title}
+              compact
               group={g}
               form={form}
               confirmed={confirmed}
@@ -170,10 +176,12 @@ export default function InquiryWorkspace({ opportunity }) {
                 phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
               }}
             />
+              ))}
+            </div>
           ))}
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
-          <ClientRequestsBlock form={form} set={set} formAnswers={opportunity?.formAnswers || []} />
           <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
+          <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />
           {isNew ? (
             <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
           ) : (

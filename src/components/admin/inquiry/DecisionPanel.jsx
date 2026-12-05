@@ -10,7 +10,7 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
     <aside className="rise-anim space-y-7 lg:sticky lg:top-8" style={{ animationDelay: "0.15s" }}>
       <div>
         <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">פרטי ההזמנה</span>
+          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">פרטי ההרצאה</span>
           <span className="text-[13px] font-semibold text-foreground">{done} מתוך {total} אושרו</span>
         </div>
         <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-border/70">
@@ -23,7 +23,7 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
             ))}
           </div>
         ) : (
-          <p className="mt-4 text-[13px] font-semibold text-primary">כל פרטי ההזמנה אושרו</p>
+          <p className="mt-4 text-[13px] font-semibold text-primary">כל פרטי ההרצאה אושרו</p>
         )}
       </div>
 
