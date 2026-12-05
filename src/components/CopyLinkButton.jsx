@@ -10,7 +10,7 @@ export default function CopyLinkButton({ path }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success("הקישור הועתק", { description: url });
+      toast.success("הקישור הועתק");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("ההעתקה נכשלה, נסו שוב");
