@@ -6,7 +6,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
-const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join(".") : "");
+const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 const fmtTime = (d) => (d && d.length > 15 ? d.slice(11, 16) : "");
 
 export const adminAssignLecturer = createServerFn({ method: "POST" })

@@ -8,7 +8,7 @@ export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   }
   const closed = request.locked || request.outcome || request.status === "cancelled";
   if (closed) {
-    return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}.`} />;
+    return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}`} />;
   }
   if (request.status === "approved") {
     return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" />;

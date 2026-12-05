@@ -8,7 +8,7 @@ export function AssignmentOutcome({ channels, opportunityId }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-[15px] font-bold text-green-700">
-        <CheckCircle2 className="h-5 w-5" /> השיבוץ נשמר. שאר בקשות הזמינות נסגרו.
+        <CheckCircle2 className="h-5 w-5" /> השיבוץ נשמר, שאר בקשות הזמינות נסגרו
       </div>
 
       <Row icon={Bell} title="הודעה למרצה בתוך המערכת"

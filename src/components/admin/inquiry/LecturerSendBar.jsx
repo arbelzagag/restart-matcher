@@ -36,7 +36,7 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, onW
             </>
           )}
           {chosenSent.length > 0 && (
-            <p className="mt-2 text-[12px] text-muted-foreground">{chosenSent.length} מהנבחרים כבר קיבלו בקשה — אפשר לפתוח להם וואטסאפ עם ההודעה למטה.</p>
+            <p className="mt-2 text-[12px] text-muted-foreground">{chosenSent.length} מהנבחרים כבר קיבלו בקשה — אפשר לפתוח להם וואטסאפ עם ההודעה למטה</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

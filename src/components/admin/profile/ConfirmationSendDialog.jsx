@@ -58,7 +58,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
               <div className="text-[14px] text-foreground">{[opportunity.topic, opportunity.date, opportunity.time].filter(Boolean).join(" · ") || "—"}</div>
             </Block>
             <p className="text-[13px] text-muted-foreground">
-              עם האישור: המרצה ישובץ, בקשות הזמינות של שאר המרצים ייסגרו (התשובות נשמרות), המרצה יקבל הודעה במערכת והלקוח יקבל עדכון בדוא״ל.
+              עם האישור: המרצה ישובץ, בקשות הזמינות של שאר המרצים ייסגרו (התשובות נשמרות), המרצה יקבל הודעה במערכת והלקוח יקבל עדכון בדוא״ל
             </p>
             {error && (
               <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-[14px] font-semibold text-red-700">

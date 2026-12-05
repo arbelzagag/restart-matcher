@@ -201,7 +201,7 @@ export function MergeAccountsDialog({ open, onClose, preselectedId }) {
 
             {canMerge && (
               <div className="rounded-lg border border-border bg-muted/50 p-3 text-[14px] text-muted-foreground">
-                <b className="text-foreground">{(contactsByAccount[duplicateId] || []).length}</b> אנשי קשר יועברו מ-<b className="text-foreground">{duplicateAccount.account_name}</b> אל <b className="text-foreground">{primaryAccount.account_name}</b>, והלקוח הכפיל יימחק.
+                <b className="text-foreground">{(contactsByAccount[duplicateId] || []).length}</b> אנשי קשר יועברו מ-<b className="text-foreground">{duplicateAccount.account_name}</b> אל <b className="text-foreground">{primaryAccount.account_name}</b>, והלקוח הכפיל יימחק
               </div>
             )}
 

@@ -30,7 +30,7 @@ export default function MultiSelectDropdown({ id, value = [], items, onChange, i
         <div className="flex flex-wrap gap-2 px-4 pb-3">
           {value.map((iid, i) => (
             <span key={iid} className="inline-flex items-center gap-1.5 rounded-full bg-accent py-1 pe-1.5 ps-3 text-[14px] font-semibold text-accent-foreground">
-              {numbered && <span className="text-[12px] opacity-70">{i + 1}.</span>} {nameOf(iid)}
+              {numbered && <span className="text-[12px] opacity-70">{i + 1}</span>} {nameOf(iid)}
               <button type="button" aria-label={`הסרת ${nameOf(iid)}`} onClick={() => toggle(iid)} className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/15">
                 <X className="h-3.5 w-3.5" />
               </button>

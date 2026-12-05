@@ -102,7 +102,7 @@ export function RegisterPage() {
     return (
       <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
         <p className="mb-4 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{email}</span> כבר אומת. יש להתחבר כדי להמשיך.
+          <span className="font-medium text-foreground">{email}</span> כבר אומת, יש להתחבר כדי להמשיך
         </p>
         <AuthLink to="/login" returnTo={returnTo} className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
           כניסה

@@ -1,7 +1,7 @@
 // הודעה בתוך המערכת למרצה שנבחר: מחכה לו הרצאה חדשה. נכתבת פעם אחת לכל מרצה + הזדמנות.
 import { isEmpty } from "@/lib/schema/fields";
 
-const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join(".") : "");
+const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
 export async function sendAssignedNotice({ record, changed, db, save }) {
   if (!changed("assigned_lecturer_id") || isEmpty(record.assigned_lecturer_id)) return;
@@ -19,7 +19,7 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
       opportunity_id: record.id,
       kind: "lecture_assigned",
       title: "מחכה לך הרצאה חדשה",
-      message: `שובצת ל${what}. כל הפרטים מופיעים בלוח ההרצאות שלך`,
+      message: `שובצת ל${what}, כל הפרטים מופיעים בלוח ההרצאות שלך`,
     },
   });
 }
