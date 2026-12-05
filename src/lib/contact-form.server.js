@@ -5,6 +5,7 @@ import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, 
 import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, isLinked } from "@/lib/client-match.server";
+import { createRollback } from "@/lib/intake-rollback.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -34,7 +35,20 @@ export async function loadFormValues(service) {
 
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
+// אם שלב כלשהו נכשל — כל מה שנוצר בשליחה הזו נמחק (כולל לקוח חדש), ומוחזרת שגיאת השליחה.
 export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
+  const { track, rollback } = createRollback(service);
+  try {
+    const res = await buildInquiry(service, track, allFields, answers, lecturers, values);
+    if (!res.ok) await rollback();
+    return res;
+  } catch (err) {
+    await rollback();
+    throw err;
+  }
+}
+
+async function buildInquiry(service, track, allFields, answers, lecturers, values) {
   const fields = activeFields(allFields, answers);
   const mapped = {};
   const notes = [];
@@ -83,7 +97,7 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   if (mapped.requested_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(mapped.requested_time)) { notes.push(`שעה מבוקשת: ${mapped.requested_time}`); delete mapped.requested_time; }
 
   const actor = { system: true, isAdmin: true };
-  const save = (entity, data) => saveRecord({ service, entity, data, mode: "app", actor });
+  const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor }));
   const name = mapped.full_name || mapped.org_name || "פונה מהאתר";
   const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
 
@@ -160,15 +174,18 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     for (const lecturerId of preferred.slice(0, MAX_LECTURERS)) {
       const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
       if (!lecturer) continue;
-      await save("AvailabilityCheck", {
+      const check = await save("AvailabilityCheck", {
         opportunity_id: opp.record.id, lecturer_id: lecturerId, availability_request_status: "pending",
         delivery_status: "sent", delivery_channel: lecturer.user_id ? "app" : "whatsapp", proposed_datetime: proposed,
       });
+      if (!check.ok) return { ok: false, errors: { _form: FRIENDLY } };
     }
   }
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
-    if (values.some((v) => v.id === value_id)) await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
+    if (!values.some((v) => v.id === value_id)) continue;
+    const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
+    if (!link.ok) return { ok: false, errors: { _form: FRIENDLY } };
   }
   return { ok: true };
 }
