@@ -19,14 +19,19 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
   };
 
   return (
-    <section id="assign" className="space-y-5 border-t border-border/70 pt-10">
-      <div>
-        <h2 className="text-[22px] font-bold text-foreground">שיבוץ</h2>
-        <p className="mt-1 text-[14px] text-muted-foreground">
-          {o.lecturer ? "המרצה שנבחר להרצאה." : "מרצים שאישרו זמינות. בוחרים אחד ומשבצים."}
-        </p>
+    <section id="assign" className="scroll-mt-6 rounded-2xl border border-primary/25 bg-accent/50 p-5 md:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[22px] font-bold text-foreground">שיבוץ מרצה</h2>
+          <p className="mt-1 text-[14px] text-muted-foreground">
+            {o.lecturer ? "המרצה שנבחר להרצאה." : approved.length ? "המרצים האלה אישרו זמינות. בוחרים אחד ומשבצים." : "כאן יופיעו המרצים שיאשרו זמינות, ומכאן משבצים."}
+          </p>
+        </div>
+        {!o.lecturer && approved.length > 0 && (
+          <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-[13px] font-semibold text-primary-foreground">{approved.length} אישרו</span>
+        )}
       </div>
-      <div className="divide-y divide-border/60 border-y border-border/60">
+      <div className="mt-4 divide-y divide-border/60 rounded-xl bg-card px-4">
         {o.lecturer ? (
           <div className="flex items-center justify-between gap-4 py-4">
             <div className="flex items-center gap-3">
@@ -46,7 +51,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
           approved.map((r) => (
             <div key={r.lecturerId} className="flex items-center justify-between gap-4 py-4">
               <span className="text-[16px] font-semibold text-foreground">{nameOf(r.lecturerId)}</span>
-              <button type="button" onClick={() => setPick(r.lecturerId)} className="btn-secondary h-9 px-4 text-[14px]">שיבוץ</button>
+              <button type="button" onClick={() => setPick(r.lecturerId)} className="btn-primary h-9 px-4 text-[14px]">שיבוץ להרצאה</button>
             </div>
           ))
         ) : (

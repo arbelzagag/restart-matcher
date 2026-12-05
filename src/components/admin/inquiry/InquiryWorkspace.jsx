@@ -165,6 +165,7 @@ export default function InquiryWorkspace({ opportunity }) {
       <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
         <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
+          {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
           {GROUPS.map((g) => (
             <ChecklistGroup
               key={g.title}
@@ -207,7 +208,6 @@ export default function InquiryWorkspace({ opportunity }) {
               previewValues={previewValues}
             />
             )}
-            {stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
             </>
           )}
         </div>
