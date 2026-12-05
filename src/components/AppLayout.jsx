@@ -4,6 +4,7 @@ import { ExternalLink, LogOut, Menu, PanelRightClose, PanelRightOpen } from "luc
 import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import { RestartLogo } from "@/components/RestartLogo";
+import CopyLinkButton from "@/components/CopyLinkButton";
 import {
   Sheet,
   SheetContent,
@@ -49,18 +50,19 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
       {navItems.filter((item) => item.cta).map((item) => {
         const Icon = item.icon;
         return (
-          <div key={item.to} className="mt-2 border-t border-border pt-2">
+          <div key={item.to} className={`mt-2 flex items-center gap-1 border-t border-border pt-2 ${collapsed ? "flex-col" : ""}`}>
             <Link
               to={item.to}
               target="_blank"
               onClick={onNavigate}
               title={collapsed ? item.label : "נפתח בלשונית חדשה"}
-              className={`group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground ${collapsed ? "justify-center" : ""}`}
+              className={`flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-primary transition-colors hover:bg-accent/60 ${collapsed ? "justify-center" : ""}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
-              {!collapsed && <span className="flex-1">{item.label}</span>}
-              {!collapsed && <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />}
+              {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+              {!collapsed && <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />}
             </Link>
+            <CopyLinkButton path={item.to} />
           </div>
         );
       })}
