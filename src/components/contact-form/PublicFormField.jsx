@@ -41,7 +41,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = (
       <>
         <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 מרצים, נבדוק את הזמינות שלהם ונחזור אליכם, הבחירה היא העדפה בלבד והשיבוץ הסופי תלוי בזמינות ובהתאמה</p>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">בחרו עד 3, ונבדוק זמינות עוד לפני שנחזור אליכם</p>
       </>
     );
   } else if (field.type === "values") {
@@ -78,7 +78,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
           {field.label}
           {field.required && <span aria-hidden className="mr-1 text-[16px] font-bold text-destructive">*</span>}
         </span>
-        {!field.required && field.type === "values" && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">מומלץ</span>}
+        {!field.required && (field.type === "values" || field.type === "lecturer") && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">מומלץ</span>}
       </label>
       {hint && <p id={`${id}-hint`} className="-mt-0.5 mb-2 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>}
       {/* בשורה משותפת השדות נצמדים לתחתית, כך שהסברים באורך שונה לא מזיזים אותם */}
