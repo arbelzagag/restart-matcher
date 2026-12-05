@@ -74,6 +74,14 @@ export function LecturersPool() {
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
+      {/* לוגו העמותה כסימן מים עדין ברקע החלק העליון */}
+      <img
+        src={WATERMARK_LOGO}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[6%] top-[-70px] h-[340px] w-[340px] select-none rounded-full opacity-[0.09]"
+        style={{ maskImage: "radial-gradient(circle, black 35%, transparent 70%)", WebkitMaskImage: "radial-gradient(circle, black 35%, transparent 70%)", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
+      />
 
       <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-6">
         {/* כותרת + פעולה */}
@@ -200,6 +208,8 @@ export function LecturersPool() {
     </div>
   );
 }
+
+const WATERMARK_LOGO = "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/c44b987f1f8912cf28312022fc96c295_restart-logo.png";
 
 function NavBtn({ disabled, onClick, label, children }) {
   return (
