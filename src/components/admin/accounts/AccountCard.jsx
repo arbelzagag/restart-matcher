@@ -1,73 +1,53 @@
-// כרטיס לקוח — שם, סטטוס ונתוני פעילות בהיררכיה ברורה.
+// כרטיס לקוח — שם, סטטוס ומדדי פעילות, בצבע רקע עדין לפי סטטוס.
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, User } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { labelOf } from "@/lib/enum-labels";
 
-const STATUS_STYLE = {
-  active: "bg-[#e3f1ea] text-[#1e6c56]",
-  initial: "bg-[#e3eef6] text-[#3b6a8c]",
-  inactive: "bg-muted text-muted-foreground",
+const TONES = {
+  active: { card: "bg-[#f3faf6] border-[#cfe8db]", bar: "bg-[#3f9a78]", chip: "bg-[#dcf0e5] text-[#1e6c56]" },
+  initial: { card: "bg-[#f3f7fc] border-[#d3e2f1]", bar: "bg-[#5a8fbf]", chip: "bg-[#dfeaf6] text-[#3b6a8c]" },
+  inactive: { card: "bg-[#f7f8f8] border-[#e2e6e7]", bar: "bg-[#a9b4b7]", chip: "bg-[#eceff0] text-[#5d6b6f]" },
 };
 
-function initials(name) {
-  const words = (name || "").trim().split(/\s+/);
-  return ((words[0]?.[0] || "") + (words[1]?.[0] || "")) || "?";
-}
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", timeZone: "Asia/Jerusalem" }) : "—");
 
-function Stat({ value, label, tone }) {
+function Metric({ value, label, strong }) {
   return (
-    <div className="rounded-xl bg-muted/50 px-3 py-2.5 text-center">
-      <span className={`block text-[22px] font-bold leading-none ${tone}`}>{value}</span>
-      <span className="mt-1 block text-[12px] text-muted-foreground">{label}</span>
+    <div className="min-w-0">
+      <span className={`block truncate text-[20px] font-bold leading-none ${strong ? "text-primary" : "text-foreground"}`}>{value}</span>
+      <span className="mt-1.5 block text-[12px] text-muted-foreground">{label}</span>
     </div>
   );
 }
 
-export function AccountCard({ account, contacts, stats, stageInfo }) {
-  const category = labelOf("account_category", account.account_category) || labelOf("customer_type", account.customer_type);
+export function AccountCard({ account, stats, lastActivity }) {
   const status = account.account_status;
-  const contact = contacts[contacts.length - 1];
+  const tone = TONES[status] || TONES.inactive;
 
   return (
     <Link
       to="/accounts/$accountId"
       params={{ accountId: account.id }}
-      className="group flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border p-5 pr-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(18,54,59,0.10)] ${tone.card}`}
     >
-      <div className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent text-[16px] font-bold text-accent-foreground">
-          {initials(account.account_name)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-bold leading-tight text-foreground group-hover:text-primary">{account.account_name}</h3>
-          <p className="mt-1 truncate text-[13px] text-muted-foreground">{category || "ללא סיווג"}</p>
-        </div>
-        {status && (
-          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS_STYLE[status] || STATUS_STYLE.inactive}`}>
-            {labelOf("account_status", status)}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        <Stat value={stats.active} label="פעילות" tone="text-primary" />
-        <Stat value={stats.completed} label="התקיימו" tone="text-foreground" />
-        <Stat value={stats.cancelled} label="בוטלו" tone="text-muted-foreground" />
-      </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-4">
-        {stageInfo ? (
-          <span className="truncate rounded-full px-3 py-1 text-[12px] font-semibold" style={{ background: `hsl(${stageInfo.bg})`, color: `hsl(${stageInfo.fg})` }}>
-            {stageInfo.label}
-          </span>
-        ) : (
-          <span className="text-[13px] text-muted-foreground">אין הזדמנות פעילה</span>
-        )}
-        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
-          {contact && <><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{contact.full_name}</span></>}
-          <ChevronLeft className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+      <span className={`absolute inset-y-0 right-0 w-1.5 ${tone.bar}`} aria-hidden />
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-foreground">{account.account_name}</h3>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone.chip}`}>
+          {status ? labelOf("account_status", status) : "ללא סטטוס"}
         </span>
       </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-black/5 pt-4">
+        <Metric value={stats.active} label="פניות פעילות" strong={stats.active > 0} />
+        <Metric value={stats.completed} label="התקיימו" />
+        <Metric value={fmtDate(lastActivity)} label="פעילות אחרונה" />
+      </div>
+
+      <span className="mt-4 inline-flex items-center gap-1.5 self-end text-[13px] font-semibold text-primary opacity-70 transition-opacity group-hover:opacity-100">
+        לתיק הלקוח
+        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+      </span>
     </Link>
   );
 }

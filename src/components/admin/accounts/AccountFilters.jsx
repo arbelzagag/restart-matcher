@@ -2,6 +2,7 @@ import { Search, X } from "lucide-react";
 import FilterSelect from "./FilterSelect";
 
 const SORTS = [
+  { value: "recent", label: "פעילות אחרונה" },
   { value: "active", label: "הזדמנויות פעילות" },
   { value: "total", label: "מספר הזדמנויות" },
   { value: "name", label: "שם ארגון" },
@@ -17,9 +18,14 @@ export default function AccountFilters({ search, setSearch, filters, setFilter, 
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="חיפוש לפי שם, מספר לקוח או איש קשר"
-            className="h-10 w-full rounded-lg border border-border bg-background pr-10 pl-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-ring"
+            placeholder="חיפוש לפי שם לקוח או איש קשר"
+            className="h-11 w-full rounded-xl border border-border bg-background pr-10 pl-10 text-[15px] focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          {search && (
+            <button onClick={() => setSearch("")} aria-label="ניקוי חיפוש" className="absolute left-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2 text-[14px]">
           <span className="text-muted-foreground">מיון:</span>

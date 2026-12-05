@@ -32,7 +32,7 @@ export function AccountsList() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const setFilter = (key, v) => setFilters((f) => ({ ...f, [key]: v }));
-  const [sortBy, setSortBy] = useState("active"); // active | total | name
+  const [sortBy, setSortBy] = useState("recent"); // recent | active | total | name
   const [newOpen, setNewOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(24);
@@ -92,6 +92,17 @@ export function AccountsList() {
     });
     return m;
   }, [validOpps]);
+
+  // פעילות אחרונה — העדכון האחרון בהזדמנויות הלקוח, או בלקוח עצמו.
+  const lastActivityByAccount = useMemo(() => {
+    const m = {};
+    accounts.forEach((a) => { m[a.id] = a.updated_date || a.created_date || ""; });
+    validOpps.forEach((o) => {
+      const d = o.updated_date || o.created_date || "";
+      if (d > (m[o.account_id] || "")) m[o.account_id] = d;
+    });
+    return m;
+  }, [accounts, validOpps]);
 
   // תווית השלב לכרטיס — השלב המתקדם ביותר מבין ההזדמנויות הפעילות
   const stageInfoByAccount = useMemo(() => {
@@ -164,7 +175,9 @@ export function AccountsList() {
 
     // מיון
     const sorted = [...list];
-    if (sortBy === "active") {
+    if (sortBy === "recent") {
+      sorted.sort((a, b) => (lastActivityByAccount[b.id] || "").localeCompare(lastActivityByAccount[a.id] || ""));
+    } else if (sortBy === "active") {
       sorted.sort((a, b) => (statsByAccount[b.id]?.active || 0) - (statsByAccount[a.id]?.active || 0));
     } else if (sortBy === "total") {
       sorted.sort((a, b) => (statsByAccount[b.id]?.total || 0) - (statsByAccount[a.id]?.total || 0));
@@ -173,7 +186,7 @@ export function AccountsList() {
     }
 
     return sorted;
-  }, [accounts, search, filters, sortBy, statsByAccount, stageInfoByAccount, contactsByAccount]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accounts, search, filters, sortBy, statsByAccount, stageInfoByAccount, contactsByAccount, lastActivityByAccount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // איפוס לעמוד 1 כשחיפוש/מסנן/מיון משתנים
   useEffect(() => setPage(1), [search, filters, sortBy]);
@@ -234,9 +247,8 @@ export function AccountsList() {
             <AccountCard
               key={a.id}
               account={a}
-              contacts={contactsByAccount[a.id] || []}
               stats={statsByAccount[a.id] || { active: 0, completed: 0, cancelled: 0, total: 0 }}
-              stageInfo={stageInfoByAccount[a.id]}
+              lastActivity={lastActivityByAccount[a.id]}
             />
           ))}
         </div>
