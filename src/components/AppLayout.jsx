@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ExternalLink, LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import { RestartLogo } from "@/components/RestartLogo";
@@ -18,7 +18,7 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
       {area && !collapsed && (
         <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
       )}
-      {navItems.map((item) => {
+      {navItems.filter((item) => !item.cta).map((item) => {
         const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to));
         const Icon = item.icon;
         return (
@@ -44,6 +44,24 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
               </span>
             ) : null}
           </Link>
+        );
+      })}
+      {navItems.filter((item) => item.cta).map((item) => {
+        const Icon = item.icon;
+        return (
+          <div key={item.to} className="pt-4">
+            <Link
+              to={item.to}
+              target="_blank"
+              onClick={onNavigate}
+              title={item.label}
+              className={`group flex items-center gap-3 rounded-[12px] border border-primary/30 bg-accent px-3 py-3 text-[15px] font-bold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground ${collapsed ? "justify-center" : ""}`}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span className="flex-1">{item.label}</span>}
+              {!collapsed && <ExternalLink className="h-4 w-4 shrink-0 opacity-60 group-hover:opacity-100" />}
+            </Link>
+          </div>
         );
       })}
     </>

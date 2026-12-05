@@ -1,9 +1,11 @@
-import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, IdCard } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, IdCard, ClipboardList } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
+  // כפתור בולט בתחתית התפריט — פותח את הטופס הציבורי בלשונית חדשה.
+  { to: "/form", label: "טופס צור קשר", icon: ClipboardList, cta: true },
   // מסך עריכת טופס הפנייה מוסתר כרגע — אפשר להחזיר בהוספת השורה: { to: "/contact-form", label: "טופס פנייה", icon: FileText }
 ];
 
