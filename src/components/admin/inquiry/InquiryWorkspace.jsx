@@ -160,7 +160,6 @@ export default function InquiryWorkspace({ opportunity }) {
             {GROUPS.slice(0, 2).map((g) => <ChecklistGroup key={g.title} group={g} {...groupProps} />)}
           </div>
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
-          <InquiryNotesBlock clientNotes={form.clientNotes} set={set} />
           <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />
           <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} />
           {isNew ? (
@@ -191,6 +190,7 @@ export default function InquiryWorkspace({ opportunity }) {
         </div>
         <DecisionPanel
           deal={<ChecklistGroup group={GROUPS[2]} {...groupProps} />}
+          clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
           notes={<ConversationNotes notes={form.notes} set={set} />}
           step={step}
           onStep={onStep}
