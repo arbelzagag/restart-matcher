@@ -142,7 +142,7 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו. אפשר להשלים ולאשר פרטים בהמשך.", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה. המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם.", label: "השיחה התקיימה" };
   if (stageNum === 2) {
-    if (!complete) return { key: "save", title: "השלמת פרטי ההזמנה", desc: "כדי לפנות למרצים יש לאשר (V) את כל פרטי ההזמנה, כולל המחיר.", label: "שמירה" };
+    if (!complete && !selectedCount) return { key: "save", title: "השלמת פרטי ההזמנה", desc: "כדי לפנות למרצים יש לאשר (V) את כל פרטי ההזמנה, כולל המחיר.", label: "שמירה" };
     if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "כל הפרטים אושרו ובקשות הזמינות כבר נשלחו.", label: "העברה לממתינה לתשובות" };
     return {
       key: "send",

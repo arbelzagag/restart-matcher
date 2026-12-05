@@ -10,6 +10,7 @@ import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
+import { DEFAULT_WA_TEMPLATE, waValuesOf } from "@/lib/whatsapp-template";
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 
@@ -23,6 +24,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
   const [whatsapp, setWhatsapp] = useState(false);
+  const [waMessage, setWaMessage] = useState(DEFAULT_WA_TEMPLATE);
   const [accountId, setAccountId] = useState(null);
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
@@ -67,12 +69,13 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "open_file") return navigate({ to: "/opportunities/$id", params: { id: opportunity.id } });
     if (step.key === "send") {
-      if (selected.length) return actions.send(selected, whatsapp).then((ok) => ok && setSelected([]));
+      if (selected.length) return send();
       return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     return actions.save();
   };
-  const send = () => actions.send(selected, whatsapp).then((ok) => ok && setSelected([]));
+  const send = () => actions.send(selected, whatsapp ? waMessage : null).then((ok) => ok && setSelected([]));
+  const previewValues = waValuesOf(form, "", typeof window === "undefined" ? "" : window.location.origin);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
@@ -112,6 +115,9 @@ export default function InquiryWorkspace({ opportunity }) {
               busy={actions.busy}
               whatsapp={whatsapp}
               setWhatsapp={setWhatsapp}
+              waMessage={waMessage}
+              setWaMessage={setWaMessage}
+              previewValues={previewValues}
             />
           ) : null}
         </div>

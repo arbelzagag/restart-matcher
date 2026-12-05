@@ -119,10 +119,10 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const { opp, checks, complete } = await loadInquiry(service, data.id);
-    if (!complete) return fail("יש לאשר את כל פרטי ההזמנה לפני הפנייה למרצים");
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
 
-    if (opp.sales_status !== "approved") {
+    // ניר שולח לפי שיקול דעתו; הפנייה מאושרת רק כשכל פרטי ההזמנה סומנו V.
+    if (complete && opp.sales_status !== "approved") {
       const res = await save("Opportunity", opp.id, { sales_status: "approved" });
       if (!res.ok) return res;
     }

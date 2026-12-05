@@ -7,6 +7,7 @@ import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { openWhatsAppBulk } from "@/lib/summons";
+import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
 const firstError = (errors) => Object.values(errors || {})[0];
 
@@ -63,23 +64,30 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   const stage = (action, n) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
-    if (dirty && !(await saveNow())) return false;
+    // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
+    if (!(await saveNow())) return false;
     const res = await adminInquiryStage({ data: { id, action, stage: n } });
     if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
     toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
     await reload();
   });
 
-  const send = (lecturerIds, withWhatsApp) => run("send", async () => {
+  const send = (lecturerIds, waTemplate) => run("send", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminSendInquiryRequests({ data: { id, lecturerIds } });
     if (res?.ok === false) return failWith("הבקשות לא נשלחו", res.errors);
     res.failed.forEach((f) => toast.error(`${f.name}: ${f.message}`));
-    if (res.sent.length) toast.success(`נשלחו ${res.sent.length} בקשות זמינות`, { description: "הפנייה ממתינה לתשובות מרצים" });
+    if (res.sent.length) {
+      const noApp = res.sent.filter((s) => !s.inApp).map((s) => s.name);
+      toast.success(res.sent.length > 1 ? `נשלחו ${res.sent.length} בקשות זמינות` : "בקשת הזמינות נשלחה", {
+        description: noApp.length ? `הבקשה מופיעה באפליקציה של המרצים. ל־${noApp.join(", ")} עוד אין משתמש באפליקציה` : "הבקשה מופיעה למרצים באפליקציה",
+      });
+    }
     await reload();
-    if (withWhatsApp && res.sent.length) {
-      const link = `${window.location.origin}/lecturer/requests`;
-      await openWhatsAppBulk(res.sent, `שלום {{שם_מרצה}}, מחכה לך בקשת זמינות חדשה להרצאה באפליקציית RESTART. אפשר להיכנס ולהשיב כאן: ${link}`);
+    if (waTemplate && res.sent.length) {
+      // שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים — מפרטי הפנייה.
+      const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
+      await openWhatsAppBulk(res.sent, message);
     }
     return true;
   });

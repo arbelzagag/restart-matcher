@@ -133,7 +133,8 @@ export const PROCESS = {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בשלב מוכן / מרצה / מרצה בכיר");
       const opp = await db.get("Opportunity", rec.opportunity_id);
       // חריג: בקשות אוטומטיות מטופס האתר (מרצים מועדפים + תאריך ושעה) נשלחות עוד לפני האישור.
-      if (opp?.sales_status !== "approved" && !actor.system) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
+      // וגם מנהל (ניר) רשאי לשלוח לפי שיקול דעתו לפני שכל הפרטים אושרו.
+      if (opp?.sales_status !== "approved" && !actor.system && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
     }
 
     if (anyChanged(changed, ["delivery_channel", "lecturer_id"]) && rec.delivery_channel === "app") {

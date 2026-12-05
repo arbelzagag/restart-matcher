@@ -9,7 +9,7 @@ const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
 const matches = (l, t) => !t || l.name?.includes(t) || (l.topics || []).some((x) => x.includes(t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, canSend, missingCount, busy, whatsapp, setWhatsapp }) {
+export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -74,6 +74,9 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
         busy={busy}
         whatsapp={whatsapp}
         setWhatsapp={setWhatsapp}
+        waMessage={waMessage}
+        setWaMessage={setWaMessage}
+        previewValues={{ ...previewValues, "שם_מרצה": chosen[0]?.name || "שם המרצה" }}
       />
     </section>
   );

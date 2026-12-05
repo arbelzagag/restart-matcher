@@ -1,7 +1,8 @@
 import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
+import WhatsAppComposer from "./WhatsAppComposer";
 
-// סיכום הבחירה: מי נבחר, האם פרטי ההזמנה אושרו, ושליחה אחת.
-export default function LecturerSendBar({ chosen, onRemove, onSend, canSend, missingCount, busy, whatsapp, setWhatsapp }) {
+// סיכום הבחירה: מי נבחר, מצב פרטי ההזמנה, נוסח וואטסאפ ושליחה אחת.
+export default function LecturerSendBar({ chosen, onRemove, onSend, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {
   return (
     <div className="sticky bottom-4 z-10 rounded-2xl bg-card px-5 py-4 shadow-[0_10px_34px_rgba(0,112,122,0.12)]">
       <div className="flex flex-wrap items-center gap-4">
@@ -19,20 +20,21 @@ export default function LecturerSendBar({ chosen, onRemove, onSend, canSend, mis
               ))}
             </div>
           )}
-          <p className={`mt-2 flex items-center gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-destructive/80"}`}>
+          <p className={`mt-2 flex items-center gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-muted-foreground"}`}>
             {canSend ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-            {canSend ? "כל פרטי ההזמנה אושרו — אפשר לשלוח" : `נותרו ${missingCount} פרטים לאישור לפני השליחה`}
+            {canSend ? "כל פרטי ההזמנה אושרו" : `${missingCount} פרטים עוד לא אושרו — אפשר לשלוח בכל זאת`}
           </p>
           <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-[12px] text-muted-foreground">
             <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
-            לשלוח גם הודעת וואטסאפ קצרה שמחכה להם בקשה באפליקציה
+            לשלוח גם הודעת וואטסאפ שמחכה להם בקשה באפליקציה
           </label>
         </div>
-        <button type="button" onClick={onSend} disabled={!canSend || !chosen.length || !!busy} className="btn-primary h-12 px-6">
+        <button type="button" onClick={onSend} disabled={!chosen.length || !!busy} className="btn-primary h-12 px-6">
           {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          שליחת בקשות זמינות
+          {chosen.length > 1 ? `שליחת ${chosen.length} בקשות זמינות` : "שליחת בקשת זמינות"}
         </button>
       </div>
+      {whatsapp && <WhatsAppComposer value={waMessage} onChange={setWaMessage} previewValues={previewValues} />}
     </div>
   );
 }
