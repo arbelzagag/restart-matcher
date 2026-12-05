@@ -191,13 +191,13 @@ export async function listOpportunityViews(service, query = {}) {
 // תוצאת הפנייה להיסטוריה. null = הפנייה עדיין בתור פעיל.
 function outcomeOf(o, c, lecturerId) {
   const assigned = o.assigned_lecturer_id || null;
-  if (assigned && assigned !== lecturerId) return "שובץ למרצה אחר";
+  if (assigned && assigned !== lecturerId) return "הזימון נסגר";
   if (assigned === lecturerId) return o.operational_status === "completed" ? "התקיימה" : null;
-  if (o.operational_status === "cancelled" || ["did_not_happen", "future_opportunity"].includes(o.sales_status)) return "בוטלה";
+  if (o.operational_status === "cancelled" || ["did_not_happen", "future_opportunity"].includes(o.sales_status)) return "הזימון בוטל";
   if (o.operational_status === "not_held") return "לא התקיימה";
   if (o.operational_status === "completed") return "התקיימה";
-  if (c.availability_request_status === "unavailable") return "עדכנת לא זמין";
-  if (c.availability_request_status === "cancelled") return "בוטלה";
+  if (c.availability_request_status === "cancelled") return "הזימון נסגר";
+  // תשובה (זמין / לא זמין) לא מוציאה את הפנייה מהתור — אפשר לשנות עד שניר סוגר את הזימון.
   return null;
 }
 
@@ -231,7 +231,7 @@ export async function listRequestCards(service, lecturerId) {
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
-        awaitingAssignment: !assigned && c.availability_request_status === "available" && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
+        awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,
         outcome: outcomeOf(o, c, lecturerId),

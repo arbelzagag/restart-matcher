@@ -96,16 +96,6 @@ export function LecturerHome({ focusId }) {
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
 
-  const undo = async (req) => {
-    if (req.id) {
-      try {
-        await updateInvitationResponse(req.id, "pending");
-        reload();
-      } catch (err) {
-        toast.error("עדכון התגובה נכשל", { description: invitationErrorText(err) });
-      }
-    }
-  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#EEF4F4] px-5 py-8 md:px-10 md:py-10 lg:px-16">
@@ -163,7 +153,7 @@ export function LecturerHome({ focusId }) {
 
                 {awaitingAssignment.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
-                    <CollapsibleSection title="ממתינות לאישור השיבוץ" count={awaitingAssignment.length} className="mb-11">
+                    <CollapsibleSection title="הרצאות מתוזמנות" count={awaitingAssignment.length} className="mb-11">
                       <AwaitingFilter
                         value={awaitingFilter}
                         onChange={setAwaitingFilter}
@@ -175,7 +165,7 @@ export function LecturerHome({ focusId }) {
                       <AnimatePresence initial={false} mode="popLayout">
                         {awaitingShown.map((r) => (
                           <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} onShowCalendar={() => setCalendarFocus(r)} />
+                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
                           </motion.div>
                         ))}
                       </AnimatePresence>
