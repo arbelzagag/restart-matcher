@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { GROUPS, FIELDS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
 import UnconfirmDialog from "./UnconfirmDialog";
+import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 import { stageByStatus } from "@/lib/stages";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
@@ -30,6 +32,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [waMessage, setWaMessage] = useState(DEFAULT_WA_TEMPLATE);
   const [accountId, setAccountId] = useState(null);
   const [pendingKey, setPendingKey] = useState(null);
+  const [pendingSend, setPendingSend] = useState(null);
+  const { lecturers } = useOpportunityStore();
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
 
@@ -110,7 +114,22 @@ export default function InquiryWorkspace({ opportunity }) {
     }
     return actions.save();
   };
-  const send = (ids) => actions.send(ids, whatsapp ? waMessage : null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
+  const preferredIds = opportunity?.preferred || [];
+  const activeSentIds = () => new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
+  const doSend = (ids) => actions.send(ids, whatsapp ? waMessage : null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
+  // הלקוח ביקש מרצה מסוים וניר בוחר מרצה נוסף → אישור לפני כל זימון, והמרצה המבוקש מצורף אוטומטית.
+  const send = (ids) => {
+    const extra = ids.filter((id) => !preferredIds.includes(id));
+    if (preferredIds.length && extra.length) { setPendingSend(ids); return Promise.resolve(false); }
+    return doSend(ids);
+  };
+  const confirmSend = () => {
+    const sentIds = activeSentIds();
+    const ids = [...new Set([...pendingSend, ...preferredIds])].filter((id) => !sentIds.has(id));
+    setPendingSend(null);
+    return doSend(ids);
+  };
+  const nameOf = (id) => lecturers.find((l) => l.id === id)?.name || "מרצה";
   const sendWhatsApp = (lecs) => {
     actions.openWhatsApp(lecs, waMessage);
     setSelected((s) => s.filter((x) => !lecs.some((l) => l.id === x)));
@@ -179,6 +198,13 @@ export default function InquiryWorkspace({ opportunity }) {
         />
       </div>
       <WhatsAppQueueDialog queue={actions.waQueue} onClose={actions.closeWaQueue} />
+      <ExtraLecturerConfirmDialog
+        open={!!pendingSend}
+        preferredNames={preferredIds.map(nameOf)}
+        extraNames={(pendingSend || []).filter((id) => !preferredIds.includes(id)).map(nameOf)}
+        onConfirm={confirmSend}
+        onCancel={() => setPendingSend(null)}
+      />
       <UnconfirmDialog label={pendingKey && FIELDS.find((f) => f.key === pendingKey)?.label} targetStage={2} onConfirm={confirmUnconfirm} onCancel={() => setPendingKey(null)} />
     </div>
   );
