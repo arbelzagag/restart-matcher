@@ -5,7 +5,7 @@ export const adminNav = () => [
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
   // כפתור בולט בתחתית התפריט — פותח את הטופס הציבורי בלשונית חדשה.
-  { to: "/form", label: "טופס צור קשר", icon: ClipboardList, cta: true },
+  { to: "/form", label: "טופס הזמנה", icon: ClipboardList, cta: true },
   // מסך עריכת טופס הפנייה מוסתר כרגע — אפשר להחזיר בהוספת השורה: { to: "/contact-form", label: "טופס פנייה", icon: FileText }
 ];
 
