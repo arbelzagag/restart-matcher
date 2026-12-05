@@ -231,7 +231,7 @@ export async function listRequestCards(service, lecturerId) {
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
-        awaitingAssignment: o.operational_status === "availability_received" && ["available", "unavailable"].includes(c.availability_request_status),
+        awaitingAssignment: !assigned && c.availability_request_status === "available" && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,
         outcome: outcomeOf(o, c, lecturerId),
