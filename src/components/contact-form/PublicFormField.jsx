@@ -51,18 +51,6 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         <p className="mt-1.5 text-[13px] text-muted-foreground">בחרו עד 3 ערכים, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
       </>
     );
-  } else if (rawField.maps_to === "customer_type") {
-    // בחירת סוג הלקוח — כפתורי מתג, בחירה ב"ארגון / חברה" פותחת את שדה שם הארגון.
-    control = (
-      <div id={id} role="radiogroup" {...aria} className={`grid grid-cols-2 gap-2 rounded-2xl border p-1 ${error ? "border-destructive" : "border-border"}`}>
-        {(field.options || []).map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(o)}
-            className={`h-11 rounded-xl text-[15px] font-semibold transition-colors ${value === o ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-accent"}`}>
-            {o}
-          </button>
-        ))}
-      </div>
-    );
   } else if (field.type === "radio") {
     control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "time") {
