@@ -48,8 +48,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
               {shown.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full px-[11px] py-[4px] text-[13px] font-semibold"
-                  style={{ background: "#e3f1f2", color: "#00707A" }}
+                  className="rounded-md border border-border bg-card px-2 py-[2px] text-[12.5px] font-medium text-muted-foreground"
                 >
                   {t}
                 </span>
