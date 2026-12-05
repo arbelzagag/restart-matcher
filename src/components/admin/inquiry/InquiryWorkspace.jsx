@@ -70,12 +70,18 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "open_file") return navigate({ to: "/opportunities/$id", params: { id: opportunity.id } });
     if (step.key === "send") {
-      if (selected.length) return send();
+      const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft").map((r) => r.lecturerId));
+      const fresh = selected.filter((id) => !sentIds.has(id));
+      if (fresh.length) return send(fresh);
       return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     return actions.save();
   };
-  const send = () => actions.send(selected, whatsapp ? waMessage : null).then((ok) => ok && setSelected([]));
+  const send = (ids) => actions.send(ids, whatsapp ? waMessage : null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
+  const sendWhatsApp = (lecs) => {
+    actions.openWhatsApp(lecs, waMessage);
+    setSelected((s) => s.filter((x) => !lecs.some((l) => l.id === x)));
+  };
   const previewValues = waValuesOf(form, "", typeof window === "undefined" ? "" : window.location.origin);
 
   return (
@@ -111,6 +117,7 @@ export default function InquiryWorkspace({ opportunity }) {
               selected={selected}
               toggle={toggleLecturer}
               onSend={send}
+              onWhatsApp={sendWhatsApp}
               canSend={complete}
               missingCount={missing.length}
               busy={actions.busy}

@@ -84,13 +84,15 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       });
     }
     await reload();
-    if (waTemplate && res.sent.length) {
-      // שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים — מפרטי הפנייה.
-      const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
-      setWaQueue({ lecturers: res.sent, message });
-    }
+    if (waTemplate && res.sent.length) openWhatsApp(res.sent, waTemplate);
     return true;
   });
 
-  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
+  // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
+  const openWhatsApp = (lecturers, waTemplate) => {
+    const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
+    setWaQueue({ lecturers, message });
+  };
+
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
 }
