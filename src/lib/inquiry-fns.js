@@ -162,6 +162,42 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
+// תגובת ניר למועד חלופי שהמרצה הציע:
+// accept — המועד של הפנייה מתעדכן למועד שהוצע והמרצה מסומן זמין (ואפשר לשבץ אותו).
+// counter — נשלחת למרצה בקשה חוזרת למועד חדש שניר מציע, והיא ממתינה לתשובתו.
+export const adminAnswerAltDate = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    checkId: z.string().min(1).max(64),
+    decision: z.enum(["accept", "counter"]),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const check = await service.entities.AvailabilityCheck.get(data.checkId);
+    if (check.availability_request_status === "cancelled") return fail("הבקשה בוטלה");
+    if (!check.alt_datetime) return fail("המרצה לא הציע מועד חלופי");
+    const opp = await service.entities.Opportunity.get(check.opportunity_id);
+    if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+
+    if (data.decision === "accept") {
+      const alt = check.alt_datetime.slice(0, 16);
+      const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) });
+      if (!o.ok) return o;
+      const res = await save("AvailabilityCheck", check.id, {
+        availability_request_status: "available", proposed_datetime: `${alt}:00`, alt_datetime: null,
+      });
+      return res.ok ? { ok: true } : res;
+    }
+    if (!data.date || !data.time) return fail("יש לבחור תאריך ושעה למועד הנגדי");
+    const res = await save("AvailabilityCheck", check.id, {
+      availability_request_status: "pending", proposed_datetime: `${data.date}T${data.time}:00`,
+      alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
+    });
+    return res.ok ? { ok: true } : res;
+  });
+
 // ביטול בקשת זמינות למרצה אחד בלבד — ההזדמנות ובקשות שאר המרצים לא משתנות. הבקשה נעלמת מתצוגת המרצה.
 export const adminCancelInvite = createServerFn({ method: "POST" })
   .middleware([requireUser])

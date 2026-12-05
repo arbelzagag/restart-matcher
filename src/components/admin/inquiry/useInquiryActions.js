@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -128,11 +128,20 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // מועד חלופי שהמרצה הציע: אישור (המועד מתעדכן והמרצה זמין) או מועד נגדי (בקשה חוזרת למרצה).
+  const answerAltDate = (checkId, decision, date, time) => run("alt_date", async () => {
+    const res = await adminAnswerAltDate({ data: { checkId, decision, date, time } });
+    if (res?.ok === false) return failWith("המועד לא עודכן", res.errors);
+    toast.success(decision === "accept" ? "המועד אושר ועודכן בפנייה, אפשר לשבץ את המרצה" : "המועד הנגדי נשלח למרצה");
+    await reload();
+    return true;
+  });
+
   // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
   const openWhatsApp = (lecturers, waTemplate) => {
     const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

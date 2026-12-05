@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import RankDetails from "./RankDetails";
+import AltDateProposal from "./AltDateProposal";
 
 const STATUS = {
   approved: { label: "זמין/ה", cls: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
@@ -17,7 +18,7 @@ const BADGE = {
 const fmt = (d) => (d ? d.split("-").reverse().join("/") : "");
 
 // כרטיס מרצה: בחירה, מקור (ביקש הלקוח / מומלץ), התאמה, ומצב הבקשה + פעולות אחרי השליחה.
-export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, cancelBusy, waDetails }) {
+export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, onAltDate, cancelBusy, waDetails }) {
   const st = invite && (invite.altDate
     ? { label: "הוצע מועד אחר", title: [fmt(invite.altDate), invite.altTime].filter(Boolean).join(" · "), cls: "bg-chart-4/10 text-chart-4" }
     : STATUS[invite.status]);
@@ -43,6 +44,9 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
           {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
           {onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}
         </div>
+      )}
+      {invite?.altDate && onAltDate && (
+        <AltDateProposal invite={invite} busy={cancelBusy} onAnswer={(decision, date, time) => onAltDate(invite.id, decision, date, time)} />
       )}
     </div>
   );

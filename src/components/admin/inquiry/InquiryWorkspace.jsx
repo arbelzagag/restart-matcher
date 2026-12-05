@@ -191,6 +191,7 @@ export default function InquiryWorkspace({ opportunity }) {
               toggle={toggleLecturer}
               onSend={send}
               onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
+              onAltDate={actions.answerAltDate}
               canSend={complete}
               missingCount={missing.length}
               busy={actions.busy}
