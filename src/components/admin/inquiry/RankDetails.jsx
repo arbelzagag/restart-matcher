@@ -1,17 +1,11 @@
-import { rankReason } from "@/lib/lecturer-ranking";
+import { rankSummary } from "@/lib/lecturer-ranking";
 
-// למה המרצה במקום הזה: הערכים התואמים לבחירת הלקוח וכמות השיבוצים בתקופת המדידה.
+// למה המרצה מומלץ: כמות הערכים התואמים, כמות ההרצאות שהתקיימו, ותגיות הערכים התואמים.
 export default function RankDetails({ rank }) {
   return (
-    <span className="block text-[12px] text-muted-foreground" title={rankReason(rank)}>
-      {rank.matched.length > 0 ? (
-        <>
-          <span className="font-semibold text-primary">{rank.matched.length} ערכים תואמים: </span>
-          <span className="truncate">{rank.matched.join(" · ")}</span>
-        </>
-      ) : (
-        "אין ערכים תואמים לבחירת הלקוח"
-      )}
+    <span className="block text-[12px] text-muted-foreground">
+      <span className="block font-semibold text-primary">{rankSummary(rank)}</span>
+      {rank.matched.length > 0 && <span className="block truncate">{rank.matched.join(" · ")}</span>}
     </span>
   );
 }

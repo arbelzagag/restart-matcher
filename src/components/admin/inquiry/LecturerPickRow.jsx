@@ -2,7 +2,6 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import CancelInviteButton from "./CancelInviteButton";
 import RankDetails from "./RankDetails";
-import { assignmentsLabel } from "@/lib/lecturer-ranking";
 
 const STATUS = {
   approved: { label: "זמין", cls: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
@@ -10,7 +9,7 @@ const STATUS = {
   pending: { label: "ממתין לתשובה", cls: "bg-muted text-muted-foreground" },
 };
 const BADGE = {
-  "ביקש הלקוח": "bg-primary text-primary-foreground",
+  "בקשת הלקוח": "bg-primary text-primary-foreground",
   "מומלץ": "bg-accent text-primary",
   "נשלחה בקשה": "bg-muted text-muted-foreground",
 };
@@ -37,11 +36,6 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           {st && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", st.cls)}>{st.label}</span>}
-          {rank && (
-            <span className="text-[12px] text-muted-foreground">
-              <span className="font-bold text-foreground">{assignmentsLabel(rank.assignments)}</span> שיבוצים
-            </span>
-          )}
         </span>
       </button>
       {invite && onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}

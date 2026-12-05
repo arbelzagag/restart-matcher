@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { getContactForm } from "@/lib/contact-form-fns";
 import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
@@ -37,6 +39,12 @@ export default function InquiryWorkspace({ opportunity }) {
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
   const { lecturers } = useOpportunityStore();
+  // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
+  const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
+  const valueNames = useMemo(() => {
+    const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
+    return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
+  }, [catalog, form.valueIds, opportunity?.valueNames]);
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
   // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
@@ -187,6 +195,7 @@ export default function InquiryWorkspace({ opportunity }) {
             {stageNum <= 4 && !opportunity.lecturer && (
             <LecturerSection
               opportunity={opportunity}
+              valueNames={valueNames}
               topic={form.topic}
               selected={selected}
               toggle={toggleLecturer}
