@@ -71,7 +71,7 @@ export default function AddressAutocomplete({ id, value, onChange, onPick, inval
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(false)}
               className="flex w-full items-center gap-3 border-t border-border bg-muted/40 px-4 py-2.5 text-right text-[14px] text-muted-foreground hover:bg-muted">
               <PenLine className="h-4 w-4 shrink-0" />
-              {items.length ? "הכתובת לא ברשימה? להשאיר כפי שהקלדתי" : "לא נמצאו הצעות. אפשר להשאיר את הכתובת כפי שהקלדתם"}
+              {items.length ? "הכתובת לא ברשימה? להשאיר כפי שהקלדתי" : "לא נמצאו הצעות, אפשר להשאיר את הכתובת כפי שהקלדתם"}
             </button>
           </li>
         </ul>

@@ -4,17 +4,17 @@ import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityReque
 // הבקשה שהמרצה הגיע אליה מהקישור: פתוחה → כרטיס מענה; נענתה → התשובה; נסגרה / לא שייכת → הודעה ברורה.
 export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   if (!request) {
-    return <Box icon={SearchX} tone="muted" title="הבקשה לא נמצאה" text="הבקשה מהקישור אינה שייכת לחשבון שלך או שכבר אינה קיימת." />;
+    return <Box icon={SearchX} tone="muted" title="הבקשה לא נמצאה" text="הבקשה מהקישור אינה שייכת לחשבון שלך או שכבר אינה קיימת" />;
   }
   const closed = request.locked || request.outcome || request.status === "cancelled";
   if (closed) {
     return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}.`} />;
   }
   if (request.status === "approved") {
-    return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ." />;
+    return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" />;
   }
   if (request.status === "declined") {
-    return <Box icon={XCircle} tone="muted" title="התשובה שלך נשמרה: לא זמין/ה" text="תודה על העדכון." />;
+    return <Box icon={XCircle} tone="muted" title="התשובה שלך נשמרה: לא זמין/ה" text="תודה על העדכון" />;
   }
   return (
     <div>

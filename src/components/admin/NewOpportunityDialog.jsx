@@ -100,7 +100,7 @@ export function NewOpportunityDialog({ open, onClose }) {
         <DialogHeader className="space-y-3 border-b border-border px-6 pb-4 pt-6 text-right">
           <DialogTitle className="text-right text-[24px] font-bold">{form.orgName.trim() || "פנייה חדשה"}</DialogTitle>
           <DialogDescription className="text-right text-[14px]">
-            {step === 1 ? "פתיחת תיק פנייה: ממלאים את מה שידוע מהשיחה. אפשר לשמור טיוטה ולהשלים אחר כך." : "בדיקה אם הלקוח ואיש הקשר כבר קיימים במערכת."}
+            {step === 1 ? "פתיחת תיק פנייה: ממלאים את מה שידוע מהשיחה, אפשר לשמור טיוטה ולהשלים אחר כך" : "בדיקה אם הלקוח ואיש הקשר כבר קיימים במערכת"}
           </DialogDescription>
           <StagePills current={1} />
         </DialogHeader>

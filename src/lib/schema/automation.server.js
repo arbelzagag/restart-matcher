@@ -17,7 +17,7 @@ async function cancelOtherChecks({ record, before, patch, changed, db, save }) {
     if (!res.ok) {
       for (const c of done) await db.update("AvailabilityCheck", c.id, { availability_request_status: c.availability_request_status, responded_at: c.responded_at ?? null });
       await db.update("Opportunity", record.id, Object.fromEntries(Object.keys(patch).map((f) => [f, before[f] ?? null])));
-      return { ok: false, rollback: true, errors: { _form: "ביטול בקשות הזמינות של שאר המרצים נכשל — השיבוץ לא נשמר. נסו שוב." } };
+      return { ok: false, rollback: true, errors: { _form: "ביטול בקשות הזמינות של שאר המרצים נכשל — השיבוץ לא נשמר, נסו שוב" } };
     }
     done.push(check);
   }

@@ -143,23 +143,23 @@ export function inquiryErrorsOf(errors = {}) {
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
 export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
-  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו. אפשר להשלים ולאשר פרטים בהמשך.", label: "פתיחת הפנייה" };
-  if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה. המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם.", label: "השיחה התקיימה" };
+  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים ולאשר פרטים בהמשך", label: "פתיחת הפנייה" };
+  if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
     // חסר אישור V: «המשך» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
     if (!complete && !selectedCount) return {
       key: "continue",
       title: sentCount ? "נשאר לאשר פרטים" : "השלמת פרטי ההזמנה",
-      desc: `כדי להמשיך לשלב הבא יש לאשר (V): ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות." : ""}`,
+      desc: `כדי להמשיך לשלב הבא יש לאשר (V): ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
       label: "המשך",
     };
-    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "כל הפרטים אושרו ובקשות הזמינות כבר נשלחו.", label: "העברה לממתינה לתשובות" };
+    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "כל הפרטים אושרו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
     return {
       key: "send",
       title: "פנייה למרצים",
-      desc: selectedCount ? `נבחרו ${selectedCount} מרצים. הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות.` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות.",
+      desc: selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
       label: selectedCount ? `שליחת בקשות זמינות (${selectedCount})` : "בחירת מרצים",
     };
   }
-  return { key: "open_file", title: "ממתינה לתשובות מרצים", desc: "המשך הטיפול — מעקב תשובות ושיבוץ — בתיק הפנייה.", label: "מעבר לתיק הפנייה" };
+  return { key: "open_file", title: "ממתינה לתשובות מרצים", desc: "המשך הטיפול — מעקב תשובות ושיבוץ — בתיק הפנייה", label: "מעבר לתיק הפנייה" };
 }

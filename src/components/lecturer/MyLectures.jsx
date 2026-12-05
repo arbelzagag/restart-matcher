@@ -143,7 +143,7 @@ export function MyLectures() {
         <PaySummary lectures={paidInRange} />
 
         <p className="mt-4 text-xs text-muted-foreground">
-          מוצג רק השכר האישי שלך. התשלום מתקבל בחודש שאחרי ביצוע ההרצאות.
+          מוצג רק השכר האישי שלך, התשלום מתקבל בחודש שאחרי ביצוע ההרצאות
         </p>
       </section>
 

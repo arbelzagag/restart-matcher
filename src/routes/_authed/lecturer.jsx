@@ -47,7 +47,7 @@ function AdminNotice() {
         </span>
         <h1 className="mt-6 text-2xl font-bold text-foreground">אזור המרצה מיועד למרצים</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          חשבון מנהל אינו פועל בשם מרצה. כדי לעדכן תשובה או פרטים של מרצה, אפשר לעשות זאת ממסכי הניהול.
+          חשבון מנהל אינו פועל בשם מרצה, כדי לעדכן תשובה או פרטים של מרצה, אפשר לעשות זאת ממסכי הניהול
         </p>
         <Link to="/dashboard" className="btn-primary mt-8 w-full">חזרה ללוח הניהול</Link>
       </div>

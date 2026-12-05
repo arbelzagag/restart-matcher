@@ -24,7 +24,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
         <div>
           <h2 className="text-[22px] font-bold text-foreground">שיבוץ מרצה</h2>
           <p className="mt-1 text-[14px] text-muted-foreground">
-            {o.lecturer ? "המרצה שנבחר להרצאה." : approved.length ? "המרצים האלה אישרו זמינות. בוחרים אחד ומשבצים." : "כאן יופיעו המרצים שיאשרו זמינות, ומכאן משבצים."}
+            {o.lecturer ? "המרצה שנבחר להרצאה" : approved.length ? "המרצים האלה אישרו זמינות, בוחרים אחד ומשבצים" : "כאן יופיעו המרצים שיאשרו זמינות, ומכאן משבצים"}
           </p>
         </div>
         {!o.lecturer && approved.length > 0 && (
@@ -55,7 +55,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
             </div>
           ))
         ) : (
-          <p className="py-5 text-[13px] text-muted-foreground">עדיין אין מרצה שאישר זמינות.</p>
+          <p className="py-5 text-[13px] text-muted-foreground">עדיין אין מרצה שאישר זמינות</p>
         )}
         {o.opStatus === "completed" && <LectureSummaryRow opportunity={o} />}
       </div>

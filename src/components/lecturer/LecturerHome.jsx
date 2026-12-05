@@ -92,7 +92,7 @@ export function LecturerHome({ focusId }) {
         setResponding(false);
       }
     }
-    if (payload.answer === "available") toast.success("תודה! עדכנת שאתה זמין — ניר יחזור אליך לאישור.");
+    if (payload.answer === "available") toast.success("תודה! עדכנת שאתה זמין — ניר יחזור אליך לאישור");
     else if (payload.answer === "unavailable") toast.info("נשמח לשתף אותך בהזדמנויות הבאות 🙏");
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
@@ -129,7 +129,7 @@ export function LecturerHome({ focusId }) {
                   <CalendarCheck className="h-8 w-8" />
                 </span>
                 <p className="mt-6 text-2xl font-bold text-[#25383D]">אין פניות חדשות כרגע</p>
-                <p className="mt-2 text-[#5d7378]">נעדכן אותך כשתגיע פנייה חדשה.</p>
+                <p className="mt-2 text-[#5d7378]">נעדכן אותך כשתגיע פנייה חדשה</p>
               </div>
             ) : (
               <>
@@ -161,7 +161,7 @@ export function LecturerHome({ focusId }) {
                         counts={{ all: awaitingAssignment.length, available: awaitingAvailable.length }}
                       />
                       {awaitingShown.length === 0 && (
-                        <p className="py-4 text-[15px] text-[#5d7378]">אין פניות שאישרת בהן זמינות.</p>
+                        <p className="py-4 text-[15px] text-[#5d7378]">אין פניות שאישרת בהן זמינות</p>
                       )}
                       <AnimatePresence initial={false} mode="popLayout">
                         {awaitingShown.map((r) => (

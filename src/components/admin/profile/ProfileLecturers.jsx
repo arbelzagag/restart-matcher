@@ -440,7 +440,7 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
       {responses.length === 0 && !assignedLecturer && (
         <div className="mt-5 flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-[14px] text-muted-foreground">
           <AlertCircle className="h-4 w-4" />
-          עדיין לא נשלחו בקשות זמינות. בחר מרצים מהרשימה המומלצת או מהמאגר.
+          עדיין לא נשלחו בקשות זמינות, בחר מרצים מהרשימה המומלצת או מהמאגר
         </div>
       )}
 

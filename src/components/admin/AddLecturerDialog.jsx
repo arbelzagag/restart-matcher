@@ -98,7 +98,7 @@ export function AddLecturerDialog({ open, onOpenChange, onCreated, existingEmail
             הוספת מרצה
           </DialogTitle>
           <DialogDescription>
-            יוצר כרטיס מרצה במאגר. המרצה יוכל להיכנס לאזור האישי לאחר התחברות עם כתובת האימייל.
+            יוצר כרטיס מרצה במאגר, המרצה יוכל להיכנס לאזור האישי לאחר התחברות עם כתובת האימייל
           </DialogDescription>
         </DialogHeader>
 

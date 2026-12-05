@@ -72,7 +72,7 @@ export function BankUpdateRequestNotice() {
         </span>
         <div>
           <h3 className="text-[15px] font-bold text-foreground">בקשת עדכון פרטי בנק</h3>
-          <p className="text-[13px] text-muted-foreground">צוות RESTART ביקש לעדכן את פרטי החשבון שלך — נא לאשר או לדחות.</p>
+          <p className="text-[13px] text-muted-foreground">צוות RESTART ביקש לעדכן את פרטי החשבון שלך — נא לאשר או לדחות</p>
         </div>
       </div>
 

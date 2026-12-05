@@ -34,7 +34,7 @@ export function LoginPage() {
       // A hard redirect: the app re-initializes with the new session.
       window.location.href = returnTo;
     } catch (err) {
-      setError("האימייל או הסיסמה שגויים. אם עדיין לא נרשמת, ניתן להירשם עם כתובת האימייל שלך.");
+      setError("האימייל או הסיסמה שגויים, אם עדיין לא נרשמת, ניתן להירשם עם כתובת האימייל שלך");
       setBusy(false);
     }
   }

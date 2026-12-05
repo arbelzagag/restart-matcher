@@ -198,7 +198,7 @@ export function AdminLecturerProfile({ lecturerId }) {
         <div className="lp-card rounded-3xl border-2 border-dashed border-border bg-card p-10 text-center">
           <p className="text-lg font-bold text-foreground">עדיין אין רשומה במסד</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            לחץ על "עריכה" כדי ליצור רשומה עם הפרטים של המרצה ולשמור אותה.
+            לחץ על "עריכה" כדי ליצור רשומה עם הפרטים של המרצה ולשמור אותה
           </p>
           <button onClick={() => setEditing(true)} className="btn-primary mx-auto mt-5">
             <Pencil className="h-4 w-4" /> צור וערוך פרופיל

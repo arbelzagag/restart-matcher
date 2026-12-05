@@ -39,8 +39,8 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, c
         <AlertDialogHeader className="text-right sm:text-right">
           <AlertDialogTitle>לבטל את ההרצאה?</AlertDialogTitle>
           <AlertDialogDescription className="leading-relaxed">
-            ההרצאה תסומן כמבוטלת ותצא מרשימת הפניות הפתוחות. בקשות הזמינות הפתוחות ייסגרו,
-            {invitedCount ? ` ו־${invitedCount} המרצים שהוזמנו יקבלו עדכון באפליקציה שההרצאה בוטלה.` : " ועדיין לא הוזמנו מרצים."}
+            ההרצאה תסומן כמבוטלת ותצא מרשימת הפניות הפתוחות, בקשות הזמינות הפתוחות ייסגרו,
+            {invitedCount ? ` ו־${invitedCount} המרצים שהוזמנו יקבלו עדכון באפליקציה שההרצאה בוטלה` : " ועדיין לא הוזמנו מרצים"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">

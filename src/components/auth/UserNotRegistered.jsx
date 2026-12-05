@@ -7,8 +7,8 @@ import { AuthLayout } from "./AuthLayout";
 export function UserNotRegistered() {
   const logout = useSecureLogout();
   return (
-    <AuthLayout icon={UserX} title="אין גישה למערכת" subtitle="החשבון הזה לא הוזמן למערכת.">
-      <p className="mb-6 text-center text-sm text-foreground">ההצטרפות בהזמנה בלבד. יש לפנות לניר לקבלת הזמנה, או להתחבר עם כתובת המייל שאליה נשלחה ההזמנה.</p>
+    <AuthLayout icon={UserX} title="אין גישה למערכת" subtitle="החשבון הזה לא הוזמן למערכת">
+      <p className="mb-6 text-center text-sm text-foreground">ההצטרפות בהזמנה בלבד, יש לפנות לניר לקבלת הזמנה, או להתחבר עם כתובת המייל שאליה נשלחה ההזמנה</p>
       <Button variant="outline" className="h-12 w-full font-medium" onClick={logout}>
         התנתקות
       </Button>

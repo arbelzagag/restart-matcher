@@ -57,7 +57,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
           <div dir="ltr" className="mt-1.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-right text-[15px] text-muted-foreground">
             {profile.email || "—"}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">המייל מקשר את החשבון שלך לכרטיס המרצה. לשינוי יש לפנות לניר.</p>
+          <p className="mt-1 text-xs text-muted-foreground">המייל מקשר את החשבון שלך לכרטיס המרצה, לשינוי יש לפנות לניר</p>
         </div>
       </div>
 

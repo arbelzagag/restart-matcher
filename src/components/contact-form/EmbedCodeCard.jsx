@@ -13,7 +13,7 @@ export default function EmbedCodeCard() {
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
       <h2 className="text-[17px] font-bold text-foreground">הטמעה באתר העמותה</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">מדביקים את הקוד בעמוד באתר. שינויים שנשמרים כאן מופיעים שם מיד.</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">מדביקים את הקוד בעמוד באתר, שינויים שנשמרים כאן מופיעים שם מיד</p>
       <pre dir="ltr" className="mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 text-left text-[12px] text-foreground">{code}</pre>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => copy(code)} className="btn-secondary" style={{ height: 36 }}><Copy className="h-4 w-4" /> העתקת קוד</button>

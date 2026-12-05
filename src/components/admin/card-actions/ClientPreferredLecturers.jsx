@@ -14,7 +14,7 @@ export function ClientPreferredLecturers({ opportunity }) {
         <span className="rounded-full bg-card px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">מטופס האתר</span>
       </div>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        אחרי אישור הפנייה הם יסומנו מראש לשליחת בקשת זמינות. ההחלטה על השיבוץ נשארת שלך.
+        אחרי אישור הפנייה הם יסומנו מראש לשליחת בקשת זמינות, ההחלטה על השיבוץ נשארת שלך
       </p>
       <ol className="mt-3 space-y-2">
         {list.map((l, i) => (

@@ -2,8 +2,8 @@ const fmt = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("he-IL", {
 
 // הודעות סגירה מובלטות בתוך כרטיס הפנייה.
 const NOTICE = {
-  "הזימון נסגר": { box: "border-[#f0c36d] bg-[#fff6e0]", text: "text-[#7a5200]", note: "ניר בחר מרצה להרצאה הזו — תודה שהיית זמין, נשמח לשתף אותך בהזדמנויות הבאות." },
-  "הזימון בוטל": { box: "border-[#e8a598] bg-[#fdecea]", text: "text-[#9a3b26]", note: "ההרצאה בוטלה ואין צורך בתשובה נוספת." },
+  "הזימון נסגר": { box: "border-[#f0c36d] bg-[#fff6e0]", text: "text-[#7a5200]", note: "ניר בחר מרצה להרצאה הזו — תודה שהיית זמין, נשמח לשתף אותך בהזדמנויות הבאות" },
+  "הזימון בוטל": { box: "border-[#e8a598] bg-[#fdecea]", text: "text-[#9a3b26]", note: "ההרצאה בוטלה ואין צורך בתשובה נוספת" },
 };
 
 export default function HistoryRow({ request }) {

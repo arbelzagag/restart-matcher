@@ -21,7 +21,7 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
     if (CLOSED.includes(opp.operational_status) || opp.sales_status === "did_not_happen")
       return { ok: false, errors: { _form: "ההזדמנות כבר נסגרה — אי אפשר לשבץ אליה" } };
     if (opp.assigned_lecturer_id && opp.assigned_lecturer_id !== data.lecturerId)
-      return { ok: false, errors: { _form: "כבר שובץ מרצה אחר להרצאה הזו. רעננו את המסך." } };
+      return { ok: false, errors: { _form: "כבר שובץ מרצה אחר להרצאה הזו, רעננו את המסך" } };
 
     let record = opp;
     // לחיצה חוזרת על אותו מרצה — השיבוץ כבר קיים, לא נוצר שיבוץ כפול.
@@ -63,11 +63,11 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
           subject: `ההרצאה שלכם שובצה ותואמה${date ? ` · ${date}` : ""}`,
           body: [
             greet,
-            `שמחים לעדכן שההרצאה${account?.account_name ? ` עבור ${account.account_name}` : ""} שובצה ותואמה.`,
+            `שמחים לעדכן שההרצאה${account?.account_name ? ` עבור ${account.account_name}` : ""} שובצה ותואמה`,
             `המרצה: ${lecturer?.full_name || ""}`,
             date && `מועד: ${date}${time ? ` בשעה ${time}` : ""}`,
             location && `מיקום: ${location}`,
-            "נשמח לעמוד לשירותכם בכל שאלה.",
+            "נשמח לעמוד לשירותכם בכל שאלה",
             "צוות RESTART",
           ].filter(Boolean).join("\n"),
         },

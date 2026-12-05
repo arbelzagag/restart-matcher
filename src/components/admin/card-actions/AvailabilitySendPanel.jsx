@@ -222,7 +222,7 @@ function buildDefaultMessage(o) {
   const lines = [
     "שלום {{שם_מרצה}},",
     "",
-    "ניר מ-RESTART. יש לי בקשת זמינות להרצאה:",
+    "ניר מ-RESTART, יש לי בקשת זמינות להרצאה:",
     "",
     `ארגון: ${o.org || "—"}`,
     `נושא: ${o.topic || "—"}`,

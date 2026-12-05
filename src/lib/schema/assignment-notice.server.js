@@ -19,7 +19,7 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
       opportunity_id: record.id,
       kind: "lecture_assigned",
       title: "מחכה לך הרצאה חדשה",
-      message: `שובצת ל${what}. כל הפרטים מופיעים בלוח ההרצאות שלך.`,
+      message: `שובצת ל${what}. כל הפרטים מופיעים בלוח ההרצאות שלך`,
     },
   });
 }

@@ -40,7 +40,7 @@ export function checkValue(spec, v) {
     case "string":
       if (typeof v !== "string") return "יש להזין טקסט";
       if (spec.enumOf && !ENUMS[spec.enumOf].includes(v)) return "ערך לא חוקי — יש לבחור מהרשימה";
-      if (spec.phone && !isE164(v)) return "מספר טלפון לא תקין. יש להזין מספר ישראלי (050-1234567) או בינלאומי (+972501234567)";
+      if (spec.phone && !isE164(v)) return "מספר טלפון לא תקין, יש להזין מספר ישראלי (050-1234567) או בינלאומי (+972501234567)";
       return null;
     case "strings": {
       if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) return "רשימת ערכים לא תקינה";

@@ -48,7 +48,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
 
       <AnimatePresence initial={false}>
         {request.locked ? (
-          <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות.</p>
+          <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות</p>
         ) : showAlt ? (
           <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (

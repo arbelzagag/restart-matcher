@@ -174,7 +174,7 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
             </div>
             {channel === "whatsapp" && results.perLecturer.some((r) => r.success) && (
               <p className="mt-2 text-[12px] text-muted-foreground">
-                WhatsApp נפתח עם ההודעה — ודא שהשליחה הושלמה בתוך WhatsApp.
+                WhatsApp נפתח עם ההודעה — ודא שהשליחה הושלמה בתוך WhatsApp
               </p>
             )}
           </div>
@@ -224,7 +224,7 @@ function buildDefaultMessage(o) {
   const lines = [
     "שלום {{שם_מרצה}},",
     "",
-    "ניר מ-RESTART. יש לי בקשת זמינות להרצאה:",
+    "ניר מ-RESTART, יש לי בקשת זמינות להרצאה:",
     "",
     `ארגון: ${o.org || "—"}`,
     `נושא: ${o.topic || "—"}`,

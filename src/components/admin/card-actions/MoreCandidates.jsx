@@ -7,7 +7,7 @@ export function MoreCandidates({ opportunityId }) {
     <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
       <div className="text-[15px] font-bold text-amber-800">אף מרצה לא אישר זמינות</div>
       <p className="mt-1 text-[13px] text-amber-800/90">
-        התשובות נשמרות. אפשר לשלוח בקשות זמינות למועמדים נוספים מתוך תיק הפנייה.
+        התשובות נשמרות, אפשר לשלוח בקשות זמינות למועמדים נוספים מתוך תיק הפנייה
       </p>
       <Link to="/opportunities/$id" params={{ id: String(opportunityId) }} className="btn-secondary mt-3 w-full">
         <Users className="h-4 w-4" /> בחירת מועמדים נוספים

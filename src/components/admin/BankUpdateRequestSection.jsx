@@ -52,7 +52,7 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
             <p className="mt-0.5 text-amber-800">
               בעל חשבון: {pendingRequest.account_holder || "—"} · בנק: {pendingRequest.bank_name || "—"} · חשבון: {pendingRequest.bank_account_number || "—"}
             </p>
-            <p className="mt-0.5 text-amber-700">שליחת בקשה חדשה תחליף את הבקשה הממתינה.</p>
+            <p className="mt-0.5 text-amber-700">שליחת בקשה חדשה תחליף את הבקשה הממתינה</p>
           </div>
         </div>
       )}
@@ -73,7 +73,7 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
         <EditField label="עוסק/חברה (מספר)"><input className={inputCls} inputMode="numeric" value={form.business_id} onChange={set("business_id", digitsOnly)} /></EditField>
         <div className="sm:col-span-2">
           <p className="mb-2 text-[12px] text-muted-foreground">
-            שינוי פרטי בנק נשלח כבקשה למרצה ויאושו רק לאחר הסכמתו. פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה.
+            שינוי פרטי בנק נשלח כבקשה למרצה ויאושו רק לאחר הסכמתו, פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה
           </p>
           <button type="button" onClick={submit} disabled={saving} className="btn-primary">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

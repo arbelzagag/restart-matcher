@@ -88,7 +88,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     if (res.sent.length) {
       const noApp = res.sent.filter((s) => !s.inApp).map((s) => s.name);
       toast.success(res.sent.length > 1 ? `נשלחו ${res.sent.length} בקשות זמינות` : "בקשת הזמינות נשלחה", {
-        description: noApp.length ? `הבקשה מופיעה באפליקציה של המרצים. ל־${noApp.join(", ")} עוד אין משתמש באפליקציה` : "הבקשה מופיעה למרצים באפליקציה",
+        description: noApp.length ? `הבקשה מופיעה באפליקציה של המרצים, ל־${noApp.join(", ")} עוד אין משתמש באפליקציה` : "הבקשה מופיעה למרצים באפליקציה",
       });
     }
     await reload();

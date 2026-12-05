@@ -100,7 +100,7 @@ export function StageNew({ opportunity, onClose, onUpdate }) {
         </div>
       )}
       {!canAdvance && (
-        <p className="text-[13px] text-muted-foreground">יש למלא לפחות ארגון ותאריך לפני מעבר הלאה.</p>
+        <p className="text-[13px] text-muted-foreground">יש למלא לפחות ארגון ותאריך לפני מעבר הלאה</p>
       )}
       <button onClick={handleAdvance} disabled={!canAdvance} className="btn-primary w-full">
         <Save className="h-4 w-4" /> שמירה ומעבר הלאה

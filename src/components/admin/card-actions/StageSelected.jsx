@@ -29,7 +29,7 @@ export function StageSelected({ opportunity, onClose }) {
         <div>
           <h3 className="mb-1 text-[16px] font-bold">שיבוץ מרצה מבין מי שאישרו זמינות</h3>
           <p className="mb-3 text-[13px] text-muted-foreground">
-            {approved.length > 0 ? `${approved.length} מרצים אישרו זמינות. בחר מרצה אחד לשיבוץ.` : "אין עדיין מרצים שאישרו זמינות."}
+            {approved.length > 0 ? `${approved.length} מרצים אישרו זמינות, בחר מרצה אחד לשיבוץ` : "אין עדיין מרצים שאישרו זמינות"}
           </p>
           <div className="space-y-2">
             {approved.length === 0 && <MoreCandidates opportunityId={opportunity.id} />}

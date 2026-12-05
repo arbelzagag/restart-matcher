@@ -150,7 +150,7 @@ export function MergeAccountsDialog({ open, onClose, preselectedId }) {
           <div className="space-y-5">
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>כל הפניות ואנשי הקשר של הלקוח הכפיל יועברו ללקוח הראשי, והלקוח הכפיל יימחק. פעולה זו אינה הפיכה.</span>
+              <span>כל הפניות ואנשי הקשר של הלקוח הכפיל יועברו ללקוח הראשי, והלקוח הכפיל יימחק, פעולה זו אינה הפיכה</span>
             </div>
 
             {/* לקוח ראשי */}
