@@ -101,6 +101,10 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       patch.call_completed_at = new Date().toISOString();
       stage = complete && sent.length ? 3 : 2;
     }
+    // המעבר מפנייה חדשה לבירור ומחיר נפתח רק אחרי שסומן שהשיחה עם הלקוח התקיימה.
+    if (stage >= 2 && opp.sales_status === "new" && !opp.call_completed_at && !patch.call_completed_at) {
+      return fail("המעבר לבירור ומחיר נפתח אחרי סימון «השיחה התקיימה»");
+    }
     if (stage === 3) {
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש לאשר את כל פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");

@@ -3,7 +3,7 @@ import StageMover from "./StageMover";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 // לוח ההחלטה: כמה אושר, מה חסר, והפעולה האחת שחשובה עכשיו.
-export default function DecisionPanel({ total, missing, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount }) {
+export default function DecisionPanel({ total, missing, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount, moverHint }) {
   const done = total - missing.length;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
@@ -42,8 +42,8 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
         )}
       </div>
 
-      {!isNew && stageNum <= 4 && <StageMover current={stageNum} onMove={onStage} busy={busy} />}
-      {!isNew && opportunityId && (
+      {!isNew && stageNum <= 5 && <StageMover current={stageNum} onMove={onStage} busy={busy} hint={moverHint} />}
+      {!isNew && opportunityId && stageNum < 6 && (
         <div className="border-t border-border/70 pt-5">
           <CancelLectureButton opportunityId={opportunityId} invitedCount={invitedCount} />
         </div>

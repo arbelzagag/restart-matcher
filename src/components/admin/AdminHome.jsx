@@ -422,7 +422,7 @@ function isUrgent(o) {
 
 
 // פניות בשלבי הבירור נפתחות בעמוד הפנייה; מהשלב הבא — בתיק הפנייה.
-const pageOf = (o) => (["חדשה", "פרטים אושרו"].includes(o.status) ? "/inquiries/$id" : "/opportunities/$id");
+const pageOf = () => "/inquiries/$id";
 
 function formatDate(d) {
   if (!d) return "—";
