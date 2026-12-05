@@ -32,9 +32,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return false;
   };
 
-  const saveNow = async () => {
+  const saveNow = async (conf = confirmed) => {
     setErrors({});
-    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed } } });
+    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf } } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
     setDirty(false);
     await reload();
@@ -71,9 +71,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, replace: true });
   });
 
-  const stage = (action, n) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
+  const stage = (action, n, conf) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
     // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
-    if (!(await saveNow())) return false;
+    if (!(await saveNow(conf))) return false;
     const res = await adminInquiryStage({ data: { id, action, stage: n } });
     if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
     toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
@@ -110,5 +110,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { GROUPS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
+import { toast } from "sonner";
+import { GROUPS, FIELDS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
+import UnconfirmDialog from "./UnconfirmDialog";
 import { stageByStatus } from "@/lib/stages";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
@@ -27,6 +29,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [whatsapp, setWhatsapp] = useState(false);
   const [waMessage, setWaMessage] = useState(DEFAULT_WA_TEMPLATE);
   const [accountId, setAccountId] = useState(null);
+  const [pendingKey, setPendingKey] = useState(null);
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
 
@@ -51,6 +54,8 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   const toggle = (key) => {
     if (!isFilled(form, key)) return;
+    // הסרת V מפרט חובה אחרי שהפנייה כבר עברה את ״בירור ומחיר״ — מבקשים אישור, כי זה מחזיר לשלב 2.
+    if (confirmed.includes(key) && stageNum >= 3 && stageNum <= 4 && requiredKeys(form).includes(key)) return setPendingKey(key);
     setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
@@ -70,6 +75,25 @@ export default function InquiryWorkspace({ opportunity }) {
     if (justCompleted && !isNew && stageNum === 2 && sentCount > 0 && !actions.busy) actions.setStage(3);
   }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
   const skip = form.format === "virtual" ? ["location"] : [];
+
+  const confirmUnconfirm = () => {
+    const next = confirmed.filter((k) => k !== pendingKey);
+    setPendingKey(null);
+    setConfirmed(next);
+    actions.setStage(2, next);
+  };
+  // מעבר שלב ידני (סרגל או קודם/הבא): אחורה תמיד; קדימה לממתינה לתשובות רק כשהכל אושר ונשלחו בקשות.
+  const goTo = (n) => {
+    if (n === stageNum) return;
+    if (n === 3 && n > stageNum) {
+      if (!complete) return actions.proceed(missing);
+      if (!sentCount) {
+        toast("עוד לא עוברים לשלב הבא", { description: "עדיין לא נשלחו בקשות זמינות למרצים" });
+        return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    return actions.setStage(n);
+  };
   const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
 
   const onStep = () => {
@@ -95,7 +119,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
-      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} />
+      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew && stageNum <= 4 ? goTo : undefined} busy={actions.busy} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
         <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
           {GROUPS.map((g) => (
@@ -149,12 +173,13 @@ export default function InquiryWorkspace({ opportunity }) {
           onSave={actions.save}
           isNew={isNew}
           stageNum={stageNum}
-          onStage={actions.setStage}
+          onStage={goTo}
           opportunityId={opportunity?.id}
           invitedCount={sentCount}
         />
       </div>
       <WhatsAppQueueDialog queue={actions.waQueue} onClose={actions.closeWaQueue} />
+      <UnconfirmDialog label={pendingKey && FIELDS.find((f) => f.key === pendingKey)?.label} targetStage={2} onConfirm={confirmUnconfirm} onCancel={() => setPendingKey(null)} />
     </div>
   );
 }

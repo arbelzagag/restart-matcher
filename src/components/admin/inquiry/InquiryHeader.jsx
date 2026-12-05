@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Globe, Phone } from "lucide-react";
 import StageTrack from "./StageTrack";
 
-export default function InquiryHeader({ title, subtitle, source, stageNum }) {
+export default function InquiryHeader({ title, subtitle, source, stageNum, onSelectStage, busy }) {
   const fromSite = source === "website";
   return (
     <header className="rise-anim space-y-6">
@@ -17,7 +17,7 @@ export default function InquiryHeader({ title, subtitle, source, stageNum }) {
         <h1 className="text-[30px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">{title}</h1>
         {subtitle && <p className="text-[15px] text-muted-foreground">{subtitle}</p>}
       </div>
-      <StageTrack current={stageNum} />
+      <StageTrack current={stageNum} onSelect={onSelectStage} busy={busy} />
     </header>
   );
 }
