@@ -13,6 +13,7 @@ import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
 import DecisionPanel from "./DecisionPanel";
 import InquiryNotesBlock from "./InquiryNotesBlock";
+import ConversationNotes from "./ConversationNotes";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import useClientMatch from "./useClientMatch";
@@ -81,13 +82,6 @@ export default function InquiryWorkspace({ opportunity }) {
   const step = !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum >= 6 ? "לסיכום ההרצאה" : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
-  const moverHint = stageNum === 1 && !opportunity?.callCompletedAt
-    ? "המעבר לבירור ומחיר נפתח רק אחרי סימון «השיחה התקיימה»."
-    : stageNum === 2
-      ? "המעבר לממתינה לתשובות קורה אוטומטית ברגע שכל הפרטים אושרו (V) ונשלחו בקשות למרצים"
-      : stageNum >= 3
-        ? "חזרה לשלב קודם מתבצעת אחרי אישור, פרטים, אישורים ובקשות שנשלחו לא נמחקים"
-        : "אפשר גם ללחוץ על שלב בסרגל למעלה, שינוי שלב לא מוחק פרטים, אישורים או הערות";
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
   // מעבר שלב ידני (סרגל או קודם/הבא): אחורה תמיד; קדימה לממתינה לתשובות רק כשהכל אושר ונשלחו בקשות.
   const goTo = (n) => {
@@ -165,10 +159,10 @@ export default function InquiryWorkspace({ opportunity }) {
           <div className="grid gap-10 md:grid-cols-2 md:gap-8">
             {GROUPS.slice(0, 2).map((g) => <ChecklistGroup key={g.title} group={g} {...groupProps} />)}
           </div>
-          <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} />
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
-          <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
+          <InquiryNotesBlock clientNotes={form.clientNotes} set={set} />
           <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />
+          <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} />
           {isNew ? (
             <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
           ) : (
@@ -197,6 +191,7 @@ export default function InquiryWorkspace({ opportunity }) {
         </div>
         <DecisionPanel
           deal={<ChecklistGroup group={GROUPS[2]} {...groupProps} />}
+          notes={<ConversationNotes notes={form.notes} set={set} />}
           step={step}
           onStep={onStep}
           busy={actions.busy}
@@ -204,10 +199,8 @@ export default function InquiryWorkspace({ opportunity }) {
           onSave={actions.save}
           isNew={isNew}
           stageNum={stageNum}
-          onStage={goTo}
           opportunityId={opportunity?.id}
           invitedCount={sentCount}
-          moverHint={moverHint}
         />
       </div>
       <WhatsAppQueueDialog queue={actions.waQueue} onClose={actions.closeWaQueue} />

@@ -1,10 +1,8 @@
 import { Loader2, ArrowLeft } from "lucide-react";
-import StageMover from "./StageMover";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
-// לוח ההחלטה: כמה אושר, מה חסר, והפעולה האחת שחשובה עכשיו.
-// העסקה מוצגת בראש הלוח, ואחריה הצעד הבא.
-export default function DecisionPanel({ deal, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount, moverHint }) {
+// לוח ההחלטה: העסקה, הצעד הבא, סיכום השיחה וביטול ההרצאה.
+export default function DecisionPanel({ deal, notes, step, onStep, busy, dirty, onSave, isNew, stageNum, opportunityId, invitedCount }) {
   return (
     <aside className="rise-anim space-y-7 lg:sticky lg:top-8" style={{ animationDelay: "0.15s" }}>
       {deal}
@@ -24,7 +22,8 @@ export default function DecisionPanel({ deal, step, onStep, busy, dirty, onSave,
         )}
       </div>
 
-      {!isNew && <StageMover current={stageNum} onMove={onStage} busy={busy} hint={moverHint} />}
+      {notes}
+
       {!isNew && opportunityId && stageNum < 6 && (
         <div className="border-t border-border/70 pt-5">
           <CancelLectureButton opportunityId={opportunityId} invitedCount={invitedCount} />
