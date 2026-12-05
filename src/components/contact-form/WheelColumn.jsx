@@ -11,12 +11,14 @@ export default function WheelColumn({ items, value, onChange, label }) {
   useEffect(() => {
     const i = Math.max(0, items.indexOf(value));
     if (ref.current) ref.current.scrollTop = i * ITEM;
+    return () => clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onScroll = () => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      if (!ref.current) return;
       const i = Math.min(items.length - 1, Math.max(0, Math.round(ref.current.scrollTop / ITEM)));
       if (items[i] !== value) onChange(items[i]);
     }, 80);
