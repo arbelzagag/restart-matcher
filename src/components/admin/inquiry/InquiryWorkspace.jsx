@@ -156,7 +156,7 @@ export default function InquiryWorkspace({ opportunity }) {
         <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
           {[GROUPS.slice(0, 2), [GROUPS[2], "values"]].map((pair, i) => (
-            <div key={i} className="grid gap-10 md:grid-cols-2 md:gap-8">
+            <div key={i} className={i === 0 ? "grid gap-10 md:grid-cols-2 md:gap-8" : "grid gap-8 rounded-2xl border border-border/80 bg-card/60 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-0 md:divide-x md:divide-x-reverse md:divide-border/70 md:p-6 md:[&>*]:px-6 md:[&>*:first-child]:ps-0 md:[&>*:last-child]:pe-0"}>
               {pair.map((g) => g === "values" ? (
                 <ClientValuesEditor key="values" value={form.valueIds} onChange={(v) => set("valueIds", v)} />
               ) : (
