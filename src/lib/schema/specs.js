@@ -92,6 +92,9 @@ export const SPECS = {
     completed_at: dt,
     next_action: s,
     next_followup_at: dt,
+    no_client_charge: bool,
+    client_details_confirmed_at: dt,
+    client_details_confirmed_by: s,
   },
   Lecturer: {
     monday_item_id: mid,

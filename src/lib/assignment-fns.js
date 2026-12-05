@@ -11,7 +11,12 @@ const fmtTime = (d) => (d && d.length > 15 ? d.slice(11, 16) : "");
 
 export const adminAssignLecturer = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ opportunityId: z.string().min(1).max(64), lecturerId: z.string().min(1).max(64) }))
+  .validator(z.object({
+    opportunityId: z.string().min(1).max(64),
+    lecturerId: z.string().min(1).max(64),
+    noCharge: z.boolean().optional(),
+    clientApproved: z.boolean().optional(),
+  }))
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") return { ok: false, errors: { _form: "אין לך הרשאה לשבץ מרצים" } };
     const service = context.getBase44().asServiceRole;
@@ -26,11 +31,22 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
     let record = opp;
     // לחיצה חוזרת על אותו מרצה — השיבוץ כבר קיים, לא נוצר שיבוץ כפול.
     if (opp.assigned_lecturer_id !== data.lecturerId) {
+      // שיבוץ סופי: מחיר שסוכם או סימון מפורש ״ללא חיוב ללקוח״, ואישור ניר שהלקוח אישר את הפרטים.
+      const noCharge = data.noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
+      if (opp.quoted_amount == null && !noCharge)
+        return { ok: false, errors: { quoted_amount: "לפני שיבוץ סופי יש להזין מחיר שסוכם עם הלקוח, או לסמן ״ללא חיוב ללקוח״" } };
+      if (data.clientApproved !== true)
+        return { ok: false, errors: { _form: "יש לאשר שהלקוח אישר את הפרטים המוצגים" } };
       const res = await saveRecord({
         service,
         entity: "Opportunity",
         id: opp.id,
-        data: { assigned_lecturer_id: data.lecturerId },
+        data: {
+          assigned_lecturer_id: data.lecturerId,
+          ...(opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
+          client_details_confirmed_at: new Date().toISOString(),
+          client_details_confirmed_by: context.user.id,
+        },
         actor: { userId: context.user.id, isAdmin: true },
       });
       if (!res.ok) return res;

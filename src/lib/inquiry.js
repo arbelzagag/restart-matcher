@@ -79,8 +79,9 @@ export const excludedOf = (intakeRequired = []) =>
   [...new Set(["customerType", ...intakeRequired.flatMap((k) => (k === PHONE_OR_EMAIL ? ["phone", "email"] : [k]))])];
 
 // פריטי הצ׳קליסט — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
+// המחיר יכול להישאר פתוח לאורך ההתאמה — הוא נדרש רק בשיבוץ הסופי (או ״ללא חיוב ללקוח״).
 export function requiredKeys(form, excluded = []) {
-  return FIELDS.filter((f) => !f.optional && !excluded.includes(f.key) &&
+  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !excluded.includes(f.key) &&
     !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
 }
 
@@ -204,7 +205,14 @@ export function inquiryErrorsOf(errors = {}) {
 }
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
-export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
+const FEE_OPEN_NOTE = " · המחיר עדיין פתוח, יידרש רק לפני השיבוץ הסופי";
+
+export function nextStepOf(args) {
+  const step = baseNextStep(args);
+  return args.feeOpen && args.stageNum === 2 && ["advance", "send"].includes(step.key) ? { ...step, desc: step.desc + FEE_OPEN_NOTE } : step;
+}
+
+function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים ולאשר פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
