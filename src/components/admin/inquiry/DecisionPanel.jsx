@@ -1,8 +1,9 @@
 import { Loader2, ArrowLeft } from "lucide-react";
 import StageMover from "./StageMover";
+import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 // לוח ההחלטה: כמה אושר, מה חסר, והפעולה האחת שחשובה עכשיו.
-export default function DecisionPanel({ total, missing, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage }) {
+export default function DecisionPanel({ total, missing, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount }) {
   const done = total - missing.length;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
@@ -42,6 +43,11 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
       </div>
 
       {!isNew && stageNum <= 3 && <StageMover current={stageNum} onMove={onStage} busy={busy} />}
+      {!isNew && opportunityId && (
+        <div className="border-t border-border/70 pt-5">
+          <CancelLectureButton opportunityId={opportunityId} invitedCount={invitedCount} />
+        </div>
+      )}
     </aside>
   );
 }

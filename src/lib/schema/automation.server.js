@@ -53,6 +53,11 @@ export const AFTER = {
     if (assigned?.ok === false) return { ok: false, errors: { _form: "ההודעה למרצה שנבחר לא נשמרה" } };
     // הודעה אישית לכל מי שקיבל זימון: נבחר מרצה או שההרצאה בוטלה. כשל בהודעות לא מבטל את השמירה.
     const kind = closureKind(ctx);
+    // ביטול: כל בקשות הזמינות הפתוחות נסגרות, כדי שהמרצים לא יוכלו להשיב עליהן.
+    if (kind === "lecture_cancelled") {
+      const open = await ctx.db.find("AvailabilityCheck", { opportunity_id: ctx.record.id, availability_request_status: { $ne: "cancelled" } }, 500);
+      for (const c of open) await ctx.save({ entity: "AvailabilityCheck", id: c.id, data: { availability_request_status: "cancelled" } }).catch(() => null);
+    }
     if (kind) return sendClosureNotices({ ...ctx, kind }).catch(() => ({ ok: false, errors: { _form: "ההודעות למרצים לא נשלחו" } }));
   },
 

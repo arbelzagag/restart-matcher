@@ -8,6 +8,7 @@ import { ProfileOrderDetails } from "./profile/ProfileOrderDetails";
 import { ProfileLecturers } from "./profile/ProfileLecturers";
 import { ProfileNotes } from "./profile/ProfileNotes";
 import CompletedLectureForm from "./profile/CompletedLectureForm";
+import CancelLectureButton from "./CancelLectureButton";
 
 // תיק לקוח מלא — ניהול אחיד של פנייה מקצה לקצה.
 export function ClientProfile({ opportunity: o, onUpdate }) {
@@ -47,6 +48,9 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
           </div>
           <p className="mt-1.5 text-[16px] text-muted-foreground">{o.contact} · {o.topic || "נושא לא הוגדר"}</p>
         </div>
+        {o.boardState === "open" && o.opStatus !== "completed" && (
+          <CancelLectureButton opportunityId={o.id} invitedCount={(o.invited || []).filter((r) => r.sendStatus !== "draft").length} className="mt-2" />
+        )}
       </div>
 
       {/* סרגל שלבים */}

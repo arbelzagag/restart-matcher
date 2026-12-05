@@ -10,6 +10,7 @@ import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
+import WhatsAppQueueDialog from "./WhatsAppQueueDialog";
 import { DEFAULT_WA_TEMPLATE, waValuesOf } from "@/lib/whatsapp-template";
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
@@ -132,8 +133,11 @@ export default function InquiryWorkspace({ opportunity }) {
           isNew={isNew}
           stageNum={stageNum}
           onStage={actions.setStage}
+          opportunityId={opportunity?.id}
+          invitedCount={sentCount}
         />
       </div>
+      <WhatsAppQueueDialog queue={actions.waQueue} onClose={actions.closeWaQueue} />
     </div>
   );
 }

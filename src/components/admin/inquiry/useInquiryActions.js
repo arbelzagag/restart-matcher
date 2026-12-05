@@ -6,7 +6,6 @@ import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests } from "@
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
-import { openWhatsAppBulk } from "@/lib/summons";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
 const firstError = (errors) => Object.values(errors || {})[0];
@@ -16,6 +15,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
   const [busy, setBusy] = useState(null);
+  const [waQueue, setWaQueue] = useState(null);
   const id = opportunity?.id;
 
   const run = async (key, fn) => {
@@ -87,10 +87,10 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     if (waTemplate && res.sent.length) {
       // שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים — מפרטי הפנייה.
       const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
-      await openWhatsAppBulk(res.sent, message);
+      setWaQueue({ lecturers: res.sent, message });
     }
     return true;
   });
 
-  return { busy, save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
 }
