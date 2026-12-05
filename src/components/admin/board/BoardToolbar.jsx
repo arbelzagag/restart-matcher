@@ -1,5 +1,4 @@
 import { Search, Plus, Hand, AlertCircle, LayoutGrid, AlertTriangle } from "lucide-react";
-import { UpdatesPopover } from "../UpdatesPopover";
 
 const FILTERS = [
   { key: "all", label: "כל הפעילות", icon: LayoutGrid },
@@ -41,7 +40,6 @@ export default function BoardToolbar({ counts, filter, setFilter, query, setQuer
           className="h-10 w-56 rounded-xl border border-border bg-card ps-9 pe-3 text-[14px] outline-none focus:border-primary"
         />
       </div>
-      <div className="updates-hero"><UpdatesPopover /></div>
       <button type="button" onClick={onNew} className="btn-primary">
         <Plus className="h-4 w-4" /> פנייה חדשה
       </button>
