@@ -130,7 +130,7 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     inquiry_source: "website",
     lead_source: "restart_website",
     internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
-    intake_required_fields: ["customerType", ...intakeRequired],
+    intake_required_fields: [...new Set(["customerType", ...intakeRequired])],
     form_answers: formAnswers,
   };
   // כל פרט מלא בצ׳קליסט מקבל V; שדות החובה של הטופס אינם בצ׳קליסט.
