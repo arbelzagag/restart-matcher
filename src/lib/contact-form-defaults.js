@@ -20,6 +20,7 @@ export const FIELD_TYPES = [
 export const MAPS_TO = [
   { value: "", label: "ללא — יישמר בהערות הפנייה" },
   { value: "full_name", label: "שם איש הקשר" },
+  { value: "customer_type", label: "עבור מי ההרצאה (לקוח פרטי / ארגון)" },
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
   { value: "org_name", label: "שם הארגון / חברה" },
@@ -36,6 +37,17 @@ export const MAPS_TO = [
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
 export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
 
+// עבור מי ההרצאה — לקוח פרטי לא נדרש לשם ארגון.
+export const PRIVATE_CUSTOMER = "לקוח פרטי";
+export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
+
+// השדות הפעילים לפי התשובות: בלקוח פרטי שדה שם הארגון לא מוצג ולא נבדק.
+export function activeFields(fields, answers) {
+  const typeField = fields.find((f) => f.maps_to === "customer_type");
+  const isPrivate = typeField && answers[typeField.id] === PRIVATE_CUSTOMER;
+  return isPrivate ? fields.filter((f) => f.maps_to !== "org_name") : fields;
+}
+
 export const DEFAULT_FORM = {
   title: "הזמנת הרצאה מ-RESTART",
   description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה",
@@ -43,6 +55,7 @@ export const DEFAULT_FORM = {
   success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם",
   fields: [
     { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
+    CUSTOMER_TYPE_FIELD,
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
@@ -80,7 +93,7 @@ export const CHOOSE_TOGETHER = { id: "__together", name: "שנחשוב על זה
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
 export function validateAnswers(fields, answers, lecturers = [], values = []) {
   const errors = {};
-  for (const f of fields) {
+  for (const f of activeFields(fields, answers)) {
     if (f.type === "values") {
       const ids = lecturerIdsOf(answers[f.id]);
       if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";

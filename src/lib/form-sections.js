@@ -1,5 +1,5 @@
 // חלוקת שדות הטופס הציבורי לשלושה אזורים, לפי לאן כל שדה נכנס בפנייה.
-const CONTACT = ["full_name", "email", "phone", "org_name"];
+const CONTACT = ["full_name", "customer_type", "email", "phone", "org_name"];
 const MATCH = ["requested_topic"];
 
 export const FORM_SECTIONS = [

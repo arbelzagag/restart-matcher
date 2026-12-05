@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import PublicFormField from "@/components/contact-form/PublicFormField";
 import FormSection from "@/components/contact-form/FormSection";
-import { validateAnswers, placeKey, encodePlace, isFieldRequired } from "@/lib/contact-form-defaults";
+import { validateAnswers, placeKey, encodePlace, isFieldRequired, activeFields } from "@/lib/contact-form-defaults";
 import { groupFields } from "@/lib/form-sections";
 
 // הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
@@ -57,7 +57,7 @@ export default function PublicContactForm({ config, onSubmit }) {
               שדות המסומנים ב-<span className="font-bold text-destructive">*</span> הם שדות חובה
             </p>
             <div className="mt-8 grid gap-10 border-t border-border pt-8">
-              {groupFields(config.fields).map((s, i) => (
+              {groupFields(activeFields(config.fields, answers)).map((s, i) => (
                 <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
                   {s.fields.map((f) => (
                     <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}

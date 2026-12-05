@@ -1,7 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields } from "@/lib/contact-form-defaults";
 import { parsePickedPlace } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -32,7 +32,8 @@ export async function loadFormValues(service) {
 
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
-export async function createInquiry(service, fields, answers, lecturers = [], values = []) {
+export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
+  const fields = activeFields(allFields, answers);
   const mapped = {};
   const notes = [];
   const preferred = [];
