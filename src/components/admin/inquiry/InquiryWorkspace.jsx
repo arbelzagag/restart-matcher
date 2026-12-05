@@ -52,6 +52,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const toggle = (key) => {
     if (!isFilled(form, key)) return;
     setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
   };
   const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -60,7 +61,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const complete = missing.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
-  const step = nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length });
+  const step = nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const skip = form.format === "virtual" ? ["location"] : [];
   const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
 
@@ -68,6 +69,7 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "create") return actions.create();
     if (step.key === "call_done") return actions.callDone();
     if (step.key === "advance") return actions.setStage(3);
+    if (step.key === "continue") return actions.proceed(missing);
     if (step.key === "open_file") return navigate({ to: "/opportunities/$id", params: { id: opportunity.id } });
     if (step.key === "send") {
       const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));

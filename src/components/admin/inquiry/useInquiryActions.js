@@ -43,6 +43,14 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
 
+  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר.
+  const proceed = (missing) => run("continue", async () => {
+    if (dirty && !(await saveNow())) return false;
+    setErrors(Object.fromEntries(missing.map((m) => [m.key, "יש לאשר (V) כדי להמשיך"])));
+    toast(dirty ? "הפרטים נשמרו · עוד לא עוברים לשלב הבא" : "עוד לא עוברים לשלב הבא", { description: `חסר אישור V: ${missing.map((m) => m.label).join(", ")}` });
+    return false;
+  });
+
   const create = () => run("create", async () => {
     if (!form.orgName.trim() || !(form.phone.trim() || form.email.trim())) {
       setErrors({ orgName: !form.orgName.trim() ? "שם הארגון נדרש לפתיחת פנייה" : undefined, phone: "טלפון או אימייל נדרשים לפתיחת פנייה" });
@@ -102,5 +110,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
 }

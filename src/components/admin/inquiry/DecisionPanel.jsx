@@ -35,7 +35,7 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
           {busy === step.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
           {step.label}
         </button>
-        {dirty && step.key !== "save" && step.key !== "create" && (
+        {dirty && step.key !== "continue" && step.key !== "create" && (
           <button type="button" onClick={onSave} disabled={!!busy} className="mt-2 w-full py-2 text-[14px] font-semibold text-primary transition-opacity hover:opacity-70 disabled:opacity-40">
             {busy === "save" ? "שומר…" : "שמירת שינויים"}
           </button>
