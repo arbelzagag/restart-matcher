@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
 import FormBuilder from "@/components/contact-form/FormBuilder";
 import { getContactForm } from "@/lib/contact-form-fns";
@@ -6,7 +6,11 @@ import { adminNav } from "@/lib/nav";
 import { requireAdminRoute } from "@/lib/route-guards";
 
 export const Route = createFileRoute("/_authed/contact-form")({
-  beforeLoad: requireAdminRoute,
+  // המסך מוסתר כרגע — כניסה ישירה מועברת ללוח הראשי.
+  beforeLoad: (ctx) => {
+    requireAdminRoute(ctx);
+    throw redirect({ to: "/dashboard" });
+  },
   ssr: false,
   loader: () => getContactForm(),
   head: () => ({ meta: [{ title: "טופס פנייה — RESTART" }] }),
