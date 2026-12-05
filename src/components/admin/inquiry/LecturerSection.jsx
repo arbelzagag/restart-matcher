@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { Search, ChevronDown } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { recommendLecturers } from "@/lib/live-data";
+import { textMatch } from "@/lib/text-match";
 import LecturerPickRow from "./LecturerPickRow";
 import LecturerSendBar from "./LecturerSendBar";
 
 const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
-const matches = (l, t) => !t || l.name?.includes(t) || (l.topics || []).some((x) => x.includes(t));
+const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
 export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, onWhatsApp, onCancelInvite, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {

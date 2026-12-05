@@ -7,6 +7,7 @@ import { AccountCard } from "./AccountCard";
 import { NewAccountDialog } from "./NewAccountDialog";
 import { Pagination } from "@/components/Pagination";
 import { boardOf } from "@/lib/board";
+import { textMatch } from "@/lib/text-match";
 import { STAGES } from "@/lib/stages";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -131,7 +132,7 @@ export function AccountsList() {
     if (q) {
       list = list.filter((a) => {
         if ((a.account_name || "").toLowerCase().includes(q)) return true;
-        if (a.monday_item_id && a.monday_item_id.includes(q)) return true;
+        if (textMatch(a.monday_item_id, q)) return true;
         const accContacts = contactsByAccount[a.id] || [];
         return accContacts.some((c) => (c.full_name || "").toLowerCase().includes(q));
       });

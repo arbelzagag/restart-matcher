@@ -5,6 +5,7 @@ import { LecturerPoolCard } from "@/components/admin/LecturerPoolCard";
 import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
 import { TOPIC_THEMES } from "@/lib/live-data";
 import { useLecturersPool } from "@/lib/lecturers-pool";
+import { textMatch } from "@/lib/text-match";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 
 const HERO_IMG = "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/cdc91d7380e1aa97a7f8daeef4d1df98_generated_4ac5a4b3.jpg";
@@ -33,7 +34,7 @@ export function LecturersPool() {
     return lecturers
       .map((l, i) => ({ l, rank: i + 1 }))
       .filter(({ l }) => {
-        const matchQ = !q || l.name.includes(q) || l.topics.some((t) => t.includes(q));
+        const matchQ = !q || textMatch(l.name, q) || textMatch(l.email, q) || l.topics.some((t) => textMatch(t, q));
         const matchT = topic === "all" || l.topics.includes(topic);
         return matchQ && matchT;
       });

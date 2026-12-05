@@ -1,4 +1,5 @@
 import { saveRecord } from "@/lib/schema/writer.server";
+import { exactInsensitive } from "@/lib/text-match";
 
 const asList = (rows) => (Array.isArray(rows) ? rows : rows?.items || []);
 
@@ -7,7 +8,7 @@ async function linkByVerifiedEmail(context, service) {
   const email = context.user.email?.trim();
   if (!email) return null;
   const candidates = asList(
-    await service.entities.Lecturer.filter({ email: { $in: [...new Set([email, email.toLowerCase()])] } })
+    await service.entities.Lecturer.filter({ email: exactInsensitive(email) })
   ).filter((l) => l.email?.trim().toLowerCase() === email.toLowerCase());
   if (candidates.length !== 1 || candidates[0].user_id) return null;
   const res = await saveRecord({

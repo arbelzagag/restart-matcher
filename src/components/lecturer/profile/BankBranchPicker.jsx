@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronDown, Loader2, MapPin } from "lucide-react";
 import { listIsraeliBanks, listBankBranches } from "@/lib/server-fns";
+import { textMatch } from "@/lib/text-match";
 import { Field, FIELD } from "@/components/lecturer/profile/ProfileFields";
 
 // בחירת בנק וסניף מתוך רשימת הסניפים הרשמית של בנק ישראל,
@@ -55,7 +56,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
     const q = query.trim();
     if (!q) return branches.slice(0, 8);
     return branches
-      .filter((b) => b.branch_code.includes(q) || b.city.includes(q) || b.address.includes(q))
+      .filter((b) => textMatch(b.branch_code, q) || textMatch(b.city, q) || textMatch(b.address, q))
       .slice(0, 8);
   }, [branches, query]);
 

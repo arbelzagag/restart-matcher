@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { textMatch } from "@/lib/text-match";
 
 // שדה שנפתח לרשימה עם חיפוש ותיבות סימון, עם מגבלת בחירה. items: [{ id, name }].
 // exclusive: אפשרות שבחירתה מחליפה את כל השאר (ולהפך) — מוצגת בראש הרשימה.
@@ -10,7 +11,7 @@ export default function MultiSelectDropdown({ id, value = [], items, onChange, i
   const isExclusive = !!exclusive && value.includes(exclusive.id);
   const full = value.length >= max || isExclusive;
   const nameOf = (iid) => (iid === exclusive?.id ? exclusive.name : items.find((x) => x.id === iid)?.name || "");
-  const shown = items.filter((x) => x.name.includes(q.trim()));
+  const shown = items.filter((x) => textMatch(x.name, q));
   const toggle = (iid) => {
     if (iid === exclusive?.id) return onChange(isExclusive ? [] : [iid]);
     const base = value.filter((x) => x !== exclusive?.id);
