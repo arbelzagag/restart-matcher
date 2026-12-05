@@ -1,7 +1,8 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import LecturerOverview from "@/components/lecturer/overview/LecturerOverview";
 
 export const Route = createFileRoute("/_authed/lecturer/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/lecturer/requests" });
-  },
+  ssr: false,
+  head: () => ({ meta: [{ title: "ראשי — RESTART" }] }),
+  component: LecturerOverview,
 });
