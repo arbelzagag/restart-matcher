@@ -15,6 +15,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
   const [busy, setBusy] = useState(null);
+  const [pendingStage, setPendingStage] = useState(null);
   const [waQueue, setWaQueue] = useState(null);
   const id = opportunity?.id;
 
@@ -88,13 +89,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, replace: true });
   });
 
+  // השלב שאליו עוברים כרגע — להצגת מחוון טעינה בסרגל השלבים.
   const stage = (action, n, conf) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
-    // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
-    if (!(await saveNow(conf))) return false;
-    const res = await adminInquiryStage({ data: { id, action, stage: n } });
-    if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
-    toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
-    await reload();
+    setPendingStage(action === "call_done" ? 2 : n);
+    try {
+      // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
+      if (!(await saveNow(conf))) return false;
+      const res = await adminInquiryStage({ data: { id, action, stage: n } });
+      if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
+      toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
+      await reload();
+    } finally {
+      setPendingStage(null);
+    }
   });
 
   const send = (lecturerIds, waTemplate) => run("send", async () => {
@@ -127,5 +134,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, autoSave, busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

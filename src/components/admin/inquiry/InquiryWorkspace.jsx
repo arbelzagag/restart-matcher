@@ -164,7 +164,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
-      <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
+      <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} pendingStage={actions.pendingStage} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_300px] lg:gap-12">
         <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
