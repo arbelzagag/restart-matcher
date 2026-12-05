@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
 import { AssignmentOutcome } from "./AssignmentOutcome";
+import AssignmentTerms from "./AssignmentTerms";
 
 // חלונית שיבוץ — ניר מאשר את המרצה הנבחר; השרת משבץ, סוגר בקשות מקבילות ומחזיר את מצב ההודעות.
 // אין שלב אישור לקוח: ההודעות יוצאות מיד עם השיבוץ.
@@ -13,7 +14,11 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(null);
+  const [noCharge, setNoCharge] = useState(false);
+  const [clientApproved, setClientApproved] = useState(false);
   const lecturer = lecturerId ? lecturerById(lecturerId) : null;
+  const hasFee = opportunity?.fee != null && opportunity?.fee !== "";
+  const ready = (hasFee || noCharge) && clientApproved;
 
   if (!lecturer) return null;
 
@@ -22,6 +27,8 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
     const done = !!outcome;
     setOutcome(null);
     setError("");
+    setNoCharge(false);
+    setClientApproved(false);
     onClose?.();
     if (done) onConfirm?.();
   };
@@ -29,7 +36,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   const handleAssign = async () => {
     setBusy(true);
     setError("");
-    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId } }).catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
+    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge: !hasFee && noCharge, clientApproved } }).catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
     if (res?.ok) setOutcome(res.channels);
     else setError(Object.values(res?.errors || {})[0] || "השיבוץ נכשל — נסו שוב");
@@ -57,6 +64,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
             <Block icon={Calendar} title="פרטי ההרצאה">
               <div className="text-[14px] text-foreground">{[opportunity.topic, opportunity.date, opportunity.time].filter(Boolean).join(" · ") || "—"}</div>
             </Block>
+            <AssignmentTerms fee={opportunity.fee} noCharge={noCharge} setNoCharge={setNoCharge} clientApproved={clientApproved} setClientApproved={setClientApproved} />
             <p className="text-[13px] text-muted-foreground">
               עם האישור: המרצה ישובץ, בקשות הזמינות של שאר המרצים ייסגרו (התשובות נשמרות), המרצה יקבל הודעה במערכת והלקוח יקבל עדכון בדוא״ל
             </p>
@@ -74,7 +82,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
           ) : (
             <>
               <button onClick={close} disabled={busy} className="btn-ghost flex-1">ביטול</button>
-              <button onClick={handleAssign} disabled={busy} className="btn-primary flex-1">
+              <button onClick={handleAssign} disabled={busy || !ready} className="btn-primary flex-1">
                 {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> משבץ…</> : <><UserCheck className="h-4 w-4" /> {error ? "נסו שוב" : "שיבוץ ושליחת הודעות"}</>}
               </button>
             </>

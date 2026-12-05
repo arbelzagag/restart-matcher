@@ -7,6 +7,6 @@ export const Route = createFileRoute("/_authed/")({
   beforeLoad: ({ context }) => {
     if (context.user?.role === "admin") throw redirect({ to: "/dashboard", replace: true });
     const last = readLastLecturerPath();
-    throw redirect({ to: last || "/lecturer/requests", replace: true });
+    throw redirect({ to: last || "/lecturer", replace: true });
   },
 });

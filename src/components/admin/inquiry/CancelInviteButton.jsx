@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -9,18 +8,18 @@ export default function CancelInviteButton({ name, onConfirm, disabled }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <button type="button" disabled={disabled} title="ביטול הבקשה" className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-40">
-          <X className="h-3.5 w-3.5" /> ביטול
+        <button type="button" disabled={disabled} className="h-8 shrink-0 px-2 text-[12px] font-semibold text-muted-foreground underline-offset-4 transition-colors hover:text-destructive hover:underline disabled:opacity-40">
+          ביטול הבקשה
         </button>
       </AlertDialogTrigger>
       <AlertDialogContent dir="rtl" className="text-right">
         <AlertDialogHeader className="text-right sm:text-right">
-          <AlertDialogTitle>לבטל את הבקשה ל{name}?</AlertDialogTitle>
-          <AlertDialogDescription>הבקשה תוסר מיד מהמסך ומהלוח של המרצה, ולא תופיע אצלו בהיסטוריה, שאר המרצים והפנייה לא משתנים</AlertDialogDescription>
+          <AlertDialogTitle>לבטל את בקשת הזמינות שנשלחה ל־{name}?</AlertDialogTitle>
+          <AlertDialogDescription>הביטול חל רק על הבקשה של {name}. שאר המרצים והפנייה לא משתנים.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">
-          <AlertDialogAction onClick={onConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">ביטול הבקשה</AlertDialogAction>
-          <AlertDialogCancel>חזרה</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">כן, לבטל</AlertDialogAction>
+          <AlertDialogCancel>להשאיר את הבקשה</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

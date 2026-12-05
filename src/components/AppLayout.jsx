@@ -20,7 +20,7 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
         <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
       )}
       {navItems.filter((item) => !item.cta).map((item) => {
-        const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to));
+        const active = pathname === item.to || (!item.exact && item.to !== "/" && pathname.startsWith(item.to));
         const Icon = item.icon;
         return (
           <Link

@@ -1,6 +1,8 @@
 // מאגר לקוחות — רשימת כרטיסים עם סיכום, מסנני פעילות, חיפוש וכפתור לקוח חדש.
 import { useState, useEffect, useMemo } from "react";
-import { UserPlus, Loader2, Search, ChevronDown } from "lucide-react";
+import { UserPlus, Loader2 } from "lucide-react";
+import AccountFilters from "./AccountFilters";
+import { optionsOf } from "@/lib/enum-labels";
 import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
 import { AccountCard } from "./AccountCard";
@@ -11,6 +13,15 @@ import { textMatch } from "@/lib/text-match";
 import { STAGES } from "@/lib/stages";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+// כל מסנן = רשימת ערכים שנבחרו (או בתוך אותו מאפיין, וגם בין מאפיינים). ריק = הכול.
+const EMPTY_FILTERS = { activity: [], stage: [], account_status: [], customer_type: [], account_category: [], industry: [] };
+const ENUM_FILTERS = [
+  { key: "account_status", label: "סטטוס" },
+  { key: "customer_type", label: "סוג לקוח" },
+  { key: "account_category", label: "קטגוריה" },
+  { key: "industry", label: "תעשייה" },
+];
+const fieldMatch = (a, key, v) => (Array.isArray(a[key]) ? a[key].includes(v) : a[key] === v);
 
 export function AccountsList() {
   const [accounts, setAccounts] = useState([]);
@@ -19,11 +30,12 @@ export function AccountsList() {
   const [opps, setOpps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all"); // all | active | inactive
-  const [sortBy, setSortBy] = useState("active"); // active | total | name
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const setFilter = (key, v) => setFilters((f) => ({ ...f, [key]: v }));
+  const [sortBy, setSortBy] = useState("recent"); // recent | active | total | name
   const [newOpen, setNewOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(16);
+  const [pageSize, setPageSize] = useState(24);
 
   useEffect(() => {
     Promise.all([
@@ -81,6 +93,17 @@ export function AccountsList() {
     return m;
   }, [validOpps]);
 
+  // פעילות אחרונה — העדכון האחרון בהזדמנויות הלקוח, או בלקוח עצמו.
+  const lastActivityByAccount = useMemo(() => {
+    const m = {};
+    accounts.forEach((a) => { m[a.id] = a.updated_date || a.created_date || ""; });
+    validOpps.forEach((o) => {
+      const d = o.updated_date || o.created_date || "";
+      if (d > (m[o.account_id] || "")) m[o.account_id] = d;
+    });
+    return m;
+  }, [accounts, validOpps]);
+
   // תווית השלב לכרטיס — השלב המתקדם ביותר מבין ההזדמנויות הפעילות
   const stageInfoByAccount = useMemo(() => {
     const m = {};
@@ -112,42 +135,49 @@ export function AccountsList() {
     return { accounts: accounts.length, total, active, completed, cancelled };
   }, [validOpps, accounts]);
 
-  // ספירות מסננים
-  const filterCounts = useMemo(() => {
-    let withActive = 0, withoutActive = 0;
-    accounts.forEach((a) => {
-      const s = statsByAccount[a.id];
-      if (s && s.active > 0) withActive++;
-      else withoutActive++;
-    });
-    return { all: accounts.length, active: withActive, inactive: withoutActive };
-  }, [accounts, statsByAccount]);
+  // התאמת לקוח לערך במסנן אחד.
+  const matchOne = (a, key, v) => {
+    if (key === "activity") return ((statsByAccount[a.id]?.active || 0) > 0) === (v === "active");
+    if (key === "stage") return stageInfoByAccount[a.id]?.status === v;
+    return fieldMatch(a, key, v);
+  };
+  // חיפוש לפי שם, מזהה או איש קשר.
+  const q = search.trim().toLowerCase();
+  const searchMatch = (a) =>
+    !q ||
+    (a.account_name || "").toLowerCase().includes(q) ||
+    textMatch(a.monday_item_id, q) ||
+    (contactsByAccount[a.id] || []).some((c) => (c.full_name || "").toLowerCase().includes(q));
+  // עומד בחיפוש ובכל המסננים, חוץ מהמסנן skip (לספירה לפי שאר הסינון).
+  const passes = (a, skip) => searchMatch(a) && Object.entries(filters).every(([k, vals]) => k === skip || !vals.length || vals.some((v) => matchOne(a, k, v)));
+
+  // קבוצות הסינון — הספירה לכל אפשרות לפי הסינון הנוכחי (שאר המסננים + חיפוש).
+  const groups = useMemo(() => {
+    const base = [
+      { key: "activity", label: "פעילות", options: [{ value: "active", label: "עם הזדמנות פעילה" }, { value: "inactive", label: "ללא פעילות" }] },
+      { key: "stage", label: "שלב", options: STAGES.map((s) => ({ value: s.status, label: s.label })) },
+      ...ENUM_FILTERS.map((f) => ({ ...f, options: optionsOf(f.key) })),
+    ];
+    return base.map((g) => {
+      const pool = accounts.filter((a) => passes(a, g.key));
+      const options = g.options
+        .filter((o) => accounts.some((a) => matchOne(a, g.key, o.value)))
+        .map((o) => ({ ...o, count: pool.filter((a) => matchOne(a, g.key, o.value)).length }))
+        .filter((o) => o.count > 0 || filters[g.key].includes(o.value));
+      return { ...g, options };
+    }).filter((g) => g.options.length);
+  }, [accounts, statsByAccount, stageInfoByAccount, contactsByAccount, filters, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activeCount = Object.values(filters).filter((v) => v.length).length;
 
   // סינון ומיון
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    let list = accounts;
-
-    // סינון לפי חיפוש (שם, מזהה, איש קשר)
-    if (q) {
-      list = list.filter((a) => {
-        if ((a.account_name || "").toLowerCase().includes(q)) return true;
-        if (textMatch(a.monday_item_id, q)) return true;
-        const accContacts = contactsByAccount[a.id] || [];
-        return accContacts.some((c) => (c.full_name || "").toLowerCase().includes(q));
-      });
-    }
-
-    // סינון לפי פעילות
-    if (filter === "active") {
-      list = list.filter((a) => (statsByAccount[a.id]?.active || 0) > 0);
-    } else if (filter === "inactive") {
-      list = list.filter((a) => (statsByAccount[a.id]?.active || 0) === 0);
-    }
+    const list = accounts.filter((a) => passes(a, null));
 
     // מיון
     const sorted = [...list];
-    if (sortBy === "active") {
+    if (sortBy === "recent") {
+      sorted.sort((a, b) => (lastActivityByAccount[b.id] || "").localeCompare(lastActivityByAccount[a.id] || ""));
+    } else if (sortBy === "active") {
       sorted.sort((a, b) => (statsByAccount[b.id]?.active || 0) - (statsByAccount[a.id]?.active || 0));
     } else if (sortBy === "total") {
       sorted.sort((a, b) => (statsByAccount[b.id]?.total || 0) - (statsByAccount[a.id]?.total || 0));
@@ -156,10 +186,10 @@ export function AccountsList() {
     }
 
     return sorted;
-  }, [accounts, search, filter, sortBy, statsByAccount, contactsByAccount]);
+  }, [accounts, search, filters, sortBy, statsByAccount, stageInfoByAccount, contactsByAccount, lastActivityByAccount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // איפוס לעמוד 1 כשחיפוש/מסנן/מיון משתנים
-  useEffect(() => setPage(1), [search, filter, sortBy]);
+  useEffect(() => setPage(1), [search, filters, sortBy]);
 
   // עמוד נוכחי מתוך הרשימה המסוננת
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -168,11 +198,6 @@ export function AccountsList() {
 
   const subtitle = `${summary.accounts} לקוחות · ${summary.total} הזדמנויות: ${summary.active} פעילות, ${summary.completed} התקיימו, ${summary.cancelled} בוטלו`;
 
-  const filterButtons = [
-    { key: "all", label: "הכול", count: filterCounts.all },
-    { key: "active", label: "עם הזדמנויות פעילה", count: filterCounts.active },
-    { key: "inactive", label: "ללא פעילות", count: filterCounts.inactive },
-  ];
 
   return (
     <PageShell
@@ -191,47 +216,19 @@ export function AccountsList() {
         </div>
       }
     >
-      {/* שורת מסננים וחיפוש */}
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative">
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="h-9 appearance-none rounded-lg border border-border bg-card pl-8 pr-3 text-[14px] font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            <option value="active">הזדמנויות פעילות</option>
-            <option value="total">מספר הזדמנויות</option>
-            <option value="name">שם ארגון</option>
-          </select>
-          <ChevronDown className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        </div>
-
-        <div className="flex gap-1.5">
-          {filterButtons.map((b) => (
-            <button
-              key={b.key}
-              onClick={() => setFilter(b.key)}
-              className={`rounded-lg px-3 py-1.5 text-[14px] font-medium transition-all ${
-                filter === b.key
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-card text-foreground hover:bg-accent"
-              }`}
-            >
-              {b.label} <span className="opacity-70">{b.count}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="relative mr-auto min-w-[240px] flex-1 max-w-xs">
-          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="שם, מספר לקוח או איש קשר"
-            className="h-9 w-full rounded-lg border border-border bg-card pr-10 pl-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-      </div>
+      <AccountFilters
+        search={search}
+        setSearch={setSearch}
+        filters={filters}
+        setFilter={setFilter}
+        groups={groups}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        activeCount={activeCount}
+        onClear={() => { setFilters(EMPTY_FILTERS); setSearch(""); }}
+        shown={filtered.length}
+        total={accounts.length}
+      />
 
       {/* רשימת כרטיסים */}
       {loading ? (
@@ -240,16 +237,18 @@ export function AccountsList() {
           <span className="mr-2 text-[15px] text-muted-foreground">טוען…</span>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 text-center text-[15px] text-muted-foreground">אין לקוחות</div>
+        <div className="rounded-2xl border border-dashed border-border py-16 text-center">
+          <p className="text-[16px] font-semibold text-foreground">לא נמצאו לקוחות מתאימים</p>
+          <p className="mt-1 text-[14px] text-muted-foreground">אפשר לשנות את הסינון או לנקות אותו</p>
+        </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {paged.map((a) => (
             <AccountCard
               key={a.id}
               account={a}
-              contacts={contactsByAccount[a.id] || []}
               stats={statsByAccount[a.id] || { active: 0, completed: 0, cancelled: 0, total: 0 }}
-              stageInfo={stageInfoByAccount[a.id]}
+              lastActivity={lastActivityByAccount[a.id]}
             />
           ))}
         </div>

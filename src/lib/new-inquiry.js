@@ -24,7 +24,7 @@ export function toOpportunityData(form, { accountId, contactId, complete }) {
   return {
     account_id: accountId,
     requester_contact_id: contactId,
-    opportunity_title: form.topic.trim() || form.orgName.trim(),
+    opportunity_title: form.topic.trim() || form.orgName.trim() || form.contactName.trim(),
     requested_topic: trimOrNull(form.topic),
     requested_date: form.date || null,
     requested_time: form.time || null,

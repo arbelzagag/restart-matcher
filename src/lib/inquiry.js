@@ -7,10 +7,16 @@ export const FORMATS = [
 ];
 export const FORMAT_BY_LABEL = { "פיזי": "physical", "וירטואלי": "virtual" };
 
+export const CUSTOMER_TYPES = [
+  { value: "individual", label: "לקוח פרטי" },
+  { value: "organization", label: "ארגון / חברה" },
+];
+
 export const GROUPS = [
   {
     title: "הלקוח",
     fields: [
+      { key: "customerType", label: "סוג לקוח", type: "choice", options: CUSTOMER_TYPES },
       { key: "orgName", label: "ארגון", placeholder: "שם הארגון או החברה" },
       { key: "contactName", label: "איש קשר", placeholder: "שם מלא" },
       { key: "phone", label: "טלפון", placeholder: "050-1234567", ltr: true },
@@ -37,35 +43,78 @@ export const GROUPS = [
 
 export const FIELDS = GROUPS.flatMap((g) => g.fields);
 
-// השלב שאליו הפנייה חוזרת כשמסירים V מפרט: פרטי הלקוח → פנייה חדשה; פרטי ההרצאה והעסקה → בירור ומחיר.
-const STAGE_BY_GROUP = { "הלקוח": 1, "ההרצאה": 2, "העסקה": 2 };
-export const stageOfField = (key) => STAGE_BY_GROUP[GROUPS.find((g) => g.fields.some((f) => f.key === key))?.title] || 2;
 export const FIELD_KEYS = FIELDS.map((f) => f.key);
 export const fieldByKey = (key) => FIELDS.find((f) => f.key === key);
 
 export const EMPTY_INQUIRY = {
-  orgName: "", contactName: "", phone: "", email: "", topic: "", format: "", date: "", time: "",
-  location: "", participants: "", audience: "", fee: "", clientNotes: "", notes: "",
+  customerType: "", orgName: "", contactName: "", phone: "", email: "", topic: "", format: "", date: "", time: "",
+  location: "", participants: "", audience: "", fee: "", clientNotes: "", notes: "", valueIds: [], preferredIds: [],
 };
 
 const str = (v) => (v == null ? "" : String(v));
 export const isFilled = (form, key) => str(form[key]).trim() !== "";
+export const isIndividual = (form) => form.customerType === "individual";
 
-// כל פרטי ההזמנה — מיקום לא נדרש בהרצאה וירטואלית, אימייל אינו חובה.
-export function requiredKeys(form) {
-  return FIELDS.filter((f) => !f.optional && !(f.key === "location" && form.format === "virtual")).map((f) => f.key);
+// השדה שממנו הגיע הערך בטופס הציבורי (maps_to) ← הפרט בתיק.
+export const KEY_BY_TARGET = {
+  customer_type: "customerType", full_name: "contactName", email: "email", phone: "phone", org_name: "orgName",
+  requested_topic: "topic", requested_date: "date", requested_time: "time", requested_location: "location",
+  audience_description: "audience", lecture_format: "format", attendees_text: "participants",
+};
+
+// פתיחה ידנית: סוג לקוח, שם איש קשר וטלפון או אימייל; בארגון גם שם הארגון.
+export const PHONE_OR_EMAIL = "phoneOrEmail";
+export const manualRequired = (form) => ["customerType", "contactName", PHONE_OR_EMAIL, ...(isIndividual(form) ? [] : ["orgName"])];
+
+// שדות החובה במסלול הקליטה — לפנייה ישנה בלי רישום: לפי מקור הפנייה.
+export function intakeRequiredOf(opp) {
+  if (opp.intake_required_fields?.length) return opp.intake_required_fields;
+  return opp.inquiry_source === "website"
+    ? ["customerType", "contactName", "email", "phone", "orgName", "topic", "format", "location"]
+    : ["customerType", "contactName", PHONE_OR_EMAIL, "orgName"];
+}
+
+// שדות שאינם בצ׳קליסט: סוג הלקוח תמיד, ושדות החובה של מסלול הקליטה.
+export const excludedOf = (intakeRequired = []) =>
+  [...new Set(["customerType", ...intakeRequired.flatMap((k) => (k === PHONE_OR_EMAIL ? ["phone", "email"] : [k]))])];
+
+// פריטי הצ׳קליסט — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
+// המחיר יכול להישאר פתוח לאורך ההתאמה — הוא נדרש רק בשיבוץ הסופי (או ״ללא חיוב ללקוח״).
+export function requiredKeys(form, excluded = []) {
+  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !excluded.includes(f.key) &&
+    !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
 }
 
 // סימוני V תקפים בלבד — רק לפרט שיש לו ערך.
 export const validConfirmed = (form, confirmed = []) => confirmed.filter((k) => FIELD_KEYS.includes(k) && isFilled(form, k));
 
-export function missingOf(form, confirmed = []) {
+// בקליטה: כל פרט מלא בצ׳קליסט מקבל V.
+export const autoConfirmed = (form, excluded = []) => FIELDS.map((f) => f.key).filter((k) => !excluded.includes(k) && isFilled(form, k));
+
+export function missingOf(form, confirmed = [], excluded = []) {
   const ok = new Set(validConfirmed(form, confirmed));
-  return requiredKeys(form).filter((k) => !ok.has(k)).map(fieldByKey);
+  return requiredKeys(form, excluded).filter((k) => !ok.has(k)).map(fieldByKey);
+}
+
+// שדות חובה של מסלול הקליטה שהתרוקנו בעריכה. טלפון ואימייל — מספיק אחד מהם.
+export function intakeErrorsOf(form, intakeRequired = []) {
+  const errors = {};
+  const req = intakeRequired.filter((k) => !(k === "orgName" && isIndividual(form)));
+  if (req.includes("customerType") && !isFilled(form, "customerType")) errors.customerType = "יש לבחור סוג לקוח";
+  if (req.includes("contactName") && !isFilled(form, "contactName")) errors.contactName = "שם איש הקשר נדרש";
+  if (req.includes("orgName") && !isFilled(form, "orgName")) errors.orgName = "שם הארגון נדרש";
+  if (req.includes(PHONE_OR_EMAIL) && !isFilled(form, "phone") && !isFilled(form, "email")) errors.phone = "טלפון או אימייל נדרשים";
+  if (req.includes("phone") && !isFilled(form, "phone")) errors.phone = "טלפון נדרש";
+  if (req.includes("email") && !isFilled(form, "email")) errors.email = "אימייל נדרש";
+  ["topic", "format", "location"].forEach((k) => { if (req.includes(k) && !isFilled(form, k)) errors[k] = "שדה חובה"; });
+  return errors;
 }
 
 export function formFromView(o) {
   return {
+    customerType: str(o.customerType),
+    valueIds: o.valueIds || [],
+    preferredIds: o.preferred || [],
     orgName: str(o.org),
     contactName: str(o.contact),
     phone: str(o.contactPhone),
@@ -85,6 +134,7 @@ export function formFromView(o) {
 
 export function formFromRecord(opp, account, contact) {
   return {
+    customerType: str(account?.customer_type),
     orgName: str(account?.account_name),
     contactName: str(contact?.full_name),
     phone: str(contact?.phone),
@@ -110,7 +160,7 @@ export function opportunityPatchOf(form, confirmed = []) {
   const numeric = /^\d+$/.test(p);
   const fee = str(form.fee).trim() ? Number(form.fee) : null;
   return {
-    opportunity_title: str(form.topic).trim() || str(form.orgName).trim() || "פנייה",
+    opportunity_title: str(form.topic).trim() || (isIndividual(form) ? "" : str(form.orgName).trim()) || str(form.contactName).trim() || "פנייה",
     requested_topic: orNull(form.topic),
     lecture_format: orNull(form.format),
     requested_date: orNull(form.date),
@@ -124,12 +174,22 @@ export function opportunityPatchOf(form, confirmed = []) {
     client_notes: orNull(form.clientNotes),
     internal_notes: orNull(form.notes),
     confirmed_fields: validConfirmed(form, confirmed),
+    ...(Array.isArray(form.preferredIds) ? {
+      preferred_lecturer_ids: form.preferredIds.filter((x) => !x.startsWith("__")),
+      requested_lecturer_id: form.preferredIds.filter((x) => !x.startsWith("__"))[0] || null,
+    } : {}),
   };
 }
 
+// תשובות הטופס הציבורי: "שאלה<TAB>תשובה" ← { question, answer }.
+export const parseFormAnswers = (rows = []) => rows.map((r) => {
+  const [question, ...rest] = String(r).split("\t");
+  return { question, answer: rest.join("\t") };
+});
+
 // שגיאות שמירה לפי שדה ברשומה ← שדה בעמוד.
 const ERROR_FIELDS = {
-  account_name: "orgName", full_name: "contactName", phone: "phone", email: "email",
+  account_name: "orgName", customer_type: "customerType", full_name: "contactName", phone: "phone", email: "email",
   opportunity_title: "topic", requested_topic: "topic", lecture_format: "format", requested_date: "date",
   requested_time: "time", requested_location: "location", estimated_attendees: "participants",
   attendees_text: "participants", audience_description: "audience", quoted_amount: "fee",
@@ -137,12 +197,22 @@ const ERROR_FIELDS = {
 };
 export function inquiryErrorsOf(errors = {}) {
   const out = {};
-  Object.entries(errors).forEach(([f, msg]) => { out[ERROR_FIELDS[f] || "_form"] = out[ERROR_FIELDS[f] || "_form"] || msg; });
+  Object.entries(errors).forEach(([f, msg]) => {
+    const k = ERROR_FIELDS[f] || (FIELD_KEYS.includes(f) ? f : "_form");
+    out[k] = out[k] || msg;
+  });
   return out;
 }
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
-export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
+const FEE_OPEN_NOTE = " · המחיר עדיין פתוח, יידרש רק לפני השיבוץ הסופי";
+
+export function nextStepOf(args) {
+  const step = baseNextStep(args);
+  return args.feeOpen && args.stageNum === 2 && ["advance", "send"].includes(step.key) ? { ...step, desc: step.desc + FEE_OPEN_NOTE } : step;
+}
+
+function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים ולאשר פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {

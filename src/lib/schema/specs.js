@@ -65,6 +65,8 @@ export const SPECS = {
     client_notes: s,
     confirmed_fields: { t: "strings" },
     call_completed_at: dt,
+    intake_required_fields: { t: "strings" },
+    form_answers: { t: "strings" },
     audience_description: s,
     estimated_attendees: { t: "int", min: 0 },
     attendees_range: en("attendees_range"),
@@ -90,6 +92,9 @@ export const SPECS = {
     completed_at: dt,
     next_action: s,
     next_followup_at: dt,
+    no_client_charge: bool,
+    client_details_confirmed_at: dt,
+    client_details_confirmed_by: s,
   },
   Lecturer: {
     monday_item_id: mid,

@@ -11,6 +11,7 @@ export const adminNav = () => [
 
 // אזור המרצה — ארבעה מסכים: פניות, לוח הרצאות, ההרצאות שלי, הפרופיל שלי.
 export const lecturerNav = () => [
+  { to: "/lecturer", label: "ראשי", icon: LayoutDashboard, exact: true },
   { to: "/lecturer/requests", label: "פניות אליי", icon: Inbox },
   { to: "/lecturer/calendar", label: "לוח הרצאות", icon: CalendarDays },
   { to: "/lecturer/lectures", label: "ההרצאות שלי", icon: Wallet },
