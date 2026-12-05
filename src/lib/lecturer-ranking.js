@@ -41,5 +41,5 @@ export function rankLecturers(list, requestValues = [], pool = list) {
 export function rankSummary({ matched, total, done }) {
   const m = total ? `${matched.length} מתוך ${total} ערכים תואמים` : "לא נבחרו ערכים ללקוח";
   const d = done === 1 ? "הרצאה אחת שהתקיימה" : `${done} הרצאות שהתקיימו`;
-  return `${m} · ${d} ב־${MEASUREMENT_MONTHS} החודשים האחרונים`;
+  return [m, d];
 }
