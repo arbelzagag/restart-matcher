@@ -11,12 +11,12 @@ export const KINDS = {
     bar: "border-r-[#1a7f5a]",
   },
   available: {
-    label: "שלחת זמינות",
+    label: "זמין · ממתין לאישור",
     icon: Send,
-    chip: "bg-[#e0f4f7] text-[#00707a] border-[#b5e2e8]",
-    fill: "bg-[#d9f0f3] text-[#00707a]",
-    dot: "bg-[#00ACC1]",
-    bar: "border-r-[#00ACC1]",
+    chip: "bg-[#e6effc] text-[#1f4f9c] border-[#bcd2f3]",
+    fill: "bg-[#dde9fb] text-[#1f4f9c]",
+    dot: "bg-[#2f6fd6]",
+    bar: "border-r-[#2f6fd6]",
   },
   pending: {
     label: "טרם עדכנת זמינות",

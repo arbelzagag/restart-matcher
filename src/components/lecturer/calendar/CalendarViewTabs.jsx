@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -7,7 +7,9 @@ const TABS = [
 ];
 
 // לשוניות התצוגה — קו תחתון עדין ללשונית הפעילה.
-export default function CalendarViewTabs({ active }) {
+export default function CalendarViewTabs() {
+  // הלשונית הפעילה נגזרת מהכתובת עצמה — כך רענון או קישור ישיר תמיד מסונכרנים.
+  const active = useRouterState({ select: (s) => s.location.pathname.replace(/\/+$/, "") });
   return (
     <nav role="tablist" className="mb-6 flex gap-7 border-b border-[#dbe6e8]">
       {TABS.map(({ to, label }) => {

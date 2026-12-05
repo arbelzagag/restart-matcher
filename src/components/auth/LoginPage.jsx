@@ -1,7 +1,8 @@
 import { Lock, LogIn, Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
+import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 import { UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,8 +44,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout icon={LogIn} title="ברוכים השבים" subtitle="כניסה לחשבון שלך">
-      <GoogleButton returnTo={returnTo} onError={setError} />
-      <OrDivider />
+      <SocialButtons returnTo={returnTo} onError={setError} />
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2">

@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { useOpportunityStore } from "@/lib/opportunityStore";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite } from "@/lib/inquiry-fns";
+import { createInquiry } from "@/lib/create-inquiry";
+import { inquiryErrorsOf, opportunityPatchOf } from "@/lib/inquiry";
+import { stageByNum } from "@/lib/stages";
+import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
+
+const firstError = (errors) => Object.values(errors || {})[0];
+
+// כל הפעולות של עמוד הפנייה: שמירה, השיחה התקיימה, שינוי שלב, שליחה למרצים.
+export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match }) {
+  const navigate = useNavigate();
+  const { reload } = useOpportunityStore();
+  const [busy, setBusy] = useState(null);
+  const [waQueue, setWaQueue] = useState(null);
+  const id = opportunity?.id;
+
+  const run = async (key, fn) => {
+    setBusy(key);
+    try { return await fn(); }
+    catch (e) { toast.error("הפעולה נכשלה", { description: e.message }); return false; }
+    finally { setBusy(null); }
+  };
+
+  const failWith = (title, errors) => {
+    const mapped = inquiryErrorsOf(errors);
+    setErrors(mapped);
+    toast.error(title, { description: firstError(mapped) });
+    return false;
+  };
+
+  const saveNow = async (conf = confirmed) => {
+    setErrors({});
+    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf } } });
+    if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
+    setDirty(false);
+    await reload();
+    return true;
+  };
+
+  const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
+
+  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר.
+  const proceed = (missing) => run("continue", async () => {
+    if (dirty && !(await saveNow())) return false;
+    setErrors(Object.fromEntries(missing.map((m) => [m.key, "יש לאשר (V) כדי להמשיך"])));
+    toast(dirty ? "הפרטים נשמרו · עוד לא עוברים לשלב הבא" : "עוד לא עוברים לשלב הבא", { description: `חסר אישור V: ${missing.map((m) => m.label).join(", ")}` });
+    return false;
+  });
+
+  const create = () => run("create", async () => {
+    if (!form.orgName.trim() || !(form.phone.trim() || form.email.trim())) {
+      setErrors({ orgName: !form.orgName.trim() ? "שם הארגון נדרש לפתיחת פנייה" : undefined, phone: "טלפון או אימייל נדרשים לפתיחת פנייה" });
+      return false;
+    }
+    const res = await createInquiry({
+      form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
+      phoneMatch: match.phoneMatch, extra: opportunityPatchOf(form, confirmed),
+    });
+    if (!res.ok) {
+      setErrors(res.fieldErrors || {});
+      toast.error(res.title, { description: firstError(res.fieldErrors || res.errors) });
+      return false;
+    }
+    toast.success("הפנייה נפתחה");
+    setDirty(false);
+    await reload();
+    navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, replace: true });
+  });
+
+  const stage = (action, n, conf) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
+    // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
+    if (!(await saveNow(conf))) return false;
+    const res = await adminInquiryStage({ data: { id, action, stage: n } });
+    if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
+    toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
+    await reload();
+  });
+
+  const send = (lecturerIds, waTemplate) => run("send", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminSendInquiryRequests({ data: { id, lecturerIds } });
+    if (res?.ok === false) return failWith("הבקשות לא נשלחו", res.errors);
+    res.failed.forEach((f) => toast.error(`${f.name}: ${f.message}`));
+    if (res.sent.length) {
+      const noApp = res.sent.filter((s) => !s.inApp).map((s) => s.name);
+      toast.success(res.sent.length > 1 ? `נשלחו ${res.sent.length} בקשות זמינות` : "בקשת הזמינות נשלחה", {
+        description: noApp.length ? `הבקשה מופיעה באפליקציה של המרצים. ל־${noApp.join(", ")} עוד אין משתמש באפליקציה` : "הבקשה מופיעה למרצים באפליקציה",
+      });
+    }
+    await reload();
+    if (waTemplate && res.sent.length) openWhatsApp(res.sent, waTemplate);
+    return true;
+  });
+
+  const cancelInvite = (checkId) => run("cancel_invite", async () => {
+    const res = await adminCancelInvite({ data: { checkId } });
+    if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
+    toast.success("הבקשה בוטלה והוסרה אצל המרצה");
+    await reload();
+    return true;
+  });
+
+  // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
+  const openWhatsApp = (lecturers, waTemplate) => {
+    const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
+    setWaQueue({ lecturers, message });
+  };
+
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+}

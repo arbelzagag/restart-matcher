@@ -1,4 +1,4 @@
-import { readAppUserToken, clearAppUserToken } from "@/lib/app-session";
+import { readAppUserToken, clearAppUserToken, claimSocialLoginToken } from "@/lib/app-session";
 
 const isBrowser = typeof window !== "undefined";
 
@@ -49,9 +49,10 @@ function stripUrlAccessToken() {
 
 export function getAppParams() {
   if (isClearAccessTokenRequested()) clearStoredAccessToken();
-  const appUserToken = readAppUserToken();
-  const sdkToken = resolveSdkToken();
   const urlToken = resolveUrlToken();
+  // חזרה מהתחברות Google: הטוקן ב-URL שייך למשתמש שהתחבר — נשמר כטוקן האפליקציה.
+  const appUserToken = claimSocialLoginToken(urlToken) || readAppUserToken();
+  const sdkToken = resolveSdkToken();
   // עדיפות לטוקן המשתמש המחובר (מפתח עצמאי), אחריו הטוקן של ה-SDK, ורק לבסוף טוקן הבונה מה-URL.
   const token = appUserToken || sdkToken || urlToken;
   // כשיש משתמש מחובר, מנקים את טוקן הבונה מה-URL כדי למנוע השתלטות על הזהות בטעות.

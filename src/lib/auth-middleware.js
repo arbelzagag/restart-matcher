@@ -1,6 +1,7 @@
 import { createClientFromRequest, getAccessToken } from "@base44/sdk";
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { readAppUserToken } from "@/lib/app-session";
 
 // Both middlewares hand handlers the same lazy `context.getBase44()`: a
 // function, not the client, because the client needs the platform headers and
@@ -17,7 +18,8 @@ const withGetBase44 = (next, request = getRequest()) => {
 // access rules apply). Anonymous visitors send nothing and get an anonymous client.
 export const authMiddleware = createMiddleware({ type: "function" })
   .client(async ({ next }) => {
-    const token = typeof window === "undefined" ? null : getAccessToken();
+    // טוקן המשתמש שהתחבר לאפליקציה קודם — כך השרת לא יקבל בטעות את טוקן הבונה (מנהל) של תצוגת העורך.
+    const token = typeof window === "undefined" ? null : readAppUserToken() || getAccessToken();
     return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
   })
   .server(({ next }) => withGetBase44(next));

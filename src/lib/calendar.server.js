@@ -22,7 +22,8 @@ export async function listCalendarEvents(service, lecturerId) {
   const checkOpps = checkOppIds.length ? rowsOf(await E.Opportunity.filter({ id: { $in: checkOppIds } }, { limit: 300 })) : [];
   const openOpps = new Map(
     checkOpps
-      .filter((o) => !o.assigned_lecturer_id && !CLOSED_OP.includes(o.operational_status) && o.sales_status === "approved")
+      // ניר יכול לשלוח בקשה עוד לפני שההזמנה אושרה — הפנייה מוצגת כל עוד לא נסגרה.
+      .filter((o) => !o.assigned_lecturer_id && !CLOSED_OP.includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status))
       .map((o) => [o.id, o])
   );
 

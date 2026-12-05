@@ -13,6 +13,8 @@ import HistoryRow from "@/components/lecturer/HistoryRow";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import FocusedRequest from "@/components/lecturer/FocusedRequest";
+import ClosureNotices from "@/components/lecturer/ClosureNotices";
+import { listMyNotifications, dismissMyNotification } from "@/lib/server-fns";
 import {
   loadMyInvitations,
   updateInvitationResponse,
@@ -41,11 +43,19 @@ export function LecturerHome({ focusId }) {
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
+  const [notices, setNotices] = useState([]);
+
   const reload = useCallback(async () => {
-    const rows = await loadMyInvitations();
+    const [rows, unread] = await Promise.all([loadMyInvitations(), listMyNotifications()]);
     setDbInvitations(rows);
+    setNotices(unread);
     setDbLoaded(true);
   }, []);
+
+  const dismissNotice = async (id) => {
+    setNotices((list) => list.filter((n) => n.id !== id));
+    await dismissMyNotification({ data: { id } });
+  };
 
   useEffect(() => {
     reload();
@@ -71,7 +81,8 @@ export function LecturerHome({ focusId }) {
       setResponding(true);
       try {
         const status = payload.answer === "available" ? "approved" : "declined";
-        await updateInvitationResponse(req.id, status);
+        const alt = payload.answer === "alternative" ? { alt_date: payload.date, alt_time: payload.time, note: payload.note || undefined } : null;
+        await updateInvitationResponse(req.id, status, alt);
         reload();
       } catch (err) {
         toast.error("שמירת התגובה נכשלה", { description: invitationErrorText(err) });
@@ -86,16 +97,6 @@ export function LecturerHome({ focusId }) {
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
 
-  const undo = async (req) => {
-    if (req.id) {
-      try {
-        await updateInvitationResponse(req.id, "pending");
-        reload();
-      } catch (err) {
-        toast.error("עדכון התגובה נכשל", { description: invitationErrorText(err) });
-      }
-    }
-  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#EEF4F4] px-5 py-8 md:px-10 md:py-10 lg:px-16">
@@ -111,6 +112,7 @@ export function LecturerHome({ focusId }) {
 
         <div className="mx-auto max-w-[860px]">
           <div>
+            <ClosureNotices notices={notices} onDismiss={dismissNotice} />
             {!dbLoaded ? (
               <div className="flex items-center justify-center py-20 text-[#5d7378]">
                 <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
@@ -152,7 +154,7 @@ export function LecturerHome({ focusId }) {
 
                 {awaitingAssignment.length > 0 && (
                   <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
-                    <CollapsibleSection title="ממתינות לאישור השיבוץ" count={awaitingAssignment.length} className="mb-11">
+                    <CollapsibleSection title="הרצאות מתוזמנות" count={awaitingAssignment.length} className="mb-11">
                       <AwaitingFilter
                         value={awaitingFilter}
                         onChange={setAwaitingFilter}
@@ -164,7 +166,7 @@ export function LecturerHome({ focusId }) {
                       <AnimatePresence initial={false} mode="popLayout">
                         {awaitingShown.map((r) => (
                           <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status)} onUndo={() => undo(r)} onShowCalendar={() => setCalendarFocus(r)} />
+                            <AnsweredRequestRow request={r} answer={r.altDate ? { answer: "alternative", date: r.altDate, time: r.altTime, note: r.note } : dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
                           </motion.div>
                         ))}
                       </AnimatePresence>

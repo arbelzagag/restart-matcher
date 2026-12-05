@@ -7,6 +7,8 @@ import { PaySummary } from "@/components/lecturer/PaySummary";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
 import { FeaturedLectureCard } from "@/components/lecturer/FeaturedLectureCard";
 import { LecturerHistoryPanel } from "@/components/lecturer/LecturerHistoryPanel";
+import PendingApprovalSection from "@/components/lecturer/PendingApprovalSection";
+import { useMyCalendar } from "@/lib/use-my-calendar";
 
 const RANGES = [
   { key: "month", label: "חודש אחרון" },
@@ -22,6 +24,7 @@ export function MyLectures() {
   const [to, setTo] = useState("");
   const [data, setData] = useState(null);
   const [history, setHistory] = useState(null);
+  const calendar = useMyCalendar();
 
   useEffect(() => {
     listMyLectures().then(setData);
@@ -74,6 +77,7 @@ export function MyLectures() {
 
   return (
     <PageShell title="ההרצאות שלי" subtitle="ההרצאות שאושרו, ההיסטוריה המלאה והשכר שלך">
+      <PendingApprovalSection events={calendar} />
 
       {upcoming.length === 0 ? (
         <div className="mb-8 rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">

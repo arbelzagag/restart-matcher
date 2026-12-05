@@ -35,7 +35,13 @@ export const listMyAvailabilityChecks = createServerFn({ method: "GET" })
 // תשובת המרצה לבקשת זמינות — רק לבקשה ששייכת לו.
 export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), status: z.enum(["pending", "available", "unavailable"]) }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    status: z.enum(["pending", "available", "unavailable"]),
+    alt_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    alt_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    note: z.string().trim().max(500).optional(),
+  }))
   .handler(async ({ data, context }) => {
     const me = await findMyLecturer(context);
     const service = context.getBase44().asServiceRole;
@@ -46,7 +52,12 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
       service,
       entity: "AvailabilityCheck",
       id: data.id,
-      data: { availability_request_status: data.status },
+      // הצעת מועד חלופי = לא זמין במועד המבוקש + המועד שהמרצה מציע. תשובה אחרת מנקה את ההצעה.
+      data: {
+        availability_request_status: data.status,
+        alt_datetime: data.alt_date && data.alt_time ? `${data.alt_date}T${data.alt_time}:00` : null,
+        response_note: data.alt_date ? data.note || null : null,
+      },
       actor: actorFor(context, me),
     });
   });
@@ -93,6 +104,16 @@ async function upsertMyLecturer(context, patch) {
     actor: actorFor(context, existing),
   });
 }
+
+// תמונת פרופיל — file_uri פרטי נשמר בכרטיס המרצה (לא קישור חתום, ולא כתובת חיצונית).
+export const saveMyLecturerPhoto = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ file_uri: z.string().trim().min(1).max(500).refine((v) => !/^https?:/i.test(v)) }))
+  .handler(async ({ data, context }) => {
+    const res = await upsertMyLecturer(context, { profile_media_url: data.file_uri });
+    if (!res.ok) return res;
+    return { profile_media_url: res.record.profile_media_url || "" };
+  });
 
 // פרטי תשלום — המרצה עורך בעצמו. האדמין רואה לקריאה בלבד (נאכף בשכבת התהליך).
 export const saveMyLecturerPayment = createServerFn({ method: "POST" })
@@ -193,6 +214,31 @@ async function loadBranches() {
 
   return branchesCache;
 }
+
+// הודעות שלא נקראו למרצה המחובר — רק שלו (למשל: הזימון נסגר / ההרצאה בוטלה).
+export const listMyNotifications = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return [];
+    const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
+      { lecturer_id: me.id, read_at: { $exists: false } },
+      { sort: "-created_date", limit: 20 }
+    );
+    return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
+  });
+
+// סימון הודעה כנקראה — רק הודעה של המרצה המחובר.
+export const dismissMyNotification = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const me = await findMyLecturer(context);
+    const service = context.getBase44().asServiceRole;
+    const row = await service.entities.LecturerNotification.get(data.id);
+    if (!me || row.lecturer_id !== me.id) throw new Error("forbidden");
+    return saveRecord({ service, entity: "LecturerNotification", id: data.id, data: { read_at: new Date().toISOString() }, actor: actorFor(context, me) });
+  });
 
 // בקשות עדכון הבנק של המרצה המחובר — כדי שרואה ומאשר/דוחה.
 export const listMyBankUpdateRequests = createServerFn({ method: "GET" })

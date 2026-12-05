@@ -5,7 +5,11 @@ import { isEmpty } from "@/lib/schema/fields";
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
 const ANSWER_LOCK_OP = ["completed", "cancelled", "not_held"];
-export const isAnswerLocked = (opp) => !!opp && (!isEmpty(opp.assigned_lecturer_id) || ANSWER_LOCK_OP.includes(opp.operational_status));
+// נעילה: הזדמנות סגורה, או שובץ מרצה אחר. המרצה המשובץ עצמו יכול לעדכן תשובה — ניר מקבל אזהרה.
+export const isAnswerLocked = (opp, lecturerId) => !!opp && (
+  ANSWER_LOCK_OP.includes(opp.operational_status) || opp.sales_status === "did_not_happen" ||
+  (!isEmpty(opp.assigned_lecturer_id) && opp.assigned_lecturer_id !== lecturerId)
+);
 const anyChanged = (changed, fields) => fields.some(changed);
 
 async function isCurrentLink(db, contactId, accountId) {
@@ -56,6 +60,14 @@ export const PROCESS = {
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
       const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
       if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
+      else if (!(await eligibleLecturer(db, rec.assigned_lecturer_id))) err("assigned_lecturer_id", "המרצה אינו פעיל ולכן אי אפשר לשבץ אותו");
+      // התנגשות: אותו מרצה כבר משובץ להרצאה אחרת באותו יום.
+      const day = (rec.confirmed_datetime || rec.requested_date || "").slice(0, 10);
+      if (day) {
+        const others = await db.find("Opportunity", { assigned_lecturer_id: rec.assigned_lecturer_id, operational_status: "assigned" }, 200);
+        if (others.some((o) => o.id !== id && (o.confirmed_datetime || o.requested_date || "").slice(0, 10) === day))
+          err("assigned_lecturer_id", "המרצה כבר משובץ להרצאה אחרת באותו יום");
+      }
     }
 
     // מרצה משובץ ⇔ הסטטוס התפעולי כבר לא בשלב שלפני השיבוץ.
@@ -120,7 +132,9 @@ export const PROCESS = {
     if (isSending({ rec, before, changed, isCreate })) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בשלב מוכן / מרצה / מרצה בכיר");
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      if (opp?.sales_status !== "approved") err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
+      // חריג: בקשות אוטומטיות מטופס האתר (מרצים מועדפים + תאריך ושעה) נשלחות עוד לפני האישור.
+      // וגם מנהל (ניר) רשאי לשלוח לפי שיקול דעתו לפני שכל הפרטים אושרו.
+      if (opp?.sales_status !== "approved" && !actor.system && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
     }
 
     if (anyChanged(changed, ["delivery_channel", "lecturer_id"]) && rec.delivery_channel === "app") {
@@ -137,7 +151,7 @@ export const PROCESS = {
         err("availability_request_status", "הבקשה בוטלה — אי אפשר לענות עליה");
       // נעילה: אחרי שיבוץ או סיום — אין שינוי תשובה באף בקשה, כולל של המרצה המשובץ וגם לא למנהל.
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      if (isAnswerLocked(opp))
+      if (isAnswerLocked(opp, rec.lecturer_id))
         err("availability_request_status", "השיבוץ להזדמנות הזו נסגר — אי אפשר לשנות תשובה");
     }
   },

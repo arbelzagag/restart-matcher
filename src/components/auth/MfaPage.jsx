@@ -7,7 +7,8 @@ import { GoogleIcon } from "@/components/auth/GoogleIcon";
 import { MfaFlow } from "@/components/auth/MfaFlow";
 import { MfaManage } from "@/components/auth/MfaManage";
 import { MfaHeader, MfaNotice, MfaScreen, useAppInfo } from "@/components/auth/MfaParts";
-import { finishSignIn, resumeMfa, signInToManageMfa, signInWithProvider } from "@/lib/authMfaFlow";
+import { finishSignIn, resumeMfa, signInToManageMfa } from "@/lib/authMfaFlow";
+import { startProviderSignIn } from "@/lib/provider-signin";
 import { safeReturnTo } from "@/lib/authReturnTo";
 
 const PROVIDERS = [
@@ -81,7 +82,7 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
     }
   };
 
-  const withProvider = (provider) => signInWithProvider(provider, returnTo, { manage: true }).catch(setError);
+  const withProvider = (provider) => startProviderSignIn(provider, returnTo, { manage: true }).catch(setError);
   const providers = options ? PROVIDERS.filter((provider) => options[provider.flag] ?? provider.id === "google") : [];
 
   return (

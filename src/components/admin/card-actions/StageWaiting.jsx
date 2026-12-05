@@ -1,4 +1,5 @@
-import { Bell, CheckCircle2, Clock, X } from "lucide-react";
+import { CheckCircle2, Clock, X } from "lucide-react";
+import { MoreCandidates } from "./MoreCandidates";
 import { toast } from "sonner";
 import { labelOf } from "@/lib/enum-labels";
 import { ConversationGuide } from "./ConversationGuide";
@@ -23,9 +24,7 @@ export function StageWaiting({ opportunity }) {
     }
   };
 
-  const handleRemind = () => {
-    toast.success(`נשלחה תזכורת ל-${pending.length} מרצים שטרם ענו`);
-  };
+  const noneAvailable = responses.length > 0 && pending.length === 0 && !responses.some((r) => r.status === "approved");
 
   return (
     <div className="space-y-5">
@@ -33,7 +32,7 @@ export function StageWaiting({ opportunity }) {
       <div>
         <h3 className="mb-1 text-[16px] font-bold">תשובות מרצים</h3>
         <p className="mb-3 text-[13px] text-muted-foreground">
-          סמן תגובות ידנית — אישור זמינות מעביר אוטומטית לבחירת מרצה
+          קיבלת תשובה בטלפון? אפשר לתעד אותה כאן. תשובת ״זמין״ אינה שיבוץ.
         </p>
         <div className="space-y-2">
           {responses.map((r) => {
@@ -57,7 +56,7 @@ export function StageWaiting({ opportunity }) {
                     idleCls="border border-green-300 text-green-700 hover:bg-green-50"
                     onClick={() => markResponse(r.lecturerId, "approved")}
                   >
-                    אישר
+                    זמין
                   </StatusBtn>
                   <StatusBtn
                     active={r.status === "declined"}
@@ -73,7 +72,7 @@ export function StageWaiting({ opportunity }) {
                     idleCls="border border-border text-muted-foreground hover:bg-muted/50"
                     onClick={() => markResponse(r.lecturerId, "pending")}
                   >
-                    טרם ענה
+                    טרם השיב
                   </StatusBtn>
                 </div>
               </div>
@@ -81,11 +80,7 @@ export function StageWaiting({ opportunity }) {
           })}
         </div>
       </div>
-      {pending.length > 0 && (
-        <button onClick={handleRemind} className="btn-ghost w-full">
-          <Bell className="h-4 w-4" /> שליחת תזכורת ל-{pending.length} מרצים
-        </button>
-      )}
+      {noneAvailable && <MoreCandidates opportunityId={opportunity.id} />}
     </div>
   );
 }
@@ -106,7 +101,7 @@ function StatusBtn({ active, activeCls, idleCls, onClick, children }) {
 const STATUS_CFG = {
   approved: { Icon: CheckCircle2, color: "text-green-600", label: "אישר זמינות", cls: "border-green-300 bg-green-50/50" },
   declined: { Icon: X, color: "text-red-500", label: labelOf("availability_request_status", "unavailable"), cls: "border-border" },
-  pending: { Icon: Clock, color: "text-muted-foreground", label: "ממתין לתשובה", cls: "border-border" },
+  pending: { Icon: Clock, color: "text-muted-foreground", label: "טרם השיב", cls: "border-border" },
 };
 
 export default StageWaiting;

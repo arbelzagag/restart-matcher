@@ -53,7 +53,7 @@ export function LecturerSummonsButton({ opportunity, lecturer, onChannelUsed }) 
           className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-2.5 py-1.5 text-[13px] font-semibold text-primary transition-colors hover:bg-accent"
         >
           <Send className="h-3.5 w-3.5" />
-          זימון
+          בקשת זמינות
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">

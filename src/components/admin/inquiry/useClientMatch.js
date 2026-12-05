@@ -1,0 +1,31 @@
+import { useEffect, useMemo, useState } from "react";
+import { base44 } from "@/api/base44Client";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+
+// פנייה חדשה: זיהוי לקוח קיים לפי שם, ואיש קשר קיים לפי טלפון.
+export default function useClientMatch(form, enabled) {
+  const [accounts, setAccounts] = useState([]);
+  const [contacts, setContacts] = useState([]);
+  useEffect(() => {
+    if (!enabled) return;
+    Promise.all([base44.entities.Account.filter({}, { limit: 500 }), base44.entities.Contact.filter({}, { limit: 500 })]).then(([a, c]) => {
+      setAccounts(rowsOf(a));
+      setContacts(rowsOf(c));
+    });
+  }, [enabled]);
+
+  const accountMatches = useMemo(() => {
+    const q = form.orgName.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 3);
+  }, [form.orgName, accounts]);
+
+  const phoneMatch = useMemo(() => {
+    const d = form.phone.replace(/\D/g, "");
+    if (d.length < 9) return null;
+    return contacts.find((c) => c.phone && c.phone.replace(/\D/g, "").endsWith(d.slice(-9))) || null;
+  }, [form.phone, contacts]);
+
+  return { accountMatches, phoneMatch };
+}

@@ -1,34 +1,33 @@
 import { useState, useMemo } from "react";
-import { Link } from "@tanstack/react-router";
-import { ChevronDown, Phone, Send, Clock, UserCheck, CheckCircle2, AlertCircle, Plus } from "lucide-react";
-import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, AlertCircle, Plus } from "lucide-react";
+import { nextActionOf, daysUntil } from "@/lib/next-action";
+import { useOpenOpportunities } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
-import { CardActionDialog } from "./CardActionDialog";
 import { UpdatesPopover } from "./UpdatesPopover";
-import { NewOpportunityDialog } from "./NewOpportunityDialog";
+import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 
 const BG_IMG =
   "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/0765fa5c69e676909cf439e4af4747d0_generated_44617e8a.jpg";
 
+const SHOWN_ORGS = ["test", "test1"];
+
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
-  const [newOppOpen, setNewOppOpen] = useState(false);
-  const { updateOpportunity } = useOpportunityStore();
-  const opps = useOpenOpportunities();
-  const [dialogOpp, setDialogOpp] = useState(null);
+  const navigate = useNavigate();
+  // תצוגה בלבד: בדשבורד מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
+  const allOpps = useOpenOpportunities();
+  const opps = useMemo(() => allOpps.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase())), [allOpps]);
+  // כל פנייה נפתחת בעמוד שלה בעיצוב החדש (במקום החלון הקופץ הישן).
+  const openDialog = (o) => navigate({ to: pageOf(o), params: { id: o.id } });
 
-  const updateOpp = updateOpportunity;
-  const openDialog = (o) => setDialogOpp(o);
-  const closeDialog = () => setDialogOpp(null);
-
-  const tasks = useMemo(() => buildTasks(opps).filter((t) => t.urgent), [opps]);
-  const urgentCount = tasks.length;
+  const tasks = useMemo(() => buildTasks(opps), [opps]);
+  const urgentCount = useMemo(() => opps.filter(isUrgent).length, [opps]);
   const visibleTasks = showAllTasks ? tasks : tasks.slice(0, 5);
   const hiddenTasks = tasks.length - 5;
-  const yourTurnCount = useMemo(() => opps.filter(isYourTurn).length, [opps]);
+  const yourTurnCount = tasks.length;
 
-  const dialogOppCurrent = dialogOpp ? opps.find((o) => o.id === dialogOpp.id) : null;
 
   const byStage = useMemo(() => {
     const m = {};
@@ -66,18 +65,18 @@ export function AdminHome() {
         >
           <div className="min-w-0 flex-1">
             <h1 className="text-[26px] font-bold leading-tight md:text-[30px]" style={{ color: "#23404b" }}>
-              בוקר טוב, ניר
+              שלום, ניר
             </h1>
             <p className="mt-1.5 text-[15px] font-medium" style={{ color: "#466b78" }}>
-              {opps.length} פניות מחכות לך{urgentCount > 0 && <>, {urgentCount} דחופות</>}
+              {opps.length} פניות פתוחות · {yourTurnCount} דורשות את טיפולך{urgentCount > 0 && <> · {urgentCount} בשבועיים הקרובים</>}
             </p>
           </div>
           <div className="flex gap-2.5">
-            <HeroStat value={opps.length} label="פניות" />
-            <HeroStat value={urgentCount} label="דחוף" />
-            <HeroStat value={yourTurnCount} label="תורך" />
+            <HeroStat value={opps.length} label="פתוחות" />
+            <HeroStat value={yourTurnCount} label="לטיפולך" />
+            <HeroStat value={urgentCount} label="דחופות" />
           </div>
-          <button onClick={() => setNewOppOpen(true)} className="btn-primary">
+          <button onClick={() => navigate({ to: "/inquiries/new" })} className="btn-primary">
             <Plus className="h-4 w-4" /> הוספת פנייה
           </button>
           <div className="updates-hero">
@@ -85,9 +84,11 @@ export function AdminHome() {
           </div>
         </div>
 
-        {/* ── תורך עכשיו ── */}
+        <AssignmentRiskAlert opps={opps} onOpen={openDialog} />
+
+        {/* ── דורש את טיפולך ── */}
         <h2 className="mb-2.5 mt-7 text-xl font-bold" style={{ color: "#23404b" }}>
-          תורך עכשיו
+          דורש את טיפולך
         </h2>
         <div
           className="overflow-hidden rounded-[14px] border"
@@ -118,7 +119,7 @@ export function AdminHome() {
           )}
           {tasks.length === 0 && (
             <div className="border-t py-5 text-center text-sm" style={{ borderColor: "#e3ecef", color: "#466b78" }}>
-              אין פניות דחופות כרגע
+              אין כרגע פניות שדורשות את טיפולך
             </div>
           )}
         </div>
@@ -133,7 +134,7 @@ export function AdminHome() {
             const expanded = expandedCols[stage.num];
             const shown = expanded ? items : items.slice(0, 4);
             const hidden = items.length - shown.length;
-            const yourTurn = items.filter((o) => isYourTurn(o)).length;
+            const yourTurn = items.filter((o) => nextActionOf(o)?.needsNir).length;
             const urgent = items.filter((o) => isUrgent(o)).length;
             const fg = `hsl(${stage.fg})`;
             return (
@@ -158,7 +159,7 @@ export function AdminHome() {
                   >
                     {stage.num}
                   </span>
-                  <span className="min-w-[100px] text-base font-bold md:min-w-[120px]" style={{ color: fg }}>
+                  <span className="min-w-[120px] text-base font-bold md:min-w-[190px]" style={{ color: fg }}>
                     {stage.label}
                   </span>
                   {/* Progress bar */}
@@ -177,7 +178,7 @@ export function AdminHome() {
                     className="hidden min-w-[130px] items-center gap-2 text-[13px] font-semibold md:flex"
                     style={{ color: "#466b78" }}
                   >
-                    {yourTurn > 0 && <span>{yourTurn} תורך</span>}
+                    {yourTurn > 0 && <span>{yourTurn} לטיפולך</span>}
                     {yourTurn > 0 && urgent > 0 && <span>·</span>}
                     {urgent > 0 && (
                       <span className="inline-flex items-center gap-1">
@@ -223,7 +224,7 @@ export function AdminHome() {
         <div className="mt-4 flex flex-wrap gap-6 text-sm font-semibold" style={{ color: "#466b78" }}>
           <span className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 rounded-full" style={{ background: "#1f6b3a" }} />
-            זמין
+            אישר זמינות
           </span>
           <span className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 rounded-full" style={{ background: "#b83a1e" }} />
@@ -231,12 +232,10 @@ export function AdminHome() {
           </span>
           <span className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 rounded-full border-2 bg-white" style={{ borderColor: "#7a8d97" }} />
-            טרם ענה
+            טרם השיב
           </span>
         </div>
 
-        <CardActionDialog opportunity={dialogOppCurrent} onClose={closeDialog} onUpdate={updateOpp} />
-        <NewOpportunityDialog open={newOppOpen} onClose={() => setNewOppOpen(false)} />
       </div>
     </div>
   );
@@ -278,7 +277,7 @@ function TaskRow({ task, index, onClick }) {
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
         <Link
-          to="/opportunities/$id"
+          to={pageOf(task)}
           params={{ id: task.id }}
           onClick={(e) => e.stopPropagation()}
           className="text-[15px] font-bold transition-colors hover:underline"
@@ -317,8 +316,8 @@ function TaskRow({ task, index, onClick }) {
 function MiniCard({ opportunity, stage, onAction }) {
   const o = opportunity;
   const urgent = isUrgent(o);
-  const actionLabel =
-    o.status === "מרצה נבחר" && !o.lecturer ? "בחירת מרצה" : ACTION_LABELS[o.status];
+  const next = nextActionOf(o);
+  const actionLabel = next?.action;
   const fg = `hsl(${stage.fg})`;
   return (
     <div
@@ -328,7 +327,7 @@ function MiniCard({ opportunity, stage, onAction }) {
     >
       <div className="flex items-start justify-between gap-1.5">
         <Link
-          to="/opportunities/$id"
+          to={pageOf(o)}
           params={{ id: o.id }}
           onClick={(e) => e.stopPropagation()}
           className="text-sm font-bold leading-tight transition-colors hover:underline"
@@ -348,6 +347,11 @@ function MiniCard({ opportunity, stage, onAction }) {
       <div className="text-xs font-medium" style={{ color: "#466b78" }}>
         {formatDate(o.date)}{o.time ? ` · ${o.time}` : ""}
       </div>
+      {next && (
+        <div className="text-xs font-semibold" style={{ color: next.needsNir ? "#a8341c" : "#466b78" }}>
+          {next.waiting}
+        </div>
+      )}
       {/* Answer dots for stages 3-4 */}
       {(stage.num === 3 || stage.num === 4) &&
         (o.answers?.approved > 0 || o.answers?.declined > 0 || o.answers?.pending > 0) && (
@@ -381,8 +385,8 @@ function MiniCard({ opportunity, stage, onAction }) {
             e.stopPropagation();
             onAction();
           }}
-          className="mt-0.5 inline-flex h-[30px] w-full items-center justify-center gap-1.5 rounded-[8px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-          style={{ background: fg }}
+          className={`mt-0.5 inline-flex h-[30px] w-full items-center justify-center gap-1.5 rounded-[8px] text-[13px] font-semibold transition-opacity hover:opacity-90 ${next.needsNir ? "text-white" : "border"}`}
+          style={next.needsNir ? { background: fg } : { borderColor: fg, color: fg, background: "#fff" }}
         >
           {actionLabel}
         </button>
@@ -391,89 +395,23 @@ function MiniCard({ opportunity, stage, onAction }) {
   );
 }
 
+// פניות שהצעד הבא בהן הוא של ניר — מהקרובה ביותר.
 function buildTasks(rows) {
-  const tasks = [];
-  rows.forEach((o) => {
-    let action, desc, icon;
-    switch (o.status) {
-      case "חדשה":
-        action = "חזרה ללקוח";
-        desc = "שיחת אימות פרטים ומחיר";
-        icon = Phone;
-        break;
-      case "פרטים אושרו":
-        action = "פנייה למרצים";
-        desc = "שליחת זימוני זמינות";
-        icon = Send;
-        break;
-      case "ממתין לתשובות":
-        if (o.answers?.approved > 0) {
-          action = "בחירת מרצה";
-          desc = `${o.answers.approved} מרצים אישרו זמינות`;
-          icon = UserCheck;
-        } else {
-          action = "שליחת תזכורת";
-          desc = `${o.answers?.pending || 0} מרצים טרם ענו`;
-          icon = Clock;
-        }
-        break;
-      case "מרצה נבחר":
-        if (o.lecturer) {
-          action = "אישור ושליחה";
-          desc = "שליחת פרטים למרצה וללקוח";
-          icon = Send;
-        } else {
-          action = "בחירת מרצה";
-          desc = `${o.answers?.approved || 0} מרצים אישרו זמינות`;
-          icon = UserCheck;
-        }
-        break;
-      case "אושרה":
-        action = "סימון בוצעה";
-        desc = "לסמן כבוצעה לאחר ההרצאה";
-        icon = CheckCircle2;
-        break;
-      default:
-        return;
-    }
-    const daysLeft = daysUntil(o.date);
-    tasks.push({
-      id: o.id,
-      org: o.org,
-      desc,
-      action,
-      icon,
-      date: o.date,
-      daysLeft,
-      urgent: o.boardState === "open" && daysLeft <= 14 && daysLeft >= 0,
-      status: o.status,
-    });
-  });
-  tasks.sort((a, b) => a.date.localeCompare(b.date));
-  return tasks;
-}
-
-const ACTION_LABELS = {
-  חדשה: "חזרה ללקוח",
-  "פרטים אושרו": "פנייה למרצים",
-  "ממתין לתשובות": "בחירת מרצה",
-  "מרצה נבחר": "אישור ושליחה",
-  אושרה: "סימון בוצעה",
-};
-
-function isYourTurn(o) {
-  switch (o.status) {
-    case "חדשה":
-    case "פרטים אושרו":
-    case "מרצה נבחר":
-      return true;
-    case "ממתין לתשובות":
-      return o.answers?.approved === 0;
-    case "אושרה":
-      return daysUntil(o.date) <= 0;
-    default:
-      return false;
-  }
+  return rows
+    .map((o) => ({ o, next: nextActionOf(o) }))
+    .filter(({ next }) => next?.needsNir)
+    .map(({ o, next }) => {
+      const daysLeft = daysUntil(o.date);
+      return {
+        ...o,
+        desc: next.desc,
+        action: next.action,
+        icon: next.icon,
+        daysLeft,
+        urgent: o.boardState === "open" && daysLeft <= 14 && daysLeft >= 0,
+      };
+    })
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
 }
 
 // דחוף — רק להזדמנות פתוחה, לפי כלל התאריך הקיים.
@@ -481,13 +419,10 @@ function isUrgent(o) {
   return o.boardState === "open" && daysUntil(o.date) <= 14;
 }
 
-function daysUntil(dateStr) {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr);
-  target.setHours(0, 0, 0, 0);
-  return Math.round((target - now) / (1000 * 60 * 60 * 24));
-}
+
+
+// פניות בשלבי הבירור נפתחות בעמוד הפנייה; מהשלב הבא — בתיק הפנייה.
+const pageOf = () => "/inquiries/$id";
 
 function formatDate(d) {
   if (!d) return "—";

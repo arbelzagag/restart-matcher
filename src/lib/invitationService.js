@@ -43,8 +43,8 @@ export async function upsertInvitation(opportunity, lecturerId, channel, sendSta
   });
 }
 
-export async function updateInvitationResponse(invitationId, status) {
-  return unwrap(await respondToAvailabilityCheck({ data: { id: invitationId, status: TO_DB[status] || "pending" } }));
+export async function updateInvitationResponse(invitationId, status, alt = null) {
+  return unwrap(await respondToAvailabilityCheck({ data: { id: invitationId, status: TO_DB[status] || "pending", ...(alt || {}) } }));
 }
 
 // מנהל מעדכן תשובה בשם המרצה. מועד התשובה מתעדכן אוטומטית בשרת.

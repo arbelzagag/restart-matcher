@@ -13,6 +13,7 @@ import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLa
 import { StageBadge } from "@/components/lecturer/StageBadge";
 import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
+import { useSignedPhoto } from "@/lib/lecturer-photo";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -72,7 +73,7 @@ export function AdminLecturerProfile({ lecturerId }) {
   const stage = record?.lecturer_stage ? toLabel(LECTURER_STAGES, record.lecturer_stage) : sample?.stage || "מרצה";
   const lecturesDone = sample?.lecturesDone ?? 0;
   const topics = sample?.topics || [];
-  const photoUrl = record?.profile_media_url || sample?.profile_media_url || "";
+  const photoUrl = useSignedPhoto(record?.profile_media_url || sample?.profile_media_url || "");
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-8 md:px-8 md:py-10">

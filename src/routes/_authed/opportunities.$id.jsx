@@ -1,24 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AppLayout } from "@/components/AppLayout";
-import { ClientProfile } from "@/components/admin/ClientProfile";
-import { useOpportunity, useOpportunityStore } from "@/lib/opportunityStore";
-import { adminNav } from "@/lib/nav";
-import { requireAdminRoute } from "@/lib/route-guards";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// כל שלבי הפנייה מנוהלים בעמוד הפנייה האחיד — קישורים ישנים מועברים אליו.
 export const Route = createFileRoute("/_authed/opportunities/$id")({
-  beforeLoad: requireAdminRoute,
   ssr: false,
-  head: () => ({ meta: [{ title: "תיק לקוח — RESTART" }] }),
-  component: OpportunityPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/inquiries/$id", params: { id: params.id }, replace: true });
+  },
 });
-
-function OpportunityPage() {
-  const { id } = Route.useParams();
-  const opportunity = useOpportunity(id);
-  const { updateOpportunity } = useOpportunityStore();
-  return (
-    <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
-      <ClientProfile opportunity={opportunity} onUpdate={updateOpportunity} />
-    </AppLayout>
-  );
-}

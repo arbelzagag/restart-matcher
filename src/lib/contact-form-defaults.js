@@ -28,7 +28,13 @@ export const MAPS_TO = [
   { value: "requested_time", label: "שעה מבוקשת" },
   { value: "requested_location", label: "מיקום" },
   { value: "audience_description", label: "תיאור הקהל" },
+  { value: "lecture_format", label: "אופן ההרצאה (פיזי / וירטואלי)" },
+  { value: "attendees_text", label: "מספר משתתפים" },
+  { value: "client_notes", label: "הערות הלקוח" },
 ];
+
+// שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
+export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
 
 export const DEFAULT_FORM = {
   title: "הזמנת הרצאה מ-RESTART",

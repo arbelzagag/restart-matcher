@@ -130,9 +130,16 @@ export async function listOpportunityViews(service, query = {}) {
         sendStatus: c.delivery_status,
         sentAt: c.sent_at,
         offeredFee: c.offered_fee ?? null,
+        altDate: datePart(c.alt_datetime),
+        altTime: timePart(c.alt_datetime),
+        note: c.response_note || "",
       }));
     const answers = { approved: 0, declined: 0, pending: 0 };
     invited.forEach((r) => { if (answers[r.status] !== undefined) answers[r.status] += 1; });
+    // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
+    const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
+    const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
+      !!assignedAnswer && assignedAnswer !== "approved";
     const contact = con.get(o.requester_contact_id);
     return {
       id: o.id,
@@ -164,6 +171,7 @@ export async function listOpportunityViews(service, query = {}) {
       fromWebsiteForm: o.inquiry_source === "website" && (o.preferred_lecturer_ids?.length || 0) > 0,
       invited,
       answers,
+      assignmentAtRisk,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       executionDate: datePart(o.completed_at),
@@ -172,6 +180,13 @@ export async function listOpportunityViews(service, query = {}) {
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       source: o.inquiry_source || "",
+      requestedTopic: o.requested_topic || "",
+      valueNames: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
+      format: o.lecture_format || "",
+      attendeesText: o.attendees_text || "",
+      clientNotes: o.client_notes || "",
+      confirmedFields: o.confirmed_fields || [],
+      callCompletedAt: o.call_completed_at || null,
     };
   });
 }
@@ -179,13 +194,13 @@ export async function listOpportunityViews(service, query = {}) {
 // תוצאת הפנייה להיסטוריה. null = הפנייה עדיין בתור פעיל.
 function outcomeOf(o, c, lecturerId) {
   const assigned = o.assigned_lecturer_id || null;
-  if (assigned && assigned !== lecturerId) return "שובץ למרצה אחר";
+  if (assigned && assigned !== lecturerId) return "הזימון נסגר";
   if (assigned === lecturerId) return o.operational_status === "completed" ? "התקיימה" : null;
-  if (o.operational_status === "cancelled" || ["did_not_happen", "future_opportunity"].includes(o.sales_status)) return "בוטלה";
+  if (o.operational_status === "cancelled" || ["did_not_happen", "future_opportunity"].includes(o.sales_status)) return "הזימון בוטל";
   if (o.operational_status === "not_held") return "לא התקיימה";
   if (o.operational_status === "completed") return "התקיימה";
-  if (c.availability_request_status === "unavailable") return "עדכנת לא זמין";
-  if (c.availability_request_status === "cancelled") return "בוטלה";
+  if (c.availability_request_status === "cancelled") return "הזימון נסגר";
+  // תשובה (זמין / לא זמין) לא מוציאה את הפנייה מהתור — אפשר לשנות עד שניר סוגר את הזימון.
   return null;
 }
 
@@ -203,8 +218,13 @@ export async function listRequestCards(service, lecturerId) {
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
 
+  // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
+  const cancelledForMe = (c, o) =>
+    c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
+    !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
+    !["did_not_happen", "future_opportunity"].includes(o.sales_status);
   return checks
-    .filter((c) => opps.has(c.opportunity_id))
+    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)))
     .map((c) => {
       const o = opps.get(c.opportunity_id);
       const assigned = o.assigned_lecturer_id || null;
@@ -219,8 +239,11 @@ export async function listRequestCards(service, lecturerId) {
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
-        awaitingAssignment: o.operational_status === "availability_received" && ["available", "unavailable"].includes(c.availability_request_status),
-        locked: !!assigned || ["completed", "cancelled", "not_held"].includes(o.operational_status),
+        altDate: datePart(c.alt_datetime),
+        altTime: timePart(c.alt_datetime),
+        note: c.response_note || "",
+        awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
+        locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,
         outcome: outcomeOf(o, c, lecturerId),
         oppDate: o.confirmed_datetime ? datePart(o.confirmed_datetime) : o.requested_date || datePart(c.proposed_datetime),
