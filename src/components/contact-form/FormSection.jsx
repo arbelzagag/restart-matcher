@@ -1,13 +1,10 @@
-import { motion } from "framer-motion";
-
 // אזור ממוספר בטופס הציבורי — מספר, כותרת, הסבר קצר והשדות.
+// הכניסה מונפשת ב-CSS כדי שהשדות יופיעו מיד גם לפני שהסקריפטים של הדף נטענו.
 export default function FormSection({ index, title, subtitle, done, children }) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.1 * index, ease: [0.2, 0.8, 0.2, 1] }}
-      className="border-t border-border pt-6 first:border-t-0 first:pt-0"
+    <section
+      className="rise-anim border-t border-border pt-6 first:border-t-0 first:pt-0"
+      style={{ animationDelay: `${0.1 * index}s` }}
     >
       <div className="flex items-center gap-3">
         <span
@@ -23,6 +20,6 @@ export default function FormSection({ index, title, subtitle, done, children }) 
         </div>
       </div>
       <div className="mt-4 grid gap-4">{children}</div>
-    </motion.section>
+    </section>
   );
 }

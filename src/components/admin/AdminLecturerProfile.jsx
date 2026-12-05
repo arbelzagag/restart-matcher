@@ -4,17 +4,17 @@ import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-r
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
 import { lecturerById } from "@/lib/live-data";
-import { DEFAULT_LECTURER_LOGO } from "@/components/lecturer/LecturerAvatar";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
 import { BankRequestStatusBadge } from "@/components/admin/BankUpdateRequestSection";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
-import { StageBadge } from "@/components/lecturer/StageBadge";
 import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
+import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
+import { formatIlPhone } from "@/lib/phone-format";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -112,40 +112,14 @@ export function AdminLecturerProfile({ lecturerId }) {
       ) : record ? (
         <div className="space-y-6">
           {/* כרטיס זהות רחב */}
-          <div className="lp-id rounded-3xl border border-border bg-card p-8 shadow-lg md:p-10">
-            <div className="flex flex-wrap items-center gap-6 md:gap-8">
-              {photoUrl ? (
-                <div
-                  className="h-32 w-32 shrink-0 overflow-hidden rounded-full md:h-36 md:w-36"
-                  style={{ boxShadow: "0 0 0 1.5px #00707A", border: "2px solid #fff" }}
-                >
-                  <img src={photoUrl} alt={displayName} className="h-full w-full object-cover" />
-                </div>
-              ) : (
-                <div
-                  className="flex h-32 w-32 shrink-0 items-center justify-center rounded-full md:h-36 md:w-36"
-                  style={{
-                    background: "linear-gradient(135deg,#cfe6e8,#e9f3f4)",
-                    boxShadow: "0 0 0 1.5px #00707A",
-                    border: "2px solid #fff",
-                  }}
-                >
-                  <img
-                    src={DEFAULT_LECTURER_LOGO}
-                    alt={displayName ? `לוגו RESTART — ${displayName}` : "לוגו RESTART"}
-                    className="rounded-full object-cover"
-                    style={{ width: "80%", height: "80%" }}
-                  />
-                </div>
-              )}
-              <div className="min-w-0">
-                <h2 className="text-3xl font-extrabold leading-tight text-foreground md:text-4xl">{displayName}</h2>
-                <div className="mt-1.5"><StageBadge stage={stage} /></div>
-                <div className="mt-2 flex items-center gap-2 text-base">
-                  <span className="text-muted-foreground">{lecturesDone} הרצאות</span>
-                </div>
-              </div>
-            </div>
+          <LecturerIdentityCard
+            name={displayName}
+            stage={stage}
+            lecturesDone={lecturesDone}
+            phone={record.phone}
+            email={record.email}
+            photoUrl={photoUrl}
+          >
             <LecturerValuesEditor
               lecturerId={record.id}
               topics={topics}
@@ -154,13 +128,12 @@ export function AdminLecturerProfile({ lecturerId }) {
                 if (sample) sample.topics = names;
               }}
             />
-            <div className="lp-id-bar" />
-          </div>
+          </LecturerIdentityCard>
 
           {/* פרטים אישיים ומקצועיים — שני אזורים מקבילים */}
           <div className="grid gap-6 md:grid-cols-2">
             <InfoCard icon={User} title="פרטים אישיים" delay="d1">
-              <Field label="טלפון" value={record.phone} />
+              <Field label="טלפון" value={formatIlPhone(record.phone)} />
               <Field label="אימייל" value={record.email} />
             </InfoCard>
             <InfoCard icon={Briefcase} title="פרטים מקצועיים" delay="d1">

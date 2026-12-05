@@ -1,7 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 
@@ -118,7 +118,7 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     requested_topic: mapped.requested_topic,
     requested_date: mapped.requested_date,
     requested_time: mapped.requested_time,
-    requested_location: mapped.requested_location,
+    requested_location: mapped.lecture_format === VIRTUAL_FORMAT ? VIRTUAL_FORMAT : mapped.requested_location,
     ...place,
     audience_description: mapped.audience_description,
     lecture_format: FORMAT_BY_LABEL[mapped.lecture_format] || undefined,

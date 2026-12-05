@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ExternalLink, LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import { RestartLogo } from "@/components/RestartLogo";
@@ -18,7 +18,7 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
       {area && !collapsed && (
         <div className="px-3 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground">{area}</div>
       )}
-      {navItems.map((item) => {
+      {navItems.filter((item) => !item.cta).map((item) => {
         const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(item.to));
         const Icon = item.icon;
         return (
@@ -44,6 +44,24 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
               </span>
             ) : null}
           </Link>
+        );
+      })}
+      {navItems.filter((item) => item.cta).map((item) => {
+        const Icon = item.icon;
+        return (
+          <div key={item.to} className="mt-2 border-t border-border pt-2">
+            <Link
+              to={item.to}
+              target="_blank"
+              onClick={onNavigate}
+              title={collapsed ? item.label : "נפתח בלשונית חדשה"}
+              className={`group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground ${collapsed ? "justify-center" : ""}`}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span className="flex-1">{item.label}</span>}
+              {!collapsed && <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />}
+            </Link>
+          </div>
         );
       })}
     </>

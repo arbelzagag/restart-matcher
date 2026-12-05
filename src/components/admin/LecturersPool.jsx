@@ -70,12 +70,11 @@ export function LecturersPool() {
   return (
     <div className="relative min-h-screen" style={{ background: "#F3F6F6" }}>
       {/* Hero — קצר */}
-      <div className="relative h-[140px] w-full overflow-hidden">
+      <div className="relative h-[64px] w-full overflow-hidden">
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
-
-      <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-6">
+      <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-2">
         {/* כותרת + פעולה */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -200,6 +199,7 @@ export function LecturersPool() {
     </div>
   );
 }
+
 
 function NavBtn({ disabled, onClick, label, children }) {
   return (

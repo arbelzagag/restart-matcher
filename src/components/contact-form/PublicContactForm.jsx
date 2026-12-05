@@ -60,7 +60,7 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
 
   return (
     <div className="mx-auto w-full max-w-[680px] rounded-3xl border border-border bg-card p-5 shadow-[0_20px_60px_-30px_rgba(10,20,70,0.45)] sm:p-8">
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         {done ? (
           <motion.div key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="py-12 text-center">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-primary">

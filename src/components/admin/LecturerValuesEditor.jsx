@@ -34,7 +34,7 @@ export default function LecturerValuesEditor({ lecturerId, topics, onSaved }) {
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {topics.length === 0 && <span className="text-sm text-muted-foreground">עוד לא הוגדרו ערכים</span>}
         {topics.map((t) => (
-          <span key={t} className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{t}</span>
+          <span key={t} className="rounded-md border border-border bg-card px-2.5 py-1 text-[13px] font-medium text-muted-foreground">{t}</span>
         ))}
         <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-primary hover:bg-accent">
           <Pencil className="h-3.5 w-3.5" /> עריכת ערכים
