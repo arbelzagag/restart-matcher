@@ -2,9 +2,8 @@ import { useState, useMemo } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, AlertCircle, Plus } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
-import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
+import { useOpenOpportunities } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
-import { CardActionDialog } from "./CardActionDialog";
 import { UpdatesPopover } from "./UpdatesPopover";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 
@@ -15,13 +14,9 @@ export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
   const navigate = useNavigate();
-  const { updateOpportunity } = useOpportunityStore();
   const opps = useOpenOpportunities();
-  const [dialogOpp, setDialogOpp] = useState(null);
-
-  const updateOpp = updateOpportunity;
-  const openDialog = (o) => setDialogOpp(o);
-  const closeDialog = () => setDialogOpp(null);
+  // כל פנייה נפתחת בעמוד שלה בעיצוב החדש (במקום החלון הקופץ הישן).
+  const openDialog = (o) => navigate({ to: pageOf(o), params: { id: o.id } });
 
   const tasks = useMemo(() => buildTasks(opps), [opps]);
   const urgentCount = useMemo(() => opps.filter(isUrgent).length, [opps]);
@@ -29,7 +24,6 @@ export function AdminHome() {
   const hiddenTasks = tasks.length - 5;
   const yourTurnCount = tasks.length;
 
-  const dialogOppCurrent = dialogOpp ? opps.find((o) => o.id === dialogOpp.id) : null;
 
   const byStage = useMemo(() => {
     const m = {};
@@ -238,7 +232,6 @@ export function AdminHome() {
           </span>
         </div>
 
-        <CardActionDialog opportunity={dialogOppCurrent} onClose={closeDialog} onUpdate={updateOpp} />
       </div>
     </div>
   );
