@@ -15,12 +15,11 @@ export default function FormHero({ title, description }) {
       </div>
       <div className="absolute inset-0 bg-brand-navy/60 sm:hidden" />
       <div className="relative mx-auto max-w-[680px] px-6 pb-24 pt-10 text-brand-navy-foreground sm:pb-28 sm:pt-20">
-        <div className="flex items-center gap-2.5">
-          <img src={LOGO} alt="לוגו עמותת RESTART" width={44} height={44} className="shrink-0 rounded-full" />
-          <span className="text-[15px] font-bold tracking-[0.2em] text-brand-cyan">RESTART</span>
+        <div className="flex items-center gap-3 sm:gap-4">
+          <img src={LOGO} alt="לוגו עמותת RESTART" width={56} height={56} className="h-12 w-12 shrink-0 rounded-full sm:h-14 sm:w-14" />
+          <h1 className="text-[30px] font-bold leading-tight sm:text-[38px]">{title}</h1>
         </div>
-        <h1 className="mt-4 text-[30px] font-bold leading-tight sm:text-[38px]">{title}</h1>
-        {description && <p className="mt-2 max-w-[520px] text-[16px] leading-relaxed opacity-90">{description}</p>}
+        {description && <p className="mt-3 max-w-[520px] text-[16px] leading-relaxed opacity-90">{description}</p>}
       </div>
     </header>
   );
