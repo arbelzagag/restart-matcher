@@ -19,7 +19,7 @@ function pairDateTime(fields) {
 }
 
 // הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
-export default function PublicContactForm({ config, onSubmit }) {
+export default function PublicContactForm({ config, onSubmit, hideHeader = false }) {
   const [answers, setAnswers] = useState({});
   const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
@@ -59,7 +59,7 @@ export default function PublicContactForm({ config, onSubmit }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[680px] rounded-3xl border border-border bg-card p-6 shadow-[0_20px_60px_-30px_rgba(0,112,122,0.35)] sm:p-10">
+    <div className="mx-auto w-full max-w-[680px] rounded-3xl border border-border bg-card p-5 shadow-[0_20px_60px_-30px_rgba(10,20,70,0.45)] sm:p-8">
       <AnimatePresence mode="wait">
         {done ? (
           <motion.div key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="py-12 text-center">
@@ -70,12 +70,16 @@ export default function PublicContactForm({ config, onSubmit }) {
           </motion.div>
         ) : (
           <motion.form key="form" onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h1 className="text-[28px] font-bold leading-tight text-foreground sm:text-[32px]">{config.title}</h1>
-            {config.description && <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">{config.description}</p>}
-            <p className="mt-3 text-[13px] text-muted-foreground">
+            {!hideHeader && (
+              <>
+                <h1 className="text-[28px] font-bold leading-tight text-foreground sm:text-[32px]">{config.title}</h1>
+                {config.description && <p className="mt-2 text-[16px] leading-relaxed text-muted-foreground">{config.description}</p>}
+              </>
+            )}
+            <p className={`${hideHeader ? "" : "mt-3"} text-[13px] text-muted-foreground`}>
               שדות המסומנים ב-<span className="font-bold text-destructive">*</span> הם שדות חובה
             </p>
-            <div className="mt-8 grid gap-10 border-t border-border pt-8">
+            <div className="mt-5 grid gap-7 border-t border-border pt-6">
               {groupFields(activeFields(config.fields, answers)).map((s, i) => (
                 <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
                   {pairDateTime(s.fields).map((row) =>
@@ -89,11 +93,11 @@ export default function PublicContactForm({ config, onSubmit }) {
               ))}
             </div>
             {Object.keys(errors).length > 0 && (
-              <p role="alert" className="mt-6 rounded-xl bg-destructive/10 px-4 py-3 text-[14px] font-medium text-destructive">
+              <p role="alert" className="mt-5 rounded-xl bg-destructive/10 px-4 py-3 text-[14px] font-medium text-destructive">
                 {errors._form || "יש לתקן את השדות המסומנים"}
               </p>
             )}
-            <button type="submit" disabled={sending} className="btn-primary mt-8 h-12 w-full text-[16px]">
+            <button type="submit" disabled={sending} className="btn-primary mt-6 h-12 w-full text-[16px]">
               {sending ? <><Loader2 className="h-4 w-4 animate-spin" /> שולח…</> : config.submit_label}
             </button>
           </motion.form>
