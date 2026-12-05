@@ -2,6 +2,7 @@ import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
 import ValueChips from "@/components/contact-form/ValueChips";
 import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
+import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
 import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
 import { hintFor } from "@/lib/form-hints";
 
@@ -51,6 +52,8 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     );
   } else if (field.type === "radio") {
     control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} />;
+  } else if (field.type === "time") {
+    control = <TimeSlotPicker id={id} value={value} onChange={onChange} invalid={!!error} className={cls} />;
   } else if (field.type === "phone") {
     control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} />;
   } else if (field.type === "yesno") {

@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import CancelInviteButton from "./CancelInviteButton";
 import RankDetails from "./RankDetails";
+import { assignmentsLabel } from "@/lib/lecturer-ranking";
 
 const STATUS = {
   approved: { label: "זמין", cls: "text-[hsl(144_56%_27%)]" },
@@ -43,7 +44,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
         <span className={cn("block text-[12px] font-semibold", st.cls)}>{st.label}</span>
         {rank && (
           <span className="block text-[13px] font-semibold text-foreground">
-            {rank.assignments} <span className="font-medium text-muted-foreground">שיבוצים</span>
+            {assignmentsLabel(rank.assignments)} <span className="font-medium text-muted-foreground">שיבוצים</span>
           </span>
         )}
       </span>

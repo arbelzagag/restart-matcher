@@ -43,7 +43,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
       <div>
         <h2 className="text-[22px] font-bold text-foreground">מרצים</h2>
         <p className="mt-1 text-[14px] text-muted-foreground">
-          הדירוג לפי מספר הערכים המשותפים עם בחירת הלקוח, ובהתאמה זהה לפי פחות שיבוצים ב-{MEASUREMENT_MONTHS} החודשים האחרונים, מקור הבחירה לא משפיע על המיקום, זו המלצה בלבד וההחלטה שלך
+          הדירוג לפי מספר הערכים המשותפים עם בחירת הלקוח, ובהתאמה זהה לפי פחות שיבוצים ב-{MEASUREMENT_MONTHS} החודשים האחרונים, מקור הבחירה, תאריך, מיקום וזמינות לא משפיעים על המיקום, הזמינות נבדקת בשלב התיאום, זו המלצה בלבד וההחלטה שלך
         </p>
       </div>
 
