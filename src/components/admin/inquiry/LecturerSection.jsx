@@ -1,64 +1,80 @@
-import { useMemo } from "react";
-import { Loader2, Send } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Search, ChevronDown } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { recommendLecturers } from "@/lib/live-data";
 import LecturerPickRow from "./LecturerPickRow";
-import LecturerPoolDrawer from "./LecturerPoolDrawer";
+import LecturerSendBar from "./LecturerSendBar";
 
 const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
+const matches = (l, t) => !t || l.name?.includes(t) || (l.topics || []).some((x) => x.includes(t));
 
-function Block({ title, hint, children }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between pb-1">
-        <h3 className="text-[14px] font-bold text-foreground">{title}</h3>
-        {hint && <span className="text-[12px] text-muted-foreground">{hint}</span>}
-      </div>
-      <div className="divide-y divide-border/60 border-y border-border/60">{children}</div>
-    </div>
-  );
-}
-
-// בחירת מרצים: מה שהלקוח ביקש, 3 המלצות, ומאגר נסתר. שליחה מרוכזת אחת.
-export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, canSend, busy, whatsapp, setWhatsapp }) {
+// בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
+export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, canSend, missingCount, busy, whatsapp, setWhatsapp }) {
   const { lecturers } = useOpportunityStore();
+  const [q, setQ] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const invited = opportunity?.invited || [];
   const inviteOf = (id) => invited.find((r) => r.lecturerId === id && r.sendStatus !== "draft");
   const byId = useMemo(() => new Map(lecturers.map((l) => [l.id, l])), [lecturers]);
-  const preferred = (opportunity?.preferred || []).map((id) => byId.get(id)).filter(Boolean);
-  const taken = new Set([...preferred.map((l) => l.id), ...invited.map((r) => r.lecturerId)]);
-  const recommended = recommendLecturers({ topic }, 6).filter((l) => !taken.has(l.id)).slice(0, 3);
-  const others = invited.filter((r) => !preferred.some((l) => l.id === r.lecturerId)).map((r) => byId.get(r.lecturerId)).filter(Boolean);
-  const pool = lecturers.filter((l) => ELIGIBLE.includes(l.stageKey)).sort((a, b) => a.name.localeCompare(b.name, "he"));
-  const row = (l, badge) => <LecturerPickRow key={l.id} lecturer={l} badge={badge} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} />;
+
+  const { featured, pool } = useMemo(() => {
+    const preferred = (opportunity?.preferred || []).map((id) => byId.get(id)).filter(Boolean);
+    const seen = new Set();
+    const items = [];
+    const add = (l, source) => { if (l && !seen.has(l.id)) { seen.add(l.id); items.push({ l, source }); } };
+    preferred.forEach((l) => add(l, "בקשת הלקוח"));
+    invited.forEach((r) => add(byId.get(r.lecturerId), "נשלחה בקשה"));
+    recommendLecturers({ topic }, 8).filter((l) => !seen.has(l.id)).slice(0, 3).forEach((l) => add(l, "מומלץ"));
+    const rest = lecturers.filter((l) => ELIGIBLE.includes(l.stageKey) && !seen.has(l.id)).sort((a, b) => b.lecturesDone - a.lecturesDone);
+    return { featured: items, pool: rest };
+  }, [opportunity, byId, lecturers, topic, invited]);
+
+  const t = q.trim();
+  const shownFeatured = featured.filter(({ l }) => matches(l, t));
+  const shownPool = showAll || t ? pool.filter((l) => matches(l, t)) : [];
+  const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
+  const row = (l, source) => <LecturerPickRow key={l.id} lecturer={l} badge={source} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} />;
 
   return (
-    <section id="lecturers" className="space-y-6">
+    <section id="lecturers" className="space-y-5">
       <div>
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">מרצים</h2>
+        <h2 className="text-[22px] font-bold text-foreground">מרצים</h2>
         <p className="mt-1 text-[14px] text-muted-foreground">הדירוג לפי מספר ההרצאות שבוצעו — המלצה בלבד, ההחלטה שלך.</p>
       </div>
-      {preferred.length > 0 && <Block title="המרצים שהלקוח ביקש" hint="מהטופס">{preferred.map((l) => row(l, "בקשת הלקוח"))}</Block>}
-      {others.length > 0 && <Block title="בקשות שנשלחו">{others.map((l) => row(l))}</Block>}
-      {recommended.length > 0 && <Block title="המלצת המערכת" hint="3 מרצים מתאימים">{recommended.map((l, i) => row(l, i === 0 ? "מומלץ" : null))}</Block>}
-      <LecturerPoolDrawer pool={pool} selected={selected} toggle={toggle} inviteOf={inviteOf} />
 
-      {selected.length > 0 && (
-        <div className="rise-anim flex flex-wrap items-center gap-4 rounded-2xl bg-card px-5 py-4 shadow-[0_8px_30px_rgba(0,112,122,0.08)]">
-          <div className="min-w-0 flex-1">
-            <div className="text-[15px] font-bold text-foreground">נבחרו {selected.length} מרצים</div>
-            <label className="mt-1 flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
-              <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />
-              לשלוח גם הודעת וואטסאפ קצרה שמחכה להם בקשה באפליקציה
-            </label>
-            {!canSend && <p className="mt-1 text-[12px] font-medium text-destructive/80">אפשר לשלוח אחרי שכל פרטי ההזמנה אושרו</p>}
-          </div>
-          <button type="button" onClick={onSend} disabled={!canSend || !!busy} className="btn-primary">
-            {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            שליחת בקשות זמינות
-          </button>
-        </div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="חיפוש מרצה לפי שם או נושא בכל המאגר"
+          className="w-full border-0 border-b border-border bg-transparent py-3 pr-7 text-[15px] placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus-visible:outline-none"
+        />
+      </div>
+
+      <div className="divide-y divide-border/60 border-b border-border/60">
+        {shownFeatured.map(({ l, source }) => row(l, source))}
+        {shownPool.map((l) => row(l, "מהמאגר"))}
+        {!shownFeatured.length && !shownPool.length && <p className="py-5 text-[13px] text-muted-foreground">לא נמצאו מרצים</p>}
+      </div>
+
+      {!t && pool.length > 0 && (
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="flex items-center gap-1.5 text-[14px] font-semibold text-primary transition-opacity hover:opacity-75">
+          <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${showAll ? "rotate-180" : ""}`} />
+          {showAll ? "הסתרת שאר המאגר" : `הצגת כל המרצים במאגר (${pool.length})`}
+        </button>
       )}
+
+      <LecturerSendBar
+        chosen={chosen}
+        onRemove={toggle}
+        onSend={onSend}
+        canSend={canSend}
+        missingCount={missingCount}
+        busy={busy}
+        whatsapp={whatsapp}
+        setWhatsapp={setWhatsapp}
+      />
     </section>
   );
 }

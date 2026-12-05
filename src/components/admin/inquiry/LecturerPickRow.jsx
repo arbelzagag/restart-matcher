@@ -28,7 +28,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
-          {badge && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-primary">{badge}</span>}
+          {badge && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", badge === "מהמאגר" ? "bg-muted text-muted-foreground" : "bg-accent text-primary")}>{badge}</span>}
         </span>
         <span className="block truncate text-[12px] text-muted-foreground">
           {[lecturer.stage, (lecturer.topics || []).slice(0, 3).join(" · ")].filter(Boolean).join(" · ")}

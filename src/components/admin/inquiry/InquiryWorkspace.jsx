@@ -108,6 +108,7 @@ export default function InquiryWorkspace({ opportunity }) {
               toggle={toggleLecturer}
               onSend={send}
               canSend={complete}
+              missingCount={missing.length}
               busy={actions.busy}
               whatsapp={whatsapp}
               setWhatsapp={setWhatsapp}
