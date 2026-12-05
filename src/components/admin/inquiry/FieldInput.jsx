@@ -9,7 +9,7 @@ export default function FieldInput({ field, value, onChange, invalid }) {
   if (field.type === "choice") {
     return (
       <div className="flex gap-2 pt-0.5">
-        {FORMATS.map((o) => (
+        {(field.options || FORMATS).map((o) => (
           <button
             key={o.value}
             type="button"

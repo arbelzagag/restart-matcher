@@ -1,33 +1,40 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STATE_TEXT = { ok: "אושר", pending: "ממתין לאישור", empty: "חסר" };
+const STATE_TEXT = { ok: "אושר", review: "לבירור", empty: "חסר" };
 
-// שורה ברשימה: עיגול V (אישור מפורש), שם הפרט ומצבו, והשדה עצמו.
-export default function ChecklistRow({ field, has, confirmed, onToggle, error, children }) {
-  const state = confirmed && has ? "ok" : has ? "pending" : "empty";
-  const note = state === "pending" && field.key === "fee" ? "הוזן · טרם אושר" : STATE_TEXT[state];
+// שורה ברשימה: עיגול V, שם הפרט ומצבו, והשדה עצמו.
+// פרט מלא = V · ריק = חסר · הסרת V = לבירור (הערך נשמר). fixed = שדה חובה של מסלול הקליטה — מחוץ לצ׳קליסט.
+export default function ChecklistRow({ field, has, confirmed, onToggle, error, fixed, children }) {
+  const state = confirmed && has ? "ok" : has ? "review" : "empty";
   return (
     <div className="grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-2 py-4 sm:grid-cols-[auto_8.5rem_1fr]">
-      <button
-        type="button"
-        onClick={onToggle}
-        disabled={!has}
-        aria-pressed={state === "ok"}
-        aria-label={`${field.label}: ${state === "ok" ? "בטל אישור" : "סמן כמאושר"}`}
-        className={cn(
-          "mt-0.5 flex h-6 w-6 items-center justify-center rounded-full border transition-all duration-300 ease-out",
-          state === "ok" && "border-primary bg-primary text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]",
-          state === "pending" && "border-primary/60 bg-card text-primary hover:bg-accent",
-          state === "empty" && "cursor-not-allowed border-dashed border-muted-foreground/40 bg-transparent"
-        )}
-      >
-        <Check className={cn("h-3.5 w-3.5 transition-all duration-300", state === "ok" ? "scale-100 opacity-100" : "scale-50 opacity-0")} strokeWidth={3} />
-      </button>
+      {fixed ? (
+        <span aria-hidden className="mt-0.5 flex h-6 w-6 items-center justify-center">
+          <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={onToggle}
+          disabled={!has}
+          aria-pressed={state === "ok"}
+          aria-label={`${field.label}: ${state === "ok" ? "סימון לבירור" : "סימון כמאושר"}`}
+          className={cn(
+            "mt-0.5 flex h-6 w-6 items-center justify-center rounded-full border transition-all duration-300 ease-out",
+            state === "ok" && "border-primary bg-primary text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]",
+            state === "review" && "border-chart-4/70 bg-card text-chart-4 hover:bg-accent",
+            state === "empty" && "cursor-not-allowed border-dashed border-muted-foreground/40 bg-transparent"
+          )}
+        >
+          <Check className={cn("h-3.5 w-3.5 transition-all duration-300", state === "ok" ? "scale-100 opacity-100" : "scale-50 opacity-0")} strokeWidth={3} />
+        </button>
+      )}
       <div className="pt-0.5">
         <div className="text-[14px] font-semibold text-foreground">{field.label}</div>
-        <div className={cn("text-[12px] font-medium", state === "ok" ? "text-primary" : state === "pending" ? "text-muted-foreground" : "text-destructive/80")}>
-          {note}
+        <div className={cn("text-[12px] font-medium",
+          fixed ? (has ? "text-muted-foreground" : "text-destructive/80") : state === "ok" ? "text-primary" : state === "review" ? "text-chart-4" : "text-destructive/80")}>
+          {fixed ? (has ? "שדה חובה בפנייה" : "חובה · חסר") : STATE_TEXT[state]}
         </div>
       </div>
       <div className="col-start-2 sm:col-start-3">

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, FIELDS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled, stageOfField } from "@/lib/inquiry";
-import UnconfirmDialog from "./UnconfirmDialog";
+import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
+import ClientRequestsBlock from "./ClientRequestsBlock";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { stageByStatus } from "@/lib/stages";
@@ -32,7 +32,6 @@ export default function InquiryWorkspace({ opportunity }) {
   const [whatsapp, setWhatsapp] = useState(false);
   const [waMessage, setWaMessage] = useState(DEFAULT_WA_TEMPLATE);
   const [accountId, setAccountId] = useState(null);
-  const [pendingKey, setPendingKey] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
   const { lecturers } = useOpportunityStore();
@@ -52,23 +51,27 @@ export default function InquiryWorkspace({ opportunity }) {
     setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // פרט שהתמלא מקבל V אוטומטית; פרט שהתרוקן מאבד אותו; פרט שסומן ״לבירור״ נשאר כך גם כשעורכים אותו.
   const set = (key, val) => {
+    const was = isFilled(form, key);
+    const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
-    if (!String(val).trim()) setConfirmed((c) => c.filter((k) => k !== key));
+    if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : !was && !c.includes(key) ? [...c, key] : c));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
   };
+  // הסרת V = ״לבירור״ (הערך נשמר). סימון אינו משנה שלב או שיבוץ.
   const toggle = (key) => {
     if (!isFilled(form, key)) return;
-    // הסרת V מפרט חובה אחרי שהפנייה כבר עברה את ״בירור ומחיר״ — מבקשים אישור, כי זה מחזיר לשלב 2.
-    if (confirmed.includes(key) && stageNum >= 3 && requiredKeys(form).includes(key)) return setPendingKey(key);
     setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
   };
   const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  const missing = missingOf(form, confirmed);
+  // שדות החובה של מסלול הקליטה — מחוץ לצ׳קליסט ולמונה.
+  const excluded = excludedOf(isNew ? manualRequired(form) : opportunity.intakeRequired);
+  const missing = missingOf(form, confirmed, excluded);
   const complete = missing.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
@@ -84,22 +87,7 @@ export default function InquiryWorkspace({ opportunity }) {
       : stageNum >= 3
         ? "חזרה לשלב קודם מתבצעת אחרי אישור, פרטים, אישורים ובקשות שנשלחו לא נמחקים"
         : "אפשר גם ללחוץ על שלב בסרגל למעלה, שינוי שלב לא מוחק פרטים, אישורים או הערות";
-  // סימון ה-V האחרון כשבקשות כבר נשלחו → הפנייה עוברת לבד לממתינה לתשובות (רק ברגע ההשלמה, לא אחרי חזרה ידנית).
-  const prevComplete = useRef(complete);
-  useEffect(() => {
-    const justCompleted = complete && !prevComplete.current;
-    prevComplete.current = complete;
-    if (justCompleted && !isNew && stageNum === 2 && sentCount > 0 && !actions.busy) actions.setStage(3);
-  }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
-  const skip = form.format === "virtual" ? ["location"] : [];
-
-  const confirmUnconfirm = () => {
-    const target = stageOfField(pendingKey);
-    const next = confirmed.filter((k) => k !== pendingKey);
-    setPendingKey(null);
-    setConfirmed(next);
-    actions.setStage(target, next);
-  };
+  const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
   // מעבר שלב ידני (סרגל או קודם/הבא): אחורה תמיד; קדימה לממתינה לתשובות רק כשהכל אושר ונשלחו בקשות.
   const goTo = (n) => {
     if (n === stageNum) return;
@@ -162,7 +150,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
-      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
+      <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
         <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
@@ -176,14 +164,15 @@ export default function InquiryWorkspace({ opportunity }) {
               toggle={toggle}
               errors={errors}
               skip={skip}
+              excluded={excluded}
               extra={{
                 orgName: isNew && <ClientMatchHint matches={accountMatches} selectedId={accountId} onSelect={setAccountId} />,
-                topic: opportunity?.valueNames?.length > 0 && <p className="mt-1.5 text-[12px] text-muted-foreground">ערכים שחשובים ללקוח: {opportunity.valueNames.join(" · ")}</p>,
                 phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
               }}
             />
           ))}
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
+          <ClientRequestsBlock form={form} set={set} formAnswers={opportunity?.formAnswers || []} />
           <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
           {isNew ? (
             <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
@@ -212,7 +201,7 @@ export default function InquiryWorkspace({ opportunity }) {
           )}
         </div>
         <DecisionPanel
-          total={requiredKeys(form).length}
+          total={requiredKeys(form, excluded).length}
           missing={missing}
           step={step}
           onStep={onStep}
@@ -236,7 +225,6 @@ export default function InquiryWorkspace({ opportunity }) {
         onCancel={() => setPendingSend(null)}
       />
       <BackStageDialog target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
-      <UnconfirmDialog label={pendingKey && FIELDS.find((f) => f.key === pendingKey)?.label} targetStage={pendingKey ? stageOfField(pendingKey) : 2} releasesLecturer={!!opportunity?.lecturer} onConfirm={confirmUnconfirm} onCancel={() => setPendingKey(null)} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
@@ -204,6 +205,10 @@ export async function listOpportunityViews(service, query = {}) {
       attendeesText: o.attendees_text || "",
       clientNotes: o.client_notes || "",
       confirmedFields: o.confirmed_fields || [],
+      customerType: acc.get(o.account_id)?.customer_type || "",
+      intakeRequired: intakeRequiredOf(o),
+      formAnswers: parseFormAnswers(o.form_answers || []),
+      valueIds: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => x.value_id),
       callCompletedAt: o.call_completed_at || null,
     };
   });

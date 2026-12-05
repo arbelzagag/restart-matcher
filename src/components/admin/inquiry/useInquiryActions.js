@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
-import { inquiryErrorsOf, opportunityPatchOf } from "@/lib/inquiry";
+import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
@@ -52,13 +52,16 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   const create = () => run("create", async () => {
-    if (!form.orgName.trim() || !(form.phone.trim() || form.email.trim())) {
-      setErrors({ orgName: !form.orgName.trim() ? "שם הארגון נדרש לפתיחת פנייה" : undefined, phone: "טלפון או אימייל נדרשים לפתיחת פנייה" });
+    const intakeRequired = manualRequired(form);
+    const missing = intakeErrorsOf(form, intakeRequired);
+    if (Object.keys(missing).length) {
+      setErrors(missing);
+      toast.error("עוד לא אפשר לפתוח את הפנייה", { description: Object.values(missing).join(" · ") });
       return false;
     }
     const res = await createInquiry({
       form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
-      phoneMatch: match.phoneMatch, extra: opportunityPatchOf(form, confirmed),
+      phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, confirmed), intake_required_fields: intakeRequired },
     });
     if (!res.ok) {
       setErrors(res.fieldErrors || {});

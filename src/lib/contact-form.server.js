@@ -1,7 +1,8 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired } from "@/lib/contact-form-defaults";
+import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -38,22 +39,32 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   const notes = [];
   const preferred = [];
   const valueIds = [];
+  // כל תשובה נשמרת לצד השאלה שממנה הגיעה — כדי שניר יראה את הטופס כפי שמולא.
+  const formAnswers = [];
+  const answered = (f, text) => { const row = `${f.label}\t${text}`; if (!formAnswers.includes(row)) formAnswers.push(row); };
   for (const f of fields) {
     if (f.type === "values") {
-      valueIds.push(...lecturerIdsOf(answers[f.id]).filter((id) => !valueIds.includes(id)));
+      const ids = lecturerIdsOf(answers[f.id]);
+      valueIds.push(...ids.filter((id) => !valueIds.includes(id)));
+      if (ids.length) answered(f, ids.map((id) => values.find((v) => v.id === id)?.name || id).join(" · "));
       continue;
     }
     if (f.type === "lecturer") {
       // העדפות הלקוח בלבד — ניר מאשר את הפנייה, שולח בקשות זמינות ומחליט על השיבוץ.
       const all = lecturerIdsOf(answers[f.id]);
-      if (all.includes(CHOOSE_TOGETHER.id)) { notes.push(`${f.label}: ${CHOOSE_TOGETHER.name} (מעוניינים לבחור מרצה יחד איתנו)`); continue; }
+      if (all.includes(CHOOSE_TOGETHER.id)) { answered(f, CHOOSE_TOGETHER.name); notes.push(`${f.label}: ${CHOOSE_TOGETHER.name} (מעוניינים לבחור מרצה יחד איתנו)`); continue; }
       const ids = all.filter((id) => !preferred.includes(id));
       preferred.push(...ids);
-      if (ids.length) notes.push(`${f.label}: ${ids.map((id) => lecturers.find((l) => l.id === id)?.name || id).join(", ")}`);
+      if (ids.length) {
+        const names = ids.map((id) => lecturers.find((l) => l.id === id)?.name || id).join(", ");
+        answered(f, names);
+        notes.push(`${f.label}: ${names}`);
+      }
       continue;
     }
     const v = String(answers[f.id] ?? "").trim();
     if (!v) continue;
+    answered(f, v);
     const target = f.maps_to || MAPS_TO_BY_ID[f.id];
     if (target && !(target in mapped)) mapped[target] = v;
     else notes.push(`${f.label}: ${v}`);
@@ -75,8 +86,15 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   const name = mapped.full_name || mapped.org_name || "פונה מהאתר";
   const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
 
+  // הבחירה ״לקוח פרטי״ / ״ארגון / חברה״ קובעת את סוג הלקוח. טופס ישן בלי הבחירה — לפי שם הארגון.
+  const isOrg = mapped.customer_type ? mapped.customer_type !== PRIVATE_CUSTOMER && !!mapped.org_name : !!mapped.org_name;
+  const customerType = isOrg ? "organization" : "individual";
+  const intakeRequired = [...new Set(fields.filter(isFieldRequired)
+    .map((f) => KEY_BY_TARGET[f.maps_to || MAPS_TO_BY_ID[f.id]]).filter(Boolean)
+    .filter((k) => !(k === "orgName" && !isOrg)))];
+
   let accountId, contactId;
-  if (mapped.org_name) {
+  if (isOrg) {
     const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
     if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
     accountId = acc.record.id;
@@ -93,10 +111,10 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
   }
 
-  const opp = await save("Opportunity", {
+  const oppData = {
     account_id: accountId,
     requester_contact_id: contactId,
-    opportunity_title: mapped.requested_topic || mapped.org_name || name,
+    opportunity_title: mapped.requested_topic || (isOrg ? mapped.org_name : "") || name,
     requested_topic: mapped.requested_topic,
     requested_date: mapped.requested_date,
     requested_time: mapped.requested_time,
@@ -112,7 +130,13 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     inquiry_source: "website",
     lead_source: "restart_website",
     internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
-  });
+    intake_required_fields: ["customerType", ...intakeRequired],
+    form_answers: formAnswers,
+  };
+  // כל פרט מלא בצ׳קליסט מקבל V; שדות החובה של הטופס אינם בצ׳קליסט.
+  const intakeForm = formFromRecord(oppData, { account_name: isOrg ? mapped.org_name : name, customer_type: customerType }, contactData);
+  oppData.confirmed_fields = autoConfirmed(intakeForm, excludedOf(oppData.intake_required_fields));
+  const opp = await save("Opportunity", oppData);
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
   // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — לא נשלחות.
   if (mapped.requested_date && mapped.requested_time) {

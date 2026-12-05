@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 
@@ -27,13 +27,15 @@ async function loadInquiry(service, id) {
     service.entities.AvailabilityCheck.filter({ opportunity_id: id, availability_request_status: { $ne: "cancelled" } }, { limit: 200 }),
   ]);
   const form = formFromRecord(opp, account, contact);
-  const complete = missingOf(form, opp.confirmed_fields || []).length === 0;
+  const complete = missingOf(form, opp.confirmed_fields || [], excludedOf(intakeRequiredOf(opp))).length === 0;
   const sent = rowsOf(checks).filter((c) => c.delivery_status !== "draft");
   return { opp, account, contact, checks: rowsOf(checks), sent, complete };
 }
 
 const text = (n) => z.string().max(n);
+const ids = z.array(z.string().min(1).max(64)).max(3);
 const formSchema = z.object({
+  customerType: z.enum(["", "individual", "organization"]), valueIds: ids, preferredIds: ids,
   orgName: text(200), contactName: text(120), phone: text(40), email: text(160), topic: text(300),
   format: z.enum(["", "physical", "virtual"]), date: text(10), time: text(5), location: text(300),
   participants: text(60), audience: text(2000), fee: text(12), clientNotes: text(4000), notes: text(8000),
@@ -47,10 +49,30 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     const { service, save } = adminCtx(context);
     const { opp, account, contact } = await loadInquiry(service, data.id);
     const f = data.form;
+    // שדה חובה של מסלול הקליטה אינו מתרוקן בעריכה.
+    // (רק שדה שהיה מלא — פנייה ישנה שחסר בה פרט עדיין נשמרת.)
+    const before = formFromRecord(opp, account, contact);
+    const required = Object.fromEntries(Object.entries(intakeErrorsOf(f, intakeRequiredOf(opp)))
+      .filter(([k]) => isFilled(before, k) || (k === "phone" && isFilled(before, "email"))));
+    if (Object.keys(required).length) return { ok: false, errors: required };
 
-    const orgName = f.orgName.trim();
-    if (account && orgName && orgName !== account.account_name) {
-      const res = await save("Account", account.id, { account_name: orgName });
+    // לקוח פרטי: שם הלקוח = שם איש הקשר. ארגון: שם הארגון.
+    const accountName = (isIndividual(f) ? f.contactName : f.orgName).trim();
+    if (account) {
+      const patch = {};
+      if (accountName && accountName !== account.account_name) patch.account_name = accountName;
+      if (f.customerType && f.customerType !== account.customer_type) patch.customer_type = f.customerType;
+      if (Object.keys(patch).length) {
+        const res = await save("Account", account.id, patch);
+        if (!res.ok) return res;
+      }
+    }
+
+    // הערכים שנבחרו — קישורים לקטלוג המשותף.
+    const links = rowsOf(await service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 50 }));
+    for (const l of links.filter((l) => !f.valueIds.includes(l.value_id))) await service.entities.OpportunityValue.delete(l.id);
+    for (const value_id of f.valueIds.filter((v) => !links.some((l) => l.value_id === v))) {
+      const res = await save("OpportunityValue", undefined, { opportunity_id: opp.id, value_id });
       if (!res.ok) return res;
     }
 

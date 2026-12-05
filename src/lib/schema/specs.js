@@ -65,6 +65,8 @@ export const SPECS = {
     client_notes: s,
     confirmed_fields: { t: "strings" },
     call_completed_at: dt,
+    intake_required_fields: { t: "strings" },
+    form_answers: { t: "strings" },
     audience_description: s,
     estimated_attendees: { t: "int", min: 0 },
     attendees_range: en("attendees_range"),
