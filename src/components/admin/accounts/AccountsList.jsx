@@ -13,7 +13,8 @@ import { textMatch } from "@/lib/text-match";
 import { STAGES } from "@/lib/stages";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
-const EMPTY_FILTERS = { activity: "all", stage: "all", account_status: "all", customer_type: "all", account_category: "all", industry: "all" };
+// כל מסנן = רשימת ערכים שנבחרו (או בתוך אותו מאפיין, וגם בין מאפיינים). ריק = הכול.
+const EMPTY_FILTERS = { activity: [], stage: [], account_status: [], customer_type: [], account_category: [], industry: [] };
 const ENUM_FILTERS = [
   { key: "account_status", label: "סטטוס" },
   { key: "customer_type", label: "סוג לקוח" },
@@ -137,7 +138,7 @@ export function AccountsList() {
     textMatch(a.monday_item_id, q) ||
     (contactsByAccount[a.id] || []).some((c) => (c.full_name || "").toLowerCase().includes(q));
   // עומד בחיפוש ובכל המסננים, חוץ מהמסנן skip (לספירה לפי שאר הסינון).
-  const passes = (a, skip) => searchMatch(a) && Object.entries(filters).every(([k, v]) => k === skip || v === "all" || matchOne(a, k, v));
+  const passes = (a, skip) => searchMatch(a) && Object.entries(filters).every(([k, vals]) => k === skip || !vals.length || vals.some((v) => matchOne(a, k, v)));
 
   // קבוצות הסינון — הספירה לכל אפשרות לפי הסינון הנוכחי (שאר המסננים + חיפוש).
   const groups = useMemo(() => {
@@ -151,11 +152,11 @@ export function AccountsList() {
       const options = g.options
         .filter((o) => accounts.some((a) => matchOne(a, g.key, o.value)))
         .map((o) => ({ ...o, count: pool.filter((a) => matchOne(a, g.key, o.value)).length }))
-        .filter((o) => o.count > 0 || filters[g.key] === o.value);
+        .filter((o) => o.count > 0 || filters[g.key].includes(o.value));
       return { ...g, options };
     }).filter((g) => g.options.length);
   }, [accounts, statsByAccount, stageInfoByAccount, contactsByAccount, filters, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const activeCount = Object.values(filters).filter((v) => v !== "all").length;
+  const activeCount = Object.values(filters).filter((v) => v.length).length;
 
   // סינון ומיון
   const filtered = useMemo(() => {
