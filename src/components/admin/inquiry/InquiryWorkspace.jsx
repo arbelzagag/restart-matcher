@@ -59,7 +59,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const missing = missingOf(form, confirmed);
   const complete = missing.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
-  const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft").length;
+  const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   const step = nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length });
   const skip = form.format === "virtual" ? ["location"] : [];
   const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
@@ -70,7 +70,7 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "open_file") return navigate({ to: "/opportunities/$id", params: { id: opportunity.id } });
     if (step.key === "send") {
-      const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft").map((r) => r.lecturerId));
+      const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
       const fresh = selected.filter((id) => !sentIds.has(id));
       if (fresh.length) return send(fresh);
       return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -118,6 +118,7 @@ export default function InquiryWorkspace({ opportunity }) {
               toggle={toggleLecturer}
               onSend={send}
               onWhatsApp={sendWhatsApp}
+              onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
               canSend={complete}
               missingCount={missing.length}
               busy={actions.busy}

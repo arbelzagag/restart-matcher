@@ -218,8 +218,13 @@ export async function listRequestCards(service, lecturerId) {
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
 
+  // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
+  const cancelledForMe = (c, o) =>
+    c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
+    !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
+    !["did_not_happen", "future_opportunity"].includes(o.sales_status);
   return checks
-    .filter((c) => opps.has(c.opportunity_id))
+    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)))
     .map((c) => {
       const o = opps.get(c.opportunity_id);
       const assigned = o.assigned_lecturer_id || null;

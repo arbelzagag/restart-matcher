@@ -9,11 +9,12 @@ const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
 const matches = (l, t) => !t || l.name?.includes(t) || (l.topics || []).some((x) => x.includes(t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, onWhatsApp, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {
+export default function LecturerSection({ opportunity, topic, selected, toggle, onSend, onWhatsApp, onCancelInvite, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
-  const invited = opportunity?.invited || [];
+  // בקשה שבוטלה כבר לא נחשבת כנשלחה — המרצה חוזר להיות זמין לבחירה.
+  const invited = useMemo(() => (opportunity?.invited || []).filter((r) => r.status !== "cancelled"), [opportunity]);
   const inviteOf = (id) => invited.find((r) => r.lecturerId === id && r.sendStatus !== "draft");
   const byId = useMemo(() => new Map(lecturers.map((l) => [l.id, l])), [lecturers]);
 
@@ -35,7 +36,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
   const shownFeatured = featured.filter(({ l }) => matches(l, t));
   const shownPool = showAll || t ? pool.filter((l) => matches(l, t)) : [];
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (l, source) => <LecturerPickRow key={l.id} lecturer={l} badge={source} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} />;
+  const row = (l, source) => <LecturerPickRow key={l.id} lecturer={l} badge={source} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} onCancelInvite={onCancelInvite} cancelBusy={!!busy} />;
 
   return (
     <section id="lecturers" className="space-y-5">

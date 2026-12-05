@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -88,11 +88,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  const cancelInvite = (checkId) => run("cancel_invite", async () => {
+    const res = await adminCancelInvite({ data: { checkId } });
+    if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
+    toast.success("הבקשה בוטלה והוסרה אצל המרצה");
+    await reload();
+    return true;
+  });
+
   // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
   const openWhatsApp = (lecturers, waTemplate) => {
     const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
     setWaQueue({ lecturers, message });
   };
 
-  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
+  return { busy, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, save, create, callDone: () => stage("call_done"), setStage: (n) => stage("set", n), send };
 }

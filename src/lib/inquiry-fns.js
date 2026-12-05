@@ -128,6 +128,20 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
+// ביטול בקשת זמינות למרצה אחד בלבד — ההזדמנות ובקשות שאר המרצים לא משתנות. הבקשה נעלמת מתצוגת המרצה.
+export const adminCancelInvite = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ checkId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const check = await service.entities.AvailabilityCheck.get(data.checkId);
+    if (check.availability_request_status === "cancelled") return { ok: true };
+    const opp = await service.entities.Opportunity.get(check.opportunity_id);
+    if (opp.assigned_lecturer_id === check.lecturer_id) return fail("המרצה כבר שובץ להרצאה — אי אפשר לבטל את הבקשה שלו מכאן");
+    const res = await save("AvailabilityCheck", check.id, { availability_request_status: "cancelled" });
+    return res.ok ? { ok: true } : res;
+  });
+
 export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))

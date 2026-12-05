@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import CancelInviteButton from "./CancelInviteButton";
 
 const STATUS = {
   approved: { label: "זמין", cls: "text-[hsl(144_56%_27%)]" },
@@ -8,15 +9,16 @@ const STATUS = {
 };
 
 // מרצה ברשימה: בחירה בעיגול (גם מי שכבר קיבל בקשה — לשליחת וואטסאפ), ומצב הבקשה אם נשלחה.
-export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge }) {
+export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, onCancelInvite, cancelBusy }) {
   const st = invite && (invite.altDate
     ? { label: `הציע: ${invite.altDate.split("-").reverse().join("/")} · ${invite.altTime}`, cls: "text-[#8a5a00]" }
     : STATUS[invite.status]);
   return (
+    <div className="flex items-center gap-2">
     <button
       type="button"
       onClick={onToggle}
-      className="flex w-full items-center gap-4 py-3.5 text-right transition-colors hover:bg-accent/40"
+      className="flex min-w-0 flex-1 items-center gap-4 py-3.5 text-right transition-colors hover:bg-accent/40"
     >
       <span
         className={cn(
@@ -45,5 +47,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
         )}
       </span>
     </button>
+    {invite && onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}
+    </div>
   );
 }
