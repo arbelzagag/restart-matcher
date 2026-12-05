@@ -42,7 +42,13 @@ export const PRIVATE_CUSTOMER = "לקוח פרטי";
 export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
 
 // השדות הפעילים לפי התשובות: שדה שם הארגון נפתח רק אחרי בחירת "ארגון / חברה", מיד מתחת לבחירה.
+export const VIRTUAL_FORMAT = "וירטואלי";
+const isFormatField = (f) => f.maps_to === "lecture_format" || (!f.maps_to && MAPS_TO_BY_ID[f.id] === "lecture_format");
+
+// בהרצאה וירטואלית אין צורך במיקום — השדה מוסתר.
 export function activeFields(fields, answers) {
+  const formatField = fields.find(isFormatField);
+  if (formatField && answers[formatField.id] === VIRTUAL_FORMAT) fields = fields.filter((f) => !isAddressField(f));
   const typeField = fields.find((f) => f.maps_to === "customer_type");
   if (!typeField) return fields;
   const org = fields.filter((f) => f.maps_to === "org_name");
