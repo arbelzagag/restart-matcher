@@ -101,8 +101,7 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
   for (const f of activeFields(fields, answers)) {
     if (f.type === "values") {
       const ids = lecturerIdsOf(answers[f.id]);
-      if (isFieldRequired(f) && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
-      else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
+      if (ids.length !== MAX_VALUES && (isFieldRequired(f) || ids.length)) errors[f.id] = `יש לבחור בדיוק ${MAX_VALUES} ערכים`;
       else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
       continue;
     }

@@ -48,7 +48,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = (
       <>
         <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">בחרו עד 3 ערכים, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">יש לבחור 3 ערכים בדיוק, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
       </>
     );
   } else if (field.type === "radio") {
