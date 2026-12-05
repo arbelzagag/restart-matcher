@@ -6,20 +6,22 @@ export default function ExtraLecturerConfirmDialog({ open, preferredNames = [], 
     <AlertDialog open={open} onOpenChange={(v) => !v && onCancel()}>
       <AlertDialogContent dir="rtl" className="text-right">
         <AlertDialogHeader className="text-right sm:text-right">
-          <AlertDialogTitle>הלקוח ביקש מרצה מסוים</AlertDialogTitle>
+          <AlertDialogTitle>הלקוח כבר בחר מרצה</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-3 leading-relaxed">
               <p>
-                הלקוח בחר את <span className="font-semibold text-foreground">{preferredNames.join(", ")}</span>.
-                בטוח שברצונך לשלוח בקשת זמינות גם ל־<span className="font-semibold text-foreground">{extraNames.join(", ")}</span>?
+                הלקוח ביקש במפורש את <span className="font-semibold text-foreground">{preferredNames.join(", ")}</span>.
+                לשלוח בקשת זמינות גם ל<span className="font-semibold text-foreground">{extraNames.join(", ")}</span>?
               </p>
-              <p className="text-[13px]">המרצה שהלקוח ביקש יקבל את הבקשה יחד איתם, אם עוד לא קיבל.</p>
+              <p className="text-[13px]">
+                {preferredNames.length > 1 ? "המרצים שהלקוח ביקש יקבלו" : `${preferredNames[0]} יקבל/תקבל`} את הבקשה במקביל, כדי שהבחירה של הלקוח תישאר בתמונה.
+              </p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">
-          <AlertDialogAction onClick={onConfirm}>כן, לשלוח</AlertDialogAction>
-          <AlertDialogCancel>ביטול</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>שליחה לכולם</AlertDialogAction>
+          <AlertDialogCancel>לא עכשיו</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

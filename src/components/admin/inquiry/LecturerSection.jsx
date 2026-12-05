@@ -55,7 +55,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
         />
       </div>
 
-      <div className="divide-y divide-border/60 border-b border-border/60">
+      <div className="max-h-[400px] divide-y divide-border/60 overflow-y-auto overscroll-contain border-b border-border/60">
         {shownFeatured.map(({ l, source }) => row(l, source))}
         {shownPool.map((l) => row(l, "מהמאגר"))}
         {!shownFeatured.length && !shownPool.length && <p className="py-5 text-[13px] text-muted-foreground">לא נמצאו מרצים</p>}
