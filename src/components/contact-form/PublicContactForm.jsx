@@ -40,7 +40,7 @@ export default function PublicContactForm({ config, onSubmit }) {
             <p className="mt-3 text-[13px] text-muted-foreground">
               שדות המסומנים ב-<span className="font-bold text-destructive">*</span> הם שדות חובה
             </p>
-            <div className="mt-8 grid gap-5 sm:grid-cols-2">
+            <div className="mt-8 grid gap-5">
               {config.fields.map((f) => (
                 <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
                   onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
