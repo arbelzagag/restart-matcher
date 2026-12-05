@@ -3,9 +3,13 @@ import ValueChips from "@/components/contact-form/ValueChips";
 import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
 import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
+import { hintFor } from "@/lib/form-hints";
 
 const INPUT =
-  "w-full rounded-xl border bg-card px-4 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+  "w-full rounded-2xl border bg-card px-5 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+
+// השלמה אוטומטית של הדפדפן לפרטי הקשר.
+const AUTOCOMPLETE = { full_name: "name", email: "email", phone: "tel", org_name: "organization" };
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
@@ -14,12 +18,19 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   const field = { ...rawField, required: isFieldRequired(rawField), type: isAddressField(rawField) ? "text" : rawField.type };
   const cls = `${INPUT} ${error ? "border-destructive" : "border-border"}`;
   const id = `f-${field.id}`;
+  const hint = hintFor(rawField);
+  // קישור השדה להסבר ולשגיאה — כדי שקוראי מסך יקריאו אותם.
+  const aria = {
+    "aria-invalid": !!error || undefined,
+    "aria-required": field.required || undefined,
+    "aria-describedby": [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined,
+  };
   let control;
   if (field.type === "textarea") {
-    control = <textarea id={id} rows={4} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-y`} />;
+    control = <textarea id={id} {...aria} rows={4} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-y`} />;
   } else if (field.type === "select") {
     control = (
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
+      <select id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
         <option value="">בחירה…</option>
         {(field.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -54,7 +65,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
       </div>
     );
   } else {
-    control = <input id={id} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
+    control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
   return (
     <div>
@@ -65,8 +76,9 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         </span>
         {!field.required && field.type === "values" && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">מומלץ</span>}
       </label>
+      {hint && <p id={`${id}-hint`} className="-mt-0.5 mb-2 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>}
       {control}
-      {error && <p className="mt-1 text-[13px] font-medium text-destructive">{error}</p>}
+      {error && <p id={`${id}-err`} role="alert" className="mt-1 text-[13px] font-medium text-destructive">{error}</p>}
     </div>
   );
 }

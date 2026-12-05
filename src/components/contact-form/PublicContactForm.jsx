@@ -2,7 +2,9 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import PublicFormField from "@/components/contact-form/PublicFormField";
-import { validateAnswers, placeKey, encodePlace } from "@/lib/contact-form-defaults";
+import FormSection from "@/components/contact-form/FormSection";
+import { validateAnswers, placeKey, encodePlace, isFieldRequired } from "@/lib/contact-form-defaults";
+import { groupFields } from "@/lib/form-sections";
 
 // הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
 export default function PublicContactForm({ config, onSubmit }) {
@@ -11,11 +13,25 @@ export default function PublicContactForm({ config, onSubmit }) {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
 
+  // אזור "הושלם" כשכל שדות החובה בו מולאו — לסימון ההתקדמות.
+  const sectionDone = (fields) => {
+    const req = fields.filter(isFieldRequired);
+    return req.length > 0 && req.every((f) => (Array.isArray(answers[f.id]) ? answers[f.id].length : String(answers[f.id] ?? "").trim()));
+  };
+
+  // מעבר לשדה השגוי הראשון, לפי סדר הטופס — כדי שיהיה ברור מה לתקן.
+  const focusFirstError = (errs) => {
+    const first = config.fields.find((f) => errs[f.id]);
+    const el = first && document.getElementById(`f-${first.id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.focus({ preventScroll: true });
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const errs = validateAnswers(config.fields, answers, config.lecturers, config.values);
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) return focusFirstError(errs);
     setSending(true);
     const res = await onSubmit(answers).catch(() => ({ ok: false, errors: { _form: "השליחה נכשלה. נסו שוב בעוד רגע." } }));
     setSending(false);
@@ -40,16 +56,20 @@ export default function PublicContactForm({ config, onSubmit }) {
             <p className="mt-3 text-[13px] text-muted-foreground">
               שדות המסומנים ב-<span className="font-bold text-destructive">*</span> הם שדות חובה
             </p>
-            <div className="mt-8 grid gap-5">
-              {config.fields.map((f) => (
-                <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
-                  onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
-                  picked={!!answers[placeKey(f.id)]}
-                  onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
+            <div className="mt-8 grid gap-10 border-t border-border pt-8">
+              {groupFields(config.fields).map((s, i) => (
+                <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
+                  {s.fields.map((f) => (
+                    <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
+                      onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
+                      picked={!!answers[placeKey(f.id)]}
+                      onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
+                  ))}
+                </FormSection>
               ))}
             </div>
             {Object.keys(errors).length > 0 && (
-              <p className="mt-6 rounded-xl bg-destructive/10 px-4 py-3 text-[14px] font-medium text-destructive">
+              <p role="alert" className="mt-6 rounded-xl bg-destructive/10 px-4 py-3 text-[14px] font-medium text-destructive">
                 {errors._form || "יש לתקן את השדות המסומנים"}
               </p>
             )}
