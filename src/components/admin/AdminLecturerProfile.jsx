@@ -14,6 +14,7 @@ import { StageBadge } from "@/components/lecturer/StageBadge";
 import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
+import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -72,7 +73,8 @@ export function AdminLecturerProfile({ lecturerId }) {
   const displayName = record?.full_name || sample?.name || "מרצה";
   const stage = record?.lecturer_stage ? toLabel(LECTURER_STAGES, record.lecturer_stage) : sample?.stage || "מרצה";
   const lecturesDone = sample?.lecturesDone ?? 0;
-  const topics = sample?.topics || [];
+  const [topics, setTopics] = useState(sample?.topics || []);
+  useEffect(() => { setTopics(sample?.topics || []); }, [sample]);
   const photoUrl = useSignedPhoto(record?.profile_media_url || sample?.profile_media_url || "");
 
   return (
@@ -144,15 +146,14 @@ export function AdminLecturerProfile({ lecturerId }) {
                 </div>
               </div>
             </div>
-            {topics.length === 0 ? (
-              <p className="mt-6 text-sm text-muted-foreground">עוד לא הוגדרו נושאים פעילים</p>
-            ) : (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {topics.map((t) => (
-                  <span key={t} className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{t}</span>
-                ))}
-              </div>
-            )}
+            <LecturerValuesEditor
+              lecturerId={record.id}
+              topics={topics}
+              onSaved={(names) => {
+                setTopics(names);
+                if (sample) sample.topics = names;
+              }}
+            />
             <div className="lp-id-bar" />
           </div>
 
