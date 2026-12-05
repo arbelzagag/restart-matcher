@@ -29,8 +29,8 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
     >
       <div className="flex min-w-0 items-center gap-[18px]">
         {rank ? (
-          <div className="grid h-[38px] w-[38px] flex-none place-items-center rounded-xl bg-[#e4efef] text-[14px] font-bold text-[#00707a]">
-            #{rank}
+          <div className="w-6 flex-none text-center text-[15px] font-semibold tabular-nums text-[#9aaeb0]">
+            {rank}
           </div>
         ) : null}
         <div className="flex flex-none flex-col items-center gap-2">
