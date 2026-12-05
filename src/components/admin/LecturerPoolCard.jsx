@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
+import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
 import { StageBadge, getStageColor } from "@/components/lecturer/StageBadge";
 
 const MAX_TAGS = 5;
@@ -58,7 +59,9 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         </div>
       </div>
 
-      {/* שמאל: מספר הרצאות לחיצן */}
+      {/* שמאל: פנייה מהירה + מספר הרצאות לחיצן */}
+      <div className="flex items-center gap-4">
+      <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} />
       <button
         type="button"
         onClick={() => setLecturesOpen(true)}
@@ -71,6 +74,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         </span>
         <span className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>הרצאות</span>
       </button>
+      </div>
 
       <LecturesDialog
         lecturerId={lecturer.id}
