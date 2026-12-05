@@ -170,7 +170,12 @@ export default function InquiryWorkspace({ opportunity }) {
         <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
           <div className="grid gap-10 md:grid-cols-2 md:gap-8">
-            {GROUPS.slice(0, 2).map((g) => <ChecklistGroup key={g.title} group={g} {...groupProps} />)}
+            <div className="space-y-10">
+              <ChecklistGroup group={GROUPS[0]} {...groupProps} />
+              {/* במסך צר — העסקה מתחת ללקוח במקום בלוח הצד */}
+              <div className="lg:hidden"><ChecklistGroup group={GROUPS[2]} {...groupProps} /></div>
+            </div>
+            <ChecklistGroup group={GROUPS[1]} {...groupProps} />
           </div>
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
           <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />

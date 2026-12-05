@@ -5,7 +5,7 @@ import CancelLectureButton from "@/components/admin/CancelLectureButton";
 export default function DecisionPanel({ deal, clientNotes, notes, step, onStep, busy, dirty, onSave, isNew, stageNum, opportunityId, invitedCount }) {
   return (
     <aside className="rise-anim space-y-7 lg:sticky lg:top-8" style={{ animationDelay: "0.15s" }}>
-      {deal}
+      <div className="hidden lg:block">{deal}</div>
       {clientNotes}
       {notes}
 
