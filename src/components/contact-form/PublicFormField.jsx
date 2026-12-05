@@ -41,7 +41,13 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = (
       <>
         <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">בחרו עד 3, ונבדוק זמינות עוד לפני שנחזור אליכם</p>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+          בחירה של עד 3 מרצים עוזרת לנו מאוד, הבחירה משמשת לבדיקת זמינות והתאמה בלבד ואינה מהווה התחייבות לשיבוץ
+        </p>
+        <a href="https://restartglobal.org/%d7%94%d7%9e%d7%a1%d7%a2-%d7%97%d7%96%d7%a8%d7%94-%d7%9c%d7%97%d7%99%d7%99%d7%9d/" target="_blank" rel="noopener noreferrer"
+          className="mt-1 inline-block text-[13px] font-semibold text-primary underline underline-offset-2 hover:text-primary-hover">
+          לצפייה במרצים שלנו
+        </a>
       </>
     );
   } else if (field.type === "values") {
