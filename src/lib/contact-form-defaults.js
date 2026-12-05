@@ -60,7 +60,7 @@ export const DEFAULT_FORM = {
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
-    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: false, maps_to: "" },
+    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
@@ -73,11 +73,11 @@ export const DEFAULT_FORM = {
 };
 
 // אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
-export const isFieldRequired = (f) => !!f.required || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
+export const isFieldRequired = (f) => !!f.required || f.type === "values" || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
-export const MAX_VALUES = 5;
+export const MAX_VALUES = 3;
 
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
 export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
@@ -96,7 +96,7 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
   for (const f of activeFields(fields, answers)) {
     if (f.type === "values") {
       const ids = lecturerIdsOf(answers[f.id]);
-      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
+      if (isFieldRequired(f) && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
       else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
       else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
       continue;
