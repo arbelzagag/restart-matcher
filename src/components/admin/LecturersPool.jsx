@@ -70,20 +70,13 @@ export function LecturersPool() {
   return (
     <div className="relative min-h-screen" style={{ background: "#F3F6F6" }}>
       {/* Hero — קצר */}
-      <div className="relative h-[140px] w-full overflow-hidden">
+      <div className="relative h-[64px] w-full overflow-hidden">
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
       {/* לוגו העמותה כסימן מים עדין ברקע החלק העליון */}
-      <img
-        src={WATERMARK_LOGO}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute left-[6%] top-[-70px] h-[340px] w-[340px] select-none rounded-full opacity-[0.09]"
-        style={{ maskImage: "radial-gradient(circle, black 35%, transparent 70%)", WebkitMaskImage: "radial-gradient(circle, black 35%, transparent 70%)", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
-      />
-
-      <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-6">
+      <LogoStripes />
+      <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-2">
         {/* כותרת + פעולה */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -209,7 +202,21 @@ export function LecturersPool() {
   );
 }
 
-const WATERMARK_LOGO = "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/c44b987f1f8912cf28312022fc96c295_restart-logo.png";
+// פסי הלוגו של RESTART בלבד (בלי העיגול) — סימן מים שקוף ברקע החלק העליון.
+function LogoStripes() {
+  return (
+    <svg
+      viewBox="0 0 120 100"
+      aria-hidden="true"
+      className="pointer-events-none absolute left-[7%] top-[-10px] h-[210px] w-[250px] select-none opacity-[0.07]"
+      style={{ color: "#1fb5c0", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
+    >
+      <rect x="22" y="8" width="88" height="18" rx="9" fill="currentColor" transform="rotate(-6 66 17)" />
+      <rect x="10" y="41" width="80" height="18" rx="9" fill="currentColor" transform="rotate(-6 50 50)" />
+      <rect x="22" y="74" width="88" height="18" rx="9" fill="currentColor" transform="rotate(-6 66 83)" />
+    </svg>
+  );
+}
 
 function NavBtn({ disabled, onClick, label, children }) {
   return (
