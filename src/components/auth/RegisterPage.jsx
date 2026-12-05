@@ -1,4 +1,4 @@
-import { Lock, Mail, UserPlus } from "lucide-react";
+import PasswordInput from "@/components/auth/PasswordInput";
 import { useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -100,11 +100,11 @@ export function RegisterPage() {
 
   if (step === "already_verified") {
     return (
-      <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
+      <AuthLayout photo eyebrow="ברוכים הבאים למשפחה" title="הרשמה למרכז המרצים" subtitle="החשבון שלך כבר מוכן" caption="הסיפור שלך יכול לשנות למישהו את היום">
         <p className="mb-4 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{email}</span> כבר אומת, יש להתחבר כדי להמשיך
         </p>
-        <AuthLink to="/login" returnTo={returnTo} className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
+        <AuthLink to="/login" returnTo={returnTo} className="auth-submit inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
           כניסה
         </AuthLink>
       </AuthLayout>
@@ -113,7 +113,7 @@ export function RegisterPage() {
 
   if (step === "otp") {
     return (
-      <AuthLayout icon={Mail} title="אימות כתובת המייל" subtitle="שלב אחרון בהרשמה ל-RESTART">
+      <AuthLayout photo eyebrow="כמעט שם" title="אימות כתובת המייל" subtitle="שלב אחרון וזהו, אנחנו כבר מחכים לך" caption="הסיפור שלך יכול לשנות למישהו את היום">
         <form onSubmit={verify}>
           <p className="mb-4 text-sm text-muted-foreground">
             שלחנו קוד בן 6 ספרות אל <span className="font-medium text-foreground">{email}</span>.
@@ -143,43 +143,34 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
-      <p className="mb-4 rounded-md bg-accent px-4 py-3 text-sm text-accent-foreground">
+    <AuthLayout photo eyebrow="ברוכים הבאים למשפחה" title="הרשמה למרכז המרצים" subtitle="עוד רגע קטן ואתה בפנים, בוא נכיר" caption="הסיפור שלך יכול לשנות למישהו את היום">
+      <p className="mb-5 rounded-xl bg-warm-soft px-4 py-3 text-[14px] leading-relaxed text-warm-foreground">
         כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר
       </p>
       <AuthError>{error}</AuthError>
-      <form onSubmit={register} className="space-y-4">
+      <form onSubmit={register} className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="register-email">אימייל</Label>
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-email" type="email" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 pl-10" disabled={busy} required />
-          </div>
+          <Label htmlFor="register-email" className="text-[14px] font-semibold">אימייל</Label>
+          <Input id="register-email" type="email" dir="ltr" autoComplete="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-12 rounded-xl bg-card text-right text-[15px]" disabled={busy} required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="register-password">בחירת סיסמה</Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(""); }} className="h-12 pl-10" disabled={busy} required />
-          </div>
+          <Label htmlFor="register-password" className="text-[14px] font-semibold">בחירת סיסמה</Label>
+          <PasswordInput id="register-password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(""); }} disabled={busy} required />
           <p className="text-xs text-muted-foreground">לפחות 8 תווים</p>
           {pwError && <p className="text-sm text-destructive">{pwError}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="register-confirm">אימות סיסמה</Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => { setConfirm(e.target.value); setConfirmError(""); }} className="h-12 pl-10" disabled={busy} required />
-          </div>
+          <Label htmlFor="register-confirm" className="text-[14px] font-semibold">אימות סיסמה</Label>
+          <PasswordInput id="register-confirm" autoComplete="new-password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setConfirmError(""); }} disabled={busy} required />
           {confirmError && <p className="text-sm text-destructive">{confirmError}</p>}
         </div>
         <SubmitButton busy={busy} busyLabel="נרשם...">
           המשך לאימות אימייל
         </SubmitButton>
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-7 text-center text-[14px] text-muted-foreground">
         כבר נרשמת?{" "}
-        <AuthLink to="/login" returnTo={returnTo}>
+        <AuthLink to="/login" returnTo={returnTo} className="font-semibold text-primary underline underline-offset-4">
           כניסה
         </AuthLink>
       </p>

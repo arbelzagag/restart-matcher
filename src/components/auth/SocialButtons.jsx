@@ -17,7 +17,8 @@ const SHOWN_IN_UI = ["google"];
 const SHOW_SSO = false;
 
 // כפתורי ההתחברות החיצונית — רק השיטות שמופעלות באפליקציה ומוצגות במסך.
-export function SocialButtons({ returnTo, onError }) {
+// after: הכפתורים מוצגים מתחת לטופס (הקו המפריד מעליהם).
+export function SocialButtons({ returnTo, onError, after = false }) {
   const [options, setOptions] = useState(null);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function SocialButtons({ returnTo, onError }) {
       .catch(() => setOptions({ enable_google_login: true }));
   }, []);
 
-  if (!options) return <div className="mb-6 h-12" />;
+  if (!options) return <div className={after ? "mt-6 h-12" : "mb-6 h-12"} />;
   const providers = PROVIDERS.filter((p) => SHOWN_IN_UI.includes(p.id) && (options[p.flag] ?? p.id === "google"));
   const sso = SHOW_SSO && (options.enable_sso_login || options.use_workspace_sso);
   if (!providers.length && !sso) return null;
@@ -35,9 +36,14 @@ export function SocialButtons({ returnTo, onError }) {
 
   return (
     <>
-      <div className="mb-6 space-y-3">
+      {after && (
+        <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />או<span className="h-px flex-1 bg-border" />
+        </div>
+      )}
+      <div className={after ? "space-y-3" : "mb-6 space-y-3"}>
         {providers.map((p) => (
-          <Button key={p.id} type="button" variant="outline" className="h-12 w-full text-sm font-medium" onClick={() => go(p.id)}>
+          <Button key={p.id} type="button" variant="outline" className={after ? "h-12 w-full rounded-xl bg-card text-[15px] font-medium" : "h-12 w-full text-sm font-medium"} onClick={() => go(p.id)}>
             {p.id === "google" && <GoogleIcon className="ml-2 h-5 w-5" />}
             כניסה עם {p.name}
           </Button>
@@ -48,7 +54,7 @@ export function SocialButtons({ returnTo, onError }) {
           </Button>
         )}
       </div>
-      <OrDivider />
+      {!after && <OrDivider />}
     </>
   );
 }

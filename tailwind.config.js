@@ -53,6 +53,11 @@ export default {
   				foreground: 'hsl(var(--brand-navy-foreground))'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
+  			warm: {
+  				DEFAULT: 'hsl(var(--warm))',
+  				soft: 'hsl(var(--warm-soft))',
+  				foreground: 'hsl(var(--warm-foreground))'
+  			},
   			chart: {
   				'1': 'hsl(var(--chart-1))',
   				'2': 'hsl(var(--chart-2))',
