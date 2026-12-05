@@ -101,6 +101,9 @@ export function lecturerView(l, stats) {
     stage: toLabel(LECTURER_STAGES, l.lecturer_stage),
     bio: l.bio || "",
     profile_media_url: l.profile_media_url || "",
+    regions: l.regions || [],
+    lecture_modes: l.lecture_modes || [],
+    languages: l.languages || [],
     ...(stats.get(l.id) || EMPTY_STATS),
   };
 }
