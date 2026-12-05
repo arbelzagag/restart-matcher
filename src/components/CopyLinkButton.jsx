@@ -23,9 +23,9 @@ export default function CopyLinkButton({ path }) {
       onClick={copy}
       title="העתקת קישור"
       aria-label="העתקת קישור"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-primary transition-colors hover:bg-accent"
     >
-      {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
+      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4 opacity-70" />}
     </button>
   );
 }
