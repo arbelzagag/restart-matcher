@@ -74,8 +74,6 @@ export function LecturersPool() {
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
-      {/* לוגו העמותה כסימן מים עדין ברקע החלק העליון */}
-      <LogoStripes />
       <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-2">
         {/* כותרת + פעולה */}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -202,21 +200,6 @@ export function LecturersPool() {
   );
 }
 
-// פסי הלוגו של RESTART בלבד (בלי העיגול) — סימן מים שקוף ברקע החלק העליון.
-function LogoStripes() {
-  return (
-    <svg
-      viewBox="460 284 680 1032"
-      aria-hidden="true"
-      className="pointer-events-none absolute left-[8%] top-[6px] h-[200px] w-[132px] select-none opacity-[0.08]"
-      style={{ color: "#02b5c2", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
-    >
-      {[0, 392, 784].map((dy) => (
-        <path key={dy} transform={`translate(0 ${dy})`} fill="currentColor" d="M460 390 L1140 284 L1140 355 Q1140 425 1050 439 L460 532 Z" />
-      ))}
-    </svg>
-  );
-}
 
 function NavBtn({ disabled, onClick, label, children }) {
   return (
