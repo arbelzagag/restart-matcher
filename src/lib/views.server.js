@@ -161,6 +161,7 @@ export async function listOpportunityViews(service, query = {}) {
       id: o.id,
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
+      createdDate: o.created_date || "",
       accountId: o.account_id,
       contact: contact?.full_name || "",
       contactPhone: contact?.phone || "",

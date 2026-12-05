@@ -9,6 +9,7 @@ import BoardGroup from "./board/BoardGroup";
 
 const SHOWN_ORGS = ["test", "test1"];
 const RECENT_DONE = 6;
+const SHOWN_FROM = "2026-12-05";
 
 const isUrgent = (o) => o.boardState === "open" && daysUntil(o.date) <= 14;
 const needsNir = (o) => o.assignmentAtRisk || nextActionOf(o)?.needsNir;
@@ -21,7 +22,8 @@ export function AdminHome() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   // תצוגה בלבד: בלוח מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
-  const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase())), [opportunities]);
+  // פניות חדשות (מהיום והלאה) מוצגות תמיד.
+  const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase()) || String(o.createdDate || "") >= SHOWN_FROM), [opportunities]);
   const opps = useMemo(() => shown.filter((o) => o.boardState === "open"), [shown]);
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
   const done = useMemo(() => shown.filter((o) => o.boardState === "done").sort((a, b) => byDate(b, a)).slice(0, RECENT_DONE), [shown]);
