@@ -19,11 +19,11 @@ export default function ClientValuesEditor({ value = [], onChange }) {
 
   return (
     <section>
-      <div className="flex items-baseline justify-between border-b border-border/70 pb-1">
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">ערכים שחשובים ללקוח</h2>
+      <div className="flex items-baseline justify-between pb-1">
+        <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">ערכים חשובים ללקוח</h2>
         <span className="text-[12px] font-semibold text-muted-foreground/80">{value.length}/{MAX_VALUES}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2 py-4">
+      <div className="flex flex-wrap items-center gap-2 border-y border-border/70 py-3">
         {value.map((id) => (
           <span key={id} className="group inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-accent py-1.5 pe-2 ps-3.5 text-[14px] font-semibold text-primary">
             {nameOf(id)}

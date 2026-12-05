@@ -3,31 +3,13 @@ import StageMover from "./StageMover";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 // לוח ההחלטה: כמה אושר, מה חסר, והפעולה האחת שחשובה עכשיו.
-export default function DecisionPanel({ total, missing, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount, moverHint }) {
-  const done = total - missing.length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
+// העסקה מוצגת בראש הלוח, ואחריה הצעד הבא.
+export default function DecisionPanel({ deal, step, onStep, busy, dirty, onSave, isNew, stageNum, onStage, opportunityId, invitedCount, moverHint }) {
   return (
     <aside className="rise-anim space-y-7 lg:sticky lg:top-8" style={{ animationDelay: "0.15s" }}>
-      <div>
-        <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">פרטי ההרצאה</span>
-          <span className="text-[13px] font-semibold text-foreground">{done} מתוך {total} אושרו</span>
-        </div>
-        <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-border/70">
-          <div className="h-full rounded-full bg-primary transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
-        </div>
-        {missing.length > 0 ? (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {missing.map((m) => (
-              <span key={m.key} className="rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">{m.label}</span>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-4 text-[13px] font-semibold text-primary">כל פרטי ההרצאה אושרו</p>
-        )}
-      </div>
+      {deal}
 
-      <div className="border-t border-border/70 pt-6">
+      <div className="pt-1">
         <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-muted-foreground">הצעד הבא</div>
         <h3 className="mt-1.5 text-[20px] font-bold text-foreground">{step.title}</h3>
         <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{step.desc}</p>

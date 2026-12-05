@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
+import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
@@ -147,6 +147,13 @@ export default function InquiryWorkspace({ opportunity }) {
     actions.openWhatsApp(lecs, waMessage);
     setSelected((s) => s.filter((x) => !lecs.some((l) => l.id === x)));
   };
+  const groupProps = {
+    compact: true, form, confirmed, set, toggle, errors, skip, excluded,
+    extra: {
+      orgName: isNew && <ClientMatchHint matches={accountMatches} selectedId={accountId} onSelect={setAccountId} />,
+      phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
+    },
+  };
   const previewValues = waValuesOf(form, "", typeof window === "undefined" ? "" : window.location.origin);
 
   return (
@@ -155,30 +162,10 @@ export default function InquiryWorkspace({ opportunity }) {
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_300px] lg:gap-12">
         <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
-          {[GROUPS.slice(0, 2), [GROUPS[2], "values"]].map((pair, i) => (
-            <div key={i} className={i === 0 ? "grid gap-10 md:grid-cols-2 md:gap-8" : "grid gap-8 rounded-2xl border border-border/80 bg-card/60 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-0 md:divide-x md:divide-x-reverse md:divide-border/70 md:p-6 md:[&>*]:px-6 md:[&>*:first-child]:ps-0 md:[&>*:last-child]:pe-0"}>
-              {pair.map((g) => g === "values" ? (
-                <ClientValuesEditor key="values" value={form.valueIds} onChange={(v) => set("valueIds", v)} />
-              ) : (
-            <ChecklistGroup
-              key={g.title}
-              compact
-              group={g}
-              form={form}
-              confirmed={confirmed}
-              set={set}
-              toggle={toggle}
-              errors={errors}
-              skip={skip}
-              excluded={excluded}
-              extra={{
-                orgName: isNew && <ClientMatchHint matches={accountMatches} selectedId={accountId} onSelect={setAccountId} />,
-                phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
-              }}
-            />
-              ))}
-            </div>
-          ))}
+          <div className="grid gap-10 md:grid-cols-2 md:gap-8">
+            {GROUPS.slice(0, 2).map((g) => <ChecklistGroup key={g.title} group={g} {...groupProps} />)}
+          </div>
+          <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} />
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
           <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
           <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />
@@ -209,8 +196,7 @@ export default function InquiryWorkspace({ opportunity }) {
           )}
         </div>
         <DecisionPanel
-          total={requiredKeys(form, excluded).length}
-          missing={missing}
+          deal={<ChecklistGroup group={GROUPS[2]} {...groupProps} />}
           step={step}
           onStep={onStep}
           busy={actions.busy}
