@@ -206,14 +206,14 @@ export function LecturersPool() {
 function LogoStripes() {
   return (
     <svg
-      viewBox="0 0 120 100"
+      viewBox="460 284 680 1032"
       aria-hidden="true"
-      className="pointer-events-none absolute left-[7%] top-[-10px] h-[210px] w-[250px] select-none opacity-[0.07]"
-      style={{ color: "#1fb5c0", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
+      className="pointer-events-none absolute left-[8%] top-[6px] h-[200px] w-[132px] select-none opacity-[0.08]"
+      style={{ color: "#02b5c2", animation: "lpRise 1.2s cubic-bezier(.2,.8,.2,1) both" }}
     >
-      <rect x="22" y="8" width="88" height="18" rx="9" fill="currentColor" transform="rotate(-6 66 17)" />
-      <rect x="10" y="41" width="80" height="18" rx="9" fill="currentColor" transform="rotate(-6 50 50)" />
-      <rect x="22" y="74" width="88" height="18" rx="9" fill="currentColor" transform="rotate(-6 66 83)" />
+      {[0, 392, 784].map((dy) => (
+        <path key={dy} transform={`translate(0 ${dy})`} fill="currentColor" d="M460 390 L1140 284 L1140 355 Q1140 425 1050 439 L460 532 Z" />
+      ))}
     </svg>
   );
 }
