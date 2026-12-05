@@ -3,10 +3,10 @@ import { Search, ChevronDown } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { recommendLecturers } from "@/lib/live-data";
 import { textMatch } from "@/lib/text-match";
+import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES, MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import LecturerPickRow from "./LecturerPickRow";
 import LecturerSendBar from "./LecturerSendBar";
 
-const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
@@ -19,31 +19,32 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
   const inviteOf = (id) => invited.find((r) => r.lecturerId === id && r.sendStatus !== "draft");
   const byId = useMemo(() => new Map(lecturers.map((l) => [l.id, l])), [lecturers]);
 
+  // רשימת המועמדים: בחירות הלקוח + מי שכבר קיבל בקשה, והשלמה של המלצות המערכת עד 3. כולם מדורגים באותה חוקיות.
   const { featured, pool } = useMemo(() => {
-    const preferred = (opportunity?.preferred || []).map((id) => byId.get(id)).filter(Boolean);
-    const seen = new Set();
-    const items = [];
-    const add = (l, source) => { if (l && !seen.has(l.id)) { seen.add(l.id); items.push({ l, source }); } };
-    preferred.forEach((l) => add(l, "בקשת הלקוח"));
-    invited.forEach((r) => add(byId.get(r.lecturerId), "נשלחה בקשה"));
-    // אחרי שנשלחה בקשה — המרצים שקיבלו בקשה מחליפים את המומלצים.
-    const hasSent = invited.some((r) => r.sendStatus !== "draft");
-    if (!hasSent) recommendLecturers({ topic }, 8).filter((l) => !seen.has(l.id)).slice(0, 3).forEach((l) => add(l, "מומלץ"));
-    const rest = lecturers.filter((l) => ELIGIBLE.includes(l.stageKey) && !seen.has(l.id)).sort((a, b) => b.lecturesDone - a.lecturesDone);
+    const values = opportunity?.valueNames || [];
+    const source = new Map();
+    (opportunity?.preferred || []).forEach((id) => byId.get(id) && !source.has(id) && source.set(id, "בחירת הלקוח"));
+    invited.forEach((r) => byId.get(r.lecturerId) && !source.has(r.lecturerId) && source.set(r.lecturerId, "נשלחה בקשה"));
+    const missing = MAX_CANDIDATES - source.size;
+    if (missing > 0) recommendLecturers(opportunity, MAX_CANDIDATES + source.size).filter((l) => !source.has(l.id)).slice(0, missing).forEach((l) => source.set(l.id, "המלצת המערכת"));
+    const items = rankLecturers([...source.keys()].map((id) => byId.get(id)), values).map((r) => ({ ...r, source: source.get(r.lecturer.id) }));
+    const rest = rankLecturers(lecturers.filter((l) => ELIGIBLE_STAGES.includes(l.stageKey) && !source.has(l.id)), values).map((r) => ({ ...r, position: null, source: "מהמאגר" }));
     return { featured: items, pool: rest };
-  }, [opportunity, byId, lecturers, topic, invited]);
+  }, [opportunity, byId, lecturers, invited]);
 
   const t = q.trim();
-  const shownFeatured = featured.filter(({ l }) => matches(l, t));
-  const shownPool = showAll || t ? pool.filter((l) => matches(l, t)) : [];
+  const shownFeatured = featured.filter((r) => matches(r.lecturer, t));
+  const shownPool = showAll || t ? pool.filter((r) => matches(r.lecturer, t)) : [];
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (l, source) => <LecturerPickRow key={l.id} lecturer={l} badge={source} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} onCancelInvite={onCancelInvite} cancelBusy={!!busy} />;
+  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} cancelBusy={!!busy} />;
 
   return (
     <section id="lecturers" className="space-y-5">
       <div>
         <h2 className="text-[22px] font-bold text-foreground">מרצים</h2>
-        <p className="mt-1 text-[14px] text-muted-foreground">הדירוג לפי מספר ההרצאות שבוצעו — המלצה בלבד, ההחלטה שלך.</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">
+          הדירוג לפי מספר הערכים המשותפים עם בחירת הלקוח, ובהתאמה זהה לפי פחות שיבוצים ב-{MEASUREMENT_MONTHS} החודשים האחרונים, מקור הבחירה לא משפיע על המיקום, זו המלצה בלבד וההחלטה שלך
+        </p>
       </div>
 
       <div className="relative">
@@ -57,8 +58,8 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
       </div>
 
       <div className="max-h-[400px] divide-y divide-border/60 overflow-y-auto overscroll-contain border-b border-border/60">
-        {shownFeatured.map(({ l, source }) => row(l, source))}
-        {shownPool.map((l) => row(l, "מהמאגר"))}
+        {shownFeatured.map(row)}
+        {shownPool.map(row)}
         {!shownFeatured.length && !shownPool.length && <p className="py-5 text-[13px] text-muted-foreground">לא נמצאו מרצים</p>}
       </div>
 

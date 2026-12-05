@@ -1,6 +1,7 @@
 // ערכים מחושבים לתצוגה — לא נשמרים. כל מסך מקבל אותם מחושבים מחדש מהישויות.
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
+import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
@@ -60,20 +61,28 @@ const timePart = (dt) => (dt ? String(dt).slice(11, 16) : "");
 // 1+2: דירוג ומספר הרצאות — מהזדמנויות שהושלמו עם המרצה. 6: נושאים פעילים מ-LecturerTopic.
 export async function lecturerStats(service) {
   const E = service.entities;
-  const [done, topics, values] = await Promise.all([
+  const since = new Date();
+  since.setMonth(since.getMonth() - MEASUREMENT_MONTHS);
+  const [done, assigned, topics, values] = await Promise.all([
     E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
+    // שיבוצים בתקופת המדידה: שובץ או בוצע, לפי מועד ההרצאה. שיבוצים שבוטלו לא נספרים.
+    E.Opportunity.aggregate({
+      query: { operational_status: { $in: ["assigned", "completed"] }, confirmed_datetime: { $gte: since.toISOString() } },
+      groupBy: "assigned_lecturer_id",
+    }),
     all(E.LecturerTopic, { is_active: true }),
     all(E.Value),
   ]);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
   const stats = new Map();
-  const get = (id) => stats.get(id) || stats.set(id, { lecturesDone: 0, topics: [] }).get(id);
+  const get = (id) => stats.get(id) || stats.set(id, { lecturesDone: 0, assignments: 0, topics: [] }).get(id);
   for (const r of done.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).lecturesDone = r.count;
+  for (const r of assigned.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).assignments = r.count;
   for (const t of topics) if (valueName.has(t.value_id)) get(t.lecturer_id).topics.push(valueName.get(t.value_id));
   return { stats, topicValues: values.filter((v) => v.value_type === "topic").map((v) => v.value_name) };
 }
 
-const EMPTY_STATS = { lecturesDone: 0, topics: [] };
+const EMPTY_STATS = { lecturesDone: 0, assignments: 0, topics: [] };
 
 export function lecturerView(l, stats) {
   return {
