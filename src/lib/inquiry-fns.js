@@ -104,8 +104,8 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
     if (stage === 3) {
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש לאשר את כל פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
-      const answered = sent.some((c) => ["available", "unavailable"].includes(c.availability_request_status));
-      Object.assign(patch, { sales_status: "approved", operational_status: answered ? "availability_received" : "coordinating" });
+      // מעבר לשלב 3 = ממתינה לתשובות מרצים, גם אם חלק מהמרצים כבר השיבו.
+      Object.assign(patch, { sales_status: "approved", operational_status: "coordinating" });
     } else {
       Object.assign(patch, STAGE_PATCH[stage]);
     }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { GROUPS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
 import { stageByStatus } from "@/lib/stages";
@@ -62,6 +62,13 @@ export default function InquiryWorkspace({ opportunity }) {
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   const step = nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
+  // סימון ה-V האחרון כשבקשות כבר נשלחו → הפנייה עוברת לבד לממתינה לתשובות (רק ברגע ההשלמה, לא אחרי חזרה ידנית).
+  const prevComplete = useRef(complete);
+  useEffect(() => {
+    const justCompleted = complete && !prevComplete.current;
+    prevComplete.current = complete;
+    if (justCompleted && !isNew && stageNum === 2 && sentCount > 0 && !actions.busy) actions.setStage(3);
+  }, [complete]); // eslint-disable-line react-hooks/exhaustive-deps
   const skip = form.format === "virtual" ? ["location"] : [];
   const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
 
