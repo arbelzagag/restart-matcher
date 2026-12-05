@@ -3,23 +3,28 @@ import { Clock, ChevronDown, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-// שעות בחצאי שעה, מחולקות לחלקי היום — בחירה בלחיצה, כמו ביומן.
-const slots = (from, to) => {
-  const out = [];
-  for (let m = from * 60; m <= to * 60; m += 30) out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 ? "30" : "00"}`);
-  return out;
-};
-const GROUPS = [
-  { label: "בוקר", times: slots(7, 11.5) },
-  { label: "צהריים", times: slots(12, 16.5) },
-  { label: "ערב", times: slots(17, 22) },
-];
+import WheelColumn from "@/components/contact-form/WheelColumn";
+
+// בחירת שעה בגלילה, כמו טיימר בטלפון — שעות ודקות בקפיצות של 5.
+const pad = (n) => String(n).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
+const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
 export default function TimeSlotPicker({ id, value, onChange, invalid, className }) {
   const [open, setOpen] = useState(false);
-  const pick = (t) => { onChange(t); setOpen(false); };
+  const [h, setH] = useState("09");
+  const [m, setM] = useState("00");
+  const onOpenChange = (o) => {
+    if (o) {
+      const [vh, vm] = (value || "09:00").split(":");
+      setH(vh);
+      setM(MINUTES.includes(vm) ? vm : "00");
+    }
+    setOpen(o);
+  };
+  const confirm = () => { onChange(`${h}:${m}`); setOpen(false); };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button id={id} type="button" aria-invalid={invalid || undefined} className={cn(className, "flex items-center gap-2 text-right")}>
           <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -33,22 +38,16 @@ export default function TimeSlotPicker({ id, value, onChange, invalid, className
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" dir="rtl" className="w-[min(92vw,360px)] rounded-2xl p-4">
-        <div className="max-h-[320px] space-y-4 overflow-y-auto">
-          {GROUPS.map((g) => (
-            <div key={g.label}>
-              <p className="mb-2 text-[12px] font-bold text-muted-foreground">{g.label}</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {g.times.map((t) => (
-                  <button key={t} type="button" onClick={() => pick(t)} dir="ltr"
-                    className={cn("h-9 rounded-lg border text-[14px] font-semibold transition-colors", value === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-accent")}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+      <PopoverContent align="start" dir="rtl" className="w-[240px] rounded-2xl p-4">
+        <div dir="ltr" className="relative flex items-center justify-center gap-2">
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-10 -translate-y-1/2 rounded-xl bg-accent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-popover to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-popover to-transparent" />
+          <div className="relative"><WheelColumn items={HOURS} value={h} onChange={setH} label="שעה" /></div>
+          <span className="relative text-[22px] font-bold text-foreground">:</span>
+          <div className="relative"><WheelColumn items={MINUTES} value={m} onChange={setM} label="דקות" /></div>
         </div>
+        <button type="button" onClick={confirm} className="btn-primary mt-4 w-full">אישור</button>
       </PopoverContent>
     </Popover>
   );
