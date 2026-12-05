@@ -10,11 +10,15 @@ import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 const BG_IMG =
   "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/0765fa5c69e676909cf439e4af4747d0_generated_44617e8a.jpg";
 
+const SHOWN_ORGS = ["test", "test1"];
+
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
   const navigate = useNavigate();
-  const opps = useOpenOpportunities();
+  // תצוגה בלבד: בדשבורד מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
+  const allOpps = useOpenOpportunities();
+  const opps = useMemo(() => allOpps.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase())), [allOpps]);
   // כל פנייה נפתחת בעמוד שלה בעיצוב החדש (במקום החלון הקופץ הישן).
   const openDialog = (o) => navigate({ to: pageOf(o), params: { id: o.id } });
 
