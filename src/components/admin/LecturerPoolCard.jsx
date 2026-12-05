@@ -5,7 +5,7 @@ import { Image } from "@/components/ui/image";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
 import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
-import { StageBadge, getStageColor } from "@/components/lecturer/StageBadge";
+import { StageBadge } from "@/components/lecturer/StageBadge";
 
 const MAX_TAGS = 5;
 
@@ -25,7 +25,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
     >
       {/* ימין: תמונה, שם, סטטוס, תיאור, נושאים */}
       <div className="flex items-start gap-4 min-w-0">
-        <RankBadge rank={rank} stage={lecturer.stage} />
+        <RankBadge rank={rank} />
         <Avatar url={lecturer.profile_media_url} name={lecturer.name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
@@ -86,16 +86,12 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
   );
 }
 
-function RankBadge({ rank, stage }) {
+// מקום בדירוג — מספר נקי ואפור, בלי צבע ומסגרת (הסטטוס מוצג בתווית ליד השם).
+function RankBadge({ rank }) {
   if (!rank) return null;
-  // צבע המספר תואם לצבע השלב של המרצה — מקנה עקביות חזותית עם תווית השלב.
-  const c = getStageColor(stage);
   return (
-    <div
-      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-white text-[17px] font-bold"
-      style={{ color: c.color, boxShadow: `inset 0 0 0 1.5px ${c.ring}` }}
-    >
-      {rank}
+    <div className="w-9 shrink-0 pt-5 text-center text-[15px] font-bold tabular-nums text-muted-foreground">
+      #{rank}
     </div>
   );
 }
