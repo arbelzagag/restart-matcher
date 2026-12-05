@@ -51,6 +51,10 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
         const Icon = item.icon;
         return (
           <div key={item.to} className={`mt-2 flex items-center gap-1 border-t border-border pt-2 ${collapsed ? "flex-col" : ""}`}>
+            {collapsed ? (
+              <CopyLinkButton path={item.to} icon={Icon} label={`העתקת קישור ל${item.label}`} />
+            ) : (
+            <>
             <Link
               to={item.to}
               target="_blank"
@@ -63,6 +67,8 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
               {!collapsed && <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />}
             </Link>
             <CopyLinkButton path={item.to} />
+            </>
+            )}
           </div>
         );
       })}
