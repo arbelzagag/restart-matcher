@@ -11,10 +11,10 @@ export async function loadFormConfig(service) {
   return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
 }
 
-// מרצים שאפשר לבקש — רק בשלבים שמותר לשבץ בהם (מוכן / מרצה / מרצה בכיר).
+// מרצים שאפשר לבקש — רק מרצים פעילים.
 export async function loadFormLecturers(service) {
   const rows = rowsOf(await service.entities.Lecturer.filter(
-    { lecturer_stage: { $in: ["ready", "lecturer", "senior_lecturer"] } },
+    { lecturer_stage: "active" },
     { sort: "full_name", limit: 500 }
   ));
   return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));

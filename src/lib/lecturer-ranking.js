@@ -2,7 +2,7 @@
 // 1. יותר ערכים משותפים עם בחירת הלקוח = גבוה יותר.
 // 2. בהתאמה זהה, פחות שיבוצים בתקופת המדידה = גבוה יותר.
 // תאריך, מיקום וזמינות אינם חלק מהדירוג — הם נבדקים בשלב התיאום, אחרי שניר שולח בקשות זמינות.
-export const ELIGIBLE_STAGES = ["ready", "lecturer", "senior_lecturer"];
+export const ELIGIBLE_STAGES = ["active"];
 export const MEASUREMENT_MONTHS = 12;
 export const MAX_CANDIDATES = 3;
 

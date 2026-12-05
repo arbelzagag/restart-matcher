@@ -10,7 +10,7 @@ export const lecturers = [];
 export const rankedLecturers = [];
 export const TOPIC_THEMES = [];
 
-const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
+const ELIGIBLE = ["active"];
 const byRank = (a, b) => b.lecturesDone - a.lecturesDone;
 
 export function setLiveData({ lecturers: list = [], topicValues = [] }) {

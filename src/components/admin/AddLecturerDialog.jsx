@@ -75,7 +75,7 @@ export function AddLecturerDialog({ open, onOpenChange, onCreated, existingEmail
         await adminSaveRecord({
           data: {
             entity: "Lecturer",
-            data: { full_name: name, email: mail, lecturer_stage: "new" },
+            data: { full_name: name, email: mail, lecturer_stage: "onboarding" },
           },
         })
       );

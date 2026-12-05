@@ -17,7 +17,7 @@ export const ISO_639_1 = new Set(
 );
 
 // שלבים שמותר לשבץ / להעדיף / לשלוח אליהם בקשה חדשה.
-export const ELIGIBLE_STAGES = ["ready", "lecturer", "senior_lecturer"];
+export const ELIGIBLE_STAGES = ["active"];
 export const ANSWERED = ["available", "unavailable"];
 
 export function attendeesRangeFor(n) {
