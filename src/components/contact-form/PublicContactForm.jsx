@@ -51,8 +51,8 @@ export default function PublicContactForm({ config, onSubmit }) {
     else setErrors(res.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
-  const field = (f) => (
-    <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
+  const field = (f, inRow = false) => (
+    <PublicFormField key={f.id} field={f} inRow={inRow} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
       onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
       picked={!!answers[placeKey(f.id)]}
       onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
@@ -80,7 +80,7 @@ export default function PublicContactForm({ config, onSubmit }) {
                 <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
                   {pairDateTime(s.fields).map((row) =>
                     row.length > 1 ? (
-                      <div key={row[0].id} className="grid grid-cols-2 gap-4">{row.map(field)}</div>
+                      <div key={row[0].id} className="grid grid-cols-2 items-stretch gap-4">{row.map((f) => field(f, true))}</div>
                     ) : (
                       field(row[0])
                     )

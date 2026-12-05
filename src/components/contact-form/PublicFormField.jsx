@@ -14,10 +14,11 @@ const AUTOCOMPLETE = { full_name: "name", email: "email", phone: "tel", org_name
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
-export default function PublicFormField({ field: rawField, value, error, onChange, onPick, picked, lecturers = [], values = [] }) {
+export default function PublicFormField({ field: rawField, value, error, onChange, onPick, picked, lecturers = [], values = [], inRow = false }) {
   // מיקום ההרצאה — שדה טקסט חופשי, ללא חיבור למפות.
   const field = { ...rawField, required: isFieldRequired(rawField), type: isAddressField(rawField) ? "text" : rawField.type };
-  const cls = `${INPUT} ${error ? "border-destructive" : "border-border"}`;
+  // בשורה משותפת — גובה קבוע לשני השדות כדי שיהיו מיושרים.
+  const cls = `${INPUT} ${error ? "border-destructive" : "border-border"} ${inRow ? "h-[52px]" : ""}`;
   const id = `f-${field.id}`;
   const hint = hintFor(rawField);
   // קישור השדה להסבר ולשגיאה — כדי שקוראי מסך יקריאו אותם.
@@ -71,7 +72,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
   return (
-    <div>
+    <div className={inRow ? "flex h-full flex-col" : undefined}>
       <label htmlFor={id} className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-foreground">
         <span>
           {field.label}
@@ -80,8 +81,11 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         {!field.required && field.type === "values" && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-foreground">מומלץ</span>}
       </label>
       {hint && <p id={`${id}-hint`} className="-mt-0.5 mb-2 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>}
-      {control}
-      {error && <p id={`${id}-err`} role="alert" className="mt-1 text-[13px] font-medium text-destructive">{error}</p>}
+      {/* בשורה משותפת השדות נצמדים לתחתית, כך שהסברים באורך שונה לא מזיזים אותם */}
+      <div className={inRow ? "mt-auto" : undefined}>
+        {control}
+        {error && <p id={`${id}-err`} role="alert" className="mt-1 text-[13px] font-medium text-destructive">{error}</p>}
+      </div>
     </div>
   );
 }
