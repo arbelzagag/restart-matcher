@@ -41,11 +41,16 @@ export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_t
 export const PRIVATE_CUSTOMER = "לקוח פרטי";
 export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
 
-// השדות הפעילים לפי התשובות: בלקוח פרטי שדה שם הארגון לא מוצג ולא נבדק.
+// השדות הפעילים לפי התשובות: שדה שם הארגון נפתח רק אחרי בחירת "ארגון / חברה", מיד מתחת לבחירה.
 export function activeFields(fields, answers) {
   const typeField = fields.find((f) => f.maps_to === "customer_type");
-  const isPrivate = typeField && answers[typeField.id] === PRIVATE_CUSTOMER;
-  return isPrivate ? fields.filter((f) => f.maps_to !== "org_name") : fields;
+  if (!typeField) return fields;
+  const org = fields.filter((f) => f.maps_to === "org_name");
+  const rest = fields.filter((f) => f.maps_to !== "org_name");
+  const choice = answers[typeField.id];
+  if (!choice || choice === PRIVATE_CUSTOMER) return rest;
+  const at = rest.indexOf(typeField) + 1;
+  return [...rest.slice(0, at), ...org, ...rest.slice(at)];
 }
 
 export const DEFAULT_FORM = {
