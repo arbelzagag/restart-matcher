@@ -123,39 +123,43 @@ export function AccountsList() {
     return { accounts: accounts.length, total, active, completed, cancelled };
   }, [validOpps, accounts]);
 
-  // קבוצות הסינון — רק אפשרויות שקיימות בפועל אצל לקוחות, עם ספירה.
+  // התאמת לקוח לערך במסנן אחד.
+  const matchOne = (a, key, v) => {
+    if (key === "activity") return ((statsByAccount[a.id]?.active || 0) > 0) === (v === "active");
+    if (key === "stage") return stageInfoByAccount[a.id]?.status === v;
+    return fieldMatch(a, key, v);
+  };
+  // חיפוש לפי שם, מזהה או איש קשר.
+  const q = search.trim().toLowerCase();
+  const searchMatch = (a) =>
+    !q ||
+    (a.account_name || "").toLowerCase().includes(q) ||
+    textMatch(a.monday_item_id, q) ||
+    (contactsByAccount[a.id] || []).some((c) => (c.full_name || "").toLowerCase().includes(q));
+  // עומד בחיפוש ובכל המסננים, חוץ מהמסנן skip (לספירה לפי שאר הסינון).
+  const passes = (a, skip) => searchMatch(a) && Object.entries(filters).every(([k, v]) => k === skip || v === "all" || matchOne(a, k, v));
+
+  // קבוצות הסינון — הספירה לכל אפשרות לפי הסינון הנוכחי (שאר המסננים + חיפוש).
   const groups = useMemo(() => {
-    const countBy = (pred) => accounts.filter(pred).length;
-    const withCounts = (opts, pred) => opts.map((o) => ({ ...o, count: countBy((a) => pred(a, o.value)) })).filter((o) => o.count > 0);
-    return [
-      { key: "activity", label: "פעילות", options: withCounts([{ value: "active", label: "עם הזדמנות פעילה" }, { value: "inactive", label: "ללא פעילות" }], (a, v) => ((statsByAccount[a.id]?.active || 0) > 0) === (v === "active")) },
-      { key: "stage", label: "שלב", options: withCounts(STAGES.map((s) => ({ value: s.status, label: s.label })), (a, v) => stageInfoByAccount[a.id]?.status === v) },
-      ...ENUM_FILTERS.map((f) => ({ ...f, options: withCounts(optionsOf(f.key), (a, v) => fieldMatch(a, f.key, v)) })),
-    ].filter((g) => g.options.length);
-  }, [accounts, statsByAccount, stageInfoByAccount]);
+    const base = [
+      { key: "activity", label: "פעילות", options: [{ value: "active", label: "עם הזדמנות פעילה" }, { value: "inactive", label: "ללא פעילות" }] },
+      { key: "stage", label: "שלב", options: STAGES.map((s) => ({ value: s.status, label: s.label })) },
+      ...ENUM_FILTERS.map((f) => ({ ...f, options: optionsOf(f.key) })),
+    ];
+    return base.map((g) => {
+      const pool = accounts.filter((a) => passes(a, g.key));
+      const options = g.options
+        .filter((o) => accounts.some((a) => matchOne(a, g.key, o.value)))
+        .map((o) => ({ ...o, count: pool.filter((a) => matchOne(a, g.key, o.value)).length }))
+        .filter((o) => o.count > 0 || filters[g.key] === o.value);
+      return { ...g, options };
+    }).filter((g) => g.options.length);
+  }, [accounts, statsByAccount, stageInfoByAccount, contactsByAccount, filters, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const activeCount = Object.values(filters).filter((v) => v !== "all").length;
 
   // סינון ומיון
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    let list = accounts;
-
-    // סינון לפי חיפוש (שם, מזהה, איש קשר)
-    if (q) {
-      list = list.filter((a) => {
-        if ((a.account_name || "").toLowerCase().includes(q)) return true;
-        if (textMatch(a.monday_item_id, q)) return true;
-        const accContacts = contactsByAccount[a.id] || [];
-        return accContacts.some((c) => (c.full_name || "").toLowerCase().includes(q));
-      });
-    }
-
-    // סינון לפי פעילות, שלב ומאפייני לקוח
-    if (filters.activity !== "all") list = list.filter((a) => ((statsByAccount[a.id]?.active || 0) > 0) === (filters.activity === "active"));
-    if (filters.stage !== "all") list = list.filter((a) => stageInfoByAccount[a.id]?.status === filters.stage);
-    ENUM_FILTERS.forEach(({ key }) => {
-      if (filters[key] !== "all") list = list.filter((a) => fieldMatch(a, key, filters[key]));
-    });
+    const list = accounts.filter((a) => passes(a, null));
 
     // מיון
     const sorted = [...list];
@@ -168,7 +172,7 @@ export function AccountsList() {
     }
 
     return sorted;
-  }, [accounts, search, filters, sortBy, statsByAccount, stageInfoByAccount, contactsByAccount]);
+  }, [accounts, search, filters, sortBy, statsByAccount, stageInfoByAccount, contactsByAccount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // איפוס לעמוד 1 כשחיפוש/מסנן/מיון משתנים
   useEffect(() => setPage(1), [search, filters, sortBy]);
