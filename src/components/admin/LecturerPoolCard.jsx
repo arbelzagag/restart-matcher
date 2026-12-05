@@ -1,55 +1,59 @@
-// כרטיס מרצה אופקי למאגר המרצים — זהות ונושאים מימין, מספר הרצאות לחיצן משמאל.
+// כרטיס מרצה אופקי למאגר המרצים — זהות (תמונה + סטטוס מתחתיה) ונושאים מימין, פנייה ומספר הרצאות משמאל.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import { LecturesDialog } from "@/components/admin/LecturesDialog";
 import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
-import { StageBadge } from "@/components/lecturer/StageBadge";
+import { LECTURER_STAGES, toKey } from "@/lib/lecturer-enums";
 
 const MAX_TAGS = 5;
+
+// צבע הנקודה לפי שלב המרצה — פעיל ירוק, בקליטה ענבר, לא פעיל אפור.
+const DOT = {
+  active: { bg: "#4e9b76", ring: "#e1eee7" },
+  onboarding: { bg: "#d19a2a", ring: "#f6ecd6" },
+  inactive: { bg: "#94a3a5", ring: "#e9eeee" },
+};
 
 export function LecturerPoolCard({ lecturer, rank, index }) {
   const [lecturesOpen, setLecturesOpen] = useState(false);
   const tags = lecturer.topics || [];
   const shown = tags.slice(0, MAX_TAGS);
+  const dot = DOT[toKey(LECTURER_STAGES, lecturer.stage)] || DOT.inactive;
 
   return (
     <div
-      className="lecturer-pool-card grid grid-cols-[1fr_auto] items-center gap-6 rounded-2xl bg-card p-[22px_26px]"
-      style={{
-        border: "1px solid hsl(187 16% 89%)",
-        boxShadow: "0 6px 22px rgba(0,80,90,.07)",
-        animation: `lpRise .7s cubic-bezier(.2,.8,.2,1) ${0.3 + index * 0.1}s both`,
-      }}
+      className="lpc-card grid grid-cols-[1fr_auto] items-center gap-[30px] rounded-[20px] border border-[#d6e4e5] bg-[#f3f8f8] px-7 py-6 text-[#12363b]"
+      style={{ animation: `lpcRise .65s cubic-bezier(.2,.8,.2,1) ${0.3 + index * 0.1}s both` }}
     >
-      {/* ימין: תמונה, שם, סטטוס, תיאור, נושאים */}
-      <div className="flex items-start gap-4 min-w-0">
-        <RankBadge rank={rank} />
-        <Avatar url={lecturer.profile_media_url} name={lecturer.name} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to={`/lecturers/${lecturer.id}`}
-              className="text-[19px] font-bold text-foreground transition-colors hover:text-primary hover:underline"
-              style={{ color: "#12363b" }}
-            >
-              {lecturer.name}
-            </Link>
-            <StageBadge stage={lecturer.stage} />
+      <div className="flex min-w-0 items-center gap-[18px]">
+        {rank ? (
+          <div className="grid h-[38px] w-[38px] flex-none place-items-center rounded-xl bg-[#e4efef] text-[14px] font-bold text-[#00707a]">
+            #{rank}
           </div>
+        ) : null}
+        <div className="flex flex-none flex-col items-center gap-2">
+          <Portrait url={lecturer.profile_media_url} name={lecturer.name} />
+          <div className="lpc-status flex items-center gap-1.5 text-[11px] font-semibold leading-[1.3] tracking-[.035em] text-[#637679]">
+            <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: dot.bg, boxShadow: `0 0 0 3px ${dot.ring}` }} />
+            <span>{lecturer.stage}</span>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <Link
+            to={`/lecturers/${lecturer.id}`}
+            className="text-[20px] font-bold leading-[1.2] tracking-[-.02em] text-[#12363b] transition-colors hover:text-[#00707a] hover:underline"
+          >
+            {lecturer.name}
+          </Link>
           {lecturer.bio && (
-            <p className="mt-1.5 text-[14px] leading-[1.5] max-w-[560px]" style={{ color: "#4b6468" }}>
-              {lecturer.bio}
-            </p>
+            <p className="m-0 max-w-[560px] text-[14px] leading-[1.55] text-[#536a6d]">{lecturer.bio}</p>
           )}
           {shown.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-[7px]">
               {shown.map((t) => (
-                <span
-                  key={t}
-                  className="rounded-md border border-border bg-card px-2 py-[2px] text-[12.5px] font-medium text-muted-foreground"
-                >
+                <span key={t} className="rounded-[7px] border border-[#d6e4e5] bg-white px-[9px] py-1 text-[12px] font-semibold text-[#486165]">
                   {t}
                 </span>
               ))}
@@ -58,71 +62,41 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         </div>
       </div>
 
-      {/* שמאל: פנייה מהירה + מספר הרצאות לחיצן */}
-      <div className="flex items-center gap-4">
-      <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} />
-      <button
-        type="button"
-        onClick={() => setLecturesOpen(true)}
-        className="flex min-w-[96px] cursor-pointer flex-col items-center rounded-[14px] px-[18px] py-3 transition-colors hover:bg-accent"
-        style={{ background: "#fff", border: "1.5px solid #00707A" }}
-        aria-label={`הצג הרצאות שהעביר — ${lecturer.name}`}
-      >
-        <span className="text-[26px] font-bold leading-none" style={{ color: "#00707A" }}>
-          {lecturer.lecturesDone || 0}
-        </span>
-        <span className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>הרצאות</span>
-      </button>
+      <div className="flex items-center gap-3.5">
+        <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} />
+        <button
+          type="button"
+          onClick={() => setLecturesOpen(true)}
+          className="lpc-lecture flex min-w-[96px] cursor-pointer flex-col items-center gap-[5px] rounded-[14px] border border-[#83aaac] bg-white px-[17px] py-2.5 text-[#00707a]"
+          aria-label={`הצג הרצאות שהעביר — ${lecturer.name}`}
+        >
+          <span className="text-[25px] font-bold leading-none">{lecturer.lecturesDone || 0}</span>
+          <span className="text-[13px] leading-[1.2] text-[#617679]">הרצאות</span>
+        </button>
       </div>
 
-      <LecturesDialog
-        lecturerId={lecturer.id}
-        lecturerName={lecturer.name}
-        open={lecturesOpen}
-        onOpenChange={setLecturesOpen}
-      />
+      <LecturesDialog lecturerId={lecturer.id} lecturerName={lecturer.name} open={lecturesOpen} onOpenChange={setLecturesOpen} />
     </div>
   );
 }
 
-// מקום בדירוג — מספר נקי ואפור, בלי צבע ומסגרת (הסטטוס מוצג בתווית ליד השם).
-function RankBadge({ rank }) {
-  if (!rank) return null;
-  return (
-    <div className="w-9 shrink-0 pt-5 text-center text-[15px] font-bold tabular-nums text-muted-foreground">
-      #{rank}
-    </div>
-  );
-}
-
-// תמונת הפרופיל של המרצה, או לוגו RESTART כשאין תמונה — על רקע תכלת תואם לרקע הקיים.
+// תמונת הפרופיל של המרצה, או לוגו RESTART כשאין תמונה.
 const DEFAULT_LECTURER_LOGO =
   "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/94b0e48861f6de2858332b3aa8f72b5a_restart-default-lecturer.png";
 
-function Avatar({ url: stored, name }) {
+function Portrait({ url: stored, name }) {
   const url = useSignedPhoto(stored);
+  const frame = "h-[78px] w-[78px] overflow-hidden rounded-[19px] border-2 border-white shadow-[0_3px_12px_rgba(18,54,59,.16)]";
   if (url) {
     return (
-      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full" style={{ boxShadow: "0 0 0 1.5px #00707A" }}>
+      <div className={frame}>
         <Image src={url} alt={name} fittingType="fill" className="h-full w-full" />
       </div>
     );
   }
   return (
-    <div
-      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full"
-      style={{
-        background: "linear-gradient(135deg,#cfe6e8,#e9f3f4)",
-        boxShadow: "0 0 0 1.5px #00707A",
-        border: "2px solid #fff",
-      }}
-      aria-label={name || "מרצה"}
-    >
-      <img
-        src={DEFAULT_LECTURER_LOGO}
-        alt={name ? `לוגו RESTART — ${name}` : "לוגו RESTART"}
-        className="h-[52px] w-[52px] rounded-full object-cover"
-      />
+    <div className={`${frame} flex items-center justify-center bg-[linear-gradient(135deg,#cfe6e8,#e9f3f4)]`}>
+      <img src={DEFAULT_LECTURER_LOGO} alt={name ? `לוגו RESTART — ${name}` : "לוגו RESTART"} className="h-[60px] w-[60px] rounded-full object-cover" />
     </div>
   );
 }
