@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { LecturerPoolCard } from "@/components/admin/LecturerPoolCard";
 import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
-import { TOPIC_THEMES } from "@/lib/live-data";
+import PoolFilters from "@/components/admin/PoolFilters";
+import { EMPTY_FILTERS, poolFilterDefs, matchesFilters } from "@/lib/lecturer-pool-filters";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 import { textMatch } from "@/lib/text-match";
 import { useOpportunityStore } from "@/lib/opportunityStore";
@@ -13,7 +14,7 @@ const PAGE_SIZES = [9, 16, 24];
 
 export function LecturersPool() {
   const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState("all");
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(16);
   const [addOpen, setAddOpen] = useState(false);
@@ -29,19 +30,20 @@ export function LecturersPool() {
     [lecturers]
   );
 
+  const filterDefs = useMemo(() => poolFilterDefs(lecturers), [lecturers]);
+
   const filtered = useMemo(() => {
     const q = query.trim();
     return lecturers
       .map((l, i) => ({ l, rank: i + 1 }))
       .filter(({ l }) => {
         const matchQ = !q || textMatch(l.name, q) || textMatch(l.email, q) || l.topics.some((t) => textMatch(t, q));
-        const matchT = topic === "all" || l.topics.includes(topic);
-        return matchQ && matchT;
+        return matchQ && matchesFilters(l, filterDefs, filters);
       });
-  }, [query, topic, lecturers]);
+  }, [query, filters, filterDefs, lecturers]);
 
-  // איפוס לעמוד 1 כשהחיפוש/נושא משתנים
-  useEffect(() => setPage(1), [query, topic]);
+  // איפוס לעמוד 1 כשהחיפוש/המסננים משתנים
+  useEffect(() => setPage(1), [query, filters]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pageCount);
@@ -104,13 +106,10 @@ export function LecturersPool() {
               style={{ border: "1px solid #cddcde", color: "#1f3a3e", boxShadow: "0 2px 8px rgba(0,112,122,.07)" }}
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <TopicChip active={topic === "all"} onClick={() => setTopic("all")}>הכל</TopicChip>
-            {TOPIC_THEMES.map((t) => (
-              <TopicChip key={t} active={topic === t} onClick={() => setTopic(t)}>{t}</TopicChip>
-            ))}
-          </div>
           <span className="mr-auto text-[14px]" style={{ color: "#4b6468" }}>{filtered.length} מרצים</span>
+        </div>
+        <div className="mt-3.5" style={{ animation: "lpRise .7s .25s cubic-bezier(.2,.8,.2,1) both" }}>
+          <PoolFilters defs={filterDefs} filters={filters} onChange={setFilters} />
         </div>
 
         {/* רשימת כרטיסים */}
@@ -174,22 +173,6 @@ export function LecturersPool() {
         )}
       </div>
     </div>
-  );
-}
-
-function TopicChip({ active, onClick, children }) {
-  return (
-    <button
-      onClick={onClick}
-      className="lp-chip rounded-full px-[15px] py-[7px] text-[14px] font-semibold transition-colors"
-      style={
-        active
-          ? { background: "#00707A", color: "#fff", border: "1px solid #00707A" }
-          : { background: "#fff", color: "#4b6468", border: "1px solid #cddcde" }
-      }
-    >
-      {children}
-    </button>
   );
 }
 
