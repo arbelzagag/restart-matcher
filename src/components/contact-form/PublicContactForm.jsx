@@ -6,6 +6,18 @@ import FormSection from "@/components/contact-form/FormSection";
 import { validateAnswers, placeKey, encodePlace, isFieldRequired, activeFields } from "@/lib/contact-form-defaults";
 import { groupFields } from "@/lib/form-sections";
 
+// תאריך ושעה מוצגים יחד בשורה אחת, כשני שדות נפרדים.
+function pairDateTime(fields) {
+  const rows = [];
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    const pairWith = fields.findIndex((g, j) => j !== i && (f.type === "date" ? g.type === "time" : f.type === "time" && g.type === "date"));
+    if (pairWith > i) rows.push(f.type === "date" ? [f, fields[pairWith]] : [fields[pairWith], f]);
+    else if (pairWith === -1) rows.push([f]);
+  }
+  return rows;
+}
+
 // הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
 export default function PublicContactForm({ config, onSubmit }) {
   const [answers, setAnswers] = useState({});
@@ -39,6 +51,13 @@ export default function PublicContactForm({ config, onSubmit }) {
     else setErrors(res.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
+  const field = (f) => (
+    <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
+      onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
+      picked={!!answers[placeKey(f.id)]}
+      onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
+  );
+
   return (
     <div className="mx-auto w-full max-w-[680px] rounded-3xl border border-border bg-card p-6 shadow-[0_20px_60px_-30px_rgba(0,112,122,0.35)] sm:p-10">
       <AnimatePresence mode="wait">
@@ -59,12 +78,13 @@ export default function PublicContactForm({ config, onSubmit }) {
             <div className="mt-8 grid gap-10 border-t border-border pt-8">
               {groupFields(activeFields(config.fields, answers)).map((s, i) => (
                 <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
-                  {s.fields.map((f) => (
-                    <PublicFormField key={f.id} field={f} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
-                      onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
-                      picked={!!answers[placeKey(f.id)]}
-                      onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
-                  ))}
+                  {pairDateTime(s.fields).map((row) =>
+                    row.length > 1 ? (
+                      <div key={row[0].id} className="grid grid-cols-2 gap-4">{row.map(field)}</div>
+                    ) : (
+                      field(row[0])
+                    )
+                  )}
                 </FormSection>
               ))}
             </div>
