@@ -49,17 +49,17 @@ function SidebarNav({ navItems, area, pathname, onNavigate, collapsed }) {
       {navItems.filter((item) => item.cta).map((item) => {
         const Icon = item.icon;
         return (
-          <div key={item.to} className="pt-4">
+          <div key={item.to} className="mt-2 border-t border-border pt-2">
             <Link
               to={item.to}
               target="_blank"
               onClick={onNavigate}
-              title={item.label}
-              className={`group flex items-center gap-3 rounded-[12px] border border-primary/30 bg-accent px-3 py-3 text-[15px] font-bold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground ${collapsed ? "justify-center" : ""}`}
+              title={collapsed ? item.label : "נפתח בלשונית חדשה"}
+              className={`group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground ${collapsed ? "justify-center" : ""}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
               {!collapsed && <span className="flex-1">{item.label}</span>}
-              {!collapsed && <ExternalLink className="h-4 w-4 shrink-0 opacity-60 group-hover:opacity-100" />}
+              {!collapsed && <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />}
             </Link>
           </div>
         );
