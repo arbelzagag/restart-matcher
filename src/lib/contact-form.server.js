@@ -4,6 +4,7 @@ import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
+import { findIndividualAccount, findOrgAccount, findContact, isLinked } from "@/lib/client-match.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -93,21 +94,36 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
     .map((f) => KEY_BY_TARGET[f.maps_to || MAPS_TO_BY_ID[f.id]]).filter(Boolean)
     .filter((k) => !(k === "orgName" && !isOrg)))];
 
+  // לקוח שכבר קיים (לפי שם ארגון / אימייל / טלפון) משמש שוב — לא נוצר כרטיס כפול.
   let accountId, contactId;
   if (isOrg) {
-    const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
-    if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
-    accountId = acc.record.id;
-    const con = await save("Contact", contactData);
-    if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
-    contactId = con.record.id;
-    const link = await save("ContactAccount", { contact_id: contactId, account_id: accountId, contact_account_status: "current" });
-    if (!link.ok) contactId = null;
+    const existingAcc = await findOrgAccount(service, mapped.org_name);
+    if (existingAcc) accountId = existingAcc.id;
+    else {
+      const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
+      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      accountId = acc.record.id;
+    }
+    const existingCon = await findContact(service, mapped);
+    if (existingCon) contactId = existingCon.id;
+    else {
+      const con = await save("Contact", contactData);
+      if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      contactId = con.record.id;
+    }
+    if (!(await isLinked(service, contactId, accountId))) {
+      const link = await save("ContactAccount", { contact_id: contactId, account_id: accountId, contact_account_status: "current" });
+      if (!link.ok) contactId = null;
+    }
   } else {
     // לקוח פרטי — איש הקשר נוצר אוטומטית מתוך הלקוח.
-    const acc = await save("Account", { account_name: name, customer_type: "individual", email: mapped.email, phone: mapped.phone });
-    if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
-    accountId = acc.record.id;
+    const existingAcc = await findIndividualAccount(service, mapped);
+    if (existingAcc) accountId = existingAcc.id;
+    else {
+      const acc = await save("Account", { account_name: name, customer_type: "individual", email: mapped.email, phone: mapped.phone });
+      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      accountId = acc.record.id;
+    }
     contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
   }
 
