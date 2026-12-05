@@ -26,6 +26,7 @@ export function PersonalDetailsForm({ profile, saving, onSave }) {
   const submit = async () => {
     if (saving) return;
     if (!form.name.trim()) return setError("נשמח שנמלא את השם");
+    if (!/^[\u05D0-\u05EA\s'"\-״׳]+$/.test(form.name.trim())) return setFieldErrors({ full_name: "יש לכתוב את השם בעברית בלבד" });
     setError("");
     try {
       await onSave({ name: form.name.trim(), phone: form.phone.trim() });

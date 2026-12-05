@@ -5,6 +5,8 @@ import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabel
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 
+const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
+
 const actorFor = (context, me) => ({ userId: context.user.id, lecturerId: me?.id, isAdmin: context.user.role === "admin" });
 
 // מצב הגישה לעמודי המרצה + רשומת המרצה להצגה.
@@ -74,6 +76,8 @@ export const saveMyLecturerProfile = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
+    // שם המרצה נשמר בעברית בלבד.
+    if (!HEBREW_NAME.test(data.full_name)) return { ok: false, errors: { full_name: "יש לכתוב את השם בעברית בלבד" } };
     const res = await upsertMyLecturer(context, {
       full_name: data.full_name,
       phone: data.phone,
@@ -108,9 +112,10 @@ async function upsertMyLecturer(context, patch) {
 // תמונת פרופיל — file_uri פרטי נשמר בכרטיס המרצה (לא קישור חתום, ולא כתובת חיצונית).
 export const saveMyLecturerPhoto = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ file_uri: z.string().trim().min(1).max(500).refine((v) => !/^https?:/i.test(v)) }))
+  .validator(z.object({ file_uri: z.string().trim().max(500).refine((v) => !/^https?:/i.test(v)) }))
   .handler(async ({ data, context }) => {
-    const res = await upsertMyLecturer(context, { profile_media_url: data.file_uri });
+    // ערך ריק = הסרת התמונה.
+    const res = await upsertMyLecturer(context, { profile_media_url: data.file_uri || null });
     if (!res.ok) return res;
     return { profile_media_url: res.record.profile_media_url || "" };
   });
