@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { assignmentValuesOf } from "@/lib/assignment-template";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join(".") : "");
@@ -54,6 +55,8 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       channels: {
         inApp: { status: noticeSaved ? "sent" : "failed" },
         whatsapp: { status: "not_connected", phone: lecturer?.phone || "" },
+        lecturer: { name: lecturer?.full_name || "", email: lecturer?.email || "", phone: lecturer?.phone || "" },
+        values: assignmentValuesOf(record, lecturer, account, contact).values,
         clientEmail: {
           status: "demo",
           to: contact?.email || account?.email || "",

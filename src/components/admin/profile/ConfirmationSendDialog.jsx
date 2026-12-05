@@ -43,7 +43,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
         </DialogHeader>
 
         {outcome ? (
-          <AssignmentOutcome channels={outcome} />
+          <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} />
         ) : (
           <div className="space-y-3">
             <Block icon={User} title="המרצה הנבחר" accent>

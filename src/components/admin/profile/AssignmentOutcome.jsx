@@ -1,8 +1,10 @@
-import { CheckCircle2, AlertCircle, MessageCircle, Mail, Bell, FlaskConical } from "lucide-react";
+import { CheckCircle2, AlertCircle, Mail, Bell, FlaskConical } from "lucide-react";
+import LecturerWhatsAppCard from "./LecturerWhatsAppCard";
+import LecturerInviteEmail from "./LecturerInviteEmail";
 
-// תוצאת השיבוץ לפי ערוץ — מה נשלח בפועל, מה לא מחובר, ומה מוצג כהדגמה בלבד.
-export function AssignmentOutcome({ channels }) {
-  const { inApp, whatsapp, clientEmail } = channels;
+// תוצאת השיבוץ לפי ערוץ — הודעה במערכת, WhatsApp ומייל זימון למרצה, ועדכון ללקוח (הדגמה).
+export function AssignmentOutcome({ channels, opportunityId }) {
+  const { inApp, clientEmail, lecturer, values } = channels;
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-[15px] font-bold text-green-700">
@@ -14,8 +16,8 @@ export function AssignmentOutcome({ channels }) {
         tone={inApp.status === "sent" ? "ok" : "warn"}
         detail={inApp.status === "sent" ? "המרצה יראה ״מחכה לך הרצאה חדשה״ בכניסה הבאה" : "השיבוץ נשמר, אך ההודעה למרצה לא נשמרה"} />
 
-      <Row icon={MessageCircle} title="WhatsApp למרצה" tag="לא מחובר" tone="muted"
-        detail={`לא נשלחה הודעה${whatsapp.phone ? ` ל-${whatsapp.phone}` : ""}. תישלח אוטומטית כשחיבור WhatsApp יוגדר.`} />
+      <LecturerWhatsAppCard lecturer={lecturer} values={values} />
+      <LecturerInviteEmail opportunityId={opportunityId} lecturer={lecturer} values={values} />
 
       <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-3">
         <div className="flex items-center gap-2 text-[14px] font-bold text-foreground">
