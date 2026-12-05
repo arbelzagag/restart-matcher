@@ -86,7 +86,7 @@ const DEFAULT_LECTURER_LOGO =
 
 function Portrait({ url: stored, name }) {
   const url = useSignedPhoto(stored);
-  const frame = "h-[78px] w-[78px] overflow-hidden rounded-[19px] border-2 border-white shadow-[0_3px_12px_rgba(18,54,59,.16)]";
+  const frame = "h-[92px] w-[92px] overflow-hidden rounded-full border-[3px] border-white shadow-[0_3px_12px_rgba(18,54,59,.16)]";
   if (url) {
     return (
       <div className={frame}>
@@ -96,7 +96,7 @@ function Portrait({ url: stored, name }) {
   }
   return (
     <div className={`${frame} flex items-center justify-center bg-[linear-gradient(135deg,#cfe6e8,#e9f3f4)]`}>
-      <img src={DEFAULT_LECTURER_LOGO} alt={name ? `לוגו RESTART — ${name}` : "לוגו RESTART"} className="h-[60px] w-[60px] rounded-full object-cover" />
+      <img src={DEFAULT_LECTURER_LOGO} alt={name ? `לוגו RESTART — ${name}` : "לוגו RESTART"} className="h-[70px] w-[70px] rounded-full object-cover" />
     </div>
   );
 }
