@@ -56,7 +56,7 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
       </div>
       <RequestWhen date={request.date} time={request.time} location={request.location} className="mt-3" />
       {request.assignedToMe && !locked && (
-        <p className="mt-2 text-sm text-[#5d7378]">שובצת להרצאה הזו. אם משהו השתנה — אפשר לעדכן, וניר יקבל הודעה ויחזור אליך.</p>
+        <p className="mt-2 text-sm text-[#5d7378]">שובצת להרצאה הזו, אם משהו השתנה — אפשר לעדכן, וניר יקבל הודעה ויחזור אליך</p>
       )}
       {isAlt && (
         <p className="mt-3 rounded-[10px] bg-[#fff7e8] px-3 py-2 text-sm font-semibold text-[#8a5a00]">

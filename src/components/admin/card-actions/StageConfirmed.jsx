@@ -20,7 +20,7 @@ export function StageConfirmed({ opportunity, onClose, onUpdate }) {
           מתעדים ביצוע רק אחרי שההרצאה התקיימה בפועל
         </div>
         <div className="mt-1 text-[14px] text-yellow-700">
-          לא לפי התאריך בלבד. הרצאה שבוטלה או לא התקיימה לא מתעדים כאן.
+          לא לפי התאריך בלבד, הרצאה שבוטלה או לא התקיימה לא מתעדים כאן
         </div>
       </div>
       <div className="rounded-lg border border-border p-4 space-y-2">

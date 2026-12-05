@@ -31,8 +31,8 @@ export function phoneError(value) {
   const { country, national } = parsePhone(value);
   if (!country) return "יש לבחור קידומת מדינה מהרשימה";
   if (national.length < country.min || national.length > country.max) {
-    return `מספר לא תקין ל${country.name}. לדוגמה: ${country.example}`;
+    return `מספר לא תקין ל${country.name}, לדוגמה: ${country.example}`;
   }
-  if (country.iso === "IL" && !/^[2-9]/.test(national)) return "מספר ישראלי לא תקין. לדוגמה: 50-123-4567";
+  if (country.iso === "IL" && !/^[2-9]/.test(national)) return "מספר ישראלי לא תקין, לדוגמה: 50-123-4567";
   return null;
 }

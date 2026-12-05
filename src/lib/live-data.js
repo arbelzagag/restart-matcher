@@ -1,6 +1,8 @@
 // מאגר התצוגה בצד הלקוח — מתמלא מהשרת (adminLoadBoard) בכל טעינה של אזור הניהול.
 // אין כאן נתוני דוגמה: כל עוד אין רשומות, הרשימות ריקות.
 
+import { rankLecturers } from "@/lib/lecturer-ranking";
+
 export const OPPORTUNITY_STATUSES = ["חדשה", "פרטים אושרו", "ממתין לתשובות", "מרצה נבחר", "אושרה", "בוצעה"];
 
 // מערכים חיים: מתעדכנים במקום, כך שכל מי שייבא אותם רואה את הנתונים העדכניים.
@@ -8,7 +10,7 @@ export const lecturers = [];
 export const rankedLecturers = [];
 export const TOPIC_THEMES = [];
 
-const ELIGIBLE = ["ready", "lecturer", "senior_lecturer"];
+const ELIGIBLE = ["active"];
 const byRank = (a, b) => b.lecturesDone - a.lecturesDone;
 
 export function setLiveData({ lecturers: list = [], topicValues = [] }) {
@@ -19,13 +21,9 @@ export function setLiveData({ lecturers: list = [], topicValues = [] }) {
 
 export const lecturerById = (id) => lecturers.find((l) => l.id === id);
 
-// 3 המומלצים: מרצים שאפשר לשבץ, לפי התאמת נושא ואז כמות הרצאות.
+// המומלצים: מרצים שאפשר לשבץ, לפי מנגנון הדירוג המרכזי.
 export function recommendLecturers(opportunity, n = 3) {
-  const topic = opportunity?.topic || "";
-  return lecturers
-    .filter((l) => ELIGIBLE.includes(l.stageKey))
-    .map((l) => ({ l, match: l.topics.some((t) => topic.includes(t)) ? 1 : 0 }))
-    .sort((a, b) => b.match - a.match || byRank(a.l, b.l))
+  return rankLecturers(lecturers.filter((l) => ELIGIBLE.includes(l.stageKey)), opportunity?.valueNames || [])
     .slice(0, n)
-    .map((s) => s.l);
+    .map((r) => r.lecturer);
 }

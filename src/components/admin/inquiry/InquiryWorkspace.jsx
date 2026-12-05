@@ -75,15 +75,15 @@ export default function InquiryWorkspace({ opportunity }) {
   // משלב 3 ומעלה הצעד הבא נגזר מתשובות המרצים והשיבוץ — באותו עמוד.
   const later = !isNew && stageNum >= 3 ? nextActionOf(opportunity) : null;
   const step = !isNew && stageNum >= 3
-    ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל.", label: stageNum >= 6 ? "לסיכום ההרצאה" : "למרצים ולשיבוץ" }
+    ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum >= 6 ? "לסיכום ההרצאה" : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const moverHint = stageNum === 1 && !opportunity?.callCompletedAt
     ? "המעבר לבירור ומחיר נפתח רק אחרי סימון «השיחה התקיימה»."
     : stageNum === 2
-      ? "המעבר לממתינה לתשובות קורה אוטומטית ברגע שכל הפרטים אושרו (V) ונשלחו בקשות למרצים."
+      ? "המעבר לממתינה לתשובות קורה אוטומטית ברגע שכל הפרטים אושרו (V) ונשלחו בקשות למרצים"
       : stageNum >= 3
-        ? "חזרה לשלב קודם מתבצעת אחרי אישור. פרטים, אישורים ובקשות שנשלחו לא נמחקים."
-        : "אפשר גם ללחוץ על שלב בסרגל למעלה. שינוי שלב לא מוחק פרטים, אישורים או הערות.";
+        ? "חזרה לשלב קודם מתבצעת אחרי אישור, פרטים, אישורים ובקשות שנשלחו לא נמחקים"
+        : "אפשר גם ללחוץ על שלב בסרגל למעלה, שינוי שלב לא מוחק פרטים, אישורים או הערות";
   // סימון ה-V האחרון כשבקשות כבר נשלחו → הפנייה עוברת לבד לממתינה לתשובות (רק ברגע ההשלמה, לא אחרי חזרה ידנית).
   const prevComplete = useRef(complete);
   useEffect(() => {
@@ -186,7 +186,7 @@ export default function InquiryWorkspace({ opportunity }) {
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
           <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
           {isNew ? (
-            <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה.</p>
+            <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
           ) : (
             <>
             {stageNum <= 4 && !opportunity.lecturer && (

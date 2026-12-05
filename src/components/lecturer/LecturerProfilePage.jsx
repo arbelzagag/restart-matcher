@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Loader2, Trash2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { base44 } from "@/api/base44Client";
 import { getMyLecturerSummary } from "@/lib/view-fns";
@@ -59,6 +59,18 @@ export function LecturerProfilePage() {
     }
   };
 
+  const removePhoto = async () => {
+    setUploading(true);
+    try {
+      await saveLecturerPhoto("");
+      toast.success("התמונה הוסרה");
+    } catch {
+      toast.error("הסרת התמונה נכשלה — נסה שוב");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <PageShell
       title="הפרופיל שלי"
@@ -80,6 +92,17 @@ export function LecturerProfilePage() {
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
             </button>
             <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+            {photoUrl && (
+              <button
+                type="button"
+                onClick={removePhoto}
+                disabled={uploading}
+                aria-label="הסר תמונה"
+                className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-card text-destructive shadow-md ring-2 ring-card transition-transform active:scale-95 disabled:opacity-70"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <div className="min-w-0">
@@ -99,7 +122,7 @@ export function LecturerProfilePage() {
         </div>
 
         <p className="mt-4 text-xs text-muted-foreground">
-          {photoUrl ? "אפשר להחליף את התמונה בכל רגע בלחיצה על המצלמה" : "אפשר להוסיף תמונה בלחיצה על המצלמה"}
+          {photoUrl ? "אפשר להחליף את התמונה בלחיצה על המצלמה, או להסיר אותה בלחיצה על הפח" : "אפשר להוסיף תמונה בלחיצה על המצלמה"}
         </p>
       </div>
 

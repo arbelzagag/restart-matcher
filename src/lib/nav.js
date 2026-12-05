@@ -1,10 +1,10 @@
-import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, FileText, IdCard } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, IdCard } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
-  { to: "/contact-form", label: "טופס פנייה", icon: FileText },
+  // מסך עריכת טופס הפנייה מוסתר כרגע — אפשר להחזיר בהוספת השורה: { to: "/contact-form", label: "טופס פנייה", icon: FileText }
 ];
 
 // אזור המרצה — ארבעה מסכים: פניות, לוח הרצאות, ההרצאות שלי, הפרופיל שלי.

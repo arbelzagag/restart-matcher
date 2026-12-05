@@ -10,8 +10,8 @@ export default function BackStageDialog({ target, releasesLecturer, onConfirm, o
           <AlertDialogTitle>חזרה ל״{target ? stageByNum(target).label : ""}״?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2 leading-relaxed">
-              <p>כל הפרטים, האישורים, ההערות והבקשות שנשלחו למרצים נשמרים.</p>
-              {releasesLecturer && <p className="font-semibold text-foreground">השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך.</p>}
+              <p>כל הפרטים, האישורים, ההערות והבקשות שנשלחו למרצים נשמרים</p>
+              {releasesLecturer && <p className="font-semibold text-foreground">השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך</p>}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

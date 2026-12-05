@@ -12,7 +12,7 @@ export default function PendingLinkScreen({ email }) {
         </span>
         <h1 className="mt-6 text-2xl font-bold text-foreground">החשבון ממתין לשיוך</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          החשבון שלך נוצר בהצלחה, אך עדיין לא קושר לכרטיס מרצה במערכת.
+          החשבון שלך נוצר בהצלחה, אך עדיין לא קושר לכרטיס מרצה במערכת
           כדי להשלים את ההצטרפות יש לפנות לניר ולבקש שיוודא שכתובת המייל בכרטיס המרצה שלך היא:
         </p>
         {email && <p className="mt-3 font-semibold text-foreground" dir="ltr">{email}</p>}

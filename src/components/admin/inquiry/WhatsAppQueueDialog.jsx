@@ -18,7 +18,7 @@ export default function WhatsAppQueueDialog({ queue, onClose }) {
       <DialogContent dir="rtl" className="text-right">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle>שליחת הודעות וואטסאפ</DialogTitle>
-          <DialogDescription>לחצו על כל מרצה כדי לפתוח שיחה עם ההודעה האישית שלו, ושלחו מתוך וואטסאפ.</DialogDescription>
+          <DialogDescription>לחצו על כל מרצה כדי לפתוח שיחה עם ההודעה האישית שלו, ושלחו מתוך וואטסאפ</DialogDescription>
         </DialogHeader>
         <div className="divide-y divide-border/70">
           {(queue?.lecturers || []).map((l) => {

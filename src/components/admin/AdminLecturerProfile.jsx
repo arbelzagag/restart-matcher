@@ -14,6 +14,7 @@ import { StageBadge } from "@/components/lecturer/StageBadge";
 import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
+import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -72,7 +73,8 @@ export function AdminLecturerProfile({ lecturerId }) {
   const displayName = record?.full_name || sample?.name || "מרצה";
   const stage = record?.lecturer_stage ? toLabel(LECTURER_STAGES, record.lecturer_stage) : sample?.stage || "מרצה";
   const lecturesDone = sample?.lecturesDone ?? 0;
-  const topics = sample?.topics || [];
+  const [topics, setTopics] = useState(sample?.topics || []);
+  useEffect(() => { setTopics(sample?.topics || []); }, [sample]);
   const photoUrl = useSignedPhoto(record?.profile_media_url || sample?.profile_media_url || "");
 
   return (
@@ -144,15 +146,14 @@ export function AdminLecturerProfile({ lecturerId }) {
                 </div>
               </div>
             </div>
-            {topics.length === 0 ? (
-              <p className="mt-6 text-sm text-muted-foreground">עוד לא הוגדרו נושאים פעילים</p>
-            ) : (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {topics.map((t) => (
-                  <span key={t} className="rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground">{t}</span>
-                ))}
-              </div>
-            )}
+            <LecturerValuesEditor
+              lecturerId={record.id}
+              topics={topics}
+              onSaved={(names) => {
+                setTopics(names);
+                if (sample) sample.topics = names;
+              }}
+            />
             <div className="lp-id-bar" />
           </div>
 
@@ -198,7 +199,7 @@ export function AdminLecturerProfile({ lecturerId }) {
         <div className="lp-card rounded-3xl border-2 border-dashed border-border bg-card p-10 text-center">
           <p className="text-lg font-bold text-foreground">עדיין אין רשומה במסד</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            לחץ על "עריכה" כדי ליצור רשומה עם הפרטים של המרצה ולשמור אותה.
+            לחץ על "עריכה" כדי ליצור רשומה עם הפרטים של המרצה ולשמור אותה
           </p>
           <button onClick={() => setEditing(true)} className="btn-primary mx-auto mt-5">
             <Pencil className="h-4 w-4" /> צור וערוך פרופיל

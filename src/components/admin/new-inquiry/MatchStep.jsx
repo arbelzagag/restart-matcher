@@ -7,7 +7,7 @@ export default function MatchStep({ orgName, accountMatches, selectedAccountId, 
     <div className="space-y-5">
       <Section icon={Building2} title="זיהוי לקוח">
         {accountMatches.length === 0 ? (
-          <Empty>לא נמצא לקוח קיים. ייווצר לקוח חדש: <b>{orgName}</b></Empty>
+          <Empty>לא נמצא לקוח קיים, ייווצר לקוח חדש: <b>{orgName}</b></Empty>
         ) : (
           <div className="space-y-2">
             {accountMatches.map((a) => (
@@ -30,14 +30,14 @@ export default function MatchStep({ orgName, accountMatches, selectedAccountId, 
             {otherAccount && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[13px] text-amber-800">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>איש הקשר משויך ללקוח אחר. הוא ישויך גם ללקוח הנבחר כאיש קשר היסטורי.</span>
+                <span>איש הקשר משויך ללקוח אחר, הוא ישויך גם ללקוח הנבחר כאיש קשר היסטורי</span>
               </div>
             )}
             <Choice on={selectedContactId === phoneMatch.id} onClick={() => setSelectedContactId(selectedContactId === phoneMatch.id ? null : phoneMatch.id)} title="שיוך לאיש הקשר הקיים" />
             <Choice plus on={selectedContactId === "new"} onClick={() => setSelectedContactId("new")} title="יצירת איש קשר חדש" />
           </div>
         ) : (
-          <Empty>לא נמצא איש קשר עם הטלפון הזה. ייווצר איש קשר חדש.</Empty>
+          <Empty>לא נמצא איש קשר עם הטלפון הזה, ייווצר איש קשר חדש</Empty>
         )}
       </Section>
     </div>

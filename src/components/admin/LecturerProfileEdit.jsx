@@ -52,7 +52,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
         <EditField label="שם מלא" error={errors.full_name}><input {...text("full_name")} /></EditField>
         <EditField label="טלפון" error={errors.phone}><input dir="ltr" {...digits("phone")} placeholder="0501234567" /></EditField>
         <EditField label="אימייל" error={errors.email}><input dir="ltr" {...ascii("email")} /></EditField>
-        <EditField label="שלב" error={errors.lecturer_stage}>
+        <EditField label="סטטוס" error={errors.lecturer_stage}>
           <select {...text("lecturer_stage")}>
             {LECTURER_STAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -90,7 +90,7 @@ function buildForm(record, sample) {
   form.full_name ||= sample?.name || "";
   form.phone ||= sample?.phone || "";
   form.email ||= sample?.email || "";
-  form.lecturer_stage ||= "new";
+  form.lecturer_stage ||= "onboarding";
   form.lecture_modes = toLabels(LECTURE_MODES, record?.lecture_modes);
   form.regions = toLabels(REGIONS, record?.regions);
   form.languages = toLabels(LANGUAGES, record?.languages);

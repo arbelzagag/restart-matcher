@@ -24,7 +24,7 @@ export default function LecturerWhatsAppCard({ lecturer, values }) {
           </button>
         </>
       ) : (
-        <p className="mt-1 pr-6 text-[13px] text-muted-foreground">אין למרצה מספר טלפון — אפשר להוסיף אותו בכרטיס המרצה.</p>
+        <p className="mt-1 pr-6 text-[13px] text-muted-foreground">אין למרצה מספר טלפון — אפשר להוסיף אותו בכרטיס המרצה</p>
       )}
     </div>
   );

@@ -13,8 +13,8 @@ function buildMessage(opportunity, lecturer) {
   const date = opportunity.date || "טרם נקבע";
   const time = opportunity.time || "—";
   return `שלום ${lecturer.name},
-יש לי פנייה להרצאה בנושא "${opportunity.topic || "—"}" ב-${opportunity.org || "—"}.
-תאריך: ${date}, שעה: ${time}.
+יש לי פנייה להרצאה בנושא "${opportunity.topic || "—"}" ב-${opportunity.org || "—"}
+תאריך: ${date}, שעה: ${time}
 האם זמין/ה?`;
 }
 

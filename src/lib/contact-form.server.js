@@ -1,7 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields } from "@/lib/contact-form-defaults";
 import { parsePickedPlace } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -11,10 +11,10 @@ export async function loadFormConfig(service) {
   return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
 }
 
-// מרצים שאפשר לבקש — רק בשלבים שמותר לשבץ בהם (מוכן / מרצה / מרצה בכיר).
+// מרצים שאפשר לבקש — רק מרצים פעילים.
 export async function loadFormLecturers(service) {
   const rows = rowsOf(await service.entities.Lecturer.filter(
-    { lecturer_stage: { $in: ["ready", "lecturer", "senior_lecturer"] } },
+    { lecturer_stage: "active" },
     { sort: "full_name", limit: 500 }
   ));
   return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
@@ -30,9 +30,10 @@ export async function loadFormValues(service) {
   return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
 }
 
-const FRIENDLY = "לא הצלחנו לשמור את הפנייה. נסו שוב או צרו קשר בטלפון.";
+const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
-export async function createInquiry(service, fields, answers, lecturers = [], values = []) {
+export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
+  const fields = activeFields(allFields, answers);
   const mapped = {};
   const notes = [];
   const preferred = [];

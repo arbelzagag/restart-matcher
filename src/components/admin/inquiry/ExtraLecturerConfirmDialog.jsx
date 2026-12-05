@@ -14,7 +14,7 @@ export default function ExtraLecturerConfirmDialog({ open, preferredNames = [], 
                 לשלוח בקשת זמינות גם ל<span className="font-semibold text-foreground">{extraNames.join(", ")}</span>?
               </p>
               <p className="text-[13px]">
-                {preferredNames.length > 1 ? "המרצים שהלקוח ביקש יקבלו" : `${preferredNames[0]} יקבל/תקבל`} את הבקשה במקביל, כדי שהבחירה של הלקוח תישאר בתמונה.
+                {preferredNames.length > 1 ? "המרצים שהלקוח ביקש יקבלו" : `${preferredNames[0]} יקבל/תקבל`} את הבקשה במקביל, כדי שהבחירה של הלקוח תישאר בתמונה
               </p>
             </div>
           </AlertDialogDescription>

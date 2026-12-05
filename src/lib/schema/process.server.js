@@ -110,7 +110,7 @@ export const PROCESS = {
 
     for (const field of ["assigned_lecturer_id", "requested_lecturer_id"]) {
       if (changed(field) && !isEmpty(rec[field]) && !(await eligibleLecturer(db, rec[field])))
-        err(field, "אפשר לבחור רק מרצה בשלב מוכן / מרצה / מרצה בכיר");
+        err(field, "אפשר לבחור רק מרצה בסטטוס פעיל");
     }
   },
 
@@ -125,12 +125,19 @@ export const PROCESS = {
       err("account_holder", "פרטי תשלום ניתנים לעריכה רק על ידי המרצה עצמו");
   },
 
+  // לכל מרצה עד 3 תגיות ערכים פעילות — לשמירה על אחידות.
+  async LecturerTopic({ rec, err, changed, db, id, isCreate }) {
+    if (!rec.is_active || !(isCreate || anyChanged(changed, ["is_active", "lecturer_id"]))) return;
+    const active = await db.find("LecturerTopic", { lecturer_id: rec.lecturer_id, is_active: true }, 4);
+    if (active.filter((t) => t.id !== id).length >= 3) err("value_id", "לכל מרצה אפשר לשייך עד 3 ערכים");
+  },
+
   async AvailabilityCheck({ rec, before, err, changed, db, isCreate, actor }) {
     if (!isCreate && anyChanged(changed, ["lecturer_id", "opportunity_id"]))
       err("lecturer_id", "אי אפשר להעביר בקשה קיימת — יוצרים בקשה חדשה");
 
     if (isSending({ rec, before, changed, isCreate })) {
-      if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בשלב מוכן / מרצה / מרצה בכיר");
+      if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
       const opp = await db.get("Opportunity", rec.opportunity_id);
       // חריג: בקשות אוטומטיות מטופס האתר (מרצים מועדפים + תאריך ושעה) נשלחות עוד לפני האישור.
       // וגם מנהל (ניר) רשאי לשלוח לפי שיקול דעתו לפני שכל הפרטים אושרו.

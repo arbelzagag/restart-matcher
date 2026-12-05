@@ -48,6 +48,11 @@ export default {
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
   			logo: 'hsl(var(--logo))',
+  			'brand-navy': {
+  				DEFAULT: 'hsl(var(--brand-navy) / <alpha-value>)',
+  				foreground: 'hsl(var(--brand-navy-foreground))'
+  			},
+  			'brand-cyan': 'hsl(var(--brand-cyan))',
   			chart: {
   				'1': 'hsl(var(--chart-1))',
   				'2': 'hsl(var(--chart-2))',

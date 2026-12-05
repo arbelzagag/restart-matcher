@@ -32,7 +32,7 @@ export function StageWaiting({ opportunity }) {
       <div>
         <h3 className="mb-1 text-[16px] font-bold">תשובות מרצים</h3>
         <p className="mb-3 text-[13px] text-muted-foreground">
-          קיבלת תשובה בטלפון? אפשר לתעד אותה כאן. תשובת ״זמין״ אינה שיבוץ.
+          קיבלת תשובה בטלפון? אפשר לתעד אותה כאן, תשובת ״זמין״ אינה שיבוץ
         </p>
         <div className="space-y-2">
           {responses.map((r) => {

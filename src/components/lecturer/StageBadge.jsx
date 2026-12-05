@@ -1,16 +1,11 @@
 // תווית שלב מרצה עם צבע עקבי — משמשת בפרופיל, במאגר וברשימות.
 import { LECTURER_STAGES, toKey } from "@/lib/lecturer-enums";
 
-// פלטה: התחלתיים (כחול/אפור), הכשרה (צהוב/כתום), מוכן (סגול), פעיל (ירוק), לא פעיל (אדום).
+// פלטה: פעיל (ירוק), בקליטה (צהוב), לא פעיל (אפור).
 const STAGE_COLORS = {
-  new: { bg: "#e0f2fe", color: "#0369a1", ring: "#bae6fd" },
-  awaiting_onboarding: { bg: "#f1f5f9", color: "#475569", ring: "#cbd5e1" },
-  in_training: { bg: "#fef3c7", color: "#92400e", ring: "#fde68a" },
-  building_presentation: { bg: "#ffedd5", color: "#9a3412", ring: "#fed7aa" },
-  ready: { bg: "#ede9fe", color: "#6d28d9", ring: "#ddd6fe" },
-  lecturer: { bg: "#dcfce7", color: "#15803d", ring: "#bbf7d0" },
-  senior_lecturer: { bg: "#d1fae5", color: "#047857", ring: "#a7f3d0" },
-  inactive: { bg: "#fee2e2", color: "#991b1b", ring: "#fecaca" },
+  active: { bg: "#dcfce7", color: "#15803d", ring: "#bbf7d0" },
+  onboarding: { bg: "#fef3c7", color: "#92400e", ring: "#fde68a" },
+  inactive: { bg: "#f1f5f9", color: "#475569", ring: "#cbd5e1" },
 };
 
 const DEFAULT_COLOR = { bg: "#eef2f2", color: "#4b6468", ring: "#cfd9da" };

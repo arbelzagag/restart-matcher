@@ -14,7 +14,7 @@ export function LecturerNotes({ record, onSave }) {
   if (!record?.id) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground md:p-8">
-        הערות זמינות לאחר יצירת רשומת מרצה במסד.
+        הערות זמינות לאחר יצירת רשומת מרצה במסד
       </div>
     );
   }

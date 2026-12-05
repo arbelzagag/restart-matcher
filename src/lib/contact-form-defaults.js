@@ -20,6 +20,7 @@ export const FIELD_TYPES = [
 export const MAPS_TO = [
   { value: "", label: "ללא — יישמר בהערות הפנייה" },
   { value: "full_name", label: "שם איש הקשר" },
+  { value: "customer_type", label: "עבור מי ההרצאה (לקוח פרטי / ארגון)" },
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
   { value: "org_name", label: "שם הארגון / חברה" },
@@ -36,23 +37,40 @@ export const MAPS_TO = [
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
 export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
 
+// עבור מי ההרצאה — לקוח פרטי לא נדרש לשם ארגון.
+export const PRIVATE_CUSTOMER = "לקוח פרטי";
+export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
+
+// השדות הפעילים לפי התשובות: שדה שם הארגון נפתח רק אחרי בחירת "ארגון / חברה", מיד מתחת לבחירה.
+export function activeFields(fields, answers) {
+  const typeField = fields.find((f) => f.maps_to === "customer_type");
+  if (!typeField) return fields;
+  const org = fields.filter((f) => f.maps_to === "org_name");
+  const rest = fields.filter((f) => f.maps_to !== "org_name");
+  const choice = answers[typeField.id];
+  if (!choice || choice === PRIVATE_CUSTOMER) return rest;
+  const at = rest.indexOf(typeField) + 1;
+  return [...rest.slice(0, at), ...org, ...rest.slice(at)];
+}
+
 export const DEFAULT_FORM = {
   title: "הזמנת הרצאה מ-RESTART",
-  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה.",
+  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה",
   submit_label: "שליחת פנייה",
-  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם.",
+  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם",
   fields: [
     { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
+    CUSTOMER_TYPE_FIELD,
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
-    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: false, maps_to: "" },
+    { id: "values", label: "אילו 3 ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
     { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
-    { id: "location", label: "מיקום ההרצאה", type: "address", required: false, maps_to: "requested_location" },
+    { id: "location", label: "מיקום ההרצאה", type: "address", required: true, maps_to: "requested_location" },
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
@@ -60,11 +78,11 @@ export const DEFAULT_FORM = {
 };
 
 // אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
-export const isFieldRequired = (f) => !!f.required || f.maps_to === "email" || f.maps_to === "phone";
+export const isFieldRequired = (f) => !!f.required || f.type === "values" || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
-export const MAX_VALUES = 5;
+export const MAX_VALUES = 3;
 
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
 export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
@@ -80,11 +98,10 @@ export const CHOOSE_TOGETHER = { id: "__together", name: "שנחשוב על זה
 // בדיקת הטופס — משותפת לדפדפן ולשרת. מחזירה { [fieldId]: הודעה }.
 export function validateAnswers(fields, answers, lecturers = [], values = []) {
   const errors = {};
-  for (const f of fields) {
+  for (const f of activeFields(fields, answers)) {
     if (f.type === "values") {
       const ids = lecturerIdsOf(answers[f.id]);
-      if (f.required && !ids.length) errors[f.id] = "יש לבחור לפחות ערך אחד";
-      else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
+      if (ids.length !== MAX_VALUES && (isFieldRequired(f) || ids.length)) errors[f.id] = `יש לבחור בדיוק ${MAX_VALUES} ערכים`;
       else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
       continue;
     }
@@ -98,7 +115,7 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     }
     const v = String(answers[f.id] ?? "").trim();
     if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
-    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה. לדוגמה: name@company.co.il";
+    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה, לדוגמה: name@company.co.il";
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
     else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }

@@ -97,7 +97,7 @@ export const SPECS = {
     full_name: { t: "string", required: true },
     email: s,
     phone,
-    lecturer_stage: { ...en("lecturer_stage", true), default: "new" },
+    lecturer_stage: { ...en("lecturer_stage", true), default: "onboarding" },
     bio: s,
     regions: { t: "strings", arrOf: "region" },
     lecture_modes: { t: "strings", arrOf: "lecture_mode" },

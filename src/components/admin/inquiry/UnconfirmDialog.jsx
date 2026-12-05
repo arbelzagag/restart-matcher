@@ -13,8 +13,8 @@ export default function UnconfirmDialog({ label, targetStage, releasesLecturer, 
         <AlertDialogHeader className="text-right sm:text-right">
           <AlertDialogTitle>להסיר את האישור מ״{label}״?</AlertDialogTitle>
           <AlertDialogDescription>
-            בטוח שתרצה להסיר? זה יחזיר את הפנייה לשלב {target.num} — ״{target.label}״ בתהליך. הערך שהוזן, שאר האישורים ובקשות הזמינות שנשלחו נשמרים.
-            {releasesLecturer && " השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך."}
+            בטוח שתרצה להסיר? זה יחזיר את הפנייה לשלב {target.num} — ״{target.label}״ בתהליך, הערך שהוזן, שאר האישורים ובקשות הזמינות שנשלחו נשמרים
+            {releasesLecturer && " השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">

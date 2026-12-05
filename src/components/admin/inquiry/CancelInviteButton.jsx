@@ -16,7 +16,7 @@ export default function CancelInviteButton({ name, onConfirm, disabled }) {
       <AlertDialogContent dir="rtl" className="text-right">
         <AlertDialogHeader className="text-right sm:text-right">
           <AlertDialogTitle>לבטל את הבקשה ל{name}?</AlertDialogTitle>
-          <AlertDialogDescription>הבקשה תוסר מיד מהמסך ומהלוח של המרצה, ולא תופיע אצלו בהיסטוריה. שאר המרצים והפנייה לא משתנים.</AlertDialogDescription>
+          <AlertDialogDescription>הבקשה תוסר מיד מהמסך ומהלוח של המרצה, ולא תופיע אצלו בהיסטוריה, שאר המרצים והפנייה לא משתנים</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">
           <AlertDialogAction onClick={onConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">ביטול הבקשה</AlertDialogAction>

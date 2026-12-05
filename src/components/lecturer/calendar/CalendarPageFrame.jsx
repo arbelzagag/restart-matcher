@@ -7,7 +7,7 @@ export default function CalendarPageFrame({ children }) {
       <div className="mx-auto max-w-[1180px]">
         <header className="mb-5">
           <h1 className="m-0 text-[28px] font-bold text-[#25383D] md:text-[34px]">לוח הרצאות</h1>
-          <p className="mt-1 text-[#5d7378]">ההרצאות שנקבעו לך והפניות הפתוחות, לפי תאריך.</p>
+          <p className="mt-1 text-[#5d7378]">ההרצאות שנקבעו לך והפניות הפתוחות, לפי תאריך</p>
         </header>
         <CalendarViewTabs />
         {children}

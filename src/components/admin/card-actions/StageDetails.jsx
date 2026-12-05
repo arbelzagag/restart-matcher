@@ -113,7 +113,7 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
         <h3 className="mb-3 text-[16px] font-bold">שליחת בקשות זמינות</h3>
         {selectedLecturers.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-4 text-[14px] text-muted-foreground">
-            בחר לפחות מרצה אחד למעלה כדי לשלוח בקשת זמינות.
+            בחר לפחות מרצה אחד למעלה כדי לשלוח בקשת זמינות
           </p>
         ) : (
           <AvailabilitySendPanel

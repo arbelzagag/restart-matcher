@@ -17,8 +17,8 @@ const isAlreadyRegistered = (err) => err?.status === 400 && /already (registered
 
 // הודעת שגיאה תואמת לכישלון הרשמה — לפי השגיאה בפועל, ללא הנחיית הזמנה.
 function registerErrorText(err) {
-  if (isAlreadyRegistered(err)) return "כתובת האימייל כבר רשומה. ניתן להתחבר או לאפס סיסמה.";
-  return "ההרשמה נכשלה. נסה שוב בעוד רגע.";
+  if (isAlreadyRegistered(err)) return "כתובת האימייל כבר רשומה, ניתן להתחבר או לאפס סיסמה";
+  return "ההרשמה נכשלה, נסה שוב בעוד רגע";
 }
 
 /**
@@ -88,7 +88,7 @@ export function RegisterPage() {
     setError("");
     try {
       await base44.auth.resendOtp(email);
-      toast("הקוד נשלח", { description: "בדקו את תיבת המייל לקוד החדש." });
+      toast("הקוד נשלח", { description: "בדקו את תיבת המייל לקוד החדש" });
     } catch (err) {
       if (isAlreadyVerified(err)) setStep("already_verified");
       else setError("שליחת הקוד נכשלה");
@@ -102,7 +102,7 @@ export function RegisterPage() {
     return (
       <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
         <p className="mb-4 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{email}</span> כבר אומת. יש להתחבר כדי להמשיך.
+          <span className="font-medium text-foreground">{email}</span> כבר אומת, יש להתחבר כדי להמשיך
         </p>
         <AuthLink to="/login" returnTo={returnTo} className="inline-flex h-12 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
           כניסה
@@ -145,7 +145,7 @@ export function RegisterPage() {
   return (
     <AuthLayout icon={UserPlus} title="הרשמה למרכז המרצים" subtitle="השלמת ההרשמה ל-RESTART">
       <p className="mb-4 rounded-md bg-accent px-4 py-3 text-sm text-accent-foreground">
-        כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר.
+        כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר
       </p>
       <AuthError>{error}</AuthError>
       <form onSubmit={register} className="space-y-4">

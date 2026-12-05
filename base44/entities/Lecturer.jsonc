@@ -21,26 +21,16 @@
     "lecturer_stage": {
       "type": "string",
       "enum": [
-        "new",
-        "awaiting_onboarding",
-        "in_training",
-        "building_presentation",
-        "ready",
-        "lecturer",
-        "senior_lecturer",
+        "active",
+        "onboarding",
         "inactive"
       ],
       "enumColors": [
-        "blue",
-        "gray",
-        "yellow",
-        "yellow",
-        "purple",
         "green",
-        "green",
-        "red"
+        "yellow",
+        "gray"
       ],
-      "default": "new"
+      "default": "onboarding"
     },
     "bio": {
       "type": "string"

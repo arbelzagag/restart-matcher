@@ -27,7 +27,7 @@ export function AssignmentRiskAlert({ opps, onOpen }) {
         <h2 className="text-lg font-bold">שיבוץ בסיכון ({atRisk.length})</h2>
       </div>
       <p className="mt-1 text-sm text-[#7a3a34]">
-        המרצה שנבחר/ה עדכן/ה שאינו/ה יכול/ה. המרצה לא הוסר/ה מההרצאה — ההחלטה על המשך השיבוץ בידיים שלך.
+        המרצה שנבחר/ה עדכן/ה שאינו/ה יכול/ה, המרצה לא הוסר/ה מההרצאה — ההחלטה על המשך השיבוץ בידיים שלך
       </p>
       <div className="mt-3 space-y-2">
         {atRisk.map((o) => (
