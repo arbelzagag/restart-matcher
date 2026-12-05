@@ -29,9 +29,11 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
     return { featured: items, pool: rest };
   }, [opportunity, byId, lecturers, topic, invited]);
 
-  const t = q.trim();
-  const shownFeatured = featured.filter(({ l }) => matches(l, t));
-  const shownPool = showAll || t ? pool.filter((l) => matches(l, t)) : [];
+  // אחרי שנשלחה בקשה — מוצגים רק המרצים שקיבלו בקשה.
+  const sentOnly = invited.some((r) => r.sendStatus !== "draft");
+  const t = sentOnly ? "" : q.trim();
+  const shownFeatured = sentOnly ? featured.filter(({ l }) => inviteOf(l.id)) : featured.filter(({ l }) => matches(l, t));
+  const shownPool = !sentOnly && (showAll || t) ? pool.filter((l) => matches(l, t)) : [];
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
   const row = (l, source) => <LecturerPickRow key={l.id} lecturer={l} badge={source} selected={selected.includes(l.id)} onToggle={() => toggle(l.id)} invite={inviteOf(l.id)} />;
 
@@ -42,7 +44,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
         <p className="mt-1 text-[14px] text-muted-foreground">הדירוג לפי מספר ההרצאות שבוצעו — המלצה בלבד, ההחלטה שלך.</p>
       </div>
 
-      <div className="relative">
+      {!sentOnly && <div className="relative">
         <Search className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={q}
@@ -50,7 +52,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
           placeholder="חיפוש מרצה לפי שם או נושא בכל המאגר"
           className="w-full border-0 border-b border-border bg-transparent py-3 pr-7 text-[15px] placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus-visible:outline-none"
         />
-      </div>
+      </div>}
 
       <div className="divide-y divide-border/60 border-b border-border/60">
         {shownFeatured.map(({ l, source }) => row(l, source))}
@@ -58,14 +60,14 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
         {!shownFeatured.length && !shownPool.length && <p className="py-5 text-[13px] text-muted-foreground">לא נמצאו מרצים</p>}
       </div>
 
-      {!t && pool.length > 0 && (
+      {!sentOnly && !t && pool.length > 0 && (
         <button type="button" onClick={() => setShowAll((v) => !v)} className="flex items-center gap-1.5 text-[14px] font-semibold text-primary transition-opacity hover:opacity-75">
           <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${showAll ? "rotate-180" : ""}`} />
           {showAll ? "הסתרת שאר המאגר" : `הצגת כל המרצים במאגר (${pool.length})`}
         </button>
       )}
 
-      <LecturerSendBar
+      {!sentOnly && <LecturerSendBar
         chosen={chosen}
         onRemove={toggle}
         onSend={onSend}
@@ -77,7 +79,7 @@ export default function LecturerSection({ opportunity, topic, selected, toggle, 
         waMessage={waMessage}
         setWaMessage={setWaMessage}
         previewValues={{ ...previewValues, "שם_מרצה": chosen[0]?.name || "שם המרצה" }}
-      />
+      />}
     </section>
   );
 }
