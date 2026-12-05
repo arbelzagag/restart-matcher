@@ -9,7 +9,7 @@ import LecturerSendBar from "./LecturerSendBar";
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, valueNames, topic, selected, toggle, onSend, onWhatsApp, onCancelInvite, canSend, missingCount, busy, whatsapp, setWhatsapp, waMessage, setWaMessage, previewValues }) {
+export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, canSend, missingCount, busy, waDetails }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -46,7 +46,7 @@ export default function LecturerSection({ opportunity, valueNames, topic, select
   const shownPool = pool.filter((r) => matches(r.lecturer, t));
   const poolOpen = showAll || !!t;
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} cancelBusy={!!busy} />;
+  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} cancelBusy={!!busy} waDetails={waDetails} />;
 
   return (
     <section id="lecturers" className="space-y-5">
@@ -93,15 +93,9 @@ export default function LecturerSection({ opportunity, valueNames, topic, select
         sentIds={new Set(invited.filter((r) => r.sendStatus !== "draft").map((r) => r.lecturerId))}
         onRemove={toggle}
         onSend={onSend}
-        onWhatsApp={onWhatsApp}
         canSend={canSend}
         missingCount={missingCount}
         busy={busy}
-        whatsapp={whatsapp}
-        setWhatsapp={setWhatsapp}
-        waMessage={waMessage}
-        setWaMessage={setWaMessage}
-        previewValues={{ ...previewValues, "שם_מרצה": chosen[0]?.name || "שם המרצה" }}
       />
     </section>
   );

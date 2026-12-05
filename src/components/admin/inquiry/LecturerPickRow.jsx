@@ -1,28 +1,30 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import CancelInviteButton from "./CancelInviteButton";
+import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import RankDetails from "./RankDetails";
 
 const STATUS = {
-  approved: { label: "זמין", cls: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
-  declined: { label: "לא זמין", cls: "bg-destructive/10 text-destructive" },
-  pending: { label: "ממתין לתשובה", cls: "bg-muted text-muted-foreground" },
+  approved: { label: "זמין/ה", cls: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
+  declined: { label: "לא זמין/ה", cls: "bg-destructive/10 text-destructive" },
+  pending: { label: "ממתינה לתשובה", cls: "bg-muted text-muted-foreground" },
 };
 const BADGE = {
   "בקשת הלקוח": "bg-primary text-primary-foreground",
   "מומלץ": "bg-accent text-primary",
   "נשלחה בקשה": "bg-muted text-muted-foreground",
 };
+const fmt = (d) => (d ? d.split("-").reverse().join("/") : "");
 
-// כרטיס מרצה: בחירה, מקור (ביקש הלקוח / מומלץ), התאמה, שיבוצים ומצב הבקשה אם נשלחה.
-export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, cancelBusy }) {
+// כרטיס מרצה: בחירה, מקור (ביקש הלקוח / מומלץ), התאמה, ומצב הבקשה + פעולות אחרי השליחה.
+export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, cancelBusy, waDetails }) {
   const st = invite && (invite.altDate
-    ? { label: `הציע ${invite.altDate.split("-").reverse().join("/")} · ${invite.altTime}`, cls: "bg-chart-4/10 text-chart-4" }
+    ? { label: "הוצע מועד אחר", title: [fmt(invite.altDate), invite.altTime].filter(Boolean).join(" · "), cls: "bg-chart-4/10 text-chart-4" }
     : STATUS[invite.status]);
   return (
-    <div className={cn("flex items-center gap-2 rounded-xl border bg-card pe-2 transition-all duration-200",
+    <div className={cn("flex flex-wrap items-center gap-x-2 rounded-xl border bg-card pe-2 transition-all duration-200",
       selected ? "border-primary shadow-[0_0_0_3px_hsl(var(--accent))]" : "border-border/80 hover:border-primary/40")}>
-      <button type="button" onClick={onToggle} aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-3.5 py-3 ps-3.5 text-right">
+      <button type="button" onClick={invite ? undefined : onToggle} aria-pressed={selected} disabled={!!invite} className="flex min-w-[220px] flex-1 items-center gap-3.5 py-3 ps-3.5 text-right disabled:cursor-default">
         <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all duration-300",
           selected ? "border-primary bg-primary text-primary-foreground" : invite ? "border-border bg-muted" : "border-primary/40 bg-card")}>
           {(selected || invite) && <Check className={cn("h-3.5 w-3.5", !selected && "text-muted-foreground")} strokeWidth={3} />}
@@ -34,11 +36,14 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
           </span>
           {rank && <RankDetails rank={rank} />}
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          {st && <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", st.cls)}>{st.label}</span>}
-        </span>
       </button>
-      {invite && onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}
+      {invite && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-3 ps-[3.25rem] sm:pb-0 sm:ps-0">
+          {st && <span title={st.title} className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold", st.cls)}>{st.label}</span>}
+          {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
+          {onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}
+        </div>
+      )}
     </div>
   );
 }

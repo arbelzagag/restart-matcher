@@ -20,8 +20,6 @@ import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
-import WhatsAppQueueDialog from "./WhatsAppQueueDialog";
-import { DEFAULT_WA_TEMPLATE, waValuesOf } from "@/lib/whatsapp-template";
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 
@@ -33,8 +31,6 @@ export default function InquiryWorkspace({ opportunity }) {
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
-  const [whatsapp, setWhatsapp] = useState(false);
-  const [waMessage, setWaMessage] = useState(DEFAULT_WA_TEMPLATE);
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
@@ -144,7 +140,7 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   const preferredIds = opportunity?.preferred || [];
   const activeSentIds = () => new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
-  const doSend = (ids) => actions.send(ids, whatsapp ? waMessage : null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
+  const doSend = (ids) => actions.send(ids, null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
   // הלקוח ביקש מרצה מסוים וניר בוחר מרצה נוסף → אישור לפני כל זימון, והמרצה המבוקש מצורף אוטומטית.
   const send = (ids) => {
     const extra = ids.filter((id) => !preferredIds.includes(id));
@@ -158,10 +154,6 @@ export default function InquiryWorkspace({ opportunity }) {
     return doSend(ids);
   };
   const nameOf = (id) => lecturers.find((l) => l.id === id)?.name || "מרצה";
-  const sendWhatsApp = (lecs) => {
-    actions.openWhatsApp(lecs, waMessage);
-    setSelected((s) => s.filter((x) => !lecs.some((l) => l.id === x)));
-  };
   const groupProps = {
     compact: true, form, confirmed, set, toggle, errors, skip, excluded,
     extra: {
@@ -169,7 +161,6 @@ export default function InquiryWorkspace({ opportunity }) {
       phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
     },
   };
-  const previewValues = waValuesOf(form, "", typeof window === "undefined" ? "" : window.location.origin);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
@@ -196,20 +187,14 @@ export default function InquiryWorkspace({ opportunity }) {
             <LecturerSection
               opportunity={opportunity}
               valueNames={valueNames}
-              topic={form.topic}
               selected={selected}
               toggle={toggleLecturer}
               onSend={send}
-              onWhatsApp={sendWhatsApp}
               onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
               canSend={complete}
               missingCount={missing.length}
               busy={actions.busy}
-              whatsapp={whatsapp}
-              setWhatsapp={setWhatsapp}
-              waMessage={waMessage}
-              setWaMessage={setWaMessage}
-              previewValues={previewValues}
+              waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
             />
             )}
             </>
@@ -230,10 +215,11 @@ export default function InquiryWorkspace({ opportunity }) {
           invitedCount={sentCount}
         />
       </div>
-      <WhatsAppQueueDialog queue={actions.waQueue} onClose={actions.closeWaQueue} />
       <ExtraLecturerConfirmDialog
         open={!!pendingSend}
         preferredNames={preferredIds.map(nameOf)}
+        pendingPreferredNames={pendingSend ? preferredIds.filter((id) => !activeSentIds().has(id)).map(nameOf) : []}
+        sentPreferredNames={pendingSend ? preferredIds.filter((id) => activeSentIds().has(id)).map(nameOf) : []}
         extraNames={(pendingSend || []).filter((id) => !preferredIds.includes(id)).map(nameOf)}
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
