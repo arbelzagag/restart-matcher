@@ -130,6 +130,9 @@ export async function listOpportunityViews(service, query = {}) {
         sendStatus: c.delivery_status,
         sentAt: c.sent_at,
         offeredFee: c.offered_fee ?? null,
+        altDate: datePart(c.alt_datetime),
+        altTime: timePart(c.alt_datetime),
+        note: c.response_note || "",
       }));
     const answers = { approved: 0, declined: 0, pending: 0 };
     invited.forEach((r) => { if (answers[r.status] !== undefined) answers[r.status] += 1; });
@@ -231,6 +234,9 @@ export async function listRequestCards(service, lecturerId) {
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         fee: c.offered_fee ?? null,
+        altDate: datePart(c.alt_datetime),
+        altTime: timePart(c.alt_datetime),
+        note: c.response_note || "",
         awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,

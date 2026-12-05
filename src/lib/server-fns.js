@@ -35,7 +35,13 @@ export const listMyAvailabilityChecks = createServerFn({ method: "GET" })
 // תשובת המרצה לבקשת זמינות — רק לבקשה ששייכת לו.
 export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), status: z.enum(["pending", "available", "unavailable"]) }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    status: z.enum(["pending", "available", "unavailable"]),
+    alt_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    alt_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    note: z.string().trim().max(500).optional(),
+  }))
   .handler(async ({ data, context }) => {
     const me = await findMyLecturer(context);
     const service = context.getBase44().asServiceRole;
@@ -46,7 +52,12 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
       service,
       entity: "AvailabilityCheck",
       id: data.id,
-      data: { availability_request_status: data.status },
+      // הצעת מועד חלופי = לא זמין במועד המבוקש + המועד שהמרצה מציע. תשובה אחרת מנקה את ההצעה.
+      data: {
+        availability_request_status: data.status,
+        alt_datetime: data.alt_date && data.alt_time ? `${data.alt_date}T${data.alt_time}:00` : null,
+        response_note: data.alt_date ? data.note || null : null,
+      },
       actor: actorFor(context, me),
     });
   });

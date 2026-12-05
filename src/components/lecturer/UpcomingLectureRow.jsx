@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarDays, ChevronDown, MapPin, Users, Wallet } from "lucide-react";
-import { formatDate, formatDateLong, formatMoney, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
+import { formatDateLong, formatMoney, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
 import { LectureDetail } from "@/components/lecturer/LectureDetail";
 
 // הרצאה נוספת — שורה קומפקטית שנפתחת לפרטים המלאים.
@@ -24,7 +24,7 @@ export function UpcomingLectureRow({ lecture }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{lecture.topic}</span>
           <span className="mt-1 block truncate text-xs text-muted-foreground">
-            {lecture.org} · {formatDate(lecture.date)} · {lecture.time}
+            {[lecture.org, formatDateLong(lecture.date), lecture.time, lecture.location].filter(Boolean).join(" · ")}
           </span>
         </span>
 

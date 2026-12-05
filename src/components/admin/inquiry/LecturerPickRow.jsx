@@ -9,7 +9,9 @@ const STATUS = {
 
 // מרצה ברשימה: בחירה בעיגול, או מצב הבקשה אם כבר נשלחה.
 export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge }) {
-  const st = invite && STATUS[invite.status];
+  const st = invite && (invite.altDate
+    ? { label: `הציע: ${invite.altDate.split("-").reverse().join("/")} · ${invite.altTime}`, cls: "text-[#8a5a00]" }
+    : STATUS[invite.status]);
   return (
     <button
       type="button"

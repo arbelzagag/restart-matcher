@@ -1,7 +1,7 @@
 import { Clock, MapPin } from "lucide-react";
 import { KINDS } from "@/lib/calendar-kinds";
 
-const fmt = (d) => (d ? d.split("-").reverse().join("/") : "");
+import { formatDateLong } from "@/lib/lecturer-format";
 
 // הרצאות שסימנת בהן ״זמין״ — ממתינות לאישור השיבוץ.
 export default function PendingApprovalSection({ events }) {
@@ -18,7 +18,7 @@ export default function PendingApprovalSection({ events }) {
               <span className="block truncate text-sm font-semibold text-foreground">{e.topic || "הרצאה"}</span>
               <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{e.org}</span>
-                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{fmt(e.date)}{e.time ? ` · ${e.time}` : ""}</span>
+                <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{formatDateLong(e.date)}{e.time ? ` · ${e.time}` : ""}</span>
                 {e.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{e.location}</span>}
               </span>
             </span>

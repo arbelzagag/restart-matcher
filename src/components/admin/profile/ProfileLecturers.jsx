@@ -352,6 +352,12 @@ export function ProfileLecturers({ opportunity, onUpdate }) {
                     <span className={`text-[13px] font-semibold ${cfg.textColor}`}>{cfg.label}</span>
                   </div>
                   <SendMeta r={r} />
+                  {r.altDate && (
+                    <p className="mt-2 pr-8 text-[13px] font-semibold text-[#8a5a00]">
+                      הציע מועד אחר: {r.altDate.split("-").reverse().join("/")} · {r.altTime}
+                      {r.note ? <span className="block font-normal text-muted-foreground">{r.note}</span> : null}
+                    </p>
+                  )}
                   {locked && r.lecturerId !== opportunity.lecturer ? (
                     <p className="mt-2 pr-8 text-[12px] text-muted-foreground">השיבוץ נסגר — התשובה נעולה</p>
                   ) : r.status !== "cancelled" && (

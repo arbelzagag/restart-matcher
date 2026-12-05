@@ -81,7 +81,8 @@ export function LecturerHome({ focusId }) {
       setResponding(true);
       try {
         const status = payload.answer === "available" ? "approved" : "declined";
-        await updateInvitationResponse(req.id, status);
+        const alt = payload.answer === "alternative" ? { alt_date: payload.date, alt_time: payload.time, note: payload.note || undefined } : null;
+        await updateInvitationResponse(req.id, status, alt);
         reload();
       } catch (err) {
         toast.error("שמירת התגובה נכשלה", { description: invitationErrorText(err) });
@@ -165,7 +166,7 @@ export function LecturerHome({ focusId }) {
                       <AnimatePresence initial={false} mode="popLayout">
                         {awaitingShown.map((r) => (
                           <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow request={r} answer={dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
+                            <AnsweredRequestRow request={r} answer={r.altDate ? { answer: "alternative", date: r.altDate, time: r.altTime, note: r.note } : dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
                           </motion.div>
                         ))}
                       </AnimatePresence>

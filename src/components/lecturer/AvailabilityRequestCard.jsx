@@ -37,7 +37,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       </div>
 
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
-        <Row label="תאריך" value={request.date ? formatDateLong(request.date) : "יימסר בהמשך"} />
+        <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : "יימסר בהמשך"} />
         <Row label="שעה" value={request.time || "—"} />
         <Row label="משתתפים" value={participants} />
         <Row label="מיקום" value={request.location || "—"} />
