@@ -38,9 +38,9 @@ export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_t
 
 export const DEFAULT_FORM = {
   title: "הזמנת הרצאה מ-RESTART",
-  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה.",
+  description: "השאירו פרטים ונחזור אליכם בהקדם לתיאום ההרצאה",
   submit_label: "שליחת פנייה",
-  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם.",
+  success_message: "תודה! הפנייה התקבלה ונחזור אליכם בהקדם",
   fields: [
     { id: "full_name", label: "שם מלא", type: "text", required: true, maps_to: "full_name" },
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
@@ -98,7 +98,7 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     }
     const v = String(answers[f.id] ?? "").trim();
     if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
-    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה. לדוגמה: name@company.co.il";
+    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה, לדוגמה: name@company.co.il";
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
     else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }

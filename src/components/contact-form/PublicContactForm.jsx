@@ -33,10 +33,10 @@ export default function PublicContactForm({ config, onSubmit }) {
     setErrors(errs);
     if (Object.keys(errs).length) return focusFirstError(errs);
     setSending(true);
-    const res = await onSubmit(answers).catch(() => ({ ok: false, errors: { _form: "השליחה נכשלה. נסו שוב בעוד רגע." } }));
+    const res = await onSubmit(answers).catch(() => ({ ok: false, errors: { _form: "השליחה נכשלה, נסו שוב בעוד רגע" } }));
     setSending(false);
     if (res.ok) setDone(true);
-    else setErrors(res.errors || { _form: "השליחה נכשלה. נסו שוב בעוד רגע." });
+    else setErrors(res.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
   return (

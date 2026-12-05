@@ -33,6 +33,6 @@ export function phoneError(value) {
   if (national.length < country.min || national.length > country.max) {
     return `מספר לא תקין ל${country.name}. לדוגמה: ${country.example}`;
   }
-  if (country.iso === "IL" && !/^[2-9]/.test(national)) return "מספר ישראלי לא תקין. לדוגמה: 50-123-4567";
+  if (country.iso === "IL" && !/^[2-9]/.test(national)) return "מספר ישראלי לא תקין, לדוגמה: 50-123-4567";
   return null;
 }

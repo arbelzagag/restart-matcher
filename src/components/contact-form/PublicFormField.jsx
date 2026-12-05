@@ -39,14 +39,14 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = (
       <>
         <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 מרצים. נבדוק את הזמינות שלהם ונחזור אליכם. הבחירה היא העדפה בלבד, והשיבוץ הסופי תלוי בזמינות ובהתאמה.</p>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 מרצים, נבדוק את הזמינות שלהם ונחזור אליכם, הבחירה היא העדפה בלבד והשיבוץ הסופי תלוי בזמינות ובהתאמה</p>
       </>
     );
   } else if (field.type === "values") {
     control = (
       <>
         <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">מומלץ לבחור. זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים.</p>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">מומלץ לבחור, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
       </>
     );
   } else if (field.type === "radio") {

@@ -3,9 +3,9 @@ const CONTACT = ["full_name", "email", "phone", "org_name"];
 const MATCH = ["requested_topic"];
 
 export const FORM_SECTIONS = [
-  { key: "contact", title: "פרטי התקשרות", subtitle: "איך נוכל לחזור אליכם." },
-  { key: "match", title: "בואו נמצא את המרצה המתאים", subtitle: "ספרו לנו מה חשוב לכם, ונתאים את המרצה וההרצאה." },
-  { key: "lecture", title: "פרטי ההרצאה", subtitle: "מתי, איפה ולמי." },
+  { key: "contact", title: "פרטי התקשרות", subtitle: "איך נוכל לחזור אליכם" },
+  { key: "match", title: "בואו נמצא את המרצה המתאים", subtitle: "ספרו לנו מה חשוב לכם, ונתאים את המרצה וההרצאה" },
+  { key: "lecture", title: "פרטי ההרצאה", subtitle: "מתי, איפה ולמי" },
 ];
 
 export function sectionOf(field) {

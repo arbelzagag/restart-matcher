@@ -30,7 +30,7 @@ export async function loadFormValues(service) {
   return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
 }
 
-const FRIENDLY = "לא הצלחנו לשמור את הפנייה. נסו שוב או צרו קשר בטלפון.";
+const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
 export async function createInquiry(service, fields, answers, lecturers = [], values = []) {
   const mapped = {};
