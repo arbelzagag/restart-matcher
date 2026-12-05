@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS } from "@/lib/inquiry";
+import { stageOf } from "@/lib/views.server";
+import { stageByStatus } from "@/lib/stages";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -81,38 +83,44 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
-// שלבי הפנייה עד השיבוץ: 1 חדשה · 2 בירור ומחיר · 3 ממתינה לתשובות מרצים.
+// שלבי הפנייה: 1 חדשה · 2 בירור ומחיר · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת.
+// חזרה לשלב שלפני השיבוץ משחררת את המרצה המשובץ; בקשות הזמינות ושאר הפרטים נשמרים.
 const STAGE_PATCH = {
   1: { sales_status: "new", operational_status: "not_started" },
   2: { sales_status: "in_review", operational_status: "not_started" },
+  3: { sales_status: "approved", operational_status: "coordinating" },
+  4: { operational_status: "availability_received" },
+  5: { operational_status: "assigned" },
 };
 
 export const adminInquiryStage = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), action: z.enum(["call_done", "set"]), stage: z.number().int().min(1).max(3).optional() }))
+  .validator(z.object({ id: z.string().min(1).max(64), action: z.enum(["call_done", "set"]), stage: z.number().int().min(1).max(5).optional() }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const { opp, sent, complete } = await loadInquiry(service, data.id);
-    if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה — שינוי השלב נעשה בתיק הפנייה");
+    const current = stageByStatus(stageOf(opp)).num;
 
     const patch = {};
     let stage = data.stage;
     if (data.action === "call_done") {
+      if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
       patch.call_completed_at = new Date().toISOString();
       stage = complete && sent.length ? 3 : 2;
+    } else if (stage > current && stage > 3) {
+      return fail("ההתקדמות לשיבוץ נעשית מאזור השיבוץ, לפי תשובות המרצים");
     }
+    if (stage <= 4 && opp.assigned_lecturer_id) patch.assigned_lecturer_id = null;
     // המעבר מפנייה חדשה לבירור ומחיר נפתח רק אחרי שסומן שהשיחה עם הלקוח התקיימה.
     if (stage >= 2 && opp.sales_status === "new" && !opp.call_completed_at && !patch.call_completed_at) {
       return fail("המעבר לבירור ומחיר נפתח אחרי סימון «השיחה התקיימה»");
     }
-    if (stage === 3) {
+    // התקדמות לשלב 3 = ממתינה לתשובות מרצים, גם אם חלק מהמרצים כבר השיבו.
+    if (stage === 3 && current < 3) {
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש לאשר את כל פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
-      // מעבר לשלב 3 = ממתינה לתשובות מרצים, גם אם חלק מהמרצים כבר השיבו.
-      Object.assign(patch, { sales_status: "approved", operational_status: "coordinating" });
-    } else {
-      Object.assign(patch, STAGE_PATCH[stage]);
     }
+    Object.assign(patch, STAGE_PATCH[stage]);
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true, stage } : res;
   });

@@ -5,7 +5,7 @@ import {
 import { stageByNum } from "@/lib/stages";
 
 // אישור לפני הסרת V שמחזירה את הפנייה לשלב קודם. ביטול משאיר הכל כמו שהיה.
-export default function UnconfirmDialog({ label, targetStage, onConfirm, onCancel }) {
+export default function UnconfirmDialog({ label, targetStage, releasesLecturer, onConfirm, onCancel }) {
   const target = stageByNum(targetStage);
   return (
     <AlertDialog open={!!label} onOpenChange={(o) => !o && onCancel()}>
@@ -14,6 +14,7 @@ export default function UnconfirmDialog({ label, targetStage, onConfirm, onCance
           <AlertDialogTitle>להסיר את האישור מ״{label}״?</AlertDialogTitle>
           <AlertDialogDescription>
             בטוח שתרצה להסיר? זה יחזיר את הפנייה לשלב {target.num} — ״{target.label}״ בתהליך. הערך שהוזן, שאר האישורים ובקשות הזמינות שנשלחו נשמרים.
+            {releasesLecturer && " השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">

@@ -42,7 +42,7 @@ export default function DecisionPanel({ total, missing, step, onStep, busy, dirt
         )}
       </div>
 
-      {!isNew && stageNum <= 5 && <StageMover current={stageNum} onMove={onStage} busy={busy} hint={moverHint} />}
+      {!isNew && <StageMover current={stageNum} onMove={onStage} busy={busy} hint={moverHint} />}
       {!isNew && opportunityId && stageNum < 6 && (
         <div className="border-t border-border/70 pt-5">
           <CancelLectureButton opportunityId={opportunityId} invitedCount={invitedCount} />

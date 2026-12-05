@@ -5,7 +5,7 @@ const MAX = 3; // מעבר ידני עד ״ממתינה לתשובות מרצי�
 
 // מעבר שלב ידני — הקודם תמיד זמין (משלב 3 ומעלה באישור), הבא בודק את תנאי המעבר.
 export default function StageMover({ current, onMove, busy, hint }) {
-  const prev = current > 1 ? Math.min(current - 1, MAX) : null;
+  const prev = current > 1 ? current - 1 : null;
   const next = current < MAX ? current + 1 : null;
   const btn = "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-border px-3 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-40";
   return (

@@ -13,9 +13,9 @@ export default function StageTrack({ current, onSelect, busy }) {
             {i > 0 && <span className={cn("mx-2 h-px w-6 sm:w-10", s.num <= current ? "bg-primary/60" : "bg-border")} />}
             <button
               type="button"
-              disabled={!onSelect || s.num > 3 || s.num === current || !!busy}
+              disabled={!onSelect || (s.num > 3 && s.num >= current) || s.num === current || !!busy}
               onClick={() => onSelect(s.num)}
-              title={onSelect && s.num <= 3 && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
+              title={onSelect && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
               className="flex items-center gap-2 rounded-full transition-opacity enabled:hover:opacity-70 disabled:cursor-default"
             >
               <span

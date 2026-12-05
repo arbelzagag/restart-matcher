@@ -36,6 +36,10 @@ export const GROUPS = [
 ];
 
 export const FIELDS = GROUPS.flatMap((g) => g.fields);
+
+// השלב שאליו הפנייה חוזרת כשמסירים V מפרט: פרטי הלקוח → פנייה חדשה; פרטי ההרצאה והעסקה → בירור ומחיר.
+const STAGE_BY_GROUP = { "הלקוח": 1, "ההרצאה": 2, "העסקה": 2 };
+export const stageOfField = (key) => STAGE_BY_GROUP[GROUPS.find((g) => g.fields.some((f) => f.key === key))?.title] || 2;
 export const FIELD_KEYS = FIELDS.map((f) => f.key);
 export const fieldByKey = (key) => FIELDS.find((f) => f.key === key);
 

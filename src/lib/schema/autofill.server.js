@@ -19,6 +19,9 @@ export const AUTOFILL = {
       if (rec.sales_status === "approved" && isEmpty(rec.approved_at)) set("approved_at", now);
       if (rec.sales_status !== "approved" && !isEmpty(rec.approved_at)) set("approved_at", null);
     }
+    // חזרה לשלב שלפני האישור: סטטוס תשלום הלקוח מתאפס, אלא אם כבר שולם.
+    if (changed("sales_status") && rec.sales_status !== "approved" && !isEmpty(rec.client_payment_status) &&
+        rec.client_payment_status !== "paid" && !("client_payment_status" in patch)) set("client_payment_status", null);
 
     // אישור הזדמנות: עוברת להמתנה לשיבוץ, ותשלום הלקוח מאותחל.
     if (changed("sales_status") && rec.sales_status === "approved") {

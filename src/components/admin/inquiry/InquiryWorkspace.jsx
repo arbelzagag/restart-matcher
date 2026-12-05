@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, FIELDS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
+import { GROUPS, FIELDS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled, stageOfField } from "@/lib/inquiry";
 import UnconfirmDialog from "./UnconfirmDialog";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
@@ -35,7 +35,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [pendingKey, setPendingKey] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
-  const { lecturers, updateOpportunity } = useOpportunityStore();
+  const { lecturers } = useOpportunityStore();
   const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
 
@@ -61,7 +61,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const toggle = (key) => {
     if (!isFilled(form, key)) return;
     // הסרת V מפרט חובה אחרי שהפנייה כבר עברה את ״בירור ומחיר״ — מבקשים אישור, כי זה מחזיר לשלב 2.
-    if (confirmed.includes(key) && stageNum >= 3 && stageNum <= 4 && requiredKeys(form).includes(key)) return setPendingKey(key);
+    if (confirmed.includes(key) && stageNum >= 3 && requiredKeys(form).includes(key)) return setPendingKey(key);
     setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
@@ -94,10 +94,11 @@ export default function InquiryWorkspace({ opportunity }) {
   const skip = form.format === "virtual" ? ["location"] : [];
 
   const confirmUnconfirm = () => {
+    const target = stageOfField(pendingKey);
     const next = confirmed.filter((k) => k !== pendingKey);
     setPendingKey(null);
     setConfirmed(next);
-    actions.setStage(2, next);
+    actions.setStage(target, next);
   };
   // מעבר שלב ידני (סרגל או קודם/הבא): אחורה תמיד; קדימה לממתינה לתשובות רק כשהכל אושר ונשלחו בקשות.
   const goTo = (n) => {
@@ -115,14 +116,10 @@ export default function InquiryWorkspace({ opportunity }) {
     }
     return actions.setStage(n);
   };
-  // חזרה מאושרת משלב 3 ומעלה: משחררים שיבוץ אם יש, ואז מעבירים שלב. בקשות הזמינות נשמרות.
-  const confirmBack = async () => {
+  // חזרה מאושרת לשלב קודם — השרת משחרר שיבוץ כשצריך. בקשות הזמינות והפרטים נשמרים.
+  const confirmBack = () => {
     const n = backTo;
     setBackTo(null);
-    if (opportunity.lecturer) {
-      const res = await updateOpportunity(opportunity.id, { lecturer: "", status: "ממתין לתשובות" });
-      if (res?.ok === false) return;
-    }
     actions.setStage(n);
   };
   const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
@@ -165,7 +162,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
-      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew && stageNum <= 5 ? goTo : undefined} busy={actions.busy} />
+      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
         <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
           {GROUPS.map((g) => (
@@ -238,8 +235,8 @@ export default function InquiryWorkspace({ opportunity }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
-      <BackStageDialog target={backTo} releasesLecturer={!!opportunity?.lecturer} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
-      <UnconfirmDialog label={pendingKey && FIELDS.find((f) => f.key === pendingKey)?.label} targetStage={2} onConfirm={confirmUnconfirm} onCancel={() => setPendingKey(null)} />
+      <BackStageDialog target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      <UnconfirmDialog label={pendingKey && FIELDS.find((f) => f.key === pendingKey)?.label} targetStage={pendingKey ? stageOfField(pendingKey) : 2} releasesLecturer={!!opportunity?.lecturer} onConfirm={confirmUnconfirm} onCancel={() => setPendingKey(null)} />
     </div>
   );
 }
