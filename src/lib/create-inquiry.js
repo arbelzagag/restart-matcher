@@ -7,7 +7,7 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const save = (entity, data) => adminSaveRecord({ data: { entity, data } });
 const fail = (title, res) => ({ ok: false, title, fieldErrors: formErrorsOf(res.errors) });
 
-export async function createInquiry({ form, complete, selectedAccountId, selectedContactId, phoneMatch }) {
+export async function createInquiry({ form, complete, selectedAccountId, selectedContactId, phoneMatch, extra = {} }) {
   let accountId = selectedAccountId && selectedAccountId !== "new" ? selectedAccountId : null;
   let contactId = selectedContactId === "new" ? null : selectedContactId || phoneMatch?.id || null;
 
@@ -18,7 +18,7 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
   }
 
   if (!contactId) {
-    const res = await save("Contact", { full_name: form.contactName.trim() || form.orgName.trim(), phone: form.phone.trim() });
+    const res = await save("Contact", { full_name: form.contactName.trim() || form.orgName.trim(), phone: form.phone.trim() || undefined, email: form.email?.trim() || undefined });
     if (!res.ok) return fail("איש הקשר לא נוצר", res);
     contactId = res.record.id;
   }
@@ -34,7 +34,7 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
     }
   }
 
-  const res = await save("Opportunity", toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }));
+  const res = await save("Opportunity", { ...toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }), ...extra });
   if (!res.ok) return fail("הפנייה לא נשמרה", res);
   return { ok: true, opportunityId: res.record.id, accountId };
 }

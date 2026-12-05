@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { GROUPS, EMPTY_INQUIRY, formFromView, missingOf, requiredKeys, nextStepOf, isFilled } from "@/lib/inquiry";
+import { stageByStatus } from "@/lib/stages";
+import InquiryHeader from "./InquiryHeader";
+import ChecklistGroup from "./ChecklistGroup";
+import DecisionPanel from "./DecisionPanel";
+import InquiryNotesBlock from "./InquiryNotesBlock";
+import LecturerSection from "./LecturerSection";
+import ClientMatchHint from "./ClientMatchHint";
+import useClientMatch from "./useClientMatch";
+import useInquiryActions from "./useInquiryActions";
+
+const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
+
+// עמוד הפנייה: רשימת פרטים לאישור, לוח החלטה, מרצים והערות. opportunity ריק = פנייה חדשה.
+export default function InquiryWorkspace({ opportunity }) {
+  const isNew = !opportunity;
+  const navigate = useNavigate();
+  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : EMPTY_INQUIRY));
+  const [confirmed, setConfirmed] = useState(() => opportunity?.confirmedFields || []);
+  const [dirty, setDirty] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [selected, setSelected] = useState([]);
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [accountId, setAccountId] = useState(null);
+  const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
+  const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
+
+  // נתונים שהתעדכנו בשרת נטענים מחדש — רק כשאין שינויים שלא נשמרו.
+  useEffect(() => {
+    if (!opportunity || dirty) return;
+    setForm(formFromView(opportunity));
+    setConfirmed(opportunity.confirmedFields || []);
+  }, [opportunity]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // בקשת הלקוח מהטופס שעוד לא נשלחה — מסומנת מראש.
+  useEffect(() => {
+    const sentIds = new Set((opportunity?.invited || []).map((r) => r.lecturerId));
+    setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
+  }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = (key, val) => {
+    setForm((p) => ({ ...p, [key]: val }));
+    if (!String(val).trim()) setConfirmed((c) => c.filter((k) => k !== key));
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    setDirty(true);
+  };
+  const toggle = (key) => {
+    if (!isFilled(form, key)) return;
+    setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
+    setDirty(true);
+  };
+  const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const missing = missingOf(form, confirmed);
+  const complete = missing.length === 0;
+  const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
+  const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft").length;
+  const step = nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length });
+  const skip = form.format === "virtual" ? ["location"] : [];
+  const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
+
+  const onStep = () => {
+    if (step.key === "create") return actions.create();
+    if (step.key === "call_done") return actions.callDone();
+    if (step.key === "advance") return actions.setStage(3);
+    if (step.key === "open_file") return navigate({ to: "/opportunities/$id", params: { id: opportunity.id } });
+    if (step.key === "send") {
+      if (selected.length) return actions.send(selected, whatsapp).then((ok) => ok && setSelected([]));
+      return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return actions.save();
+  };
+  const send = () => actions.send(selected, whatsapp).then((ok) => ok && setSelected([]));
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
+      <InquiryHeader title={form.orgName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} />
+      <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px] lg:gap-16">
+        <div className="rise-anim space-y-12" style={{ animationDelay: "0.08s" }}>
+          {GROUPS.map((g) => (
+            <ChecklistGroup
+              key={g.title}
+              group={g}
+              form={form}
+              confirmed={confirmed}
+              set={set}
+              toggle={toggle}
+              errors={errors}
+              skip={skip}
+              extra={{
+                orgName: isNew && <ClientMatchHint matches={accountMatches} selectedId={accountId} onSelect={setAccountId} />,
+                topic: opportunity?.valueNames?.length > 0 && <p className="mt-1.5 text-[12px] text-muted-foreground">ערכים שחשובים ללקוח: {opportunity.valueNames.join(" · ")}</p>,
+                phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
+              }}
+            />
+          ))}
+          {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
+          <InquiryNotesBlock clientNotes={form.clientNotes} notes={form.notes} set={set} />
+          {isNew ? (
+            <p className="border-t border-border/70 pt-6 text-[14px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה.</p>
+          ) : stageNum <= 3 ? (
+            <LecturerSection
+              opportunity={opportunity}
+              topic={form.topic}
+              selected={selected}
+              toggle={toggleLecturer}
+              onSend={send}
+              canSend={complete}
+              busy={actions.busy}
+              whatsapp={whatsapp}
+              setWhatsapp={setWhatsapp}
+            />
+          ) : null}
+        </div>
+        <DecisionPanel
+          total={requiredKeys(form).length}
+          missing={missing}
+          step={step}
+          onStep={onStep}
+          busy={actions.busy}
+          dirty={dirty}
+          onSave={actions.save}
+          isNew={isNew}
+          stageNum={stageNum}
+          onStage={actions.setStage}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,50 @@
+import { FORMATS } from "@/lib/inquiry";
+import { cn } from "@/lib/utils";
+
+const LINE =
+  "w-full border-0 border-b border-border bg-transparent px-0 py-1.5 text-[16px] text-foreground placeholder:text-muted-foreground/50 transition-colors focus:border-primary focus:outline-none focus-visible:outline-none";
+
+// שדה בלי מסגרת — קו דק בלבד, כדי שהרשימה תרגיש כמו רשימה ולא כמו טופס.
+export default function FieldInput({ field, value, onChange, invalid }) {
+  if (field.type === "choice") {
+    return (
+      <div className="flex gap-2 pt-0.5">
+        {FORMATS.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(value === o.value ? "" : o.value)}
+            className={cn(
+              "h-9 rounded-full border px-5 text-[14px] font-semibold transition-all duration-200",
+              value === o.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  if (field.type === "textarea") {
+    return (
+      <textarea
+        rows={2}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={field.placeholder}
+        className={cn(LINE, "resize-none leading-relaxed", invalid && "border-destructive")}
+      />
+    );
+  }
+  return (
+    <input
+      type={field.type || "text"}
+      min={field.type === "number" ? 0 : undefined}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={field.placeholder}
+      dir={field.ltr ? "ltr" : undefined}
+      className={cn(LINE, field.ltr && "text-right", invalid && "border-destructive")}
+    />
+  );
+}

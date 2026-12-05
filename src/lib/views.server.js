@@ -177,6 +177,13 @@ export async function listOpportunityViews(service, query = {}) {
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       source: o.inquiry_source || "",
+      requestedTopic: o.requested_topic || "",
+      valueNames: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
+      format: o.lecture_format || "",
+      attendeesText: o.attendees_text || "",
+      clientNotes: o.client_notes || "",
+      confirmedFields: o.confirmed_fields || [],
+      callCompletedAt: o.call_completed_at || null,
     };
   });
 }

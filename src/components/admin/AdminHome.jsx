@@ -1,12 +1,11 @@
 import { useState, useMemo } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, AlertCircle, Plus } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { useOpenOpportunities, useOpportunityStore } from "@/lib/opportunityStore";
 import { STAGES, stageByStatus } from "@/lib/stages";
 import { CardActionDialog } from "./CardActionDialog";
 import { UpdatesPopover } from "./UpdatesPopover";
-import { NewOpportunityDialog } from "./NewOpportunityDialog";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 
 const BG_IMG =
@@ -15,7 +14,7 @@ const BG_IMG =
 export function AdminHome() {
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [expandedCols, setExpandedCols] = useState({});
-  const [newOppOpen, setNewOppOpen] = useState(false);
+  const navigate = useNavigate();
   const { updateOpportunity } = useOpportunityStore();
   const opps = useOpenOpportunities();
   const [dialogOpp, setDialogOpp] = useState(null);
@@ -79,7 +78,7 @@ export function AdminHome() {
             <HeroStat value={yourTurnCount} label="לטיפולך" />
             <HeroStat value={urgentCount} label="דחופות" />
           </div>
-          <button onClick={() => setNewOppOpen(true)} className="btn-primary">
+          <button onClick={() => navigate({ to: "/inquiries/new" })} className="btn-primary">
             <Plus className="h-4 w-4" /> הוספת פנייה
           </button>
           <div className="updates-hero">
@@ -240,7 +239,6 @@ export function AdminHome() {
         </div>
 
         <CardActionDialog opportunity={dialogOppCurrent} onClose={closeDialog} onUpdate={updateOpp} />
-        <NewOpportunityDialog open={newOppOpen} onClose={() => setNewOppOpen(false)} />
       </div>
     </div>
   );
@@ -282,7 +280,7 @@ function TaskRow({ task, index, onClick }) {
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
         <Link
-          to="/opportunities/$id"
+          to={pageOf(task)}
           params={{ id: task.id }}
           onClick={(e) => e.stopPropagation()}
           className="text-[15px] font-bold transition-colors hover:underline"
@@ -332,7 +330,7 @@ function MiniCard({ opportunity, stage, onAction }) {
     >
       <div className="flex items-start justify-between gap-1.5">
         <Link
-          to="/opportunities/$id"
+          to={pageOf(o)}
           params={{ id: o.id }}
           onClick={(e) => e.stopPropagation()}
           className="text-sm font-bold leading-tight transition-colors hover:underline"
@@ -425,6 +423,9 @@ function isUrgent(o) {
 }
 
 
+
+// פניות בשלבי הבירור נפתחות בעמוד הפנייה; מהשלב הבא — בתיק הפנייה.
+const pageOf = (o) => (["חדשה", "פרטים אושרו"].includes(o.status) ? "/inquiries/$id" : "/opportunities/$id");
 
 function formatDate(d) {
   if (!d) return "—";

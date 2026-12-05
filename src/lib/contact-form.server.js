@@ -1,6 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
-import { DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
+import { FORMAT_BY_LABEL } from "@/lib/inquiry";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER } from "@/lib/contact-form-defaults";
 import { parsePickedPlace } from "@/lib/places.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -52,7 +53,8 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     }
     const v = String(answers[f.id] ?? "").trim();
     if (!v) continue;
-    if (f.maps_to && !(f.maps_to in mapped)) mapped[f.maps_to] = v;
+    const target = f.maps_to || MAPS_TO_BY_ID[f.id];
+    if (target && !(target in mapped)) mapped[target] = v;
     else notes.push(`${f.label}: ${v}`);
   }
   // כתובת שנבחרה מההצעות — נשמרת באופן מובנה (כתובת מלאה + קואורדינטות) לפתיחה במפות.
@@ -100,6 +102,9 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     requested_location: mapped.requested_location,
     ...place,
     audience_description: mapped.audience_description,
+    lecture_format: FORMAT_BY_LABEL[mapped.lecture_format] || undefined,
+    ...(/^\d+$/.test(mapped.attendees_text || "") ? { estimated_attendees: Number(mapped.attendees_text) } : { attendees_text: mapped.attendees_text }),
+    client_notes: mapped.client_notes,
     requested_lecturer_id: preferred[0],
     preferred_lecturer_ids: preferred.slice(0, MAX_LECTURERS),
     allow_alternatives: preferred.length ? true : undefined,
@@ -108,6 +113,18 @@ export async function createInquiry(service, fields, answers, lecturers = [], va
     internal_notes: notes.length ? `מטופס האתר:\n${notes.join("\n")}` : null,
   });
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
+  // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — לא נשלחות.
+  if (mapped.requested_date && mapped.requested_time) {
+    const proposed = `${mapped.requested_date}T${mapped.requested_time}:00`;
+    for (const lecturerId of preferred.slice(0, MAX_LECTURERS)) {
+      const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
+      if (!lecturer) continue;
+      await save("AvailabilityCheck", {
+        opportunity_id: opp.record.id, lecturer_id: lecturerId, availability_request_status: "pending",
+        delivery_status: "sent", delivery_channel: lecturer.user_id ? "app" : "whatsapp", proposed_datetime: proposed,
+      });
+    }
+  }
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (values.some((v) => v.id === value_id)) await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
