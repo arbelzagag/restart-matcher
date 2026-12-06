@@ -4,7 +4,7 @@ import BoardCard from "./BoardCard";
 export default function BoardLane({ lane, items, isUrgent, onOpen }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <div className="mb-2 flex items-center justify-between px-1">
+      <div className="mb-2 flex items-center justify-center gap-2 px-1">
         <span className="text-[13px] font-bold text-foreground">{lane.label}</span>
         <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${lane.history ? "bg-muted text-muted-foreground" : "bg-card text-foreground ring-1 ring-border"}`}>
           {items.length}
