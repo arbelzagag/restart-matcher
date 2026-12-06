@@ -1,32 +1,25 @@
 import { optionsOf } from "@/lib/enum-labels";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const REASONS = optionsOf("loss_reason");
 
-// בחירת סיבת ביטול — חובה לפני אישור הביטול.
+// בחירת סיבת ביטול מתוך רשימה נפתחת — חובה לפני אישור הביטול.
 export default function CancelReasonSelect({ value, onChange }) {
   return (
-    <fieldset className="text-right">
-      <legend className="mb-2 text-[14px] font-semibold text-foreground">
+    <div className="text-right">
+      <label className="mb-2 block text-[14px] font-semibold text-foreground">
         סיבת הביטול <span className="text-destructive">*</span>
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {REASONS.map((r) => {
-          const on = value === r.value;
-          return (
-            <button
-              key={r.value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onChange(r.value)}
-              className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                on ? "border-destructive bg-destructive text-destructive-foreground" : "border-border bg-card text-foreground hover:bg-muted"
-              }`}
-            >
-              {r.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
+      </label>
+      <Select value={value || undefined} onValueChange={onChange} dir="rtl">
+        <SelectTrigger className="h-11 rounded-[10px] bg-card text-[15px]">
+          <SelectValue placeholder="בחירת סיבה…" />
+        </SelectTrigger>
+        <SelectContent dir="rtl">
+          {REASONS.map((r) => (
+            <SelectItem key={r.value} value={r.value} className="text-[15px]">{r.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
