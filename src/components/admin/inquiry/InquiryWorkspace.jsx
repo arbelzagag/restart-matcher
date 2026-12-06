@@ -106,7 +106,7 @@ export default function InquiryWorkspace({ opportunity }) {
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
       return toast("עוד לא עוברים לבירור ומחיר", { description: "קודם מסמנים שהשיחה עם הלקוח התקיימה, בכפתור «השיחה התקיימה»" });
     }
-    if (n < stageNum && stageNum >= 3) return setBackTo(n);
+    if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
       if (!sentCount) {
@@ -225,7 +225,7 @@ export default function InquiryWorkspace({ opportunity }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
-      <BackStageDialog target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      <BackStageDialog current={stageNum} target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
     </div>
   );
 }
