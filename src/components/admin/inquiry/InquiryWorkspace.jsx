@@ -96,7 +96,10 @@ export default function InquiryWorkspace({ opportunity }) {
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   // משלב 3 ומעלה הצעד הבא נגזר מתשובות המרצים והשיבוץ — באותו עמוד.
   const later = !isNew && stageNum >= 3 ? nextActionOf(opportunity) : null;
-  const step = !isNew && stageNum >= 3
+  // הרצאה משובצת שמועדה הגיע — הכפתור מאשר שהתקיימה (מעבר לשלב ״התקיימה״).
+  const step = !isNew && stageNum === 5 && later?.action === "תיעוד ביצוע"
+    ? { key: "stage", title: later.action, desc: later.desc, label: "אישור שההרצאה התקיימה" }
+    : !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum >= 6 ? "לסיכום ההרצאה" : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, feeOpen: !isFilled(form, "fee"), selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
@@ -128,6 +131,7 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "create") return actions.create();
     if (step.key === "call_done") return actions.callDone();
     if (step.key === "advance") return actions.setStage(3);
+    if (step.key === "stage") return actions.setStage(6);
     if (step.key === "continue") return actions.proceed(missing);
     if (step.key === "assign") return document.getElementById("assign")?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (step.key === "send") {
