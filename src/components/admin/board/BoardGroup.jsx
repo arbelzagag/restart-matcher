@@ -23,7 +23,7 @@ export default function BoardGroup({ group, byStatus, isUrgent, onOpen, view }) 
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[20px] font-bold leading-none tabular-nums text-foreground">{active}</span>
       </button>
       {open && (
-        <div className="flex flex-col gap-2.5 p-2.5">
+        <div className="grid grid-cols-2 items-start gap-2.5 p-2">
           {group.lanes.map((lane) => (
             <BoardLane
               key={lane.status}

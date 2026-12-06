@@ -40,7 +40,7 @@ function Arrow({ side, onClick, label, children }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[0_1px_4px_rgba(18,54,59,.12)] transition-colors hover:text-primary ${side === "left" ? "-left-2" : "-right-2"}`}
+      className={`absolute top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[0_1px_4px_rgba(18,54,59,.12)] transition-colors hover:text-primary ${side === "left" ? "left-0.5" : "right-0.5"}`}
     >
       {children}
     </button>
