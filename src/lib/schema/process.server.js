@@ -143,7 +143,8 @@ export const PROCESS = {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
       const opp = await db.get("Opportunity", rec.opportunity_id);
       // אכיפה גלובלית: פנייה חדשה (לפני שיחה ובירור של מנהל התפעול) חסומה לשליחה — לכל מסלול, כולל פעולות מערכת.
-      if (!opp || opp.sales_status === "new")
+      // חריג יחיד: שליחה אוטומטית מהטופס הציבורי למרצים שהלקוח בחר, כשצוינו תאריך ושעה.
+      if (!opp || (opp.sales_status === "new" && !actor.publicFormAutoSend))
         err("opportunity_id", "הפנייה עדיין חדשה — יש לקדם אותה לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
       // מנהל (ניר) רשאי לשלוח לפי שיקול דעתו גם לפני שכל הפרטים אושרו.
       else if (opp.sales_status !== "approved" && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
