@@ -9,7 +9,7 @@ import LecturerSendBar from "./LecturerSendBar";
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, canSend, missingCount, busy, waDetails }) {
+export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, canSend, missingCount, busy, waDetails, viewOnly }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -46,7 +46,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
   const shownPool = pool.filter((r) => matches(r.lecturer, t));
   const poolOpen = showAll || !!t;
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} onAltDate={onAltDate} cancelBusy={!!busy} waDetails={waDetails} />;
+  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={!viewOnly && selected.includes(r.lecturer.id)} onToggle={viewOnly ? undefined : () => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} onAltDate={onAltDate} cancelBusy={!!busy} waDetails={waDetails} />;
 
   return (
     <section id="lecturers" className="space-y-5">
@@ -64,6 +64,8 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
         {!shownFeatured.length && t && <p className="py-2 text-[13px] text-muted-foreground">אין התאמה בין המועמדים המובילים</p>}
       </div>
 
+      {/* פנייה חדשה: תצוגת המועמדים בלבד, בלי בחירה ושליחת בקשות זמינות. */}
+      {!viewOnly && <>
       <div className="relative">
         <Search className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -97,6 +99,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
         missingCount={missingCount}
         busy={busy}
       />
+      </>}
     </section>
   );
 }
