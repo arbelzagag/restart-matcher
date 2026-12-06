@@ -79,7 +79,8 @@ export const PROCESS = {
     if (anyChanged(changed, ["operational_status", "sales_status"]) && rec.operational_status !== "not_started" && !approved)
       err("operational_status", "אפשר להתקדם בסטטוס התפעולי רק אחרי שהמכירה אושרה");
 
-    if (anyChanged(changed, ["loss_reason", "sales_status"]) && !isEmpty(rec.loss_reason) && rec.sales_status !== "did_not_happen")
+    if (anyChanged(changed, ["loss_reason", "sales_status", "operational_status"]) && !isEmpty(rec.loss_reason) &&
+        rec.sales_status !== "did_not_happen" && rec.operational_status !== "cancelled")
       err("loss_reason", "סיבת אי־קיום רק כשההזדמנות לא יצאה לפועל");
 
     if (anyChanged(changed, ["is_volunteer", "quoted_amount", "lecturer_fee"]) && rec.is_volunteer === true) {
