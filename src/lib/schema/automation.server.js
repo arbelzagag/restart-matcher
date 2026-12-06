@@ -66,6 +66,14 @@ export const AFTER = {
     const { record, changed, db, save } = ctx;
     const opp = await db.get("Opportunity", record.opportunity_id);
     if (!opp) return;
+    // שליחת בקשת זמינות = תחילת תיאום מרצים: לקוח ״בהקמה״ עובר ל״פעיל״.
+    if (isSending(ctx) && opp.account_id) {
+      const account = await db.get("Account", opp.account_id);
+      if (account?.account_status === "initial") {
+        const res = await save({ entity: "Account", id: account.id, data: { account_status: "active" } });
+        if (!res.ok) return res;
+      }
+    }
     if (isSending(ctx) && opp.operational_status === "awaiting_assignment")
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
     const answered = ["available", "unavailable"].includes(record.availability_request_status);

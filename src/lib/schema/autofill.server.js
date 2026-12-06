@@ -7,6 +7,11 @@ const PRE_ASSIGN = ["awaiting_assignment", "coordinating", "availability_receive
 const CLOSED = ["cancelled", "not_held"];
 
 export const AUTOFILL = {
+  // ללקוח תמיד יש סטטוס: לקוח חדש (מהטופס או ידני) נוצר ״בהקמה״.
+  Account({ rec, set }) {
+    if (isEmpty(rec.account_status)) set("account_status", "initial");
+  },
+
   async Opportunity({ rec, set, changed, patch, db, id }) {
     const put = (f, v) => { if (JSON.stringify(rec[f] ?? null) !== JSON.stringify(v ?? null)) set(f, v); };
     const payDefault = rec.is_volunteer === true ? "not_required" : "pending";
