@@ -25,7 +25,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 rounded-xl border bg-card pe-2 transition-all duration-200",
       selected ? "border-primary shadow-[0_0_0_3px_hsl(var(--accent))]" : "border-border/80 hover:border-primary/40")}>
-      <button type="button" onClick={invite ? undefined : onToggle} aria-pressed={selected} disabled={!!invite || !onToggle} className="flex min-w-[220px] flex-1 items-center gap-3.5 py-3 ps-3.5 text-right disabled:cursor-default">
+      <button type="button" onClick={invite ? undefined : onToggle} aria-pressed={selected} disabled={!!invite} className="flex min-w-[220px] flex-1 items-center gap-3.5 py-3 ps-3.5 text-right disabled:cursor-default">
         <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all duration-300",
           selected ? "border-primary bg-primary text-primary-foreground" : invite ? "border-border bg-muted" : "border-primary/40 bg-card")}>
           {(selected || invite) && <Check className={cn("h-3.5 w-3.5", !selected && "text-muted-foreground")} strokeWidth={3} />}

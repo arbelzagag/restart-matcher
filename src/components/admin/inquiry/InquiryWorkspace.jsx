@@ -196,7 +196,6 @@ export default function InquiryWorkspace({ opportunity }) {
               missingCount={missing.length}
               busy={actions.busy}
               waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
-              viewOnly={stageNum === 1}
             />
             )}
             </>
