@@ -92,23 +92,14 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
   // השם נגזר מהחשבון הפעיל — לא מוקשח למנהל. נופלים לאימייל רק אם אין שם מלא.
   const displayName = userName || user?.full_name || user?.email || "";
   if (profileTo) {
-    const active = pathname === profileTo;
     return (
       <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : ""}`}>
-        <Link
-          to={profileTo}
-          onClick={onNavigate}
-          title="הפרופיל שלי"
-          aria-label="הפרופיל שלי"
-          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-2 ${collapsed ? "justify-center" : ""}`}
-        >
-          <span className={`shrink-0 rounded-full border border-border p-0.5 shadow-sm transition-shadow group-hover:shadow ${active ? "shadow" : ""}`}>
-            <Avatar displayName={displayName} avatarUrl={avatarUrl} />
-          </span>
+        <div className={`flex min-w-0 flex-1 items-center gap-3 px-2 py-2 ${collapsed ? "justify-center" : ""}`}>
+          <Avatar displayName={displayName} avatarUrl={avatarUrl} />
           {!collapsed && (
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{displayName || "משתמש"}</span>
           )}
-        </Link>
+        </div>
         {!collapsed && <span className="h-8 w-px shrink-0 bg-border" aria-hidden />}
         <button
           onClick={() => logout("/login")}
