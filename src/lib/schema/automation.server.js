@@ -48,6 +48,14 @@ export const AFTER = {
   async Opportunity(ctx) {
     const res = await cancelOtherChecks(ctx);
     if (res) return res;
+    // הזמנה שאושרה (approved): לקוח ״בהקמה״ עובר ל״פעיל״.
+    if (ctx.changed("sales_status") && ctx.record.sales_status === "approved" && ctx.record.account_id) {
+      const account = await ctx.db.get("Account", ctx.record.account_id);
+      if (account?.account_status === "initial") {
+        const activated = await ctx.save({ entity: "Account", id: account.id, data: { account_status: "active" } });
+        if (!activated.ok) return activated;
+      }
+    }
     // הודעה למרצה שנבחר. כשל בהודעה לא מבטל את השיבוץ — מוחזר כאזהרה.
     const assigned = await sendAssignedNotice(ctx).catch(() => ({ ok: false }));
     if (assigned?.ok === false) return { ok: false, errors: { _form: "ההודעה למרצה שנבחר לא נשמרה" } };
