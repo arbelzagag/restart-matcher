@@ -367,3 +367,43 @@
 .lp-card-d2 { animation-delay: 0.3s; }
 .lp-card-d3 { animation-delay: 0.45s; }
 .lp-card-d4 { animation-delay: 0.6s; }
+
+/* ===== Board — main category header (soft embossed badge) ===== */
+@keyframes boardArrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes boardSoftTurn {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(8deg); }
+}
+.board-group { animation: boardArrive .55s cubic-bezier(.2,.8,.2,1) both; }
+.board-badge {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  margin-top: -1px;
+  border: 1px solid #d5e1df;
+  border-top: 0;
+  border-radius: 0 0 50% 50%;
+  background: #fff;
+}
+.board-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0 5px 5px;
+  border: 1px solid #dce9e7;
+  border-top: 0;
+  border-radius: 0 0 50% 50%;
+  pointer-events: none;
+}
+.board-badge-icon {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  animation: boardSoftTurn 5s ease-in-out infinite;
+}
