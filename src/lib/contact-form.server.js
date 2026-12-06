@@ -168,19 +168,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   oppData.confirmed_fields = autoConfirmed(intakeForm, excludedOf(oppData.intake_required_fields));
   const opp = await save("Opportunity", oppData);
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
-  // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — לא נשלחות.
-  if (mapped.requested_date && mapped.requested_time) {
-    const proposed = `${mapped.requested_date}T${mapped.requested_time}:00`;
-    for (const lecturerId of preferred.slice(0, MAX_LECTURERS)) {
-      const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
-      if (!lecturer) continue;
-      const check = await save("AvailabilityCheck", {
-        opportunity_id: opp.record.id, lecturer_id: lecturerId, availability_request_status: "pending",
-        delivery_status: "sent", delivery_channel: lecturer.user_id ? "app" : "whatsapp", proposed_datetime: proposed,
-      });
-      if (!check.ok) return { ok: false, errors: { _form: FRIENDLY } };
-    }
-  }
+  // המרצים שהלקוח בחר נשמרים כהעדפה בלבד. בקשות זמינות נשלחות רק ידנית ע״י מנהל התפעול, אחרי שיחה ובירור.
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (!values.some((v) => v.id === value_id)) continue;
