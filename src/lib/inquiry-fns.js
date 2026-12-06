@@ -224,6 +224,8 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
     const { service, save } = adminCtx(context);
     const { opp, checks, complete } = await loadInquiry(service, data.id);
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+    // פנייה חדשה: לפני שליחה יש לקיים שיחה עם הלקוח ולהעביר לבירור ומחיר. שום דבר לא נשמר.
+    if (opp.sales_status === "new") return fail("הפנייה עדיין חדשה — יש לקיים שיחה עם הלקוח, להעביר לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
 
     // ניר שולח לפי שיקול דעתו; הפנייה מאושרת רק כשכל פרטי ההזמנה סומנו V.
     if (complete && opp.sales_status !== "approved") {

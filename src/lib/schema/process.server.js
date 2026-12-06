@@ -137,12 +137,16 @@ export const PROCESS = {
     if (!isCreate && anyChanged(changed, ["lecturer_id", "opportunity_id"]))
       err("lecturer_id", "אי אפשר להעביר בקשה קיימת — יוצרים בקשה חדשה");
 
-    if (isSending({ rec, before, changed, isCreate })) {
+    // שליחה = בקשה חדשה שנשלחת, מעבר מטיוטה לנשלחה, או שליחה חוזרת (מועד נגדי).
+    const resending = !isCreate && changed("sent_at") && !isEmpty(rec.sent_at) && rec.delivery_status !== "draft";
+    if (isSending({ rec, before, changed, isCreate }) || resending) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      // חריג: בקשות אוטומטיות מטופס האתר (מרצים מועדפים + תאריך ושעה) נשלחות עוד לפני האישור.
-      // וגם מנהל (ניר) רשאי לשלוח לפי שיקול דעתו לפני שכל הפרטים אושרו.
-      if (opp?.sales_status !== "approved" && !actor.system && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
+      // אכיפה גלובלית: פנייה חדשה (לפני שיחה ובירור של מנהל התפעול) חסומה לשליחה — לכל מסלול, כולל פעולות מערכת.
+      if (!opp || opp.sales_status === "new")
+        err("opportunity_id", "הפנייה עדיין חדשה — יש לקדם אותה לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
+      // מנהל (ניר) רשאי לשלוח לפי שיקול דעתו גם לפני שכל הפרטים אושרו.
+      else if (opp.sales_status !== "approved" && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
     }
 
     if (anyChanged(changed, ["delivery_channel", "lecturer_id"]) && rec.delivery_channel === "app") {
