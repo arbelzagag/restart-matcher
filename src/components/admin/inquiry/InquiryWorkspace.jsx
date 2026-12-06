@@ -42,8 +42,8 @@ export default function InquiryWorkspace({ opportunity }) {
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
-  const { accountMatches, phoneMatch } = useClientMatch(form, isNew);
-  const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId, phoneMatch } });
+  const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId: accountId === "new" ? null : accountId, phoneMatch } });
   // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
   const editRef = useRef(0);
   const [autoTick, setAutoTick] = useState(null);
@@ -72,6 +72,7 @@ export default function InquiryWorkspace({ opportunity }) {
     const was = isFilled(form, key);
     const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
+    if (key === "orgName") setAccountId(null);
     if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : !was && !c.includes(key) ? [...c, key] : c));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
@@ -157,11 +158,22 @@ export default function InquiryWorkspace({ opportunity }) {
     setPendingSend(null);
     return doSend(ids);
   };
+  // בחירת לקוח קיים ממלאת את פרטי הארגון ואיש הקשר הראשי.
+  const pickAccount = (a) => {
+    if (!a) return setAccountId(null);
+    const c = contactOf(a);
+    set("orgName", a.account_name || "");
+    setAccountId(a.id);
+    if (a.customer_type) set("customerType", a.customer_type);
+    if (c?.full_name) set("contactName", c.full_name);
+    if (c?.phone || a.phone) set("phone", c?.phone || a.phone);
+    if (c?.email || a.email) set("email", c?.email || a.email);
+  };
   const nameOf = (id) => lecturers.find((l) => l.id === id)?.name || "מרצה";
   const groupProps = {
     compact: true, form, confirmed, set, toggle, errors, skip, excluded,
     extra: {
-      orgName: isNew && <ClientMatchHint matches={accountMatches} selectedId={accountId} onSelect={setAccountId} />,
+      orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
       phone: isNew && phoneMatch && <p className="mt-1.5 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
     },
   };

@@ -18,8 +18,10 @@ export default function useClientMatch(form, enabled) {
   const accountMatches = useMemo(() => {
     const q = form.orgName.trim().toLowerCase();
     if (q.length < 2) return [];
-    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 3);
+    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 6);
   }, [form.orgName, accounts]);
+
+  const contactOf = (account) => contacts.find((c) => c.id === account?.primary_contact_id) || null;
 
   const phoneMatch = useMemo(() => {
     const d = form.phone.replace(/\D/g, "");
@@ -27,5 +29,5 @@ export default function useClientMatch(form, enabled) {
     return contacts.find((c) => c.phone && c.phone.replace(/\D/g, "").endsWith(d.slice(-9))) || null;
   }, [form.phone, contacts]);
 
-  return { accountMatches, phoneMatch };
+  return { accountMatches, phoneMatch, contactOf };
 }
