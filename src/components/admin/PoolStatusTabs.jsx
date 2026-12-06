@@ -5,7 +5,7 @@ import { getStageColor } from "@/components/lecturer/StageBadge";
 export default function PoolStatusTabs({ value, onChange, counts }) {
   const tabs = [{ value: "", label: "הכל" }, ...LECTURER_STAGES];
   return (
-    <div role="tablist" aria-label="סטטוס מרצה" className="inline-flex gap-1 rounded-full border border-border bg-card p-1">
+    <div role="tablist" aria-label="סטטוס מרצה" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 [scrollbar-width:none]">
       {tabs.map((t) => {
         const on = value === t.value;
         const c = t.value ? getStageColor(t.value) : null;
@@ -22,7 +22,7 @@ export default function PoolStatusTabs({ value, onChange, counts }) {
             aria-selected={on}
             onClick={() => onChange(t.value)}
             style={style}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold transition-colors ${on ? "" : "text-muted-foreground hover:bg-accent"}`}
+            className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full px-3.5 text-[14px] font-semibold transition-colors ${on ? "" : "text-muted-foreground hover:bg-accent"}`}
           >
             {c && <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />}
             {t.label}

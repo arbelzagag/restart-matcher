@@ -74,12 +74,12 @@ export function LecturersPool() {
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
-      <div className="relative mx-auto max-w-[1100px] px-8 pb-16 pt-2">
+      <div className="relative mx-auto max-w-[1100px] px-4 pb-10 pt-2 sm:px-8 sm:pb-16">
         {/* כותרת + פעולה */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1
-              className="text-[40px] font-semibold leading-tight"
+              className="text-[30px] font-semibold leading-tight sm:text-[40px]"
               style={{ color: "#00707A", animation: "lpRise .7s cubic-bezier(.2,.8,.2,1) both" }}
             >
               מאגר מרצים
@@ -103,16 +103,16 @@ export function LecturersPool() {
 
         {/* חיפוש + מסננים */}
         <div
-          className="mt-[30px] flex flex-wrap items-center gap-3.5"
+          className="mt-5 flex flex-wrap items-center gap-3 sm:mt-[30px] sm:gap-3.5"
           style={{ animation: "lpRise .7s .2s cubic-bezier(.2,.8,.2,1) both" }}
         >
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "#4b6468" }} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="חיפוש לפי שם או נושא…"
-              className="lp-search w-[280px] rounded-[10px] bg-card py-[11px] pr-[38px] pl-3 text-[15px] outline-none transition-colors"
+              className="lp-search w-full sm:w-[280px] rounded-[10px] bg-card py-[11px] pr-[38px] pl-3 text-[15px] outline-none transition-colors"
               style={{ border: "1px solid #cddcde", color: "#1f3a3e", boxShadow: "0 2px 8px rgba(0,112,122,.07)" }}
             />
           </div>
@@ -145,7 +145,7 @@ export function LecturersPool() {
             {lecturers.length === 0 ? "עדיין אין מרצים במאגר" : "לא נמצאו מרצים שמתאימים לחיפוש"}
           </div>
         ) : (
-          <div className="mt-7 flex flex-col gap-4">
+          <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:gap-4">
             {paged.map(({ l, rank }, i) => (
               <LecturerPoolCard key={l.id} lecturer={l} rank={rank} index={i} />
             ))}
@@ -155,7 +155,7 @@ export function LecturersPool() {
         {/* ניווט עמודים */}
         {filtered.length > 0 && (
           <div
-            className="mt-[34px] flex flex-wrap items-center justify-between gap-3.5"
+            className="mt-[34px] flex flex-wrap items-center justify-center gap-3.5 sm:justify-between"
             style={{ animation: "lpRise .7s .9s cubic-bezier(.2,.8,.2,1) both" }}
           >
             <div className="flex items-center gap-2 text-[14px]" style={{ color: "#4b6468" }}>

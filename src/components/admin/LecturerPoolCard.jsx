@@ -24,12 +24,12 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
 
   return (
     <div
-      className="lpc-card grid grid-cols-[1fr_auto] items-center gap-[30px] rounded-[20px] border border-[#d6e4e5] bg-[#f3f8f8] px-7 py-6 text-[#12363b]"
+      className="lpc-card grid grid-cols-1 items-center gap-4 rounded-[20px] border border-[#d6e4e5] bg-[#f3f8f8] px-4 py-5 text-[#12363b] sm:grid-cols-[1fr_auto] sm:gap-[30px] sm:px-7 sm:py-6"
       style={{ animation: `lpcRise .65s cubic-bezier(.2,.8,.2,1) ${0.3 + index * 0.1}s both` }}
     >
-      <div className="flex min-w-0 items-center gap-[18px]">
+      <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-[18px]">
         {rank ? (
-          <div className="w-6 flex-none text-center text-[15px] font-semibold tabular-nums text-[#9aaeb0]">
+          <div className="w-5 flex-none self-center text-center sm:w-6 text-[15px] font-semibold tabular-nums text-[#9aaeb0]">
             {rank}
           </div>
         ) : null}
@@ -43,7 +43,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         <div className="flex min-w-0 flex-col gap-2">
           <Link
             to={`/lecturers/${lecturer.id}`}
-            className="text-[20px] font-bold leading-[1.2] tracking-[-.02em] text-[#12363b] transition-colors hover:text-[#00707a] hover:underline"
+            className="text-[18px] font-bold sm:text-[20px] leading-[1.2] tracking-[-.02em] text-[#12363b] transition-colors hover:text-[#00707a] hover:underline"
           >
             {lecturer.name}
           </Link>
@@ -62,7 +62,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center justify-between gap-3.5 border-t border-[#d6e4e5] pt-4 sm:justify-start sm:border-0 sm:pt-0">
         <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} />
         <button
           type="button"
