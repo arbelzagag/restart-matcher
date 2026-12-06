@@ -7,7 +7,9 @@ export default function LectureSummaryRow({ opportunity: o }) {
   const [value, setValue] = useState(o.actualAttendees ?? "");
   useEffect(() => setValue(o.actualAttendees ?? ""), [o.actualAttendees]);
   const commit = () => {
-    const next = value === "" ? null : Number(value);
+    // הרצאה שהתקיימה תמיד עם מספר משתתפים — ערך ריק או לא תקין חוזר לערך השמור.
+    if (!/^\d+$/.test(String(value).trim())) return setValue(o.actualAttendees ?? "");
+    const next = Number(value);
     if (next !== (o.actualAttendees ?? null)) updateOpportunity(o.id, { actualAttendees: next });
   };
   return (

@@ -2,7 +2,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { stageByNum } from "@/lib/stages";
 
 // אישור חזרה לשלב קודם — הנתונים והבקשות שנשלחו נשמרים; שיבוץ קיים משתחרר.
-export default function BackStageDialog({ current, target, releasesLecturer, onConfirm, onCancel }) {
+export default function BackStageDialog({ current, target, releasesLecturer, clearsAttendees, onConfirm, onCancel }) {
   return (
     <AlertDialog open={!!target} onOpenChange={(v) => !v && onCancel()}>
       <AlertDialogContent dir="rtl" className="text-right">
@@ -16,6 +16,7 @@ export default function BackStageDialog({ current, target, releasesLecturer, onC
                 </p>
               )}
               <p>כל הפרטים, האישורים, ההערות והבקשות שנשלחו למרצים נשמרים</p>
+              {clearsAttendees && <p className="font-semibold text-foreground">סימון ״התקיימה״ ומספר המשתתפים בפועל יימחקו</p>}
               {releasesLecturer && <p className="font-semibold text-foreground">השיבוץ הנוכחי יבוטל, ואפשר יהיה לשבץ מחדש בהמשך</p>}
             </div>
           </AlertDialogDescription>

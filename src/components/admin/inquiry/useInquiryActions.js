@@ -104,6 +104,25 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     }
   });
 
+  // אישור שההרצאה התקיימה (שלב 6) עם מספר המשתתפים בפועל. מחזיר { ok, error } לתצוגה ליד השדה.
+  const markHeld = (attendees) => run("held", async () => {
+    setPendingStage(6);
+    try {
+      if (!(await saveNow())) return { ok: false };
+      const res = await adminInquiryStage({ data: { id, action: "set", stage: 6, actual_attendees: attendees } });
+      if (res?.ok === false) {
+        const error = firstError(res.errors);
+        toast.error("ההרצאה לא סומנה כהתקיימה", { description: error });
+        return { ok: false, error };
+      }
+      toast.success("ההרצאה סומנה כהתקיימה");
+      await reload();
+      return { ok: true };
+    } finally {
+      setPendingStage(null);
+    }
+  });
+
   const send = (lecturerIds, waTemplate) => run("send", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminSendInquiryRequests({ data: { id, lecturerIds } });
@@ -143,5 +162,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, save, proceed, create, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

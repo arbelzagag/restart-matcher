@@ -14,6 +14,7 @@ import { stageByStatus } from "@/lib/stages";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
 import DecisionPanel from "./DecisionPanel";
+import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import LecturerSection from "./LecturerSection";
@@ -96,9 +97,9 @@ export default function InquiryWorkspace({ opportunity }) {
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   // משלב 3 ומעלה הצעד הבא נגזר מתשובות המרצים והשיבוץ — באותו עמוד.
   const later = !isNew && stageNum >= 3 ? nextActionOf(opportunity) : null;
-  // הרצאה משובצת שמועדה הגיע — הכפתור מאשר שהתקיימה (מעבר לשלב ״התקיימה״).
-  const step = !isNew && stageNum === 5 && later?.action === "תיעוד ביצוע"
-    ? { key: "stage", title: later.action, desc: later.desc, label: "אישור שההרצאה התקיימה" }
+  // הזמנה מתוכננת — הצעד הבא הוא אישור שההרצאה התקיימה (שלב 6), כשמועדה הגיע ועם מספר משתתפים.
+  const step = !isNew && stageNum === 5
+    ? { key: "held", title: "תיעוד ביצוע", desc: later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
     : !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum >= 6 ? "לסיכום ההרצאה" : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, feeOpen: !isFilled(form, "fee"), selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
@@ -131,7 +132,6 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "create") return actions.create();
     if (step.key === "call_done") return actions.callDone();
     if (step.key === "advance") return actions.setStage(3);
-    if (step.key === "stage") return actions.setStage(6);
     if (step.key === "continue") return actions.proceed(missing);
     if (step.key === "assign") return document.getElementById("assign")?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (step.key === "send") {
@@ -210,6 +210,9 @@ export default function InquiryWorkspace({ opportunity }) {
           clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
           notes={<ConversationNotes notes={form.notes} set={set} saveState={isNew ? null : actions.saveState} />}
           step={step}
+          stepAction={step.key === "held" && (
+            <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
+          )}
           onStep={onStep}
           busy={actions.busy}
           dirty={dirty}
@@ -229,7 +232,7 @@ export default function InquiryWorkspace({ opportunity }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
-      <BackStageDialog current={stageNum} target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      <BackStageDialog current={stageNum} target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
     </div>
   );
 }
