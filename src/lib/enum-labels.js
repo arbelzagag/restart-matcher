@@ -9,7 +9,7 @@ const ROWS = [
   ["customer_type", "individual", "אדם פרטי", "final", ""],
   ["registration_number_type", "company_id", "מזהה עסקי (ח.פ)", "final", ""],
   ["registration_number_type", "national_id", "ת״ז", "final", ""],
-  ["account_status", "initial", "ראשוני", "final", ""],
+  ["account_status", "initial", "בהקמה", "final", ""],
   ["account_status", "active", "פעיל", "final", ""],
   ["account_status", "inactive", "לא פעיל", "final", ""],
   ["contact_status", "active", "פעיל", "final", ""],
