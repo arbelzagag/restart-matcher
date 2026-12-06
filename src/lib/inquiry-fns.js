@@ -151,13 +151,18 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
 // בקשות הזמינות הפתוחות נסגרות וכל מי שהוזמן מקבל עדכון באפליקציה (בשכבת האוטומציה).
 export const adminCancelLecture = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    loss_reason: z.enum(["ordered_internally", "stopped_responding", "budget", "mismatch", "alternative_content", "bureaucracy", "internal_gap_restart"]),
+  }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const opp = await service.entities.Opportunity.get(data.id);
     if (opp.operational_status === "cancelled" || opp.sales_status === "did_not_happen") return fail("ההרצאה כבר בוטלה");
     if (opp.operational_status === "completed") return fail("ההרצאה כבר התקיימה — אי אפשר לבטל אותה");
-    const patch = opp.sales_status === "approved" ? { operational_status: "cancelled" } : { sales_status: "did_not_happen", operational_status: "not_started" };
+    const patch = opp.sales_status === "approved"
+      ? { operational_status: "cancelled", loss_reason: data.loss_reason }
+      : { sales_status: "did_not_happen", operational_status: "not_started", loss_reason: data.loss_reason };
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true } : res;
   });
