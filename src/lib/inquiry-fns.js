@@ -99,13 +99,18 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
       next.requested_location_lng = null;
     }
     if (opp.currency && next.quoted_amount != null) delete next.currency;
+    // הרצאה משובצת: שינוי ידני של המועד מעדכן גם את המועד המאושר (שלפיו נבדק אם ההרצאה כבר התקיימה).
+    if (opp.confirmed_datetime && f.date) {
+      const dt = `${f.date}T${f.time || String(opp.confirmed_datetime).slice(11, 16)}:00`;
+      if (dt !== String(opp.confirmed_datetime).slice(0, 19)) next.confirmed_datetime = dt;
+    }
     const changes = Object.fromEntries(Object.entries(next).filter(([k, v]) => canon(opp[k]) !== canon(v)));
     if (!Object.keys(changes).length) return { ok: true };
     const res = await save("Opportunity", opp.id, changes);
     return res.ok ? { ok: true } : res;
   });
 
-// שלבי הפנייה: 1 חדשה · 2 בירור ומחיר · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת.
+// שלבי הפנייה: 1 חדשה · 2 בירור ומחיר · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת · 6 התקיימה.
 // חזרה לשלב שלפני השיבוץ משחררת את המרצה המשובץ; בקשות הזמינות ושאר הפרטים נשמרים.
 const STAGE_PATCH = {
   1: { sales_status: "new", operational_status: "not_started" },
@@ -113,11 +118,32 @@ const STAGE_PATCH = {
   3: { sales_status: "approved", operational_status: "coordinating" },
   4: { operational_status: "availability_received" },
   5: { operational_status: "assigned" },
+  6: { operational_status: "completed" },
 };
+
+// היום לפי שעון ישראל, YYYY-MM-DD.
+const todayIL = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+const fmtDay = (d) => d.split("-").reverse().join("/");
+
+// מעבר לשלב 6 — רק מהזמנה מתוכננת, עם מרצה משובץ, מועד שהגיע ומספר משתתפים בפועל.
+function heldErrorOf(opp, current, attendees) {
+  if (current !== 5 || opp.operational_status !== "assigned") return fail("אפשר לסמן שההרצאה התקיימה רק בהזמנה מתוכננת");
+  if (!opp.assigned_lecturer_id) return fail("לא שובץ מרצה להרצאה");
+  const day = String(opp.confirmed_datetime || opp.requested_date || "").slice(0, 10);
+  if (!day) return fail("לא נקבע מועד להרצאה. יש לעדכן את המועד בפרטי ההזמנה");
+  if (day > todayIL()) return fail(`מועד ההרצאה (${fmtDay(day)}) עוד לא הגיע. אם ההרצאה התקיימה במועד אחר, יש לעדכן את המועד בפרטי ההזמנה`);
+  if (attendees == null) return { ok: false, errors: { actual_attendees: "יש להזין את מספר המשתתפים בפועל" } };
+  return null;
+}
 
 export const adminInquiryStage = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), action: z.enum(["call_done", "set"]), stage: z.number().int().min(1).max(5).optional() }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    action: z.enum(["call_done", "set"]),
+    stage: z.number().int().min(1).max(6).optional(),
+    actual_attendees: z.number().int().min(0).max(100000).optional(),
+  }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const { opp, sent, complete } = await loadInquiry(service, data.id);
@@ -125,6 +151,15 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
 
     const patch = {};
     let stage = data.stage;
+    if (data.action === "set" && stage === 6) {
+      const error = heldErrorOf(opp, current, data.actual_attendees);
+      if (error) return error;
+      const res = await save("Opportunity", opp.id, { ...STAGE_PATCH[6], actual_attendees: data.actual_attendees });
+      return res.ok ? { ok: true, stage } : res;
+    }
+    if (data.action === "set" && !stage) return fail("לא נבחר שלב");
+    // חזרה משלב ״התקיימה״ — מספר המשתתפים בפועל נמחק (שייך רק להרצאה שהתקיימה).
+    if (current === 6 && stage < 6) patch.actual_attendees = null;
     if (data.action === "call_done") {
       if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
       patch.call_completed_at = new Date().toISOString();
