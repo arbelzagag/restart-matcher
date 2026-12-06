@@ -6,7 +6,6 @@ const BY_MAPS_TO = {
   requested_topic: "כתבו במילים שלכם",
   requested_date: "אם עוד אין תאריך סגור, אפשר להשאיר ריק ולציין טווח בהערות",
   requested_time: "שעת התחלה משוערת",
-  requested_location: "עיר וכתובת או שם המקום, בהרצאה וירטואלית אפשר לכתוב \"זום\"",
   audience_description: "למשל: גילאים, תפקידים, רקע, ומה מעסיק את הקהל כרגע",
 };
 const BY_ID = {
