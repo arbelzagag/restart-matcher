@@ -70,13 +70,13 @@ export function LecturersPool() {
   return (
     <div className="relative min-h-screen" style={{ background: "#F3F6F6" }}>
       {/* Hero — קצר */}
-      <div className="relative h-[64px] w-full overflow-hidden">
+      <div className="relative h-[36px] w-full overflow-hidden sm:h-[64px]">
         <img src={HERO_IMG} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(243,246,246,.7),#F3F6F6)" }} />
       </div>
       <div className="relative mx-auto max-w-[1100px] px-4 pb-10 pt-2 sm:px-8 sm:pb-16">
         {/* כותרת + פעולה */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:items-end sm:gap-4">
           <div>
             <h1
               className="text-[30px] font-semibold leading-tight sm:text-[40px]"
@@ -116,9 +116,13 @@ export function LecturersPool() {
               style={{ border: "1px solid #cddcde", color: "#1f3a3e", boxShadow: "0 2px 8px rgba(0,112,122,.07)" }}
             />
           </div>
-          <PoolStatusTabs value={filters.stage} onChange={(stage) => setFilters({ ...filters, stage })} counts={stageCounts} />
-          <div className="mr-auto flex items-center gap-2">
-            <PoolSort value={sort} onChange={setSort} />
+          <div className="w-full sm:w-auto">
+            <PoolStatusTabs value={filters.stage} onChange={(stage) => setFilters({ ...filters, stage })} counts={stageCounts} />
+          </div>
+          <div className="flex w-full items-center gap-2 sm:mr-auto sm:w-auto">
+            <div className="flex-1 sm:flex-none">
+              <PoolSort value={sort} onChange={setSort} />
+            </div>
             <PoolFilters count={activeGroupCount(filterDefs, filters)} onOpen={() => setSheetOpen(true)} />
           </div>
         </div>
@@ -158,7 +162,7 @@ export function LecturersPool() {
             className="mt-[34px] flex flex-wrap items-center justify-center gap-3.5 sm:justify-between"
             style={{ animation: "lpRise .7s .9s cubic-bezier(.2,.8,.2,1) both" }}
           >
-            <div className="flex items-center gap-2 text-[14px]" style={{ color: "#4b6468" }}>
+            <div className="hidden items-center gap-2 text-[14px] sm:flex" style={{ color: "#4b6468" }}>
               <span>תוצאות בעמוד:</span>
               {PAGE_SIZES.map((s) => (
                 <button

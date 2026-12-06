@@ -48,7 +48,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
             {lecturer.name}
           </Link>
           {lecturer.bio && (
-            <p className="m-0 max-w-[560px] text-[14px] leading-[1.55] text-[#536a6d]">{lecturer.bio}</p>
+            <p className="m-0 line-clamp-3 max-w-[560px] text-[14px] leading-[1.55] text-[#536a6d] sm:line-clamp-none">{lecturer.bio}</p>
           )}
           {shown.length > 0 && (
             <div className="flex flex-wrap gap-[7px]">
@@ -67,10 +67,10 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
         <button
           type="button"
           onClick={() => setLecturesOpen(true)}
-          className="lpc-lecture flex min-w-[96px] cursor-pointer flex-col items-center gap-[5px] rounded-[14px] border border-[#83aaac] bg-white px-[17px] py-2.5 text-[#00707a]"
+          className="lpc-lecture flex cursor-pointer flex-row items-center gap-1.5 rounded-[12px] border border-[#83aaac] bg-white px-3.5 py-2 text-[#00707a] sm:min-w-[96px] sm:flex-col sm:gap-[5px] sm:rounded-[14px] sm:px-[17px] sm:py-2.5"
           aria-label={`הצג הרצאות שהעביר — ${lecturer.name}`}
         >
-          <span className="text-[25px] font-bold leading-none">{lecturer.lecturesDone || 0}</span>
+          <span className="text-[19px] font-bold leading-none sm:text-[25px]">{lecturer.lecturesDone || 0}</span>
           <span className="text-[13px] leading-[1.2] text-[#617679]">הרצאות</span>
         </button>
       </div>
