@@ -20,7 +20,7 @@ export default function BoardLane({ lane, items, isUrgent, onOpen, open, onToggl
             {items.length ? (
               <BoardCarousel>
                 {items.map((o) => (
-                  <div key={o.id} className="w-full shrink-0 snap-start">
+                  <div key={o.id} className="w-full shrink-0">
                     <BoardCard o={o} urgent={isUrgent(o)} history={lane.history} onOpen={() => onOpen(o)} />
                   </div>
                 ))}
