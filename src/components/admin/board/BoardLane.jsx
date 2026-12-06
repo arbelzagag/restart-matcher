@@ -1,23 +1,33 @@
+import { ChevronDown } from "lucide-react";
 import BoardCard from "./BoardCard";
+import BoardCarousel from "./BoardCarousel";
 
-// תת־שלב בתוך קבוצה: כותרת קטנה, מונה, ורשימת כרטיסים עם גלילה פנימית.
-export default function BoardLane({ lane, items, isUrgent, onOpen }) {
+// תת־שלב בתוך קבוצה: כותרת קטנה שנפתחת/נסגרת, מונה, וקרוסלת כרטיסים עם גלילה אופקית.
+export default function BoardLane({ lane, items, isUrgent, onOpen, open, onToggle }) {
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="mb-2 flex items-center justify-center gap-2 px-1">
+    <div className="min-w-0">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-2 px-1 py-1 text-start">
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "" : "rotate-90"}`} />
         <span className="text-[13px] font-bold text-foreground">{lane.label}</span>
         <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${lane.history ? "bg-muted text-muted-foreground" : "bg-card text-foreground ring-1 ring-border"}`}>
           {items.length}
         </span>
-      </div>
-      <div className="flex max-h-[calc(100vh-330px)] min-h-[120px] flex-col gap-2 overflow-y-auto pb-1 pe-0.5">
-        {items.map((o) => (
-          <BoardCard key={o.id} o={o} urgent={isUrgent(o)} history={lane.history} onOpen={() => onOpen(o)} />
-        ))}
-        {!items.length && (
-          <div className="rounded-xl border border-dashed border-border py-6 text-center text-[12.5px] text-muted-foreground">אין פניות</div>
-        )}
-      </div>
+      </button>
+      {open && (
+        <div className="mt-1.5">
+          {items.length ? (
+            <BoardCarousel>
+              {items.map((o) => (
+                <div key={o.id} className="w-[228px] shrink-0 snap-start">
+                  <BoardCard o={o} urgent={isUrgent(o)} history={lane.history} onOpen={() => onOpen(o)} />
+                </div>
+              ))}
+            </BoardCarousel>
+          ) : (
+            <div className="rounded-lg border border-dashed border-border px-3 py-1.5 text-center text-[12px] text-muted-foreground">אין פניות</div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

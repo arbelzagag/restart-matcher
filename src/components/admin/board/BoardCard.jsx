@@ -15,7 +15,7 @@ export default function BoardCard({ o, urgent, onOpen, history }) {
   return (
     <div
       onClick={onOpen}
-      className={`group relative cursor-pointer rounded-xl border bg-card p-3 transition-all hover:-translate-y-px hover:shadow-[0_6px_18px_rgba(18,54,59,.09)] ${
+      className={`group relative flex h-full cursor-pointer flex-col rounded-xl border bg-card p-3 transition-all hover:-translate-y-px hover:shadow-[0_6px_18px_rgba(18,54,59,.09)] ${
         risk ? "border-amber-300 border-s-[3px] border-s-amber-500" : "border-border hover:border-primary/40"
       } ${history ? "opacity-75" : ""}`}
     >
@@ -41,11 +41,12 @@ export default function BoardCard({ o, urgent, onOpen, history }) {
         <span className="line-clamp-1">{status}</span>
       </div>
       {(o.status === "ממתין לתשובות" || o.status === "מרצה נבחר") && <div className="mt-1.5"><AnswerDots answers={o.answers} /></div>}
+      {next && <div className="min-h-2.5 flex-1" />}
       {next && (
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onOpen(); }}
-          className={`mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
+          className={`mt-auto inline-flex h-8 shrink-0 w-full items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
             risk ? "bg-amber-500 text-white hover:bg-amber-600" : next.needsNir ? "bg-primary text-primary-foreground hover:bg-primary-hover" : "bg-accent text-accent-foreground hover:bg-accent/70"
           }`}
         >
