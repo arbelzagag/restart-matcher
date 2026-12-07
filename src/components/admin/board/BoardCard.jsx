@@ -21,7 +21,7 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
       className="w-full shrink-0 rounded-lg border border-board-line bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1"
     >
       <div className="flex items-center gap-1.5">
-        <span className={`min-w-0 truncate text-[15px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</span>
+        <span className={`min-w-0 truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</span>
         {urgent && (
           <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-semibold text-board-muted">
             <Clock className="h-3 w-3" />

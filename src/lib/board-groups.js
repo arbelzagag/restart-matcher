@@ -10,6 +10,7 @@ export const BOARD_GROUPS = [
     tone: {
       head: "bg-board-sales-soft",
       grad: "from-board-sales-soft",
+      lane: "bg-board-sales-lane",
       name: "text-board-sales",
       rule: "border-board-sales",
       bar: "bg-board-sales",
@@ -28,6 +29,7 @@ export const BOARD_GROUPS = [
     tone: {
       head: "bg-board-match-soft",
       grad: "from-board-match-soft",
+      lane: "bg-board-match-lane",
       name: "text-board-match",
       rule: "border-board-match",
       bar: "bg-board-match",
@@ -46,6 +48,7 @@ export const BOARD_GROUPS = [
     tone: {
       head: "bg-board-ops-soft",
       grad: "from-board-ops-soft",
+      lane: "bg-board-ops-lane",
       name: "text-board-ops",
       rule: "border-board-ops",
       bar: "bg-board-ops",

@@ -45,10 +45,13 @@
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --board-sales: 212 48% 42%;
     --board-sales-soft: 210 62% 96%;
+    --board-sales-lane: 210 60% 98%;
     --board-match: 30 58% 39%;
     --board-match-soft: 36 78% 95%;
+    --board-match-lane: 36 70% 97.5%;
     --board-ops: 170 42% 30%;
     --board-ops-soft: 168 46% 95%;
+    --board-ops-lane: 156 43% 97%;
     --board-ink: 194 26% 16%;
     --board-muted: 192 10% 42%;
     --board-line: 188 13% 88%;
@@ -93,10 +96,13 @@
     --warm-foreground: 34 100% 85%;
     --board-sales: 210 55% 70%;
     --board-sales-soft: 212 30% 20%;
+    --board-sales-lane: 212 24% 16%;
     --board-match: 36 62% 66%;
     --board-match-soft: 36 26% 19%;
+    --board-match-lane: 36 20% 15%;
     --board-ops: 168 42% 62%;
     --board-ops-soft: 168 24% 18%;
+    --board-ops-lane: 168 18% 15%;
     --board-ink: 188 16% 90%;
     --board-muted: 188 10% 62%;
     --board-line: 194 15% 25%;

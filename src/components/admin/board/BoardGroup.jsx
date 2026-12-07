@@ -16,23 +16,23 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           onClick={onToggle}
           aria-expanded={false}
           aria-controls={`board-group-${group.key}`}
-          className="relative flex w-full items-center justify-between gap-3 px-3.5 py-1.5 text-start transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+          className="relative flex w-full flex-col items-center gap-1 px-4 pb-2.5 pt-2 text-center transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 md:min-h-[112px] md:justify-center"
         >
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${group.tone.chip}`}>
+          <span className={`absolute end-3.5 top-3 flex h-7 w-7 items-center justify-center rounded-full ${group.tone.chip}`}>
             <Icon className="h-3.5 w-3.5" strokeWidth={2} />
           </span>
-          <span className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[15.5px] font-bold leading-none tracking-tight ${group.tone.name}`}>
-            {group.title}
+          <ChevronDown className="absolute start-3.5 top-3.5 h-4 w-4 text-board-muted" />
+          <span className={`text-[20px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</span>
+          <span className="text-[12.5px] text-board-muted">
+            <span className="text-[14px] font-bold text-board-ink">{active}</span> פעילות
           </span>
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="mt-1 grid w-full max-w-[420px] grid-cols-2 gap-2.5">
             {group.lanes.map((lane) => (
-              <span key={lane.status} className="hidden items-baseline gap-1 text-[11.5px] text-board-muted sm:inline-flex">
-                {lane.label}
-                <span className="font-bold text-board-ink">{laneCount(lane)}</span>
+              <span key={lane.status} className={`flex flex-col items-center gap-0.5 rounded-lg py-1.5 ${group.tone.lane}`}>
+                <span className="text-[19px] font-bold leading-none text-board-ink">{laneCount(lane)}</span>
+                <span className="text-[12.5px] font-semibold text-board-muted">{lane.label}</span>
               </span>
             ))}
-            <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${group.tone.chip}`}>{active} פעילות</span>
-            <ChevronDown className="h-3.5 w-3.5 text-board-muted" />
           </span>
         </button>
       </section>
@@ -53,7 +53,7 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
         <span className={`flex h-7 w-7 items-center justify-center rounded-full ${group.tone.chip}`}>
           <Icon className="h-3.5 w-3.5" strokeWidth={2} />
         </span>
-        <h2 className={`mt-1 text-center text-[16.5px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</h2>
+        <h2 className={`mt-1 text-center text-[20px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</h2>
         <span className="absolute end-4 top-1/2 -translate-y-1/2 text-[12.5px] text-board-muted">
           <span className="font-bold text-board-ink">{active}</span> פעילות
         </span>

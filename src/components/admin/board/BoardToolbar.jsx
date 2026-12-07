@@ -12,7 +12,7 @@ export default function BoardToolbar({ counts, filter, setFilter, query, setQuer
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <div className="me-auto flex items-baseline gap-2">
-        <h1 className="text-[19px] font-bold leading-tight text-foreground">לוח ראשי</h1>
+        <h1 className="text-[24px] font-bold leading-tight text-foreground">לוח ראשי</h1>
         <p className="text-[12.5px] text-muted-foreground">{counts.all} פניות פעילות · {counts.mine} דורשות את טיפולך</p>
       </div>
       <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-0.5">
