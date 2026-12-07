@@ -4,9 +4,9 @@ import CompletedRangeToggle from "./CompletedRangeToggle";
 // תת־קטגוריה מוכללת: כותרת משנית וקלה, כרטיס אחד בשורה וגלילה פנימית מעבר לכשלושה.
 export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, onRangeChange }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-lg bg-board-page/70 p-2">
+    <div className="flex min-w-0 flex-col rounded-lg bg-secondary/60 p-2">
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 pb-2">
-        <span className={`text-[12.5px] font-semibold ${tone.name}`}>{lane.label}</span>
+        <span className={`text-[13px] font-bold ${tone.name}`}>{lane.label}</span>
         <span className="rounded-full bg-card px-1.5 py-0.5 text-[11.5px] font-bold text-board-muted">{items.length}</span>
         {lane.history && <CompletedRangeToggle value={range} onChange={onRangeChange} />}
       </div>

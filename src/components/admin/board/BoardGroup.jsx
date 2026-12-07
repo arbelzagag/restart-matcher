@@ -16,18 +16,17 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           onClick={onToggle}
           aria-expanded={false}
           aria-controls={`board-group-${group.key}`}
-          className="flex w-full items-center gap-3 px-3.5 py-2 text-start transition-colors hover:bg-board-page/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+          className="relative flex w-full items-center justify-between gap-3 px-3.5 py-1.5 text-start transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
         >
           <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${group.tone.chip}`}>
             <Icon className="h-3.5 w-3.5" strokeWidth={2} />
           </span>
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span className={`shrink-0 text-[14.5px] font-bold leading-tight ${group.tone.name}`}>{group.title}</span>
-            <span className="hidden truncate text-[12px] text-board-muted lg:inline">{group.subtitle}</span>
+          <span className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[15.5px] font-bold leading-none tracking-tight ${group.tone.name}`}>
+            {group.title}
           </span>
-          <span className="ms-auto flex shrink-0 items-center gap-2">
+          <span className="flex shrink-0 items-center gap-2">
             {group.lanes.map((lane) => (
-              <span key={lane.status} className="hidden items-baseline gap-1 text-[11.5px] text-board-muted md:inline-flex">
+              <span key={lane.status} className="hidden items-baseline gap-1 text-[11.5px] text-board-muted sm:inline-flex">
                 {lane.label}
                 <span className="font-bold text-board-ink">{laneCount(lane)}</span>
               </span>
@@ -54,7 +53,7 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
         <span className={`flex h-7 w-7 items-center justify-center rounded-full ${group.tone.chip}`}>
           <Icon className="h-3.5 w-3.5" strokeWidth={2} />
         </span>
-        <h2 className={`mt-1 text-[15.5px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</h2>
+        <h2 className={`mt-1 text-center text-[16.5px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</h2>
         <span className="absolute end-4 top-1/2 -translate-y-1/2 text-[12.5px] text-board-muted">
           <span className="font-bold text-board-ink">{active}</span> פעילות
         </span>
