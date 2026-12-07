@@ -14,6 +14,7 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
   // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
   const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
+  const lines = cardLines(o, nameOf);
   return (
     <button
       type="button"
@@ -29,11 +30,17 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
           </span>
         )}
       </div>
-      <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-snug">
-        {cardLines(o, nameOf).map(([label, value]) => (
+      <dl className={`mt-1.5 gap-x-5 gap-y-1 text-[13px] leading-snug ${lines.length <= 3 ? "grid grid-cols-[minmax(0,1fr)_auto_auto]" : "flex flex-wrap"}`}>
+        {lines.map(([label, value]) => (
           <div key={label} className="flex min-w-0 max-w-full gap-1.5">
             <dt className="shrink-0 text-board-muted">{label}</dt>
-            <dd className="min-w-0 truncate font-semibold text-board-ink" dir={LTR_LABELS.has(label) ? "ltr" : undefined} title={value}>{value}</dd>
+            <dd
+              className={`min-w-0 truncate font-semibold ${value === "טרם נקבע" ? "text-destructive/70" : "text-board-ink"}`}
+              dir={LTR_LABELS.has(label) ? "ltr" : undefined}
+              title={value}
+            >
+              {value}
+            </dd>
           </div>
         ))}
       </dl>

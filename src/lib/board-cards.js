@@ -12,6 +12,8 @@ export const isUrgentCard = (o) => o.boardState === "open" && daysUntil(o.date) 
 
 const fmtDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const when = (o) => (o.date ? `${fmtDate(o.date)}${o.time ? ` · ${o.time}` : ""}` : NONE);
+// המועד המבוקש מוצג בתאריך בלבד.
+const requestedWhen = (o) => (o.date ? fmtDate(o.date) : NONE);
 const byDate = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
 const byAge = (a, b) => String(a.createdDate || "").localeCompare(String(b.createdDate || ""));
 const nirFirst = (a, b) => Number(!!nextActionOf(b)?.needsNir) - Number(!!nextActionOf(a)?.needsNir);
@@ -62,10 +64,10 @@ export function cardLines(o, nameOf) {
   const a = o.answers || {};
   switch (o.status) {
     case "חדשה":
-      return [["נושא", o.topic || NONE], ["התקבלה", fmtDate(o.createdDate) || NONE], ["מועד מבוקש", when(o)]];
+      return [["נושא", o.topic || NONE], ["התקבלה", fmtDate(o.createdDate) || NONE], ["מועד מבוקש", requestedWhen(o)]];
     case "פרטים אושרו": {
       const missing = missingText(o);
-      return [["נושא", o.topic || NONE], ["מועד מבוקש", when(o)], ...(missing ? [["חסר", missing]] : [])];
+      return [["נושא", o.topic || NONE], ["מועד מבוקש", requestedWhen(o)], ...(missing ? [["חסר", missing]] : [])];
     }
     case "ממתין לתשובות":
       return [["מועד", when(o)], ["נשלחו", String((a.approved || 0) + (a.declined || 0) + (a.pending || 0))], ["אישרו", String(a.approved || 0)], ["סירבו", String(a.declined || 0)], ["ממתינות", String(a.pending || 0)]];
