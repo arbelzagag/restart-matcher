@@ -6,6 +6,7 @@ import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 import BoardToolbar from "./board/BoardToolbar";
 import BoardGroup from "./board/BoardGroup";
+import IconStyleShowcase from "./board/IconStyleShowcase";
 
 import { LANE_SORT, recentDone, RECENT_MAX, isUrgentCard } from "@/lib/board-cards";
 import { readBoardPrefs, writeBoardPrefs, readLaneScroll } from "@/lib/board-prefs";
@@ -28,6 +29,7 @@ export function AdminHome() {
   const [collapsed, setCollapsed] = useState({});
   const [range, setRange] = useState(30);
   const [ready, setReady] = useState(false);
+  const [showIcons, setShowIcons] = useState(true);
   const scrollRestored = useRef(false);
 
   // שחזור סביבת העבודה — מסנן, חיפוש ומצב קטגוריות — גם אחרי רענון.
@@ -107,6 +109,20 @@ export function AdminHome() {
       </div>
       <div className="px-4 pt-3 lg:px-6">
         <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
+        {showIcons ? (
+          <IconStyleShowcase
+            countOf={(g) => g.lanes.filter((l) => !l.history).reduce((n, l) => n + (byStatus[l.status]?.length || 0), 0)}
+            onHide={() => setShowIcons(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowIcons(true)}
+            className="mt-3 text-[12.5px] font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            הצג דוגמאות לשילוב האייקונים
+          </button>
+        )}
         <div className="mt-3 flex flex-col gap-3">
           {BOARD_GROUPS.map((g) => (
             <BoardGroup
