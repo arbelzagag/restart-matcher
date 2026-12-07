@@ -3,13 +3,14 @@ import { cn } from "@/lib/utils";
 
 // סרגל הפעולה: כפתור «המשך» אחד בלבד.
 // כשלא ניתן להתקדם — חיווי קצר ובתוך העמוד (לא חלון), והשדות עצמם מסמנים מה חסר.
-export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, stepAction, docked = true }) {
-  const sticky = docked && !stepAction;
+// צמוד לתחתית החלון בגלילה (גם כשרשימת המרצים ארוכה), דק ושקוף-למחצה כדי לא להסתיר תוכן.
+export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, stepAction }) {
+  const sticky = !stepAction;
   return (
     <div
       className={cn(
-        "z-20 rounded-xl border border-border bg-card px-3 py-2 shadow-[0_6px_20px_rgba(18,54,59,0.08)]",
-        sticky && "sticky bottom-4"
+        "z-20 rounded-xl border border-border bg-card/95 px-3 py-1.5 shadow-[0_8px_24px_rgba(18,54,59,0.10)] backdrop-blur-sm",
+        sticky && "sticky bottom-3"
       )}
     >
       <div className="flex items-center justify-between gap-3">
@@ -34,7 +35,7 @@ export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, st
             </button>
           )}
           {!stepAction && (
-            <button type="button" onClick={onStep} disabled={!!busy} className="btn-primary h-10 px-5 text-[14px]">
+            <button type="button" onClick={onStep} disabled={!!busy} className="btn-primary h-9 px-4 text-[13.5px]">
               {busy === "continue" || busy === "create" || busy === "call_done" || busy === "advance" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

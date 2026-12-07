@@ -368,7 +368,6 @@ export default function InquiryWorkspace({ opportunity }) {
             dirty={dirty}
             onSave={actions.save}
             hint={nudge && missing.length ? `כדי להמשיך יש לאשר (V): ${missing.map((m) => m.label).join(", ")}` : ""}
-            docked={!lecturersBlock}
           />
         </div>
 

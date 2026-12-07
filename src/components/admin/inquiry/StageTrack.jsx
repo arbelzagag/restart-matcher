@@ -3,8 +3,9 @@ import { STAGES, stageByNum } from "@/lib/stages";
 import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// שישה שלבים בשלוש משפחות צבע של הלוח: כותרת ממורכזת מעל כל שני שלבים.
-// הושלם · נוכחי · הבא. onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
+// מחזור חיים של הפנייה (לא אשף מספרים): הושלם · נוכחי · טרם החל.
+// הושלם = סימון, נוכחי = נקודה מלאה בצבע המשפחה, הבא = עיגול מקווקו עם נקודה חיוורת.
+// onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 export default function StageTrack({ current, onSelect, busy, pending }) {
   const fam = familyOf(current);
   const progress = (current - 1) / (STAGES.length - 1);
@@ -54,20 +55,22 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
                 >
                   <span
                     className={cn(
-                      "flex items-center justify-center rounded-full font-bold transition-all",
-                      state === "now" ? "h-8 w-8 text-[13px]" : "h-[26px] w-[26px] text-[12px]",
+                      "flex items-center justify-center rounded-full transition-all",
+                      state === "now" ? "h-8 w-8" : "h-[26px] w-[26px]",
                       loading && "bg-primary/15 text-primary",
                       !loading && state === "now" && cn(f.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
                       !loading && state === "done" && cn(f.soft, f.text, "border", f.border),
-                      !loading && state === "next" && "border border-dashed border-border bg-card text-muted-foreground"
+                      !loading && state === "next" && "border border-dashed border-border bg-card"
                     )}
                   >
                     {loading ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
                     ) : state === "done" ? (
                       <Check className="h-3 w-3" strokeWidth={3} />
+                    ) : state === "now" ? (
+                      <span className="h-2 w-2 rounded-full bg-primary-foreground" />
                     ) : (
-                      s.num
+                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
                     )}
                   </span>
                   <span
