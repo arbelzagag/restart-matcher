@@ -14,7 +14,7 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
   const state = confirmed && has ? "ok" : has ? "review" : "empty";
   const showState = required && (!readOnly || state !== "ok");
   return (
-    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
+    <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "sm:col-span-2")}>
       <div className="mb-0.5 flex items-center gap-1.5">
         <span className="text-[12px] font-semibold text-muted-foreground">{field.label}</span>
         {showState && (

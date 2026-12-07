@@ -58,11 +58,10 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
 
-  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר.
+  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר — בלי חלון קופץ.
   const proceed = (missing) => run("continue", async () => {
     if (dirty && !(await saveNow())) return false;
     setErrors(Object.fromEntries(missing.map((m) => [m.key, "יש לאשר (V) כדי להמשיך"])));
-    toast(dirty ? "הפרטים נשמרו · עוד לא עוברים לשלב הבא" : "עוד לא עוברים לשלב הבא", { description: `חסר אישור V: ${missing.map((m) => m.label).join(", ")}` });
     return false;
   });
 

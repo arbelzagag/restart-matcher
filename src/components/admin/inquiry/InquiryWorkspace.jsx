@@ -48,6 +48,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
+  // «המשך» שנלחץ בלי כל האישורים — מציגים חיווי קצר ליד הכפתור, בלי חלון קופץ.
+  const [nudge, setNudge] = useState(false);
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
   const [sectionOverride, setSectionOverride] = useState({});
   const { lecturers } = useOpportunityStore();
@@ -168,7 +170,13 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "create") return actions.create();
     if (step.key === "call_done") return actions.callDone();
     if (step.key === "advance") return actions.setStage(3);
-    if (step.key === "continue") return actions.proceed(missing);
+    if (step.key === "continue") {
+      // לא מתקדמים: מסמנים את השדות החסרים בגלילה עדינה אליהם, בלי חלון קופץ.
+      setNudge(true);
+      const first = missing[0]?.key && document.getElementById(`field-${missing[0].key}`);
+      if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+      return actions.proceed(missing);
+    }
     if (step.key === "assign") return (document.getElementById("assign") || document.getElementById("lecturers"))?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (step.key === "send") {
       const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
@@ -323,7 +331,7 @@ export default function InquiryWorkspace({ opportunity }) {
           {!isNew && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
 
           <ActionBar
-            step={step}
+            label={step.label}
             stepAction={step.key === "held" && (
               <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
             )}
@@ -331,7 +339,7 @@ export default function InquiryWorkspace({ opportunity }) {
             busy={actions.busy}
             dirty={dirty}
             onSave={actions.save}
-            blockers={stageNum >= 2 && !canSend ? sendReasons : []}
+            hint={nudge && missing.length ? `כדי להמשיך יש לאשר (V): ${missing.map((m) => m.label).join(", ")}` : ""}
             docked={!lecturersBlock}
           />
         </div>
