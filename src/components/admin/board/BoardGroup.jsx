@@ -18,9 +18,12 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           aria-controls={`board-group-${group.key}`}
           className="relative flex w-full flex-col items-center gap-1 px-4 pb-2.5 pt-2 text-center transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 md:min-h-[112px] md:justify-center"
         >
-          <span className={`absolute end-3.5 top-3 flex h-7 w-7 items-center justify-center rounded-full ${group.tone.chip}`}>
-            <Icon className="h-3.5 w-3.5" strokeWidth={2} />
-          </span>
+          {/* סימן מים: האייקון הקיים של הקטגוריה, מוגדל ושקוף, בצד שמאל — במקום האייקון הקטן. */}
+          <Icon
+            aria-hidden="true"
+            className={`pointer-events-none absolute end-1 top-1/2 h-[110px] w-[110px] -translate-y-1/2 opacity-10 ${group.tone.name}`}
+            strokeWidth={1.25}
+          />
           <ChevronDown className="absolute start-3.5 top-3.5 h-4 w-4 text-board-muted" />
           <span className={`text-[20px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</span>
           <span className="text-[12.5px] text-board-muted">
