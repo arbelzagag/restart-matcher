@@ -31,9 +31,9 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           </span>
           <span className="mt-1 grid w-full max-w-[420px] grid-cols-2 gap-2.5">
             {group.lanes.map((lane) => (
-              <span key={lane.status} className={`flex flex-col items-center gap-0.5 rounded-lg py-1.5 ${group.tone.lane}`}>
+              <span key={lane.status} className={`flex flex-col items-center gap-1 rounded-lg py-2 ${group.tone.lane}`}>
+                <span className={`text-[17px] font-semibold leading-tight ${group.tone.name}`}>{lane.label}</span>
                 <span className="text-[19px] font-bold leading-none text-board-ink">{laneCount(lane)}</span>
-                <span className="text-[12.5px] font-semibold text-board-muted">{lane.label}</span>
               </span>
             ))}
           </span>
