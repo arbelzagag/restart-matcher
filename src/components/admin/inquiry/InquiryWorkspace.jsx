@@ -12,7 +12,6 @@ import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { stageByStatus } from "@/lib/stages";
-import { STAGE_GUIDES } from "@/lib/stage-guides";
 import { openSectionsOf } from "@/lib/inquiry-stages";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
@@ -20,7 +19,6 @@ import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
-import StageFocus from "./StageFocus";
 import ExecutionSummary from "./ExecutionSummary";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
@@ -165,7 +163,7 @@ export default function InquiryWorkspace({ opportunity }) {
     if (step.key === "call_done") return actions.callDone();
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "continue") return actions.proceed(missing);
-    if (step.key === "assign") return document.getElementById("assign")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (step.key === "assign") return (document.getElementById("assign") || document.getElementById("lecturers"))?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (step.key === "send") {
       const sentIds = new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
       const fresh = selected.filter((id) => !sentIds.has(id));
@@ -262,6 +260,7 @@ export default function InquiryWorkspace({ opportunity }) {
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
         subtitle={subtitle}
         source={opportunity?.source}
+        accountId={opportunity?.accountId}
         stageNum={stageNum}
         onSelectStage={!isNew ? goTo : undefined}
         busy={actions.busy}
@@ -271,8 +270,6 @@ export default function InquiryWorkspace({ opportunity }) {
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="rise-anim min-w-0 space-y-3.5" style={{ animationDelay: "0.08s" }}>
-          <StageFocus stageNum={stageNum} guide={STAGE_GUIDES[opportunity?.status] || STAGE_GUIDES["חדשה"]} />
-
           {/* שלבי הבירור: הפרטים קודם; משלב 3 אזור המרצים עומד בראש. */}
           {stageNum <= 2 ? (
             <>{fieldsBlock}{lecturersBlock}</>

@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Clock, Globe, Phone } from "lucide-react";
+import { ArrowRight, Clock, ExternalLink, Globe, Phone } from "lucide-react";
 import StageTrack from "./StageTrack";
 import { cn } from "@/lib/utils";
 
 // כותרת הפנייה: ניווט חזרה, שם הלקוח כאלומנט החזותי החזק, ומועד/מקור/דחיפות כתגיות משניות.
-export default function InquiryHeader({ title, subtitle, source, stageNum, onSelectStage, busy, pendingStage, urgency }) {
+export default function InquiryHeader({ title, subtitle, source, accountId, stageNum, onSelectStage, busy, pendingStage, urgency }) {
   const fromSite = source === "website";
   return (
     <header className="rise-anim">
@@ -26,6 +26,15 @@ export default function InquiryHeader({ title, subtitle, source, stageNum, onSel
             <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold", urgency.tone)}>
               <Clock className="h-3 w-3" /> {urgency.label}
             </span>
+          )}
+          {accountId && (
+            <Link
+              to="/accounts/$accountId"
+              params={{ accountId }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
+            </Link>
           )}
         </div>
       </div>

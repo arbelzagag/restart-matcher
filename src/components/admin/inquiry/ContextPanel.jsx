@@ -50,7 +50,7 @@ export default function ContextPanel({
         </ContextSection>
 
         <ContextSection
-          title="סיכום שיחה"
+          title="סיכום שיחה פנימי"
           open={isOpen("notes")}
           onToggle={head("notes")}
           status={<SaveStatus state={saveState} />}

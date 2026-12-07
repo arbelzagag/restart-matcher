@@ -8,7 +8,7 @@ export default function ConversationNotes({ notes, set }) {
         <NotebookPen className="h-3.5 w-3.5" /> מה סוכם ומה נשאר פתוח
       </span>
       <textarea
-        rows={3}
+        rows={2}
         value={notes}
         onChange={(e) => set("notes", e.target.value)}
         placeholder="מה סוכם, מה נשאר פתוח, מתי חוזרים ללקוח"

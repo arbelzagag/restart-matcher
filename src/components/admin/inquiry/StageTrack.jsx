@@ -1,28 +1,32 @@
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { STAGES, stageByNum } from "@/lib/stages";
-import { familyOf, FAMILY_ORDER } from "@/lib/inquiry-stages";
+import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// שישה שלבים בשלוש משפחות צבע של הלוח: הושלם · נוכחי · הבא.
-// onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
+// שישה שלבים בשלוש משפחות צבע של הלוח: כותרת ממורכזת מעל כל שני שלבים.
+// הושלם · נוכחי · הבא. onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 export default function StageTrack({ current, onSelect, busy, pending }) {
   const fam = familyOf(current);
   const progress = (current - 1) / (STAGES.length - 1);
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card px-4 pb-3 pt-3" aria-busy={!!pending}>
-      <div className="grid grid-cols-3 gap-1.5">
-        {FAMILY_ORDER.map((f) => (
-          <div key={f.key} className={cn("rounded-md px-2.5 py-1 text-start text-[11px] font-bold", f.chip)}>
-            {f.title}
-          </div>
-        ))}
+    <div className="rounded-2xl border border-border/70 bg-card px-5 pb-3.5 pt-3" aria-busy={!!pending}>
+      <div className="grid grid-cols-3">
+        {FAMILY_ORDER.map((f) => {
+          const here = fam.key === f.key;
+          return (
+            <div key={f.key} className="flex flex-col items-center gap-1">
+              <span className={cn("text-[12.5px] font-bold leading-tight", here ? f.text : "text-muted-foreground")}>{f.title}</span>
+              <span className={cn("h-[3px] w-12 rounded-full transition-opacity", f.dot, here ? "opacity-100" : "opacity-25")} />
+            </div>
+          );
+        })}
       </div>
 
       <div className="relative mt-3.5">
-        <span className="absolute inset-x-[8.333%] top-[13px] h-[2px] rounded-full bg-border" />
+        <span className="absolute inset-x-[8.333%] top-[15px] h-[2px] rounded-full bg-border" />
         <span
-          className={cn("absolute right-[8.333%] top-[13px] h-[2px] rounded-full transition-all duration-500", fam.dot)}
+          className={cn("absolute right-[8.333%] top-[15px] h-[2px] rounded-full transition-all duration-500", fam.dot)}
           style={{ width: `calc((100% - 16.666%) * ${progress})` }}
         />
         <ol className="relative grid grid-cols-6 items-start">
@@ -42,19 +46,28 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
                 >
                   <span
                     className={cn(
-                      "flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold transition-all",
+                      "flex items-center justify-center rounded-full font-bold transition-all",
+                      state === "now" ? "h-8 w-8 text-[13px]" : "h-[26px] w-[26px] text-[12px]",
                       loading && "bg-primary/15 text-primary",
                       !loading && state === "now" && cn(f.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
                       !loading && state === "done" && cn(f.soft, f.text, "border", f.border),
                       !loading && state === "next" && "border border-border bg-card text-muted-foreground"
                     )}
                   >
-                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : s.num}
+                    {loading ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : state === "done" ? (
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    ) : (
+                      s.num
+                    )}
                   </span>
                   <span
                     className={cn(
                       "max-w-[9rem] text-center text-[11px] leading-tight md:text-[12px]",
-                      state === "now" ? "font-bold text-foreground" : state === "done" ? "font-semibold text-foreground/60" : "text-muted-foreground",
+                      state === "now" && "font-bold text-foreground",
+                      state === "done" && "font-semibold text-foreground/55",
+                      state === "next" && "text-muted-foreground",
                       state === "now" ? "block" : "hidden md:block"
                     )}
                   >
