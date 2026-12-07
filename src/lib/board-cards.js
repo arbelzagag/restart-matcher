@@ -29,7 +29,28 @@ export function recentDone(items) {
 
 function missingText(o) {
   const missing = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired));
-  return missing.length ? missing.map((f) => f.label).join(", ") : "הכול אושר";
+  return missing.map((f) => f.label).join(", ");
+}
+
+// חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
+// נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" } או null.
+export function cardAlert(o) {
+  if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
+  const next = nextActionOf(o);
+  if (!next) return null;
+  switch (o.status) {
+    case "פרטים אושרו":
+      return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
+    case "ממתין לתשובות":
+      return next.needsNir ? { text: next.action === "שיבוץ מרצה" ? "ניתן לשבץ מרצה" : `${next.desc} · ${next.action}`, tone: "action" } : null;
+    case "מרצה נבחר":
+      if (next.action === "שיבוץ מרצה") return null;
+      return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
+    case "אושרה":
+      return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
+    default:
+      return null;
+  }
 }
 
 // שורות המידע בכרטיס לפי השלב.
@@ -38,16 +59,20 @@ export function cardLines(o, nameOf) {
   switch (o.status) {
     case "חדשה":
       return [["נושא", o.topic || NONE], ["התקבלה", fmtDate(o.createdDate) || NONE], ["מועד מבוקש", when(o)]];
-    case "פרטים אושרו":
-      return [["נושא", o.topic || NONE], ["מועד מבוקש", when(o)], ["חסר", missingText(o)]];
+    case "פרטים אושרו": {
+      const missing = missingText(o);
+      return [["נושא", o.topic || NONE], ["מועד מבוקש", when(o)], ...(missing ? [["חסר", missing]] : [])];
+    }
     case "ממתין לתשובות":
-      return [["מועד", when(o)], ["נשלחו", `${(a.approved || 0) + (a.declined || 0) + (a.pending || 0)} · אישרו ${a.approved || 0} · סירבו ${a.declined || 0} · ממתינות ${a.pending || 0}`]];
-    case "מרצה נבחר":
-      return [["מועד", when(o)], ["אישרו זמינות", String(a.approved || 0)], ["מרצה מועדף", o.preferred?.length ? o.preferred.map(nameOf).join(", ") : "אין"]];
+      return [["מועד", when(o)], ["בקשות", `${(a.approved || 0) + (a.declined || 0) + (a.pending || 0)} נשלחו · ${a.approved || 0} אישרו · ${a.declined || 0} סירבו · ${a.pending || 0} ממתינות`]];
+    case "מרצה נבחר": {
+      const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
+      return [["מועד", when(o)], ["אישרו זמינות", String(a.approved || 0)], ...(preferred.length ? [["מרצה מועדף", preferred.join(", ")]] : [])];
+    }
     case "אושרה":
       return [["מרצה", nameOf(o.lecturer) || NONE], ["מועד", when(o)], ["מיקום", o.location || NONE]];
     case "בוצעה":
-      return [["מרצה", nameOf(o.lecturer) || NONE], ["מועד", fmtDate(o.date) || NONE], ["סטטוס", "התקיימה"]];
+      return [["מרצה", nameOf(o.lecturer) || NONE], ["מועד", fmtDate(o.date) || NONE]];
     default:
       return [];
   }

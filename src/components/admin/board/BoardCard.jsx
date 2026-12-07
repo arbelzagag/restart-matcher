@@ -1,35 +1,36 @@
 import { AlertTriangle } from "lucide-react";
-import { nextActionOf } from "@/lib/next-action";
-import { cardLines } from "@/lib/board-cards";
+import { cardLines, cardAlert } from "@/lib/board-cards";
 
-// כרטיס פנייה קומפקטי ולחיץ — שם הלקוח, מידע לפי שלב, ותמצית הפעולה הבאה. הפעולות עצמן במסך הפנייה.
-export default function BoardCard({ o, history, nameOf, onOpen }) {
-  const next = history ? null : nextActionOf(o);
-  const risk = o.assignmentAtRisk;
-  const mine = risk || next?.needsNir;
-  const summary = risk ? "המרצה עדכן שאינו יכול · שיבוץ בסיכון" : next ? (next.needsNir ? next.action : next.waiting) : null;
+const ALERT_TONE = {
+  risk: "bg-amber-50 text-amber-800",
+  action: "bg-accent text-accent-foreground",
+  wait: "bg-muted text-muted-foreground",
+};
 
+// כרטיס פנייה לבן, קומפקטי ולחיץ. שם הלקוח בצבע קבוצת העל; חיווי בתחתית רק כשיש בו מידע נוסף.
+export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
+  const alert = history ? null : cardAlert(o);
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`flex h-full w-full flex-col rounded-lg border bg-card px-3 py-2.5 text-start transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-[0_6px_16px_rgba(18,54,59,.08)] ${
-        risk ? "border-amber-300 border-s-[3px] border-s-amber-500" : "border-border"
+      className={`flex w-full flex-col self-start rounded-lg border bg-card px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(18,54,59,.04)] transition-all hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(18,54,59,.08)] ${
+        alert?.tone === "risk" ? "border-amber-300" : "border-border hover:border-primary/30"
       }`}
     >
-      <div className="truncate text-[14px] font-bold leading-tight text-foreground">{o.org || o.contact || "פנייה"}</div>
-      <dl className="mt-1.5 flex-1 space-y-0.5 text-[12px] leading-snug">
+      <div className={`truncate text-[14px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
+      <dl className="mt-1.5 space-y-0.5 text-[12px] leading-snug">
         {cardLines(o, nameOf).map(([label, value]) => (
           <div key={label} className="flex gap-1.5">
-            <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
             <dd className="min-w-0 truncate font-semibold text-foreground" title={value}>{value}</dd>
           </div>
         ))}
       </dl>
-      {summary && (
-        <div className={`mt-2 flex items-center gap-1.5 border-t border-border pt-1.5 text-[11.5px] font-semibold ${risk ? "text-amber-700" : mine ? "text-primary" : "text-muted-foreground"}`}>
-          {risk ? <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> : <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${mine ? "bg-primary" : "bg-muted-foreground/50"}`} />}
-          <span className="truncate">{mine && !risk ? `ממתין לך · ${summary}` : summary}</span>
+      {alert && (
+        <div className={`mt-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-semibold ${ALERT_TONE[alert.tone]}`}>
+          {alert.tone === "risk" && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+          <span className="truncate">{alert.text}</span>
         </div>
       )}
     </button>
