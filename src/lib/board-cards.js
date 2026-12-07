@@ -25,9 +25,9 @@ export const LANE_SORT = {
   "אושרה": byDate,
 };
 
-// התקיימו לאחרונה: 30 הימים האחרונים, מהחדשה לישנה.
-export function recentDone(items) {
-  const since = new Date(Date.now() - RECENT_DAYS * 864e5).toISOString().slice(0, 10);
+// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30), מהחדשה לישנה.
+export function recentDone(items, days = RECENT_DAYS) {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   return items.filter((o) => (o.date || o.executionDate || "") >= since).sort((a, b) => byDate(b, a));
 }
 

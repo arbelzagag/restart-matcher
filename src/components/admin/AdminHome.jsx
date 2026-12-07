@@ -26,6 +26,7 @@ export function AdminHome() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState({});
+  const [range, setRange] = useState(30);
   const [ready, setReady] = useState(false);
   const scrollRestored = useRef(false);
 
@@ -35,12 +36,13 @@ export function AdminHome() {
     setFilter(prefs.filter);
     setQuery(prefs.query);
     setCollapsed(prefs.collapsed);
+    setRange(prefs.range);
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (ready) writeBoardPrefs({ filter, query, collapsed });
-  }, [ready, filter, query, collapsed]);
+    if (ready) writeBoardPrefs({ filter, query, collapsed, range });
+  }, [ready, filter, query, collapsed, range]);
 
   // שמירת מיקום הגלילה (עמוד ורשימות) בזמן הגלילה, לחזרה מדויקת ללוח.
   useEffect(() => {
@@ -75,7 +77,7 @@ export function AdminHome() {
   const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase()) || String(o.createdDate || "") >= SHOWN_FROM), [opportunities]);
   const opps = useMemo(() => shown.filter((o) => o.boardState === "open"), [shown]);
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
-  const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done")), [shown]);
+  const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done"), range), [shown, range]);
   const openOpp = (o) => {
     writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() });
     navigate({ to: "/inquiries/$id", params: { id: o.id } });
@@ -107,7 +109,17 @@ export function AdminHome() {
         <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
         <div className="mt-3 flex flex-col gap-3">
           {BOARD_GROUPS.map((g) => (
-            <BoardGroup key={g.key} group={g} open={groupOpen(g)} onToggle={() => toggleGroup(g)} byStatus={byStatus} nameOf={nameOf} onOpen={openOpp} />
+            <BoardGroup
+              key={g.key}
+              group={g}
+              open={groupOpen(g)}
+              onToggle={() => toggleGroup(g)}
+              byStatus={byStatus}
+              nameOf={nameOf}
+              onOpen={openOpp}
+              range={range}
+              onRangeChange={setRange}
+            />
           ))}
         </div>
       </div>

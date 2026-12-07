@@ -1,7 +1,7 @@
 // העדפות התצוגה של הלוח — נשמרות בדפדפן בלבד, ללא שדות במסד הנתונים.
 const KEY = "restart:board:v1";
 
-export const DEFAULT_PREFS = { filter: "all", query: "", collapsed: {}, scroll: 0, lanes: {} };
+export const DEFAULT_PREFS = { filter: "all", query: "", collapsed: {}, range: 30, scroll: 0, lanes: {} };
 
 export function readBoardPrefs() {
   if (typeof window === "undefined") return DEFAULT_PREFS;
