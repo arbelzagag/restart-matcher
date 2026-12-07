@@ -35,7 +35,7 @@ export const BOARD_GROUPS = [
     iconTone: "text-emerald-700 bg-white",
     lanes: [
       { status: "אושרה", label: "מתוכננת" },
-      { status: "בוצעה", label: "התקיימו לאחרונה", history: true },
+      { status: "בוצעה", label: "התקיימו לאחרונה", hint: "30 הימים האחרונים", history: true },
     ],
   },
 ];
