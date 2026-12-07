@@ -25,7 +25,7 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
             onClick={onToggle}
             aria-pressed={false}
             aria-label={`${field.label}: סימון כמאושר`}
-            className="inline-flex items-center rounded-full border border-board-match/30 bg-board-match-soft px-1.5 py-px text-[11px] font-bold text-board-match transition-colors"
+            className="text-[11px] font-bold text-board-match underline-offset-2 transition-colors hover:underline"
           >
             טרם אושר
           </button>
@@ -35,7 +35,7 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
             type="button"
             onClick={onToggle}
             aria-pressed
-            title="אושר — לחיצה מחזירה לבירור"
+            title="אושר — לחיצה מחזירה ל״טרם אושר״"
             aria-label={`${field.label}: אושר, סימון כלא מאושר`}
             className="grid h-4 w-4 place-items-center rounded-full bg-[hsl(144_45%_91%)] text-[hsl(144_56%_28%)] transition-colors hover:bg-[hsl(144_45%_84%)]"
           >

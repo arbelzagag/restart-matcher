@@ -93,7 +93,7 @@ export default function ChecklistGroup({
             )}
           />
           {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
-          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[18px] font-semibold")}>
+          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
             {group.title}
           </h2>
           {complete && !editing && (

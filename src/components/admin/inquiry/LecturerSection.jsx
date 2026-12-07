@@ -93,7 +93,7 @@ export default function LecturerSection({
   return (
     <section id="lecturers" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-board-match/15 bg-board-match-soft/70 px-3 py-2">
-        <h2 className="flex items-center gap-1.5 text-[17px] font-bold tracking-tight text-board-match">
+        <h2 className="flex items-center gap-1.5 text-[18px] font-bold tracking-tight text-board-match">
           <Users className="h-4 w-4" strokeWidth={2.1} /> התאמת מרצים וזמינות
         </h2>
         <div
@@ -128,8 +128,8 @@ export default function LecturerSection({
       </div>
 
       {(preferred.length > 0 || allowAlternatives === false) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-board-sales/20 bg-board-sales/[0.04] px-2.5 py-1.5">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-board-sales">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-board-sales/20 bg-board-sales-soft/70 px-2.5 py-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-board-sales">
             <Star className="h-3 w-3" aria-hidden="true" /> העדפת הלקוח
           </span>
           {preferred.length > 0 ? (

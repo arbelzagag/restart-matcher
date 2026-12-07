@@ -27,7 +27,6 @@ import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
-const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 const GROUP_KEY = {
   "פרטי הלקוח": "client",
   "תוכן ההרצאה": "content",
@@ -265,7 +264,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   const fieldsBlock = (
     <section className="space-y-3">
-      <h2 className="px-0.5 text-[17px] font-bold tracking-tight text-foreground">פרטי ההזמנה</h2>
+      <h2 className="px-0.5 text-[20px] font-bold tracking-tight text-foreground">פרטי ההזמנה</h2>
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.client))} />
       <ChecklistGroup
         {...groupProps(groupOf(GROUP_TITLES.content))}
