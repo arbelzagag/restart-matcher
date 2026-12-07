@@ -45,15 +45,12 @@ export const PROCESS = {
     }
   },
 
-  // מגבלה זמנית בקוד בלבד: איש קשר עכשווי אחד לכל לקוח, ולקוח עכשווי אחד לכל איש קשר.
+  // ללקוח יכולים להיות כמה אנשי קשר עכשוויים, אבל לאיש קשר יש לקוח עכשווי אחד בלבד.
   async ContactAccount({ rec, err, changed, db, id }) {
     if (rec.contact_account_status !== "current") return;
     if (!anyChanged(changed, ["contact_id", "account_id", "contact_account_status"])) return;
-    const q = { contact_account_status: "current" };
-    const byContact = (await db.find("ContactAccount", { ...q, contact_id: rec.contact_id }, 2)).filter((r) => r.id !== id);
-    const byAccount = (await db.find("ContactAccount", { ...q, account_id: rec.account_id }, 2)).filter((r) => r.id !== id);
+    const byContact = (await db.find("ContactAccount", { contact_account_status: "current", contact_id: rec.contact_id }, 2)).filter((r) => r.id !== id);
     if (byContact.length) err("contact_id", "איש הקשר כבר משויך ללקוח אחר");
-    if (byAccount.length) err("account_id", "ללקוח כבר יש איש קשר משויך");
   },
 
   async Opportunity({ rec, err, changed, db, id, actor }) {

@@ -9,7 +9,7 @@ const GROUPS = [
   { key: "declined", title: "לא זמין", dot: "bg-muted-foreground/40", text: "text-muted-foreground", count: "bg-muted text-muted-foreground" },
 ];
 
-export default function LecturerResponses({ rows, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
+export default function LecturerResponses({ rows, preferred, onCancelInvite, onAltDate, onNudge, busy, nudgeBusyId, waDetails }) {
   if (!rows.length) return null;
   return (
     <div className="space-y-2.5">
@@ -31,7 +31,9 @@ export default function LecturerResponses({ rows, preferred, onCancelInvite, onA
                 preferred={preferred.has(r.lecturer.id)}
                 onCancelInvite={onCancelInvite}
                 onAltDate={onAltDate}
+                onNudge={onNudge}
                 busy={busy}
+                nudgeBusyId={nudgeBusyId}
                 waDetails={waDetails}
               />
             ))}

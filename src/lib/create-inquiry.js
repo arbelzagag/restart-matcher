@@ -46,7 +46,9 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
     }
   }
 
-  const res = await save("Opportunity", { ...toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }), ...extra });
+  const requester = { requester_name: form.contactName.trim() || undefined, requester_phone: phone, requester_email: email };
+  if (contactId && !isCurrent) Object.assign(requester, { contact_review_needed: true, contact_review_note: "איש הקשר משויך כרגע ללקוח אחר" });
+  const res = await save("Opportunity", { ...toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }), ...requester, ...extra });
   if (!res.ok) return fail("הפנייה לא נשמרה", res);
   for (const value_id of form.valueIds || []) {
     const link = await save("OpportunityValue", { opportunity_id: res.record.id, value_id });

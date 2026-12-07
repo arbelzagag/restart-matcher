@@ -102,6 +102,13 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
 
       {counters.length > 0 && <CardCounters counters={counters} />}
 
+      {o.contactReview && (
+        <div className="mt-1.5 flex min-w-0 items-center gap-1 text-[12.5px] font-medium leading-snug text-amber-800">
+          <AlertTriangle className="h-3 w-3 shrink-0" />
+          <span className="truncate">לבדוק איש קשר</span>
+        </div>
+      )}
+
       {meta.length > 0 && (
         <dl className="mt-1.5 space-y-0.5">
           {meta.map((m) => (

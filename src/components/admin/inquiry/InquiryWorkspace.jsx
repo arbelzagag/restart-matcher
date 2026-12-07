@@ -22,6 +22,7 @@ import ContextPanel from "./ContextPanel";
 import ExecutionSummary from "./ExecutionSummary";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
+import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
@@ -286,11 +287,13 @@ export default function InquiryWorkspace({ opportunity }) {
       selected={selected}
       toggle={toggleLecturer}
       onSend={send}
+      onNudge={(lecturerId) => actions.nudge([lecturerId])}
       onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
       onAltDate={actions.answerAltDate}
       canSend={canSend}
       blockers={sendReasons}
       busy={actions.busy}
+      nudgeBusyId={actions.nudgeBusyId}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
@@ -329,6 +332,8 @@ export default function InquiryWorkspace({ opportunity }) {
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="rise-anim min-w-0 space-y-3.5" style={{ animationDelay: "0.08s" }}>
+          {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
+
           {/* שלבי הבירור: הפרטים קודם; משלב 3 אזור המרצים עומד בראש. */}
           {stageNum <= 2 ? (
             <>{fieldsBlock}{lecturersBlock}</>

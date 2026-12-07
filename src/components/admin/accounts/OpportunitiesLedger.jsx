@@ -36,8 +36,9 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
       id: o.id,
       title: o.opportunity_title,
       location: o.confirmed_location || o.requested_location || "",
-      contactName: contact?.full_name || "",
-      contactPhone: contact?.phone || "",
+      contactName: contact?.full_name || o.requester_name || "",
+      contactPhone: contact?.phone || o.requester_phone || "",
+      contactReview: o.contact_review_needed === true,
       date,
       stage,
       boardState: board.boardState,
@@ -118,6 +119,9 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
                           </a>
                         )}
                         <span className="text-base font-semibold text-[#2d4249]">{r.contactName}</span>
+                        {r.contactReview && (
+                          <span className="whitespace-nowrap rounded-full bg-[#fdf1d6] px-2.5 py-0.5 text-xs font-bold text-[#7a5200]">לבדוק איש קשר</span>
+                        )}
                       </div>
                     ) : (
                       <span className="text-base text-[#8a9ca1]">—</span>

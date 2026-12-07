@@ -15,8 +15,8 @@ const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x
 // אזור המרצים: שתי תצוגות — מועמדים לפנייה ובקשות זמינות.
 // מרצה שנשלחה לו בקשה אינו מופיע שוב כמועמד.
 export default function LecturerSection({
-  opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, busy, waDetails, stageNum = 1, allowAlternatives,
+  opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onNudge,
+  canSend, blockers, busy, nudgeBusyId, waDetails, stageNum = 1, allowAlternatives,
 }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
@@ -201,7 +201,9 @@ export default function LecturerSection({
               preferred={new Set(preferred)}
               onCancelInvite={onCancelInvite}
               onAltDate={onAltDate}
+              onNudge={onNudge}
               busy={busy}
+              nudgeBusyId={nudgeBusyId}
               waDetails={waDetails}
             />
           ) : (

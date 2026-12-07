@@ -10,7 +10,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
-export default function TimeSlotPicker({ id, value, onChange, invalid, className }) {
+export default function TimeSlotPicker({ id, value, onChange, invalid, className, aria }) {
   const [open, setOpen] = useState(false);
   const [h, setH] = useState("09");
   const [m, setM] = useState("00");
@@ -25,19 +25,22 @@ export default function TimeSlotPicker({ id, value, onChange, invalid, className
   const confirm = () => { onChange(`${h}:${m}`); setOpen(false); };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <button id={id} type="button" aria-invalid={invalid || undefined} className={cn(className, "flex items-center gap-2 text-right")}>
-          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className={cn("flex-1", !value && "text-muted-foreground/60")}>{value || "בחירת שעה"}</span>
-          {value ? (
-            <span role="button" tabIndex={0} aria-label="ניקוי השעה" onClick={(e) => { e.stopPropagation(); onChange(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onChange(""); } }} className="rounded-full p-1 text-muted-foreground hover:bg-accent">
-              <X className="h-3.5 w-3.5" />
-            </span>
-          ) : (
-            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-          )}
-        </button>
-      </PopoverTrigger>
+      {/* כפתור הניקוי מחוץ לכפתור הפתיחה — רכיב לחיץ בתוך כפתור אינו נגיש */}
+      <div className="relative">
+        <PopoverTrigger asChild>
+          <button id={id} type="button" {...aria} aria-invalid={invalid || undefined} className={cn(className, "flex items-center gap-2 whitespace-nowrap text-right", value && "pl-11")}>
+            <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className={cn("flex-1", !value && "text-muted-foreground/60")}>{value || "בחירת שעה"}</span>
+            {!value && <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+          </button>
+        </PopoverTrigger>
+        {value && (
+          <button type="button" aria-label="ניקוי השעה" onClick={() => onChange("")}
+            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-accent">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
       <PopoverContent align="start" dir="rtl" className="w-[240px] rounded-2xl p-4">
         <div dir="ltr" className="relative flex items-center justify-center gap-2">
           <div className="pointer-events-none absolute inset-x-0 top-1/2 h-10 -translate-y-1/2 rounded-xl bg-accent" />

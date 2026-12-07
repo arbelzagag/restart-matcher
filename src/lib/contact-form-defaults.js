@@ -1,4 +1,5 @@
 import { phoneError } from "@/lib/phone-countries";
+import { emailError, dateError, timeError } from "@/lib/schema/fields";
 
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
@@ -86,7 +87,6 @@ export const DEFAULT_FORM = {
 // אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
 export const isFieldRequired = (f) => !!f.required || f.type === "values" || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_LECTURERS = 3;
 export const MAX_VALUES = 3;
 
@@ -121,8 +121,11 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     }
     const v = String(answers[f.id] ?? "").trim();
     if (isFieldRequired(f) && !v) errors[f.id] = f.type === "phone" ? "יש להזין מספר טלפון" : f.type === "email" ? "יש להזין כתובת אימייל" : "שדה חובה";
-    else if (v && f.type === "email" && !EMAIL_RE.test(v)) errors[f.id] = "כתובת אימייל לא תקינה, לדוגמה: name@company.co.il";
+    else if (v && f.type === "email" && emailError(v)) errors[f.id] = emailError(v);
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
+    else if (v && f.type === "date" && dateError(v)) errors[f.id] = dateError(v);
+    else if (v && f.type === "time" && timeError(v)) errors[f.id] = timeError(v);
+    else if (v && f.type === "yesno" && !(f.options?.length ? f.options : ["כן", "לא"]).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
     else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }
   return errors;

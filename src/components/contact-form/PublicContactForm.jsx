@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import PublicFormField from "@/components/contact-form/PublicFormField";
@@ -22,26 +22,37 @@ function pairDateTime(fields) {
 export default function PublicContactForm({ config, onSubmit, hideHeader = false }) {
   const [answers, setAnswers] = useState({});
   const [errors, setErrors] = useState({});
+  const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
 
-  // אזור "הושלם" כשכל שדות החובה בו מולאו — לסימון ההתקדמות.
+  const check = (a) => validateAnswers(config.fields, a, config.lecturers, config.values);
+  const liveErrors = useMemo(
+    () => validateAnswers(config.fields, answers, config.lecturers, config.values),
+    [answers, config.fields, config.lecturers, config.values],
+  );
+
+  // אזור "הושלם" כשכל שדות החובה בו מולאו ותקינים — לסימון ההתקדמות.
   const sectionDone = (fields) => {
     const req = fields.filter(isFieldRequired);
-    return req.length > 0 && req.every((f) => (Array.isArray(answers[f.id]) ? answers[f.id].length : String(answers[f.id] ?? "").trim()));
+    const filled = (f) => (Array.isArray(answers[f.id]) ? answers[f.id].length : String(answers[f.id] ?? "").trim());
+    return req.length > 0 && req.every(filled) && !fields.some((f) => liveErrors[f.id]);
   };
 
-  // מעבר לשדה השגוי הראשון, לפי סדר הטופס — כדי שיהיה ברור מה לתקן.
+  // מעבר לשדה השגוי הראשון, לפי סדר התצוגה — כדי שיהיה ברור מה לתקן.
+  // בבחירה (עיגולים) המיקוד עובר לאפשרות הראשונה, כי הקבוצה עצמה אינה ניתנת למיקוד.
   const focusFirstError = (errs) => {
-    const first = config.fields.find((f) => errs[f.id]);
-    const el = first && document.getElementById(`f-${first.id}`);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const first = activeFields(config.fields, answers).find((f) => errs[f.id]);
+    const box = first && document.getElementById(`f-${first.id}`);
+    const el = box?.matches("input, select, textarea, button") ? box : box?.querySelector("input, select, textarea, button");
+    box?.scrollIntoView({ behavior: "smooth", block: "center" });
     el?.focus({ preventScroll: true });
   };
 
   const submit = async (e) => {
     e.preventDefault();
-    const errs = validateAnswers(config.fields, answers, config.lecturers, config.values);
+    const errs = check(answers);
+    setSubmitted(true);
     setErrors(errs);
     if (Object.keys(errs).length) return focusFirstError(errs);
     setSending(true);
@@ -51,9 +62,16 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
     else setErrors(res.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
+  // אחרי ניסיון שליחה — השגיאות מתעדכנות בכל שינוי, כך ששדה שתוקן מפסיק להיות מסומן.
+  const change = (id, v) => {
+    const next = { ...answers, [id]: v };
+    setAnswers(next);
+    if (submitted) setErrors(check(next));
+  };
+
   const field = (f, inRow = false) => (
     <PublicFormField key={f.id} field={f} inRow={inRow} value={answers[f.id] ?? ""} error={errors[f.id]} lecturers={config.lecturers} values={config.values}
-      onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))}
+      onChange={(v) => change(f.id, v)}
       picked={!!answers[placeKey(f.id)]}
       onPick={(p) => setAnswers((a) => ({ ...a, [placeKey(f.id)]: encodePlace(p) }))} />
   );
@@ -84,7 +102,7 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
                 <FormSection key={s.key} index={i} title={s.title} subtitle={s.subtitle} done={sectionDone(s.fields)}>
                   {pairDateTime(s.fields).map((row) =>
                     row.length > 1 ? (
-                      <div key={row[0].id} className="grid grid-cols-2 items-stretch gap-4">{row.map((f) => field(f, true))}</div>
+                      <div key={row[0].id} className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2">{row.map((f) => field(f, true))}</div>
                     ) : (
                       field(row[0])
                     )

@@ -5,6 +5,7 @@ import { Field, FIELD } from "@/components/lecturer/profile/ProfileFields";
 import { BankBranchPicker } from "@/components/lecturer/profile/BankBranchPicker";
 import { INVOICE_TYPES } from "@/lib/lecturer-enums";
 import { digitsOnly } from "@/lib/input-sanitize";
+import { bankFieldErrors } from "@/lib/schema/fields";
 
 // פרטי תשלום — המרצה עורך בעצמו. השרת אוכף שרק המרצה יכול לשנות שדות אלה.
 export function PaymentDetailsForm({ profile, saving, onSave }) {
@@ -32,11 +33,18 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
     setForm((prev) => ({ ...prev, ...values }));
     setSaved(false);
     setError("");
+    setFieldErrors((prev) => ({ ...prev, bank_branch: undefined, bank_name: undefined }));
     dirtyRef.current = true;
   };
 
   const submit = async () => {
     if (saving) return;
+    const nextErrors = bankFieldErrors(form);
+    if (Object.keys(nextErrors).length) {
+      setFieldErrors(nextErrors);
+      setError("");
+      return;
+    }
     setError("");
     try {
       await onSave({
@@ -71,7 +79,7 @@ export function PaymentDetailsForm({ profile, saving, onSave }) {
               className={`${FIELD} text-right ${fieldErrors.account_holder ? "border-destructive" : ""}`}
             />
           </Field>
-          <BankBranchPicker value={form} onChange={patchBank} disabled={saving} />
+          <BankBranchPicker value={form} onChange={patchBank} disabled={saving} error={fieldErrors.bank_branch} />
           <Field label="מספר חשבון" error={fieldErrors.bank_account_number}>
             <input
               dir="ltr"

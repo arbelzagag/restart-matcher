@@ -1,15 +1,62 @@
-// בדיקות שדה בודד (סוג, enum, סכום, טלפון, תאריך) — בלי גישה למסד.
+// בדיקות שדה בודד (סוג, enum, סכום, טלפון, אימייל, אתר, ספרות, תאריך) — בלי גישה למסד.
 import { ENUMS, ISO_639_1 } from "@/lib/schema/enums";
 
 export const isEmpty = (v) =>
   v === undefined || v === null || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && v.length === 0);
 
-// נרמול טלפון: מסירים רווחים ומקפים; 0… → +972…; 972… → +972…
+// נרמול טלפון: מסירים רווחים ומקפים; 0… → +972…; 972… → +972…; 0 מיותר אחרי 972 נמחק.
 export function normalizePhone(value) {
   let p = String(value).replace(/[\s-]/g, "");
   if (p.startsWith("0")) p = "+972" + p.slice(1);
   else if (p.startsWith("972")) p = "+" + p;
+  if (p.startsWith("+9720")) p = "+972" + p.slice(5);
   return p;
+}
+
+// local@domain.tld — סיומת של שני תווים לפחות. ריק אינו שגיאה.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}(?:\.[^\s@]{2,})?$/i;
+export function emailError(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  return EMAIL_RE.test(v) ? null : "כתובת אימייל לא תקינה, לדוגמה: name@company.co.il";
+}
+
+// אתר עם נקודה בדומיין, עם או בלי http(s). ריק אינו שגיאה.
+export function urlError(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  const withProto = /^https?:\/\//i.test(v) ? v : "https://" + v;
+  try {
+    const u = new URL(withProto);
+    if (!u.hostname.includes(".")) return "כתובת אתר לא תקינה";
+    return null;
+  } catch {
+    return "כתובת אתר לא תקינה";
+  }
+}
+
+// אורכי ספרות לשדות בנק. ריק אינו שגיאה — החובה נקבעת בנפרד.
+export const DIGIT_LIMITS = {
+  bank_account_number: { min: 2, max: 10 },
+  bank_branch: { min: 2, max: 5 },
+  business_id: { min: 9, max: 9 },
+};
+
+export function digitsError(value, min, max) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  if (!/^\d+$/.test(v)) return "יש להזין ספרות בלבד";
+  if (v.length < min || v.length > max) return min === max ? `יש להזין ${min} ספרות` : `יש להזין ${min}–${max} ספרות`;
+  return null;
+}
+
+export function bankFieldErrors(values = {}) {
+  const errors = {};
+  for (const [key, { min, max }] of Object.entries(DIGIT_LIMITS)) {
+    const msg = digitsError(values[key], min, max);
+    if (msg) errors[key] = msg;
+  }
+  return errors;
 }
 
 export const isE164 = (v) => /^\+[1-9]\d{6,14}$/.test(v);
@@ -33,6 +80,20 @@ function validDate(v) {
   return !isNaN(d) && d.toISOString().slice(0, 10) === v;
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function dateError(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  return validDate(v) ? null : "תאריך לא תקין (YYYY-MM-DD)";
+}
+
+export function timeError(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  return TIME_RE.test(v) ? null : "שעה לא תקינה (HH:MM)";
+}
+
 // מחזיר הודעת שגיאה בעברית או null.
 export function checkValue(spec, v) {
   if (isEmpty(v)) return spec.required ? "שדה חובה" : null;
@@ -41,6 +102,9 @@ export function checkValue(spec, v) {
       if (typeof v !== "string") return "יש להזין טקסט";
       if (spec.enumOf && !ENUMS[spec.enumOf].includes(v)) return "ערך לא חוקי — יש לבחור מהרשימה";
       if (spec.phone && !isE164(v)) return "מספר טלפון לא תקין, יש להזין מספר ישראלי (050-1234567) או בינלאומי (+972501234567)";
+      if (spec.email) return emailError(v);
+      if (spec.url) return urlError(v);
+      if (spec.digits) return digitsError(v, spec.digits.min, spec.digits.max);
       return null;
     case "strings": {
       if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) return "רשימת ערכים לא תקינה";
@@ -64,9 +128,9 @@ export function checkValue(spec, v) {
     case "bool":
       return typeof v === "boolean" ? null : "ערך לא תקין";
     case "date":
-      return typeof v === "string" && validDate(v) ? null : "תאריך לא תקין (YYYY-MM-DD)";
+      return typeof v === "string" && !dateError(v) ? null : "תאריך לא תקין (YYYY-MM-DD)";
     case "time":
-      return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : "שעה לא תקינה (HH:MM)";
+      return typeof v === "string" && !timeError(v) ? null : "שעה לא תקינה (HH:MM)";
     case "datetime":
       return typeof v === "string" && !isNaN(Date.parse(v)) ? null : "תאריך ושעה לא תקינים";
     default:

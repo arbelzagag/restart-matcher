@@ -8,6 +8,7 @@ import { EditSection, EditField, inputCls } from "@/components/admin/LecturerEdi
 import { BankBranchPicker } from "@/components/lecturer/profile/BankBranchPicker";
 import { unwrap } from "@/lib/schema/client";
 import { digitsOnly } from "@/lib/input-sanitize";
+import { bankFieldErrors } from "@/lib/schema/fields";
 
 const BANK_FIELDS = [
   "account_holder", "bank_name", "bank_branch", "bank_branch_name",
@@ -22,21 +23,38 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
   const [form, setForm] = useState(() => emptyForm(record));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
 
-  useEffect(() => { setForm(emptyForm(record)); }, [record]);
+  useEffect(() => { setForm(emptyForm(record)); setFieldErrors({}); }, [record]);
 
-  const set = (field, sanitize) => (e) => setForm((f) => ({ ...f, [field]: sanitize ? sanitize(e.target.value) : e.target.value }));
-  const patchForm = (values) => { setForm((f) => ({ ...f, ...values })); setError(""); };
+  const set = (field, sanitize) => (e) => {
+    setForm((f) => ({ ...f, [field]: sanitize ? sanitize(e.target.value) : e.target.value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setError("");
+  };
+  const patchForm = (values) => {
+    setForm((f) => ({ ...f, ...values }));
+    setFieldErrors((prev) => ({ ...prev, bank_branch: undefined, bank_name: undefined }));
+    setError("");
+  };
 
   const submit = async () => {
     if (saving) return;
+    const nextErrors = bankFieldErrors(form);
+    if (Object.keys(nextErrors).length) {
+      setFieldErrors(nextErrors);
+      setError("");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       await unwrap(await sendRequest({ data: { lecturer_id: record.id, ...form } }));
+      setFieldErrors({});
       onSent?.();
     } catch (err) {
-      setError(err?.fieldErrors?._form || err?.message || "שליחת הבקשה נכשלה — נסה שוב");
+      setFieldErrors(err?.fieldErrors || {});
+      setError(err?.fieldErrors?._form || (err?.fieldErrors ? "" : err?.message || "שליחת הבקשה נכשלה — נסה שוב"));
     } finally {
       setSaving(false);
     }
@@ -60,9 +78,9 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
       <EditSection title="פרטי תשלום וחשבונית — בקשת עדכון למרצה">
         <EditField label="בעל החשבון" full><input className={inputCls} value={form.account_holder} onChange={set("account_holder")} /></EditField>
         <div className="sm:col-span-2">
-          <BankBranchPicker value={form} onChange={patchForm} disabled={saving} />
+          <BankBranchPicker value={form} onChange={patchForm} disabled={saving} error={fieldErrors.bank_branch} />
         </div>
-        <EditField label="מספר חשבון"><input className={inputCls} inputMode="numeric" value={form.bank_account_number} onChange={set("bank_account_number", digitsOnly)} /></EditField>
+        <EditField label="מספר חשבון" error={fieldErrors.bank_account_number}><input className={inputCls} inputMode="numeric" aria-invalid={!!fieldErrors.bank_account_number} value={form.bank_account_number} onChange={set("bank_account_number", digitsOnly)} /></EditField>
         <EditField label="סוג חשבונית">
           <select className={inputCls} value={form.invoice_type} onChange={set("invoice_type")}>
             <option value="">—</option>
@@ -70,7 +88,7 @@ export function BankUpdateRequestSection({ record, pendingRequest, onSent }) {
           </select>
         </EditField>
         <EditField label="שם לחשבונית"><input className={inputCls} value={form.invoice_name} onChange={set("invoice_name")} /></EditField>
-        <EditField label="עוסק/חברה (מספר)"><input className={inputCls} inputMode="numeric" value={form.business_id} onChange={set("business_id", digitsOnly)} /></EditField>
+        <EditField label="עוסק/חברה (מספר)" error={fieldErrors.business_id}><input className={inputCls} inputMode="numeric" aria-invalid={!!fieldErrors.business_id} value={form.business_id} onChange={set("business_id", digitsOnly)} /></EditField>
         <div className="sm:col-span-2">
           <p className="mb-2 text-[12px] text-muted-foreground">
             שינוי פרטי בנק נשלח כבקשה למרצה ויאושו רק לאחר הסכמתו, פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה
