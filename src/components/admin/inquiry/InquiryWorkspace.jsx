@@ -143,7 +143,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const goTo = (n) => {
     if (n === stageNum) return;
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
-      return setNotice("כדי לעבור לבירור ומחיר, סמנו קודם שהשיחה עם הלקוח התקיימה");
+      return setNotice("יש להשלים את שדות החובה כדי להתקדם לשלב הבא");
     }
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
@@ -321,7 +321,7 @@ export default function InquiryWorkspace({ opportunity }) {
       />
 
       {notice && (
-        <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-medium text-board-match">
+        <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-medium text-destructive">
           <Info className="h-3.5 w-3.5 shrink-0" /> {notice}
         </p>
       )}

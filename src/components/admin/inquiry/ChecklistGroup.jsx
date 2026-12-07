@@ -80,9 +80,11 @@ export default function ChecklistGroup({
             </span>
           )}
           {attention && !complete && (
-            <span className="ms-1 shrink-0 rounded-full bg-board-match-soft px-2 py-px text-[11px] font-bold text-board-match">
-              דורש טיפול
-            </span>
+            <span
+              title="דורש טיפול"
+              aria-label="דורש טיפול"
+              className="ms-1 h-2 w-2 shrink-0 rounded-full bg-destructive"
+            />
           )}
         </button>
 
