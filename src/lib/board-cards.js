@@ -67,13 +67,14 @@ export function cardLines(o, nameOf) {
     case "חדשה":
       return [
         { kind: "received", label: "התקבלה", value: fmtDate(o.createdDate) || NONE },
-        { kind: "topic", label: "נושא", value: o.topic || NONE },
+        // נושא הבקשה בלבד — בלי תגיות הערכים.
+        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
         { kind: "date", label: "מועד מבוקש", value: requestedWhen(o) },
       ];
     case "פרטים אושרו": {
       const missing = missingText(o);
       return [
-        { kind: "topic", label: "נושא", value: o.topic || NONE },
+        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
         { kind: "date", label: "מועד מבוקש", value: requestedWhen(o) },
         ...(missing ? [{ kind: "missing", label: "חסר", value: missing }] : []),
       ];
