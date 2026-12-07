@@ -53,6 +53,18 @@ export default {
   				foreground: 'hsl(var(--brand-navy-foreground))'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
+  			board: {
+  				sales: 'hsl(var(--board-sales) / <alpha-value>)',
+  				'sales-soft': 'hsl(var(--board-sales-soft) / <alpha-value>)',
+  				match: 'hsl(var(--board-match) / <alpha-value>)',
+  				'match-soft': 'hsl(var(--board-match-soft) / <alpha-value>)',
+  				ops: 'hsl(var(--board-ops) / <alpha-value>)',
+  				'ops-soft': 'hsl(var(--board-ops-soft) / <alpha-value>)',
+  				ink: 'hsl(var(--board-ink) / <alpha-value>)',
+  				muted: 'hsl(var(--board-muted) / <alpha-value>)',
+  				line: 'hsl(var(--board-line) / <alpha-value>)',
+  				page: 'hsl(var(--board-page) / <alpha-value>)'
+  			},
   			warm: {
   				DEFAULT: 'hsl(var(--warm))',
   				soft: 'hsl(var(--warm-soft))',

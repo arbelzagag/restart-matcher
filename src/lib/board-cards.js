@@ -64,7 +64,7 @@ export function cardLines(o, nameOf) {
       return [["נושא", o.topic || NONE], ["מועד מבוקש", when(o)], ...(missing ? [["חסר", missing]] : [])];
     }
     case "ממתין לתשובות":
-      return [["מועד", when(o)], ["בקשות", `${(a.approved || 0) + (a.declined || 0) + (a.pending || 0)} נשלחו · ${a.approved || 0} אישרו · ${a.declined || 0} סירבו · ${a.pending || 0} ממתינות`]];
+      return [["מועד", when(o)], ["נשלחו", String((a.approved || 0) + (a.declined || 0) + (a.pending || 0))], ["אישרו", String(a.approved || 0)], ["סירבו", String(a.declined || 0)], ["ממתינות", String(a.pending || 0)]];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [["מועד", when(o)], ["אישרו זמינות", String(a.approved || 0)], ...(preferred.length ? [["מרצה מועדף", preferred.join(", ")]] : [])];

@@ -46,7 +46,7 @@ export function AdminHome() {
   }, [opps, done, filter, query]);
 
   return (
-    <div className="min-h-screen bg-background px-4 py-5 lg:px-6">
+    <div className="min-h-screen bg-board-page px-4 py-5 lg:px-6">
       <BoardToolbar counts={counts} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onNew={() => navigate({ to: "/inquiries/new" })} />
       <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
       <div className="mt-4 flex flex-col gap-3">

@@ -4,31 +4,33 @@ import { cardLines, cardAlert } from "@/lib/board-cards";
 const ALERT_TONE = {
   risk: "bg-amber-50 text-amber-800",
   action: "bg-accent text-accent-foreground",
-  wait: "bg-muted text-muted-foreground",
+  wait: "bg-muted text-board-muted",
 };
+// ערכי תאריך ושעה מוצגים בכיווניות מספרית (משמאל לימין).
+const LTR_LABELS = new Set(["מועד", "מועד מבוקש", "התקבלה"]);
 
-// כרטיס פנייה לבן, קומפקטי ולחיץ. שם הלקוח בצבע קבוצת העל; חיווי בתחתית רק כשיש בו מידע נוסף.
+// כרטיס פנייה לבן ברוחב מלא — שם הלקוח בצבע קבוצת העל, פרטים זה לצד זה, וחיווי בתחתית רק כשיש בו מידע נוסף.
 export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full flex-col self-start rounded-lg border bg-card px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(18,54,59,.04)] transition-all hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(18,54,59,.08)] ${
-        alert?.tone === "risk" ? "border-amber-300" : "border-border hover:border-primary/30"
+      className={`w-full shrink-0 rounded-lg border bg-card px-3.5 py-2.5 text-start transition-colors hover:bg-board-page ${
+        alert?.tone === "risk" ? "border-amber-300" : "border-board-line"
       }`}
     >
-      <div className={`truncate text-[14px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
-      <dl className="mt-1.5 space-y-0.5 text-[12px] leading-snug">
+      <div className={`truncate text-[15px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
+      <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-snug">
         {cardLines(o, nameOf).map(([label, value]) => (
-          <div key={label} className="flex gap-1.5">
-            <dt className="shrink-0 text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 truncate font-semibold text-foreground" title={value}>{value}</dd>
+          <div key={label} className="flex min-w-0 max-w-full gap-1.5">
+            <dt className="shrink-0 text-board-muted">{label}</dt>
+            <dd className="min-w-0 truncate font-semibold text-board-ink" dir={LTR_LABELS.has(label) ? "ltr" : undefined} title={value}>{value}</dd>
           </div>
         ))}
       </dl>
       {alert && (
-        <div className={`mt-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-semibold ${ALERT_TONE[alert.tone]}`}>
+        <div className={`mt-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] font-semibold ${ALERT_TONE[alert.tone]}`}>
           {alert.tone === "risk" && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
           <span className="truncate">{alert.text}</span>
         </div>

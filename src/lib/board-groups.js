@@ -7,7 +7,7 @@ export const BOARD_GROUPS = [
     title: "מכירה ובירור",
     subtitle: "קבלת פניות, איסוף פרטים ובירור צרכים",
     icon: Handshake,
-    tone: { border: "border-sky-100", head: "bg-sky-50/80 border-sky-100", body: "bg-sky-50/30", lane: "bg-sky-100/60 text-sky-900", name: "text-sky-800" },
+    tone: { head: "bg-board-sales-soft", name: "text-board-sales", rule: "border-board-sales" },
     lanes: [
       { status: "חדשה", label: "פנייה חדשה" },
       { status: "פרטים אושרו", label: "בירור" },
@@ -18,7 +18,7 @@ export const BOARD_GROUPS = [
     title: "התאמה ושיבוץ",
     subtitle: "בדיקת זמינות ושיבוץ המרצה המתאים",
     icon: CalendarSearch,
-    tone: { border: "border-amber-100", head: "bg-amber-50/80 border-amber-100", body: "bg-amber-50/30", lane: "bg-amber-100/60 text-amber-900", name: "text-amber-800" },
+    tone: { head: "bg-board-match-soft", name: "text-board-match", rule: "border-board-match" },
     lanes: [
       { status: "ממתין לתשובות", label: "בדיקת זמינות" },
       { status: "מרצה נבחר", label: "ממתינה לשיבוץ" },
@@ -29,7 +29,7 @@ export const BOARD_GROUPS = [
     title: "תפעול וביצוע",
     subtitle: "הרצאות מתוכננות ותיעוד ביצוע",
     icon: CircleCheck,
-    tone: { border: "border-emerald-100", head: "bg-emerald-50/80 border-emerald-100", body: "bg-emerald-50/30", lane: "bg-emerald-100/60 text-emerald-900", name: "text-emerald-800" },
+    tone: { head: "bg-board-ops-soft", name: "text-board-ops", rule: "border-board-ops" },
     lanes: [
       { status: "אושרה", label: "מתוכננת" },
       { status: "בוצעה", label: "התקיימו לאחרונה", hint: "30 הימים האחרונים", history: true },
