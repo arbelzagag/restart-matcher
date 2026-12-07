@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import FieldValue from "./FieldValue";
 
 const STATE = {
   ok: { label: "אושר", cls: "border-primary/30 bg-accent text-primary" },
@@ -7,15 +8,16 @@ const STATE = {
   empty: { label: "חסר", cls: "border-dashed border-border text-muted-foreground" },
 };
 
-// שדה בודד: תווית מעל הערך, ומצב האישור כתגית קטנה שנלחצת לסימון V.
-// חסר · לבירור · אושר — אותה משמעות ואותה התנהגות של מנגנון האישור הקיים.
-export default function ChecklistRow({ field, has, confirmed, onToggle, error, fixed, required, wide, children }) {
+// שדה בודד: תווית מעל הערך, ומצב האישור כחיווי קטן.
+// בתצוגה — ערך כטקסט, וחיווי רק כשמשהו עוד לא אושר. בעריכה — אותו קלט ואותו סימון V.
+export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, fixed, required, wide, readOnly, children }) {
   const state = confirmed && has ? "ok" : has ? "review" : "empty";
+  const showState = required && (!readOnly || state !== "ok");
   return (
     <div className={cn("min-w-0", wide && "sm:col-span-2")}>
-      <div className="mb-1 flex items-center gap-1.5">
+      <div className="mb-0.5 flex items-center gap-1.5">
         <span className="text-[12px] font-semibold text-muted-foreground">{field.label}</span>
-        {required && (
+        {showState && (
           <button
             type="button"
             onClick={onToggle}
@@ -37,7 +39,7 @@ export default function ChecklistRow({ field, has, confirmed, onToggle, error, f
           </span>
         )}
       </div>
-      {children}
+      {readOnly ? <FieldValue field={field} value={value} /> : children}
       {error && <p className="mt-1 text-[12px] font-medium text-destructive">{error}</p>}
     </div>
   );

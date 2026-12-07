@@ -37,10 +37,10 @@ export const familyOf = (num) => FAMILIES[num <= 2 ? "sales" : num <= 4 ? "match
 
 // קבוצות המידע שנפתחות כברירת מחדל בכל שלב. המנהל יכול לפתוח ולכווץ כל קבוצה ידנית.
 export const OPEN_SECTIONS = {
-  1: ["client", "lecture", "values", "preferred", "clientNotes", "notes"],
-  2: ["client", "lecture", "values", "deal"],
-  3: ["lecture", "values"],
-  4: ["deal", "values"],
+  1: ["client", "content", "logistics", "audience", "clientNotes", "notes"],
+  2: ["client", "content", "logistics", "audience", "deal"],
+  3: ["content", "logistics", "audience"],
+  4: ["deal", "content"],
   5: [],
   6: [],
 };

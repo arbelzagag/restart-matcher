@@ -8,7 +8,7 @@ import { getContactForm } from "@/lib/contact-form-fns";
 
 // ערכים שחשובים ללקוח: תגיות עם הסרה, והוספה מהקטלוג המשותף (עד MAX_VALUES).
 // הכותרת והמונה מוצגים על ידי קבוצת המידע שעוטפת את הרכיב.
-export default function ClientValuesEditor({ value = [], onChange }) {
+export default function ClientValuesEditor({ value = [], onChange, readOnly }) {
   const { data } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
   const values = data?.values || [];
   const [q, setQ] = useState("");
@@ -23,18 +23,20 @@ export default function ClientValuesEditor({ value = [], onChange }) {
       {value.map((id) => (
         <span key={id} className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-accent py-1 pe-1.5 ps-2.5 text-[13px] font-semibold text-primary">
           {nameOf(id)}
-          <button
-            type="button"
-            onClick={() => onChange(value.filter((x) => x !== id))}
-            aria-label={`הסרת ${nameOf(id)}`}
-            className="flex h-4 w-4 items-center justify-center rounded-full text-primary/60 transition-colors hover:bg-primary hover:text-primary-foreground"
-          >
-            <X className="h-3 w-3" strokeWidth={2.5} />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => onChange(value.filter((x) => x !== id))}
+              aria-label={`הסרת ${nameOf(id)}`}
+              className="flex h-4 w-4 items-center justify-center rounded-full text-primary/60 transition-colors hover:bg-primary hover:text-primary-foreground"
+            >
+              <X className="h-3 w-3" strokeWidth={2.5} />
+            </button>
+          )}
         </span>
       ))}
       {!value.length && <span className="text-[13px] text-muted-foreground">הלקוח לא בחר ערכים</span>}
-      {!full && (
+      {!full && !readOnly && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <button type="button" className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 px-2.5 py-1 text-[12px] font-semibold text-primary transition-colors hover:bg-accent">

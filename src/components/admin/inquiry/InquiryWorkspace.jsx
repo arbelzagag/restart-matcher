@@ -5,14 +5,14 @@ import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
+import { GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
 import { sendBlockers } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { stageByStatus } from "@/lib/stages";
-import { openSectionsOf } from "@/lib/inquiry-stages";
+import { FAMILIES, openSectionsOf } from "@/lib/inquiry-stages";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
@@ -28,7 +28,13 @@ import ActionBar from "./ActionBar";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
-const GROUP_KEY = { "הלקוח": "client", "ההרצאה": "lecture", "העסקה": "deal" };
+const GROUP_KEY = {
+  "פרטי הלקוח": "client",
+  "תוכן ההרצאה": "content",
+  "מועד ולוגיסטיקה": "logistics",
+  "קהל ההרצאה": "audience",
+  "פרטי העסקה": "deal",
+};
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל הקשר משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
@@ -210,13 +216,32 @@ export default function InquiryWorkspace({ opportunity }) {
   // קבוצה עם שדה חסר או לא מאושר נשארת פתוחה — מידע שמעכב התקדמות אינו מוסתר.
   const groupAttention = (group) =>
     group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key))));
-  const groupProps = (group, variant = "card") => {
+  // תצוגה מול עריכה: תמונת מצב בכניסה לעריכה, ושחזור הערכים בביטול — בלי לשנות את מנגנון השמירה.
+  const snapshotOf = (keys) => ({
+    values: Object.fromEntries(keys.map((k) => [k, form[k]])),
+    confirmed: [...confirmed],
+  });
+  const restoreOf = (snap) => {
+    const changed = Object.entries(snap.values).some(([k, v]) => String(form[k] ?? "") !== String(v ?? ""));
+    const confChanged = JSON.stringify(confirmed) !== JSON.stringify(snap.confirmed);
+    if (!changed && !confChanged) return;
+    setForm((p) => ({ ...p, ...snap.values }));
+    setConfirmed(snap.confirmed);
+    setDirty(true);
+    editRef.current += 1;
+  };
+
+  const groupProps = (group, variant = "card", tone = FAMILIES.sales) => {
     const key = GROUP_KEY[group.title];
     const attention = groupAttention(group);
     return {
-      group, variant, form, confirmed, set, toggle, errors, skip, excluded, attention,
+      group, variant, tone, form, confirmed, set, toggle, errors, skip, excluded, attention,
       open: sectionOpen(key, attention),
       onToggle: () => toggleSection(key, attention),
+      editable: !isNew,
+      onSave: actions.save,
+      snapshot: snapshotOf,
+      restore: restoreOf,
       extra: {
         orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
         phone: isNew && phoneMatch && <p className="mt-1 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
@@ -226,8 +251,18 @@ export default function InquiryWorkspace({ opportunity }) {
 
   const fieldsBlock = (
     <>
-      <ChecklistGroup {...groupProps(GROUPS[0])} />
-      <ChecklistGroup {...groupProps(GROUPS[1])} />
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.client))} />
+      <ChecklistGroup
+        {...groupProps(groupOf(GROUP_TITLES.content))}
+        footer={({ readOnly }) => (
+          <div className="mt-0.5">
+            <div className="mb-1 text-[12px] font-semibold text-muted-foreground">ערכים חשובים ללקוח</div>
+            <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} readOnly={readOnly} />
+          </div>
+        )}
+      />
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
     </>
   );
   const lecturersBlock = !isNew && stageNum <= 4 && !opportunity.lecturer ? (
@@ -242,6 +277,8 @@ export default function InquiryWorkspace({ opportunity }) {
       canSend={canSend}
       blockers={sendReasons}
       busy={actions.busy}
+      stageNum={stageNum}
+      allowAlternatives={opportunity.allowAlternatives}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
     />
   ) : null;
@@ -300,16 +337,9 @@ export default function InquiryWorkspace({ opportunity }) {
         </div>
 
         <ContextPanel
-          isNew={isNew}
-          form={form}
-          attention={!isNew && stageNum <= 4 ? missing.length : 0}
           openOf={sectionOpen}
           toggle={toggleSection}
-          nameOf={nameOf}
-          preferred={preferredIds}
-          invited={opportunity?.invited || []}
-          deal={<ChecklistGroup {...groupProps(GROUPS[2], "panel")} />}
-          values={<ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} />}
+          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} />}
           clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
           notes={<ConversationNotes notes={form.notes} set={set} />}
           saveState={isNew ? null : actions.saveState}

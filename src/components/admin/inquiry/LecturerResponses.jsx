@@ -1,9 +1,10 @@
 import { cn } from "@/lib/utils";
 import ResponseRow from "./ResponseRow";
 
-// תשובות המרצים בשתי קבוצות נפרדות: ממתינים לתשובה, ולא זמינים.
-// מי שאישר זמינות מנוהל באזור השיבוץ — כך אותו מרצה אינו מופיע פעמיים באותו מסך.
+// בקשות הזמינות כספר מצב אחד: אישרו זמינות · ממתינים · לא זמינים.
+// כל מרצה מופיע פעם אחת; השיבוץ עצמו מתבצע באזור השיבוץ.
 const GROUPS = [
+  { key: "approved", title: "אישרו זמינות", dot: "bg-[hsl(144_56%_34%)]", text: "text-[hsl(144_56%_27%)]", count: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
   { key: "pending", title: "ממתינים לתשובה", dot: "bg-board-match", text: "text-board-match", count: "bg-board-match-soft text-board-match" },
   { key: "declined", title: "לא זמינים", dot: "bg-destructive/50", text: "text-destructive/80", count: "bg-destructive/10 text-destructive/80" },
 ];
@@ -19,7 +20,7 @@ export default function LecturerResponses({ rows, preferred, onCancelInvite, onA
           <div key={g.key} className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className={cn("h-1.5 w-1.5 rounded-full", g.dot)} />
-              <h3 className={cn("text-[13px] font-bold", g.text)}>{g.title}</h3>
+              <h3 className={cn("text-[12.5px] font-bold", g.text)}>{g.title}</h3>
               <span className={cn("rounded-full px-1.5 text-[11px] font-bold", g.count)}>{items.length}</span>
             </div>
             {items.map((r) => (

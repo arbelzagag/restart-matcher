@@ -187,6 +187,7 @@ export async function listOpportunityViews(service, query = {}) {
       lecturer: o.assigned_lecturer_id || "",
       preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
       fromWebsiteForm: o.inquiry_source === "website" && (o.preferred_lecturer_ids?.length || 0) > 0,
+      allowAlternatives: o.allow_alternatives !== false,
       invited,
       answers,
       assignmentAtRisk,

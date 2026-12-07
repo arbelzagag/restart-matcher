@@ -11,13 +11,21 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
 
   return (
     <div className="rounded-2xl border border-border/70 bg-card px-5 pb-3.5 pt-3" aria-busy={!!pending}>
-      <div className="grid grid-cols-3">
+      <div className="grid grid-cols-3 gap-2">
         {FAMILY_ORDER.map((f) => {
           const here = fam.key === f.key;
           return (
-            <div key={f.key} className="flex flex-col items-center gap-1">
-              <span className={cn("text-[12.5px] font-bold leading-tight", here ? f.text : "text-muted-foreground")}>{f.title}</span>
-              <span className={cn("h-[3px] w-12 rounded-full transition-opacity", f.dot, here ? "opacity-100" : "opacity-25")} />
+            <div
+              key={f.key}
+              className={cn(
+                "rounded-lg px-2 py-1 text-center transition-opacity",
+                f.soft,
+                here ? "opacity-100" : "opacity-55"
+              )}
+            >
+              <span className={cn("text-[13px] font-bold leading-tight", here ? f.text : "text-muted-foreground")}>
+                {f.title}
+              </span>
             </div>
           );
         })}

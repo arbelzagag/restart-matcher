@@ -12,9 +12,11 @@ export const CUSTOMER_TYPES = [
   { value: "organization", label: "ארגון / חברה" },
 ];
 
+// חמש קבוצות מידע — לקוח, תוכן, מועד ולוגיסטיקה, קהל, עסקה.
+// אותם שדות בדיוק ובאותו מיפוי שמירה; רק החלוקה לקבוצות השתנתה.
 export const GROUPS = [
   {
-    title: "הלקוח",
+    title: "פרטי הלקוח",
     fields: [
       { key: "customerType", label: "סוג לקוח", type: "choice", options: CUSTOMER_TYPES },
       { key: "orgName", label: "ארגון", placeholder: "שם הארגון או החברה" },
@@ -24,22 +26,40 @@ export const GROUPS = [
     ],
   },
   {
-    title: "ההרצאה",
+    title: "תוכן ההרצאה",
+    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" }],
+  },
+  {
+    title: "מועד ולוגיסטיקה",
     fields: [
-      { key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" },
-      { key: "format", label: "אופן ההרצאה", type: "choice" },
       { key: "date", label: "תאריך", type: "date" },
       { key: "time", label: "שעה", type: "time" },
+      { key: "format", label: "אופן ההרצאה", type: "choice" },
       { key: "location", label: "מיקום", placeholder: "עיר, רחוב ומספר" },
-      { key: "participants", label: "משתתפים", placeholder: "לדוגמה: 80" },
+    ],
+  },
+  {
+    title: "קהל ההרצאה",
+    fields: [
+      { key: "participants", label: "מספר משתתפים", placeholder: "לדוגמה: 80" },
       { key: "audience", label: "קהל יעד", placeholder: "מי הקהל ומה חשוב לדעת עליו", type: "textarea" },
     ],
   },
   {
-    title: "העסקה",
+    title: "פרטי העסקה",
     fields: [{ key: "fee", label: "מחיר ללקוח", type: "number", placeholder: "₪", ltr: true }],
   },
 ];
+
+export const GROUP_TITLES = {
+  client: "פרטי הלקוח",
+  content: "תוכן ההרצאה",
+  logistics: "מועד ולוגיסטיקה",
+  audience: "קהל ההרצאה",
+  deal: "פרטי העסקה",
+};
+
+export const groupOf = (title) => GROUPS.find((g) => g.title === title);
 
 export const FIELDS = GROUPS.flatMap((g) => g.fields);
 

@@ -1,21 +1,23 @@
 import { cn } from "@/lib/utils";
 
-// העדפות המרצים של הלקוח — תצוגה בלבד; בחירת מרצים מתבצעת באזור בקשות הזמינות.
+// העדפות המרצים של הלקוח — תצוגה בלבד, בשורה אחת ליד כותרת אזור המרצים.
 export default function PreferredLecturers({ preferred = [], invited = [], nameOf }) {
   const sent = new Set(
     invited.filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId)
   );
-  if (!preferred.length) return <p className="text-[13px] text-muted-foreground">הלקוח לא ציין מרצים מועדפים</p>;
+  if (!preferred.length) return null;
   return (
-    <ul className="space-y-1.5">
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       {preferred.map((id) => (
-        <li key={id} className="flex items-center justify-between gap-2 text-[13px]">
-          <span className="truncate font-semibold text-foreground">{nameOf(id)}</span>
-          <span className={cn("shrink-0 text-[11px] font-bold", sent.has(id) ? "text-primary" : "text-muted-foreground")}>
-            {sent.has(id) ? "נשלחה בקשה" : "טרם נשלחה"}
-          </span>
-        </li>
+        <span
+          key={id}
+          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-foreground"
+          title={sent.has(id) ? "נשלחה בקשת זמינות" : "טרם נשלחה בקשת זמינות"}
+        >
+          {nameOf(id)}
+          <span className={cn("h-1.5 w-1.5 rounded-full", sent.has(id) ? "bg-primary" : "bg-muted-foreground/40")} />
+        </span>
       ))}
-    </ul>
+    </span>
   );
 }

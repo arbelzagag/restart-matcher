@@ -1,55 +1,138 @@
-import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, CalendarClock, Check, ChevronDown, Loader2, Pencil, Receipt, User, Users, X } from "lucide-react";
 import { isFilled } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
 import ChecklistRow from "./ChecklistRow";
 import FieldInput from "./FieldInput";
 
-// קבוצת פרטים: כותרת צפופה עם מונה אישורים, וגוף דו-טורי בדסקטופ.
-// variant="panel" — אותה קבוצה בתוך פאנל ההקשר (טור אחד, כותרת משנית).
+const ICONS = {
+  "פרטי הלקוח": User,
+  "תוכן ההרצאה": BookOpen,
+  "מועד ולוגיסטיקה": CalendarClock,
+  "קהל ההרצאה": Users,
+  "פרטי העסקה": Receipt,
+};
+
+// קבוצת מידע: תצוגה קריאה כברירת מחדל, ומעבר לעריכה בלחיצה על ״עריכה״.
+// אותה שמירה ואותם אימותים — רק המצב החזותי משתנה.
 export default function ChecklistGroup({
-  group, form, confirmed, set, toggle, errors, skip, excluded = [], extra,
-  open, onToggle, attention, variant = "card",
+  group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, footer,
+  open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore,
 }) {
+  const [editing, setEditing] = useState(false);
+  const [snap, setSnap] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const panel = variant === "panel";
+  const readOnly = editable && !editing;
+  const keys = group.fields.map((f) => f.key);
+
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
   const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
-  const panel = variant === "panel";
+  const complete = items.length > 0 && done === items.length;
+  const Icon = ICONS[group.title];
+
+  const startEdit = () => {
+    setSnap(snapshot?.(keys) ?? null);
+    setEditing(true);
+  };
+  const cancel = () => {
+    if (snap) restore?.(snap);
+    setSnap(null);
+    setEditing(false);
+  };
+  const save = async () => {
+    setSaving(true);
+    const ok = await onSave?.();
+    setSaving(false);
+    if (ok === false) return;
+    setSnap(null);
+    setEditing(false);
+  };
 
   return (
-    <section className={cn(panel ? "border-t border-border/60 first:border-t-0" : "rounded-2xl border border-border bg-card")}>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className={cn("flex w-full items-center gap-2 text-right", panel ? "py-2.5" : "px-4 py-3")}
-      >
-        <ChevronDown
-          className={cn("shrink-0 text-muted-foreground transition-transform duration-200", panel ? "h-3.5 w-3.5" : "h-4 w-4", !open && "-rotate-90")}
-        />
-        <h2 className={cn("font-bold text-foreground", panel ? "text-[13px]" : "text-[16px]")}>{group.title}</h2>
-        {items.length > 0 && (
-          <span className={cn("text-[12px] font-bold", done === items.length ? "text-primary" : "text-muted-foreground")}>
-            {done}/{items.length}
-          </span>
+    <section
+      className={cn(
+        panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
+      )}
+    >
+      <div className={cn("flex items-center gap-2", panel ? "py-2" : cn("px-4 py-2.5", tone?.soft))}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-right"
+        >
+          <ChevronDown
+            className={cn(
+              "shrink-0 text-muted-foreground transition-transform duration-200",
+              panel ? "h-3.5 w-3.5" : "h-4 w-4",
+              !open && "-rotate-90"
+            )}
+          />
+          {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[18px] font-semibold")}>
+            {group.title}
+          </h2>
+          {complete && !editing && (
+            <span className="ms-1 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-muted-foreground">
+              <Check className="h-3 w-3" strokeWidth={3} /> אושר
+            </span>
+          )}
+          {attention && !complete && (
+            <span className="ms-1 shrink-0 rounded-full bg-board-match-soft px-2 py-px text-[11px] font-bold text-board-match">
+              דורש טיפול
+            </span>
+          )}
+        </button>
+
+        {editable && open && (
+          <div className="flex shrink-0 items-center gap-1">
+            {editing ? (
+              <>
+                <button
+                  type="button"
+                  onClick={save}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+                  שמירה
+                </button>
+                <button
+                  type="button"
+                  onClick={cancel}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                >
+                  <X className="h-3 w-3" /> ביטול
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={startEdit}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
+              >
+                <Pencil className="h-3 w-3" /> עריכה
+              </button>
+            )}
+          </div>
         )}
-        {attention && (
-          <span className="ms-auto rounded-full bg-board-match-soft px-2 py-0.5 text-[11px] font-bold text-board-match">
-            דורש טיפול
-          </span>
-        )}
-      </button>
+      </div>
 
       {open && (
         <div
           className={cn(
-            "grid gap-x-6 gap-y-3",
-            panel ? "pb-3.5" : "border-t border-border/60 px-4 py-3.5 sm:grid-cols-2"
+            "grid gap-x-6 gap-y-2.5",
+            panel ? "pb-3" : "border-t border-border/50 px-4 py-3 sm:grid-cols-2"
           )}
         >
           {fields.map((f) => (
             <ChecklistRow
               key={f.key}
               field={f}
+              value={form[f.key]}
               has={isFilled(form, f.key)}
               confirmed={confirmed.includes(f.key)}
               onToggle={() => toggle(f.key)}
@@ -57,11 +140,17 @@ export default function ChecklistGroup({
               fixed={excluded.includes(f.key)}
               required={!f.optional && !excluded.includes(f.key)}
               wide={f.type === "textarea"}
+              readOnly={readOnly}
             >
               <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
               {extra?.[f.key]}
             </ChecklistRow>
           ))}
+          {footer && (
+            <div className="min-w-0 sm:col-span-2">
+              {typeof footer === "function" ? footer({ readOnly }) : footer}
+            </div>
+          )}
         </div>
       )}
     </section>
