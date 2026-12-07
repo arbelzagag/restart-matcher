@@ -17,6 +17,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const [busy, setBusy] = useState(null);
   const [pendingStage, setPendingStage] = useState(null);
   const [waQueue, setWaQueue] = useState(null);
+  const [nudgeBusyId, setNudgeBusyId] = useState(null);
   const id = opportunity?.id;
 
   const run = async (key, fn) => {
@@ -152,14 +153,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   const nudge = (lecturerIds) => run("nudge", async () => {
-    const res = await adminNudgeLecturers({ data: { id, lecturerIds } });
-    if (res?.ok === false) return failWith("הנדנוד לא נשלח", res.errors);
-    const quiet = (res.nudged || []).filter((n) => !n.inApp).map((n) => n.name);
-    toast.success("התזכורת מוצגת למרצה", {
-      description: quiet.length ? `ל־${quiet.join(", ")} אין משתמש באפליקציה — אפשר גם לפתוח וואטסאפ` : "המרצה רואה «תזכורת מניר» בפניות אליו",
-    });
-    await reload();
-    return true;
+    setNudgeBusyId(lecturerIds[0]);
+    try {
+      const res = await adminNudgeLecturers({ data: { id, lecturerIds } });
+      if (res?.ok === false) return failWith("הנדנוד לא נשלח", res.errors);
+      const quiet = (res.nudged || []).filter((n) => !n.inApp).map((n) => n.name);
+      toast.success("התזכורת מוצגת למרצה", {
+        description: quiet.length ? `ל־${quiet.join(", ")} אין משתמש באפליקציה — אפשר גם לפתוח וואטסאפ` : "המרצה רואה «תזכורת מניר» בפניות אליו",
+      });
+      await reload();
+      return true;
+    } finally {
+      setNudgeBusyId(null);
+    }
   });
 
   const cancelInvite = (checkId) => run("cancel_invite", async () => {
@@ -195,5 +201,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, nudge, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, nudge, nudgeBusyId, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }
