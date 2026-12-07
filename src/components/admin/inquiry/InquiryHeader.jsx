@@ -7,72 +7,75 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
 // כותרת הפנייה: שם הלקוח כאלומנט החזותי החזק, ומתחתיו שני פרטים מתויגים —
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
+// סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 export default function InquiryHeader({ title, topic, date, time, source, accountId, stageNum, onSelectStage, busy, pendingStage, urgency }) {
   const fromSite = source === "website";
   return (
-    <header className="rise-anim overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="px-5 pb-4 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-primary"
-          >
-            <ArrowRight className="h-3.5 w-3.5" /> ללוח הראשי
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            {source && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground">
-                {fromSite ? <Globe className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
-                {fromSite ? "טופס האתר" : "פנייה טלפונית"}
-              </span>
-            )}
-            {urgency && (
-              <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold", urgency.tone)}>
-                <Clock className="h-3 w-3" /> {urgency.label}
-              </span>
-            )}
-            {accountId && (
-              <Link
-                to="/accounts/$accountId"
-                params={{ accountId }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-              >
-                <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
-              </Link>
-            )}
+    <>
+      <header className="rise-anim overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="px-5 pb-4 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-primary"
+            >
+              <ArrowRight className="h-3.5 w-3.5" /> ללוח הראשי
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {source && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground">
+                  {fromSite ? <Globe className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
+                  {fromSite ? "טופס האתר" : "פנייה טלפונית"}
+                </span>
+              )}
+              {urgency && (
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold", urgency.tone)}>
+                  <Clock className="h-3 w-3" /> {urgency.label}
+                </span>
+              )}
+              {accountId && (
+                <Link
+                  to="/accounts/$accountId"
+                  params={{ accountId }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
+                </Link>
+              )}
+            </div>
           </div>
+
+          <h1 className="mt-3 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
+
+          {(topic || date) && (
+            <div className="mt-2.5 flex flex-wrap items-start gap-x-9 gap-y-2.5">
+              {topic && (
+                <div className="min-w-0">
+                  <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
+                    <BookOpen className="h-3 w-3" /> נושא ההרצאה
+                  </span>
+                  <p className="mt-0.5 text-[15px] font-semibold leading-snug text-foreground">{topic}</p>
+                </div>
+              )}
+              {date && (
+                <div className="shrink-0">
+                  <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
+                    <CalendarDays className="h-3 w-3" /> מועד מבוקש
+                  </span>
+                  <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-foreground">
+                    {fmtDate(date)}
+                    {time && <span className="text-muted-foreground"> · {time}</span>}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
+      </header>
 
-        <h1 className="mt-3 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
-
-        {(topic || date) && (
-          <div className="mt-2.5 flex flex-wrap items-start gap-x-9 gap-y-2.5">
-            {topic && (
-              <div className="min-w-0">
-                <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
-                  <BookOpen className="h-3 w-3" /> נושא ההרצאה
-                </span>
-                <p className="mt-0.5 text-[15px] font-semibold leading-snug text-foreground">{topic}</p>
-              </div>
-            )}
-            {date && (
-              <div className="shrink-0">
-                <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
-                  <CalendarDays className="h-3 w-3" /> מועד מבוקש
-                </span>
-                <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-foreground">
-                  {fmtDate(date)}
-                  {time && <span className="text-muted-foreground"> · {time}</span>}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="border-t border-border/70 bg-muted/25 px-4 py-3">
+      <div className="mt-5">
         <StageTrack current={stageNum} onSelect={onSelectStage} busy={busy} pending={pendingStage} />
       </div>
-    </header>
+    </>
   );
 }

@@ -1,12 +1,10 @@
-import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import FieldValue from "./FieldValue";
 
-// שדה בודד: תווית (עם כוכבית אדומה לשדה חובה) מעל הערך, ומצב האישור כחיווי מפורש.
-// נדרש להשלמה (אדום) · טרם אושר (ענבר) · אושר (וי ירוק). הסימון עצמו הוא אותה פעולה בדיוק.
-export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, fixed, required, wide, readOnly, children }) {
-  const state = confirmed && has ? "ok" : has ? "review" : "empty";
-  const showState = required && (!readOnly || state !== "ok");
+// שדה בודד: תווית (עם כוכבית אדומה לשדה חובה) מעל הערך.
+// חיווי יחיד — נקודה אדומה קטנה, ורק בשדה חובה שחסר. שדה שמולא וטרם אושר מסומן ב״טרם אושר״ (לחיץ לאישור).
+export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, required, wide, readOnly, children }) {
+  const missing = required && !has;
   return (
     <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "sm:col-span-2")}>
       <div className="mb-0.5 flex items-center gap-1.5">
@@ -16,10 +14,10 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
             *
           </span>
         )}
-        {showState && state === "empty" && (
-          <span className="text-[11px] font-semibold text-destructive/80">נדרש להשלמה</span>
+        {missing && (
+          <span title="חסר מידע" aria-label="חסר מידע" className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
         )}
-        {showState && state === "review" && (
+        {!missing && has && !confirmed && required && (
           <button
             type="button"
             onClick={onToggle}
@@ -29,23 +27,6 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
           >
             טרם אושר
           </button>
-        )}
-        {state === "ok" && (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-pressed
-            title="אושר — לחיצה מחזירה ל״טרם אושר״"
-            aria-label={`${field.label}: אושר, סימון כלא מאושר`}
-            className="grid h-4 w-4 place-items-center rounded-full bg-[hsl(144_45%_91%)] text-[hsl(144_56%_28%)] transition-colors hover:bg-[hsl(144_45%_84%)]"
-          >
-            <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
-          </button>
-        )}
-        {!required && fixed && state === "empty" && (
-          <span className="rounded-full border border-dashed border-border px-1.5 py-px text-[11px] font-bold text-muted-foreground">
-            חסר
-          </span>
         )}
       </div>
       {readOnly ? <FieldValue field={field} value={value} /> : children}

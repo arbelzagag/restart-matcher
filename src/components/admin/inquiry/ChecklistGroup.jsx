@@ -96,11 +96,6 @@ export default function ChecklistGroup({
           <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
             {group.title}
           </h2>
-          {complete && !editing && (
-            <span className="ms-1 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-bold text-[hsl(144_56%_30%)]">
-              <Check className="h-3 w-3" strokeWidth={3} /> אושר
-            </span>
-          )}
           {attention && !complete && (
             <span
               title="דורש טיפול"
@@ -147,7 +142,7 @@ export default function ChecklistGroup({
         )}
       </div>
 
-      {!open && (
+      {!open && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
@@ -166,10 +161,6 @@ export default function ChecklistGroup({
               <span className="font-semibold text-foreground">{valuesCount}</span>
             </span>
           )}
-          {!preview.length && !(group.title === "תוכן ההרצאה" && valuesCount > 0) && (
-            <span className="text-muted-foreground/70">אין מידע שהוזן</span>
-          )}
-          {attention && !complete && <span className="font-semibold text-destructive">חסר מידע</span>}
         </div>
       )}
 
@@ -189,7 +180,6 @@ export default function ChecklistGroup({
               confirmed={confirmed.includes(f.key)}
               onToggle={() => toggle(f.key)}
               error={errors[f.key]}
-              fixed={excluded.includes(f.key)}
               required={!f.optional && !excluded.includes(f.key)}
               wide={f.type === "textarea"}
               readOnly={readOnly}

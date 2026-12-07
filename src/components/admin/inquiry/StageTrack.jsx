@@ -10,7 +10,7 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
   const progress = (current - 1) / (STAGES.length - 1);
 
   return (
-    <div aria-busy={!!pending}>
+    <div className="rounded-2xl border border-border/70 bg-card px-5 pb-3.5 pt-3" aria-busy={!!pending}>
       <div className="grid grid-cols-3 gap-2">
         {FAMILY_ORDER.map((f) => {
           const here = fam.key === f.key;
@@ -18,12 +18,14 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
             <div
               key={f.key}
               className={cn(
-                "rounded-lg px-2 py-1.5 text-center transition-all",
+                "rounded-lg px-2 py-1 text-center transition-opacity",
                 f.soft,
-                here ? cn("ring-1 ring-inset", f.ring) : "opacity-85"
+                here ? "opacity-100" : "opacity-55"
               )}
             >
-              <span className={cn("text-[13.5px] font-bold leading-tight", f.text)}>{f.title}</span>
+              <span className={cn("text-[13px] font-bold leading-tight", here ? f.text : "text-muted-foreground")}>
+                {f.title}
+              </span>
             </div>
           );
         })}
@@ -73,7 +75,7 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
                       "max-w-[9rem] text-center text-[11px] leading-tight md:text-[12px]",
                       state === "now" && "font-bold text-foreground",
                       state === "done" && "font-semibold text-foreground/55",
-                      state === "next" && "text-foreground/50",
+                      state === "next" && "text-muted-foreground",
                       state === "now" ? "block" : "hidden md:block"
                     )}
                   >
