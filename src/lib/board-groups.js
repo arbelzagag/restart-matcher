@@ -56,7 +56,7 @@ export const BOARD_GROUPS = [
     },
     lanes: [
       { status: "אושרה", label: "מתוכננת" },
-      { status: "בוצעה", label: "התקיימו לאחרונה", history: true },
+      { status: "בוצעה", label: "הרצאות שהתקיימו", history: true },
     ],
   },
 ];
