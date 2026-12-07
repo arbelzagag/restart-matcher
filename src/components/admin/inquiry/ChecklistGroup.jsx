@@ -112,9 +112,11 @@ export default function ChecklistGroup({
               <button
                 type="button"
                 onClick={startEdit}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
+                aria-label={`עריכת ${group.title}`}
+                title="עריכה"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
               >
-                <Pencil className="h-3 w-3" /> עריכה
+                <Pencil className="h-3.5 w-3.5" />
               </button>
             )}
           </div>

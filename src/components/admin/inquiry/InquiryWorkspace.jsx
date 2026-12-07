@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
@@ -50,6 +50,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [backTo, setBackTo] = useState(null);
   // «המשך» שנלחץ בלי כל האישורים — מציגים חיווי קצר ליד הכפתור, בלי חלון קופץ.
   const [nudge, setNudge] = useState(false);
+  // חיווי עדין מתחת למחוון השלבים כשמעבר שלב חסום — במקום הודעה קופצת.
+  const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
   const [sectionOverride, setSectionOverride] = useState({});
   const { lecturers } = useOpportunityStore();
@@ -124,6 +126,10 @@ export default function InquiryWorkspace({ opportunity }) {
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   const approvedCount = (opportunity?.invited || []).filter((r) => r.status === "approved").length;
+  // החיווי על מעבר שלב חסום מוסר כשהשלב משתנה.
+  useEffect(() => {
+    setNotice("");
+  }, [stageNum]);
   // משלב 3 ומעלה הצעד הבא נגזר מתשובות המרצים והשיבוץ — באותו עמוד.
   const later = !isNew && stageNum >= 3 ? nextActionOf(opportunity) : null;
   // הזמנה מתוכננת — הצעד הבא הוא אישור שההרצאה התקיימה (שלב 6), כשמועדה הגיע ועם מספר משתתפים.
@@ -137,16 +143,17 @@ export default function InquiryWorkspace({ opportunity }) {
   const goTo = (n) => {
     if (n === stageNum) return;
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
-      return toast("עוד לא עוברים לבירור ומחיר", { description: "קודם מסמנים שהשיחה עם הלקוח התקיימה, בכפתור «השיחה התקיימה»" });
+      return setNotice("כדי לעבור לבירור ומחיר, סמנו קודם שהשיחה עם הלקוח התקיימה");
     }
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
       if (!sentCount) {
-        toast("עוד לא עוברים לשלב הבא", { description: "עדיין לא נשלחו בקשות זמינות למרצים" });
+        setNotice("כדי לעבור לשלב הבא, שלחו קודם בקשת זמינות לפחות למרצה אחד");
         return document.getElementById("lecturers")?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }
+    setNotice("");
     return actions.setStage(n);
   };
   // חזרה מאושרת לשלב קודם — השרת משחרר שיבוץ כשצריך. בקשות הזמינות והפרטים נשמרים.
@@ -312,6 +319,12 @@ export default function InquiryWorkspace({ opportunity }) {
         pendingStage={actions.pendingStage}
         urgency={urgency}
       />
+
+      {notice && (
+        <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-medium text-board-match">
+          <Info className="h-3.5 w-3.5 shrink-0" /> {notice}
+        </p>
+      )}
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="rise-anim min-w-0 space-y-3.5" style={{ animationDelay: "0.08s" }}>
