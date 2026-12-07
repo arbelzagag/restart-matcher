@@ -8,9 +8,26 @@ import FieldInput from "./FieldInput";
 const ICONS = {
   "פרטי הלקוח": User,
   "תוכן ההרצאה": BookOpen,
-  "מועד ולוגיסטיקה": CalendarClock,
-  "קהל ההרצאה": Users,
+  "מועד ומיקום": CalendarClock,
+  "קהל ומשתתפים": Users,
   "פרטי העסקה": Receipt,
+};
+
+// תצוגה מקדימה בקבוצה מכווצת — הערכים הרלוונטיים ביותר של אותה קבוצה.
+const PREVIEW = {
+  "פרטי הלקוח": ["orgName", "contactName"],
+  "תוכן ההרצאה": ["topic"],
+  "מועד ומיקום": ["date", "time", "location"],
+  "קהל ומשתתפים": ["participants"],
+  "פרטי העסקה": ["fee"],
+};
+
+const display = (field, form) => {
+  const v = String(form[field.key] ?? "").trim();
+  if (field.type === "date") return v.split("-").reverse().join("/");
+  if (field.type === "choice") return (field.options || []).find((o) => o.value === v)?.label || v;
+  if (field.type === "number") return `₪${v}`;
+  return v;
 };
 
 // קבוצת מידע: תצוגה קריאה כברירת מחדל, ומעבר לעריכה בלחיצה על ״עריכה״.
@@ -31,6 +48,11 @@ export default function ChecklistGroup({
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
   const complete = items.length > 0 && done === items.length;
   const Icon = ICONS[group.title];
+  const preview = (PREVIEW[group.title] || [])
+    .map((k) => fields.find((f) => f.key === k))
+    .filter((f) => f && String(form[f.key] ?? "").trim())
+    .map((f) => ({ key: f.key, label: f.label, value: display(f, form) }));
+  const valuesCount = (form.valueIds || []).length;
 
   const startEdit = () => {
     setSnap(snapshot?.(keys) ?? null);
@@ -75,7 +97,7 @@ export default function ChecklistGroup({
             {group.title}
           </h2>
           {complete && !editing && (
-            <span className="ms-1 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-muted-foreground">
+            <span className="ms-1 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-bold text-[hsl(144_56%_30%)]">
               <Check className="h-3 w-3" strokeWidth={3} /> אושר
             </span>
           )}
@@ -124,6 +146,32 @@ export default function ChecklistGroup({
           </div>
         )}
       </div>
+
+      {!open && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
+            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2"
+          )}
+        >
+          {preview.map((p) => (
+            <span key={p.key} className="inline-flex min-w-0 items-baseline gap-1">
+              <span className="shrink-0 text-muted-foreground">{p.label}:</span>
+              <span className="truncate font-semibold text-foreground">{p.value}</span>
+            </span>
+          ))}
+          {group.title === "תוכן ההרצאה" && valuesCount > 0 && (
+            <span className="inline-flex items-baseline gap-1">
+              <span className="text-muted-foreground">ערכים:</span>
+              <span className="font-semibold text-foreground">{valuesCount}</span>
+            </span>
+          )}
+          {!preview.length && !(group.title === "תוכן ההרצאה" && valuesCount > 0) && (
+            <span className="text-muted-foreground/70">אין מידע שהוזן</span>
+          )}
+          {attention && !complete && <span className="font-semibold text-destructive">חסר מידע</span>}
+        </div>
+      )}
 
       {open && (
         <div

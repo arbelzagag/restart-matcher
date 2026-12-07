@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Search, Star } from "lucide-react";
+import { ChevronDown, Search, Star, Users } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { textMatch } from "@/lib/text-match";
 import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES } from "@/lib/lecturer-ranking";
@@ -63,7 +63,7 @@ export default function LecturerSection({
   const requestRows = useMemo(
     () =>
       live
-        .filter((r) => filter === "all" || r.status === filter)
+        .filter((r) => filter === "all" || (filter === "alt" ? !!r.altDate : r.status === filter))
         .filter((r) => byId.get(r.lecturerId))
         .map((r) => ({ invite: r, lecturer: byId.get(r.lecturerId) })),
     [live, filter, byId]
@@ -86,15 +86,21 @@ export default function LecturerSection({
   );
 
   const tabs = [
-    { key: "candidates", label: "מועמדים לפנייה", count: featured.length },
-    { key: "requests", label: "בקשות זמינות", count: live.length },
+    { key: "candidates", label: "בחירת מרצים", count: featured.length },
+    { key: "requests", label: "תשובות מרצים", count: live.length },
   ];
 
   return (
-    <section id="lecturers" className="scroll-mt-6 space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[18px] font-semibold text-foreground">מרצים</h2>
-        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5" role="tablist" aria-label="תצוגת מרצים">
+    <section id="lecturers" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-board-match/15 bg-board-match-soft/70 px-3 py-2">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-bold tracking-tight text-board-match">
+          <Users className="h-4 w-4" strokeWidth={2.1} /> התאמת מרצים וזמינות
+        </h2>
+        <div
+          className="inline-flex rounded-lg bg-card/70 p-0.5 ring-1 ring-inset ring-board-match/20"
+          role="tablist"
+          aria-label="תצוגת מרצים"
+        >
           {tabs.map((tab) => {
             const on = view === tab.key;
             return (
@@ -105,13 +111,13 @@ export default function LecturerSection({
                 aria-selected={on}
                 onClick={() => setView(tab.key)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[12.5px] font-semibold transition-colors",
-                  on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[13px] font-bold transition-colors",
+                  on ? "bg-card text-board-match shadow-sm" : "text-board-match/70 hover:text-board-match"
                 )}
               >
                 {tab.label}
                 {tab.count > 0 && (
-                  <span className={cn("tabular-nums text-[11px] font-bold", on ? "text-primary" : "text-muted-foreground/70")}>
+                  <span className={cn("tabular-nums text-[11px] font-bold", on ? "text-board-match" : "text-board-match/60")}>
                     {tab.count}
                   </span>
                 )}

@@ -4,9 +4,9 @@ import ResponseRow from "./ResponseRow";
 // בקשות הזמינות כספר מצב אחד: אישרו זמינות · ממתינים · לא זמינים.
 // כל מרצה מופיע פעם אחת; השיבוץ עצמו מתבצע באזור השיבוץ.
 const GROUPS = [
-  { key: "approved", title: "אישרו זמינות", dot: "bg-[hsl(144_56%_34%)]", text: "text-[hsl(144_56%_27%)]", count: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_27%)]" },
-  { key: "pending", title: "ממתינים לתשובה", dot: "bg-board-match", text: "text-board-match", count: "bg-board-match-soft text-board-match" },
-  { key: "declined", title: "לא זמינים", dot: "bg-destructive/50", text: "text-destructive/80", count: "bg-destructive/10 text-destructive/80" },
+  { key: "approved", title: "זמין", dot: "bg-[hsl(144_56%_34%)]", text: "text-[hsl(144_56%_28%)]", count: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_28%)]" },
+  { key: "pending", title: "ממתין לתשובה", dot: "bg-[hsl(12_52%_46%)]", text: "text-[hsl(12_52%_40%)]", count: "bg-[hsl(14_60%_94%)] text-[hsl(12_52%_40%)]" },
+  { key: "declined", title: "לא זמין", dot: "bg-muted-foreground/40", text: "text-muted-foreground", count: "bg-muted text-muted-foreground" },
 ];
 
 export default function LecturerResponses({ rows, preferred, onCancelInvite, onAltDate, busy, waDetails }) {

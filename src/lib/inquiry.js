@@ -30,7 +30,7 @@ export const GROUPS = [
     fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" }],
   },
   {
-    title: "מועד ולוגיסטיקה",
+    title: "מועד ומיקום",
     fields: [
       { key: "date", label: "תאריך", type: "date" },
       { key: "time", label: "שעה", type: "time" },
@@ -39,7 +39,7 @@ export const GROUPS = [
     ],
   },
   {
-    title: "קהל ההרצאה",
+    title: "קהל ומשתתפים",
     fields: [
       { key: "participants", label: "מספר משתתפים", placeholder: "לדוגמה: 80" },
       { key: "audience", label: "קהל יעד", placeholder: "מי הקהל ומה חשוב לדעת עליו", type: "textarea" },
@@ -54,8 +54,8 @@ export const GROUPS = [
 export const GROUP_TITLES = {
   client: "פרטי הלקוח",
   content: "תוכן ההרצאה",
-  logistics: "מועד ולוגיסטיקה",
-  audience: "קהל ההרצאה",
+  logistics: "מועד ומיקום",
+  audience: "קהל ומשתתפים",
   deal: "פרטי העסקה",
 };
 

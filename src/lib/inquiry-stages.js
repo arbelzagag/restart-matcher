@@ -9,6 +9,7 @@ export const FAMILIES = {
     text: "text-board-sales",
     dot: "bg-board-sales",
     border: "border-board-sales/30",
+    ring: "ring-board-sales/35",
   },
   match: {
     key: "match",
@@ -18,6 +19,7 @@ export const FAMILIES = {
     text: "text-board-match",
     dot: "bg-board-match",
     border: "border-board-match/30",
+    ring: "ring-board-match/35",
   },
   ops: {
     key: "ops",
@@ -27,6 +29,7 @@ export const FAMILIES = {
     text: "text-board-ops",
     dot: "bg-board-ops",
     border: "border-board-ops/30",
+    ring: "ring-board-ops/35",
   },
 };
 

@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { MoreVertical, Phone } from "lucide-react";
+import { CalendarClock, MoreVertical, Phone } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { normalizePhone } from "@/lib/summons";
-import { cn } from "@/lib/utils";
 import LecturerThumb from "./LecturerThumb";
 import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
@@ -13,16 +12,9 @@ import AltDateProposal from "./AltDateProposal";
 
 const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
-const STATUS = {
-  approved: { label: "אישר זמינות", cls: "text-[hsl(144_56%_27%)]" },
-  pending: { label: "ממתין לתשובה", cls: "text-board-match" },
-  declined: { label: "לא זמין", cls: "text-destructive/80" },
-};
-
-// שורת בקשת זמינות: מי, מה המצב, ופעולות קומפקטיות — וואטסאפ, חיוג, ותפריט משני לביטול.
+// שורת בקשת זמינות: מי, מה המצב (מהקבוצה שמעל), ופעולות קומפקטיות — וואטסאפ, חיוג, ותפריט משני לביטול.
 export default function ResponseRow({ lecturer, invite, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const status = STATUS[invite.status] || STATUS.pending;
   const digits = normalizePhone(lecturer.phone);
 
   return (
@@ -32,18 +24,17 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
-            <span className={cn("text-[11.5px] font-bold", status.cls)}>{status.label}</span>
             {preferred && <PreferredMark />}
+            {invite.altDate && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-board-sales/25 bg-board-sales-soft px-1.5 py-px text-[11px] font-bold text-board-sales">
+                <CalendarClock className="h-2.5 w-2.5" aria-hidden="true" /> מועד חלופי
+              </span>
+            )}
           </div>
-          {invite.altDate ? (
-            <p className="text-[12px] font-semibold text-chart-4">
-              הציע מועד חלופי · {fmt(invite.altDate)}{invite.altTime ? ` · ${invite.altTime}` : ""}
-            </p>
-          ) : invite.note ? (
-            <p className="truncate text-[12px] text-muted-foreground">״{invite.note}״</p>
-          ) : invite.sentAt ? (
+          {!invite.altDate && invite.note && <p className="truncate text-[12px] text-muted-foreground">״{invite.note}״</p>}
+          {!invite.altDate && !invite.note && invite.sentAt && (
             <p className="text-[12px] text-muted-foreground">הבקשה נשלחה · {fmt(String(invite.sentAt).slice(0, 10))}</p>
-          ) : null}
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -64,6 +55,7 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
                 <button
                   type="button"
                   disabled={busy}
+                  title="פעולות נוספות"
                   aria-label={`פעולות נוספות לבקשה של ${lecturer.name}`}
                   className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
                 >
@@ -84,7 +76,12 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
       </div>
 
       {invite.altDate && onAltDate && (
-        <AltDateProposal invite={invite} busy={busy} onAnswer={(decision, date, time) => onAltDate(invite.id, decision, date, time)} />
+        <AltDateProposal
+          invite={invite}
+          original={waDetails}
+          busy={busy}
+          onAnswer={(decision, date, time) => onAltDate(invite.id, decision, date, time)}
+        />
       )}
 
       <CancelInviteButton

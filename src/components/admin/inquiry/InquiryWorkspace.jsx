@@ -31,8 +31,8 @@ const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 const GROUP_KEY = {
   "פרטי הלקוח": "client",
   "תוכן ההרצאה": "content",
-  "מועד ולוגיסטיקה": "logistics",
-  "קהל ההרצאה": "audience",
+  "מועד ומיקום": "logistics",
+  "קהל ומשתתפים": "audience",
   "פרטי העסקה": "deal",
 };
 
@@ -162,7 +162,6 @@ export default function InquiryWorkspace({ opportunity }) {
     setBackTo(null);
     actions.setStage(n);
   };
-  const subtitle = useMemo(() => [form.topic, fmtDate(form.date), form.time].filter(Boolean).join(" · "), [form.topic, form.date, form.time]);
   // מחוון דחיפות — נגזר ממועד ההרצאה שכבר קיים בפנייה.
   const urgency = useMemo(() => {
     if (isNew || !form.date || stageNum >= 6) return null;
@@ -265,7 +264,8 @@ export default function InquiryWorkspace({ opportunity }) {
   };
 
   const fieldsBlock = (
-    <>
+    <section className="space-y-3">
+      <h2 className="px-0.5 text-[17px] font-bold tracking-tight text-foreground">פרטי ההזמנה</h2>
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.client))} />
       <ChecklistGroup
         {...groupProps(groupOf(GROUP_TITLES.content))}
@@ -278,7 +278,7 @@ export default function InquiryWorkspace({ opportunity }) {
       />
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
-    </>
+    </section>
   );
   const lecturersBlock = !isNew && stageNum <= 4 && !opportunity.lecturer ? (
     <LecturerSection
@@ -310,7 +310,9 @@ export default function InquiryWorkspace({ opportunity }) {
     <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8">
       <InquiryHeader
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
-        subtitle={subtitle}
+        topic={form.topic}
+        date={form.date}
+        time={form.time}
         source={opportunity?.source}
         accountId={opportunity?.accountId}
         stageNum={stageNum}

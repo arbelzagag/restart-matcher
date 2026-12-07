@@ -1,3 +1,4 @@
+import { MessageSquareQuote, NotebookPen } from "lucide-react";
 import ContextSection from "./ContextSection";
 import SaveStatus from "./SaveStatus";
 
@@ -9,15 +10,26 @@ export default function ContextPanel({ openOf, toggle, deal, clientNotes, notes,
 
   return (
     <aside className="rise-anim space-y-3" style={{ animationDelay: "0.12s" }}>
-      <div className="rounded-xl border border-border bg-card px-4 py-1">
+      <div className="overflow-hidden rounded-xl border border-border bg-card px-4 pb-1">
+        <h2 className="flex items-center gap-2 border-b border-border/60 pb-2 pt-3 text-[12.5px] font-bold text-primary">
+          <span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-primary" />
+          הקשר פנימי
+        </h2>
+
         {deal}
 
-        <ContextSection title="הערות הלקוח" open={isOpen("clientNotes")} onToggle={head("clientNotes")}>
+        <ContextSection
+          title="הערות הלקוח"
+          icon={MessageSquareQuote}
+          open={isOpen("clientNotes")}
+          onToggle={head("clientNotes")}
+        >
           {clientNotes}
         </ContextSection>
 
         <ContextSection
           title="סיכום שיחה פנימי"
+          icon={NotebookPen}
           open={isOpen("notes")}
           onToggle={head("notes")}
           status={<SaveStatus state={saveState} />}

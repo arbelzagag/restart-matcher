@@ -2,13 +2,8 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import FieldValue from "./FieldValue";
 
-const STATE = {
-  ok: { label: "אושר", cls: "border-primary/30 bg-accent text-primary" },
-  review: { label: "לבירור", cls: "border-board-match/30 bg-board-match-soft text-board-match" },
-};
-
-// שדה בודד: תווית מעל הערך, ומצב האישור כחיווי קטן.
-// בתצוגה — ערך כטקסט, וחיווי רק כשמשהו עוד לא אושר. בעריכה — אותו קלט ואותו סימון V.
+// שדה בודד: תווית (עם כוכבית אדומה לשדה חובה) מעל הערך, ומצב האישור כחיווי מפורש.
+// נדרש להשלמה (אדום) · טרם אושר (ענבר) · אושר (וי ירוק). הסימון עצמו הוא אותה פעולה בדיוק.
 export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, fixed, required, wide, readOnly, children }) {
   const state = confirmed && has ? "ok" : has ? "review" : "empty";
   const showState = required && (!readOnly || state !== "ok");
@@ -16,26 +11,35 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
     <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "sm:col-span-2")}>
       <div className="mb-0.5 flex items-center gap-1.5">
         <span className="text-[12px] font-semibold text-muted-foreground">{field.label}</span>
-        {showState && state === "empty" && (
-          <span
-            title="חסר"
-            aria-label={`${field.label}: חסר`}
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive"
-          />
+        {required && (
+          <span aria-hidden="true" className="-ms-0.5 text-[13px] font-bold leading-none text-destructive/80">
+            *
+          </span>
         )}
-        {showState && state !== "empty" && (
+        {showState && state === "empty" && (
+          <span className="text-[11px] font-semibold text-destructive/80">נדרש להשלמה</span>
+        )}
+        {showState && state === "review" && (
           <button
             type="button"
             onClick={onToggle}
-            aria-pressed={state === "ok"}
-            aria-label={`${field.label}: ${state === "ok" ? "סימון לבירור" : "סימון כמאושר"}`}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-bold transition-colors",
-              STATE[state].cls
-            )}
+            aria-pressed={false}
+            aria-label={`${field.label}: סימון כמאושר`}
+            className="inline-flex items-center rounded-full border border-board-match/30 bg-board-match-soft px-1.5 py-px text-[11px] font-bold text-board-match transition-colors"
           >
-            {state === "ok" && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-            {STATE[state].label}
+            טרם אושר
+          </button>
+        )}
+        {state === "ok" && (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-pressed
+            title="אושר — לחיצה מחזירה לבירור"
+            aria-label={`${field.label}: אושר, סימון כלא מאושר`}
+            className="grid h-4 w-4 place-items-center rounded-full bg-[hsl(144_45%_91%)] text-[hsl(144_56%_28%)] transition-colors hover:bg-[hsl(144_45%_84%)]"
+          >
+            <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
           </button>
         )}
         {!required && fixed && state === "empty" && (

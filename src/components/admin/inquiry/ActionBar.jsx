@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // סרגל הפעולה: כפתור «המשך» אחד בלבד.
@@ -13,9 +13,14 @@ export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, st
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-[12.5px] leading-snug text-board-match">
-          {hint || ""}
-        </p>
+        {hint ? (
+          <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold leading-snug text-destructive" role="status">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{hint}</span>
+          </p>
+        ) : (
+          <span className="min-w-0" />
+        )}
 
         <div className="flex shrink-0 items-center gap-3">
           {dirty && (
