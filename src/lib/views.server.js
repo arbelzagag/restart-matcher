@@ -151,7 +151,8 @@ export async function listOpportunityViews(service, query = {}) {
         note: c.response_note || "",
       }));
     const answers = { approved: 0, declined: 0, pending: 0 };
-    invited.forEach((r) => { if (answers[r.status] !== undefined) answers[r.status] += 1; });
+    // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות.
+    invited.forEach((r) => { if (r.sendStatus !== "draft" && answers[r.status] !== undefined) answers[r.status] += 1; });
     // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
     const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&

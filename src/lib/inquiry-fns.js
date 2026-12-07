@@ -3,10 +3,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, validConfirmed } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
-import { clientScheduleReady } from "@/lib/availability-rule";
+import { sendBlockersOf } from "@/lib/availability-rule";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -93,7 +93,11 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
       contactId = res.record.id;
     }
 
-    const next = { ...opportunityPatchOf(f, f.confirmed), requester_contact_id: contactId };
+    // אישור (V) נשמר רק כשהערך לא השתנה — ערך חדש טרם סוכם עם הלקוח וחוזר ל״לבירור״.
+    const beforeForm = formFromRecord(opp, account, contact);
+    const same = (a, b) => String(a ?? "") === String(b ?? "");
+    const confirmedNow = validConfirmed(f, f.confirmed).filter((k) => !isFilled(beforeForm, k) || same(beforeForm[k], f[k]));
+    const next = { ...opportunityPatchOf(f, confirmedNow), requester_contact_id: contactId };
     if (canon(next.requested_location) !== canon(opp.requested_location)) {
       next.requested_location_place_id = null;
       next.requested_location_lat = null;
@@ -258,26 +262,20 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
-    const { opp, checks, complete } = await loadInquiry(service, data.id);
-    if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
-    // פנייה חדשה: לפני שליחה יש לקיים שיחה עם הלקוח ולהעביר לבירור ומחיר. שום דבר לא נשמר.
-    // נגזרת מכלל הטופס: הלקוח בחר מרצים וציין תאריך ושעה — אפשר לשלוח גם למרצה נוסף.
-    if (opp.sales_status === "new" && !clientScheduleReady(opp)) return fail("הפנייה עדיין חדשה — יש לקיים שיחה עם הלקוח, להעביר לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
-
-    // ניר שולח לפי שיקול דעתו; הפנייה מאושרת רק כשכל פרטי ההזמנה סומנו V.
-    if (complete && opp.sales_status !== "approved") {
-      const res = await save("Opportunity", opp.id, { sales_status: "approved" });
-      if (!res.ok) return res;
-    }
+    const { opp, account, contact, checks } = await loadInquiry(service, data.id);
+    // מדיניות אחת, זהה לשכבת השמירה: שיחה תועדה, שלב לפני שיבוץ, כל הצ׳קליסט אושר, מרצה נבחר.
+    const blockers = sendBlockersOf(opp, account, contact);
+    if (blockers.length) return fail(blockers[0]);
 
     const proposed = opp.requested_date && opp.requested_time ? `${opp.requested_date}T${opp.requested_time}:00` : null;
     const sent = [];
     const failed = [];
+    let alreadySent = 0;
     for (const lecturerId of [...new Set(data.lecturerIds)]) {
       const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
       if (!lecturer) continue;
       const existing = checks.find((c) => c.lecturer_id === lecturerId);
-      if (existing && existing.delivery_status !== "draft") continue; // כבר נשלחה — בלי כפילות.
+      if (existing && existing.delivery_status !== "draft") { alreadySent += 1; continue; } // כבר נשלחה — בלי כפילות.
       const channel = lecturer.user_id ? "app" : "whatsapp";
       const res = existing
         ? await save("AvailabilityCheck", existing.id, { delivery_status: "sent", delivery_channel: channel })
@@ -288,6 +286,14 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
       const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id };
       if (res.ok) sent.push(who);
       else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
+    }
+    // לא נוצרה אף בקשה ולא הייתה בקשה פעילה קודם — הפנייה לא משתנה ולא מתקדמת.
+    if (!sent.length && !alreadySent) return fail(failed[0]?.message || "לא נוצרה אף בקשת זמינות — הפנייה לא אושרה");
+
+    // שליחה מפורשת של המנהל = אישור ההזמנה ותחילת בדיקת הזמינות, בלי פעולת שלב נוספת.
+    if (opp.sales_status !== "approved" || opp.operational_status !== "coordinating") {
+      const res = await save("Opportunity", opp.id, { sales_status: "approved", operational_status: "coordinating" });
+      if (!res.ok) return res;
     }
     return { ok: true, sent, failed };
   });

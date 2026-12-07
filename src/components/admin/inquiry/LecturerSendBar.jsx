@@ -1,7 +1,8 @@
 import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
 
 // סיכום הבחירה ושליחת בקשות הזמינות. וואטסאפ נפתח מכרטיס המרצה אחרי השליחה.
-export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, missingCount, busy }) {
+// חסימה מוצגת כסיבה אחת ברורה — אותה מדיניות שהשרת אוכף.
+export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], busy }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
   return (
     <div className="sticky bottom-4 z-10 rounded-2xl bg-card px-5 py-4 shadow-[0_10px_34px_rgba(0,112,122,0.12)]">
@@ -20,14 +21,14 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
                   </button>
                 ))}
               </div>
-              <p className={`mt-2 flex items-center gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-muted-foreground"}`}>
-                {canSend ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                {canSend ? "כל פרטי ההזמנה אושרו" : `${missingCount} פרטים עוד לא אושרו — אפשר לשלוח בכל זאת`}
+              <p className={`mt-2 flex items-start gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-muted-foreground"}`}>
+                {canSend ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                {canSend ? "כל פרטי ההזמנה אושרו — אפשר לשלוח" : blockers[0] || "אי אפשר לשלוח בקשות זמינות עדיין"}
               </p>
             </>
           )}
         </div>
-        <button type="button" onClick={() => onSend(chosenNew.map((l) => l.id))} disabled={!chosenNew.length || !!busy} className="btn-primary h-12 px-6">
+        <button type="button" onClick={() => onSend(chosenNew.map((l) => l.id))} disabled={!chosenNew.length || !canSend || !!busy} className="btn-primary h-12 px-6">
           {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {chosenNew.length > 1 ? `שליחת בקשת זמינות ל־${chosenNew.length} מרצים` : "שליחת בקשת זמינות"}
         </button>

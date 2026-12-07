@@ -9,7 +9,7 @@ import LecturerSendBar from "./LecturerSendBar";
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, canSend, missingCount, busy, waDetails }) {
+export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, canSend, blockers, busy, waDetails }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -94,7 +94,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
         onRemove={toggle}
         onSend={onSend}
         canSend={canSend}
-        missingCount={missingCount}
+        blockers={blockers}
         busy={busy}
       />
     </section>

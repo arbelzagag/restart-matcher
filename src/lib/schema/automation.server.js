@@ -84,8 +84,14 @@ export const AFTER = {
     }
     if (isSending(ctx) && opp.operational_status === "awaiting_assignment")
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
-    const answered = ["available", "unavailable"].includes(record.availability_request_status);
-    if (changed("availability_request_status") && answered && opp.sales_status === "approved" && opp.operational_status === "coordinating")
-      return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "availability_received" } });
+    // מעבר לפי תשובות בפועל: רק תשובת ״זמין״ תקפה מקדמת לבחירת מרצה.
+    // דחייה לבדה, או היעדר מאשרים, משאירים את הפנייה בשלב בדיקת הזמינות.
+    const responded = ["available", "unavailable", "cancelled"].includes(record.availability_request_status);
+    const preAssign = ["coordinating", "availability_received", "awaiting_assignment"];
+    if (changed("availability_request_status") && responded && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
+      const available = await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 5);
+      const next = available.length ? "availability_received" : "coordinating";
+      if (next !== opp.operational_status) return save({ entity: "Opportunity", id: opp.id, data: { operational_status: next } });
+    }
   },
 };

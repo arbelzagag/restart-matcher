@@ -53,9 +53,11 @@ export const FLOW_STEPS = ["חדשה", "פרטים אושרו", "ממתין לת
   .map((s) => FLOW[s]);
 
 // מסנכרן ספירת תשובות ממערך invited — שומר על עקביות בין החלונות ללוח (הנקודות בכרטיסים).
+// בקשות שבוטלו וטיוטות אינן נספרות כבקשות פעילות.
 export function syncAnswers(invited = []) {
   const answers = { approved: 0, declined: 0, pending: 0 };
   invited.forEach((r) => {
+    if (r.status === "cancelled" || r.sendStatus === "draft") return;
     if (r.status === "approved") answers.approved += 1;
     else if (r.status === "declined") answers.declined += 1;
     else answers.pending += 1;

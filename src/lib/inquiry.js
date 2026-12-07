@@ -217,7 +217,7 @@ function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, mis
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
     // חסר אישור V: «המשך» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
-    if (!complete && !selectedCount) return {
+    if (!complete) return {
       key: "continue",
       title: sentCount ? "נשאר לאשר פרטים" : "השלמת פרטי ההזמנה",
       desc: `כדי להמשיך לשלב הבא יש לאשר (V): ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,

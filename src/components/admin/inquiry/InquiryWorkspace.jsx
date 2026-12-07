@@ -6,6 +6,7 @@ import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import { GROUPS, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
+import { sendBlockers } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
@@ -67,13 +68,14 @@ export default function InquiryWorkspace({ opportunity }) {
     setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // פרט שהתמלא מקבל V אוטומטית; פרט שהתרוקן מאבד אותו; פרט שסומן ״לבירור״ נשאר כך גם כשעורכים אותו.
+  // אישור (V) אינו ניתן אוטומטית: הזנה רגילה משאירה את הפרט ״לבירור״.
+  // שינוי ערך שאושר או ריקון הערך מבטלים את האישור; ערך שלא השתנה שומר עליו.
   const set = (key, val) => {
-    const was = isFilled(form, key);
+    const changedValue = String(form[key] ?? "") !== String(val ?? "");
     const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
     if (key === "orgName") setAccountId(null);
-    if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : !was && !c.includes(key) ? [...c, key] : c));
+    if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : changedValue && c.includes(key) ? c.filter((k) => k !== key) : c));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
     editRef.current += 1;
@@ -94,6 +96,15 @@ export default function InquiryWorkspace({ opportunity }) {
   const excluded = excludedOf(isNew ? manualRequired(form) : opportunity.intakeRequired);
   const missing = missingOf(form, confirmed, excluded);
   const complete = missing.length === 0;
+  // אותה מדיניות שליחה שהשרת אוכף — הסיבות שמונעות שליחת בקשות זמינות מוצגות כאן.
+  const sendReasons = isNew ? [] : sendBlockers({
+    assigned: !!opportunity.lecturer,
+    callCompletedAt: opportunity.callCompletedAt,
+    salesStatus: opportunity.salesStatus,
+    operationalStatus: opportunity.opStatus,
+    missingLabels: missing.map((m) => m.label),
+  });
+  const canSend = sendReasons.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   // משלב 3 ומעלה הצעד הבא נגזר מתשובות המרצים והשיבוץ — באותו עמוד.
@@ -208,8 +219,8 @@ export default function InquiryWorkspace({ opportunity }) {
               onSend={send}
               onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
               onAltDate={actions.answerAltDate}
-              canSend={complete}
-              missingCount={missing.length}
+              canSend={canSend}
+              blockers={sendReasons}
               busy={actions.busy}
               waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
             />
