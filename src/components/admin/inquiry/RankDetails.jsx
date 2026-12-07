@@ -1,18 +1,35 @@
 import { rankSummary } from "@/lib/lecturer-ranking";
+import { cn } from "@/lib/utils";
 
-// הראיות שמאחורי ההמלצה, בשתי קבוצות קבועות: התאמת ערכים והוגנות.
+// הראיות שמאחורי ההמלצה: כמה ערכים מהבקשה המרצה מלמד, אילו מהם, וכמה הרצאות כבר קיימו.
 // אין כאן חישוב — רק מה שהדירוג הקיים כבר מחזיר.
 export default function RankDetails({ rank }) {
-  const [match, fairness] = rankSummary(rank);
+  const total = rank.total || 0;
+  const got = rank.matched.length;
+  const [, fairness] = rankSummary(rank);
+  const segments = Math.min(total, 6);
+
   return (
-    <span className="mt-1 block space-y-0.5">
-      <span className="flex flex-wrap items-baseline gap-x-1.5 text-[12px] leading-snug">
-        <span className="shrink-0 font-semibold text-primary">{match}</span>
-        {rank.matched.length > 0 && (
-          <span className="min-w-0 truncate text-muted-foreground">· {rank.matched.join(" · ")}</span>
+    <span className="mt-1 flex flex-col gap-1">
+      <span className="flex items-center gap-1.5">
+        {segments > 0 && (
+          <span className="flex shrink-0 items-center gap-0.5" aria-hidden="true">
+            {Array.from({ length: segments }).map((_, i) => (
+              <span
+                key={i}
+                className={cn("h-1.5 w-2.5 rounded-full transition-colors", i < got ? "bg-primary" : "bg-primary/15")}
+              />
+            ))}
+          </span>
         )}
+        <span className="text-[11.5px] font-semibold leading-none text-primary">
+          {total ? `${got} מתוך ${total} ערכים תואמים` : "לא נבחרו ערכים ללקוח"}
+        </span>
       </span>
-      <span className="block text-[12px] leading-snug text-muted-foreground">{fairness}</span>
+      {got > 0 && (
+        <span className="truncate text-[11.5px] leading-snug text-muted-foreground">{rank.matched.join(" · ")}</span>
+      )}
+      <span className="text-[11.5px] leading-snug text-muted-foreground">{fairness}</span>
     </span>
   );
 }

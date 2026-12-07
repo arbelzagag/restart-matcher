@@ -26,6 +26,7 @@ import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
+import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 const GROUP_KEY = {
@@ -265,7 +266,9 @@ export default function InquiryWorkspace({ opportunity }) {
 
   const fieldsBlock = (
     <section className="space-y-3">
-      <h2 className="px-0.5 text-[20px] font-bold tracking-tight text-foreground">פרטי ההזמנה</h2>
+      <h2 className="flex items-center gap-2 px-0.5 text-[18px] font-bold tracking-tight text-board-sales">
+        <span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-board-sales" /> פרטי ההזמנה
+      </h2>
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.client))} />
       <ChecklistGroup
         {...groupProps(groupOf(GROUP_TITLES.content))}
@@ -346,6 +349,14 @@ export default function InquiryWorkspace({ opportunity }) {
           )}
 
           {!isNew && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
+
+          {!isNew && (
+            <ParallelActivity
+              invited={opportunity?.invited || []}
+              nameOf={nameOf}
+              blockers={stageNum <= 2 ? [] : sendReasons}
+            />
+          )}
 
           <ActionBar
             label={step.label}

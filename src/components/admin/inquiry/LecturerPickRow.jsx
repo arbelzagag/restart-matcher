@@ -18,7 +18,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
         selected
           ? "border-primary bg-accent/40"
           : system
-          ? "border-primary/20 bg-primary/[0.04] hover:border-primary/40"
+          ? "border-primary/25 bg-card shadow-[inset_3px_0_0_hsl(var(--primary)/0.35)] hover:border-primary/45"
           : "border-border/80 bg-card hover:border-primary/40"
       )}
     >

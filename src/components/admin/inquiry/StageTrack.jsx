@@ -18,9 +18,9 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
             <div
               key={f.key}
               className={cn(
-                "rounded-lg px-2 py-1 text-center transition-opacity",
+                "rounded-lg px-2 py-1 text-center transition-all",
                 f.soft,
-                here ? "opacity-100" : "opacity-55"
+                here ? cn("ring-1 ring-inset", f.ring) : "opacity-60"
               )}
             >
               <span className={cn("text-[13px] font-bold leading-tight", here ? f.text : "text-muted-foreground")}>
@@ -59,7 +59,7 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
                       loading && "bg-primary/15 text-primary",
                       !loading && state === "now" && cn(f.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
                       !loading && state === "done" && cn(f.soft, f.text, "border", f.border),
-                      !loading && state === "next" && "border border-border bg-card text-muted-foreground"
+                      !loading && state === "next" && "border border-dashed border-border bg-card text-muted-foreground"
                     )}
                   >
                     {loading ? (

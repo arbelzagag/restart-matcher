@@ -176,7 +176,7 @@ export default function LecturerSection({
           )}
 
           {poolOpen && (
-            <div className="max-h-[340px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/30 p-2">
+            <div className="max-h-[340px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border/60 bg-card p-2">
               {shownPool.map(row)}
               {!shownPool.length && <p className="px-2 py-4 text-[13px] text-muted-foreground">לא נמצאו מרצים מתאימים</p>}
             </div>

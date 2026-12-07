@@ -25,9 +25,12 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
   };
 
   return (
-    <section id="assign" className="scroll-mt-6 rounded-2xl border border-primary/25 bg-accent/40 p-4 md:p-5">
+    <section id="assign" className="scroll-mt-6 rounded-2xl border border-board-match/30 bg-board-match-soft/60 p-4 md:p-5">
       <div>
-        <h2 className="text-[18px] font-bold text-foreground">{title}</h2>
+        <h2 className="flex items-center gap-2 text-[18px] font-bold text-board-match">
+          <span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-board-match" />
+          {title}
+        </h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
           {o.lecturer
             ? "המרצה שנבחר להרצאה"
@@ -50,7 +53,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
                 >
                   {nameOf(o.lecturer)}
                 </Link>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-board-match">
                   <UserCheck className="h-3 w-3" /> נבחר לשיבוץ
                   {preferred.has(o.lecturer) && <PreferredMark />}
                 </div>
