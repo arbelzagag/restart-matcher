@@ -1,60 +1,93 @@
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { cardLines, cardAlert, isUrgentCard } from "@/lib/board-cards";
+import CardHeader from "./CardHeader";
+import CardCounters from "./CardCounters";
 
+const NONE = "טרם נקבע";
+// חיווי תפעולי: טקסט וצבע בלבד — בלי רקעים מלאים.
 const ALERT_TONE = {
-  risk: "bg-amber-50 text-amber-800",
-  action: "bg-accent text-accent-foreground",
-  wait: "bg-muted text-board-muted",
+  risk: "text-red-700",
+  action: "text-amber-800",
+  wait: "text-board-muted",
 };
-// ערכי תאריך ושעה מוצגים בכיווניות מספרית (משמאל לימין).
-const LTR_LABELS = new Set(["מועד", "מועד מבוקש", "התקבלה"]);
 
-// כרטיס פנייה לבן ברוחב מלא — שם הלקוח בצבע קבוצת העל, פרטים זה לצד זה, וחיווי עדין בלבד.
+const metaTone = (m) =>
+  m.tone === "positive" && Number(m.value) > 0 ? "text-emerald-700" : m.value === NONE ? "text-board-muted" : "text-board-ink";
+
+// כרטיס פנייה לבן: ראש עם שם הלקוח, מועד ההרצאה במיקום קבוע ובולט, ומידע משני מתחתיו.
 export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
   // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
   const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
-  // תאריך הקבלה מוצג בראש הכרטיס (צד שמאל) ולא בשורת הפרטים.
-  const allLines = cardLines(o, nameOf);
-  const received = allLines.find(([label]) => label === "התקבלה");
-  const lines = received ? allLines.filter(([label]) => label !== "התקבלה") : allLines;
+  const lines = cardLines(o, nameOf);
+  const received = lines.find((l) => l.kind === "received");
+  const topic = lines.find((l) => l.kind === "topic");
+  const date = lines.find((l) => l.kind === "date");
+  const counters = lines.filter((l) => l.kind === "counter");
+  const meta = lines.filter((l) => l.kind === "meta");
+  const missing = lines.find((l) => l.kind === "missing");
+
   return (
     <button
       type="button"
       onClick={onOpen}
       className="w-full shrink-0 rounded-lg border border-board-line bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1"
     >
-      <div className="flex items-center gap-1.5">
-        <span className={`min-w-0 truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</span>
-        {urgent && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-semibold text-board-muted">
-            <Clock className="h-3 w-3" />
-            דחוף
+      <CardHeader title={o.org || o.contact || "פנייה"} nameTone={nameTone} urgent={urgent} received={received} />
+
+      {topic && (
+        <div className="mt-1.5 flex min-w-0 gap-1.5 text-[13px] leading-snug">
+          <span className="shrink-0 text-board-muted">{topic.label}</span>
+          <span
+            className={`min-w-0 truncate font-medium ${topic.value === NONE ? "text-board-muted" : "text-board-ink"}`}
+            title={topic.value}
+          >
+            {topic.value}
           </span>
-        )}
-        {received && (
-          <span className="ms-auto shrink-0 text-[12px] font-medium text-board-muted" title={`התקבלה ${received[1]}`}>
-            <span dir="ltr">{received[1]}</span>
+        </div>
+      )}
+
+      {date && (
+        <div className="mt-1 flex min-w-0 items-baseline gap-1.5 text-[14px] leading-tight">
+          <span className="shrink-0 text-[12px] text-board-muted">{date.label}</span>
+          <span
+            className={`min-w-0 truncate font-semibold tabular-nums ${date.value === NONE ? "text-destructive/70" : "text-board-ink"}`}
+            dir={date.value === NONE ? undefined : "ltr"}
+            title={date.value}
+          >
+            {date.value}
           </span>
-        )}
-      </div>
-      <dl className={`mt-1.5 gap-x-5 gap-y-1 text-[13px] leading-snug ${lines.length <= 3 ? "grid grid-cols-[minmax(0,1fr)_auto_auto]" : "flex flex-wrap"}`}>
-        {lines.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 max-w-full gap-1.5">
-            <dt className="shrink-0 text-board-muted">{label}</dt>
-            <dd
-              className={`min-w-0 truncate font-semibold ${value === "טרם נקבע" ? "text-destructive/70" : "text-board-ink"}`}
-              dir={LTR_LABELS.has(label) ? "ltr" : undefined}
-              title={value}
-            >
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+        </div>
+      )}
+
+      {counters.length > 0 && <CardCounters counters={counters} />}
+
+      {meta.length > 0 && (
+        <dl className="mt-1.5 space-y-0.5">
+          {meta.map((m) => (
+            <div key={m.label} className="flex min-w-0 gap-1.5 text-[13px] leading-snug">
+              <dt className="shrink-0 text-board-muted">{m.label}</dt>
+              <dd className={`min-w-0 truncate font-medium ${metaTone(m)}`} title={m.value}>
+                {m.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {missing && (
+        <div className="mt-1.5 flex min-w-0 items-start gap-1 text-[12.5px] leading-snug text-amber-800">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+          <span className="min-w-0 truncate" title={missing.value}>
+            <span className="font-semibold">{missing.label}: </span>
+            {missing.value}
+          </span>
+        </div>
+      )}
+
       {alert && (
-        <div className={`mt-2 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] font-semibold ${ALERT_TONE[alert.tone]}`}>
-          {alert.tone === "risk" && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+        <div className={`mt-1.5 flex min-w-0 items-center gap-1 text-[12px] font-medium leading-snug ${ALERT_TONE[alert.tone]}`}>
+          {alert.tone === "risk" && <AlertTriangle className="h-3 w-3 shrink-0" />}
           <span className="truncate">{alert.text}</span>
         </div>
       )}

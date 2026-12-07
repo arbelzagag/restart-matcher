@@ -59,26 +59,52 @@ export function cardAlert(o) {
   }
 }
 
-// שורות המידע בכרטיס לפי השלב.
+// שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
+// received = תאריך קבלה (ראש הכרטיס) · topic = נושא · date = מועד ההרצאה · counter = מוני זמינות · meta = מידע משני · missing = חסר.
 export function cardLines(o, nameOf) {
   const a = o.answers || {};
   switch (o.status) {
     case "חדשה":
-      return [["נושא", o.topic || NONE], ["התקבלה", fmtDate(o.createdDate) || NONE], ["מועד מבוקש", requestedWhen(o)]];
+      return [
+        { kind: "received", label: "התקבלה", value: fmtDate(o.createdDate) || NONE },
+        { kind: "topic", label: "נושא", value: o.topic || NONE },
+        { kind: "date", label: "מועד מבוקש", value: requestedWhen(o) },
+      ];
     case "פרטים אושרו": {
       const missing = missingText(o);
-      return [["נושא", o.topic || NONE], ["מועד מבוקש", requestedWhen(o)], ...(missing ? [["חסר", missing]] : [])];
+      return [
+        { kind: "topic", label: "נושא", value: o.topic || NONE },
+        { kind: "date", label: "מועד מבוקש", value: requestedWhen(o) },
+        ...(missing ? [{ kind: "missing", label: "חסר", value: missing }] : []),
+      ];
     }
     case "ממתין לתשובות":
-      return [["מועד", when(o)], ["נשלחו", String((a.approved || 0) + (a.declined || 0) + (a.pending || 0))], ["אישרו", String(a.approved || 0)], ["סירבו", String(a.declined || 0)], ["ממתינות", String(a.pending || 0)]];
+      return [
+        { kind: "date", label: "מועד", value: when(o) },
+        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)) },
+        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+        { kind: "counter", label: "סירבו", value: String(a.declined || 0) },
+        { kind: "counter", label: "ממתינים", value: String(a.pending || 0) },
+      ];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
-      return [["מועד", when(o)], ["אישרו זמינות", String(a.approved || 0)], ...(preferred.length ? [["מרצה מועדף", preferred.join(", ")]] : [])];
+      return [
+        { kind: "date", label: "מועד", value: when(o) },
+        { kind: "meta", label: "אישרו זמינות", value: String(a.approved || 0), tone: "positive" },
+        ...(preferred.length ? [{ kind: "meta", label: "מרצה מועדף", value: preferred.join(", ") }] : []),
+      ];
     }
     case "אושרה":
-      return [["מרצה", nameOf(o.lecturer) || NONE], ["מועד", when(o)], ["מיקום", o.location || NONE]];
+      return [
+        { kind: "date", label: "מועד", value: when(o) },
+        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
+        { kind: "meta", label: "מיקום", value: o.location || NONE },
+      ];
     case "בוצעה":
-      return [["מרצה", nameOf(o.lecturer) || NONE], ["מועד", fmtDate(o.date) || NONE]];
+      return [
+        { kind: "date", label: "מועד", value: fmtDate(o.date) || NONE },
+        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
+      ];
     default:
       return [];
   }
