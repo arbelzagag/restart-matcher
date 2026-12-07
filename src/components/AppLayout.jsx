@@ -202,7 +202,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
           <RestartLogo />
         </header>
 
-        <main className="flex-1 overflow-x-hidden">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden">{children}</main>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 // כרטיס אזור בעמוד הבית: כותרת, מונה, תקציר פריטים וקישור לעמוד המלא.
 export default function OverviewCard({ icon: Icon, title, count, countLabel, to, linkLabel, empty, children, delay = 0 }) {
   return (
-    <section className="rise-anim surface-card flex flex-col p-6 shadow-[0_9px_28px_rgba(18,54,59,0.06)]" style={{ animationDelay: `${delay}s` }}>
+    <section className="rise-anim surface-card flex min-w-0 flex-col p-4 sm:p-6 shadow-[0_9px_28px_rgba(18,54,59,0.06)]" style={{ animationDelay: `${delay}s` }}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-foreground">

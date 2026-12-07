@@ -36,7 +36,7 @@ export default function LecturerOverview() {
         <p className="mt-2 text-[15px] text-muted-foreground">כאן רואים בקצרה מה מחכה לך, מה בדרך ומה כבר מאחוריך</p>
       </header>
 
-      <div className="mt-9 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2 xl:grid-cols-3">
         <OverviewCard icon={Inbox} title="פניות אליי" count={pending.length} countLabel="ממתינות לתשובה" to="/lecturer/requests" linkLabel="לכל הפניות" delay={0.05}
           empty={!pending.length && (awaiting.length ? `${awaiting.length} פניות ממתינות להחלטת שיבוץ` : "אין פניות שממתינות לתשובה")}>
           {pending.slice(0, SHOWN).map((r) => (
