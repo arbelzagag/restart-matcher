@@ -65,8 +65,9 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
           <div className="min-w-0 flex-1">
             <CardHeader title={o.org || o.contact || "פנייה"} nameTone={nameTone} urgent={urgent} />
             {o.org && o.contact && (
-              <div className="mt-0.5 min-w-0 truncate text-[13px] font-medium leading-snug text-board-muted" title={o.contact}>
-                {o.contact}
+              <div className="mt-0.5 flex min-w-0 gap-1.5 text-[13px] leading-snug" title={o.contact}>
+                <span className="shrink-0 text-board-muted">לקוח</span>
+                <span className="min-w-0 truncate font-medium text-board-ink">{o.contact}</span>
               </div>
             )}
             {topicLine}
@@ -77,7 +78,18 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
                 {received.label} <span dir="ltr" className="tabular-nums">{received.value}</span>
               </div>
             )}
-            {dateLine}
+            {date && (
+              <div className="flex min-w-0 items-baseline justify-end gap-1 text-[12px] leading-snug">
+                <span className="shrink-0 font-medium text-board-muted">{date.label}</span>
+                <span
+                  className={`min-w-0 truncate font-bold tabular-nums ${date.value === NONE ? "text-destructive/70" : "text-board-ink"}`}
+                  dir={date.value === NONE ? undefined : "ltr"}
+                  title={date.value}
+                >
+                  {date.value}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       ) : (
