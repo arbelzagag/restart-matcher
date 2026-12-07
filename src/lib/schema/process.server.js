@@ -1,6 +1,7 @@
 // כללי תהליך — רק בשמירה רגילה (לא בייבוא), ורק כשהשדה שהכלל חל עליו משתנה באותה שמירה.
 import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
 import { isEmpty } from "@/lib/schema/fields";
+import { clientScheduleReady } from "@/lib/availability-rule";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
@@ -143,8 +144,8 @@ export const PROCESS = {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
       const opp = await db.get("Opportunity", rec.opportunity_id);
       // אכיפה גלובלית: פנייה חדשה (לפני שיחה ובירור של מנהל התפעול) חסומה לשליחה — לכל מסלול, כולל פעולות מערכת.
-      // חריג יחיד: שליחה אוטומטית מהטופס הציבורי למרצים שהלקוח בחר, כשצוינו תאריך ושעה.
-      if (!opp || (opp.sales_status === "new" && !actor.publicFormAutoSend))
+      // חריג יחיד: הלקוח בחר מרצים וציין תאריך ושעה — שליחה אוטומטית מהטופס, ובנגזרת ממנו גם מנהל שמוסיף מרצה.
+      if (!opp || (opp.sales_status === "new" && !((actor.publicFormAutoSend || actor.isAdmin) && clientScheduleReady(opp))))
         err("opportunity_id", "הפנייה עדיין חדשה — יש לקדם אותה לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
       // מנהל (ניר) רשאי לשלוח לפי שיקול דעתו גם לפני שכל הפרטים אושרו.
       else if (opp.sales_status !== "approved" && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");

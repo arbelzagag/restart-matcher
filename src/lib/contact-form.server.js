@@ -6,6 +6,7 @@ import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, isLinked } from "@/lib/client-match.server";
 import { createRollback } from "@/lib/intake-rollback.server";
+import { clientScheduleReady } from "@/lib/availability-rule";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -170,7 +171,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
   // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — נשמרים כהעדפה בלבד.
   // בקשה שנכשלה (למשל מרצה שאינו פעיל) לא מבטלת את הפנייה.
-  if (mapped.requested_date && mapped.requested_time) {
+  if (clientScheduleReady(oppData)) {
     const proposed = `${mapped.requested_date}T${mapped.requested_time}:00`;
     const autoActor = { ...actor, publicFormAutoSend: true };
     for (const lecturerId of preferred.slice(0, MAX_LECTURERS)) {

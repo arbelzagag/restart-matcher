@@ -6,6 +6,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
+import { clientScheduleReady } from "@/lib/availability-rule";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -260,7 +261,8 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
     const { opp, checks, complete } = await loadInquiry(service, data.id);
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
     // פנייה חדשה: לפני שליחה יש לקיים שיחה עם הלקוח ולהעביר לבירור ומחיר. שום דבר לא נשמר.
-    if (opp.sales_status === "new") return fail("הפנייה עדיין חדשה — יש לקיים שיחה עם הלקוח, להעביר לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
+    // נגזרת מכלל הטופס: הלקוח בחר מרצים וציין תאריך ושעה — אפשר לשלוח גם למרצה נוסף.
+    if (opp.sales_status === "new" && !clientScheduleReady(opp)) return fail("הפנייה עדיין חדשה — יש לקיים שיחה עם הלקוח, להעביר לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
 
     // ניר שולח לפי שיקול דעתו; הפנייה מאושרת רק כשכל פרטי ההזמנה סומנו V.
     if (complete && opp.sales_status !== "approved") {
