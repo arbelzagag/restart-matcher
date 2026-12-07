@@ -14,7 +14,10 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
   // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
   const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
-  const lines = cardLines(o, nameOf);
+  // תאריך הקבלה מוצג בראש הכרטיס (צד שמאל) ולא בשורת הפרטים.
+  const allLines = cardLines(o, nameOf);
+  const received = allLines.find(([label]) => label === "התקבלה");
+  const lines = received ? allLines.filter(([label]) => label !== "התקבלה") : allLines;
   return (
     <button
       type="button"
@@ -27,6 +30,11 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
           <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-semibold text-board-muted">
             <Clock className="h-3 w-3" />
             דחוף
+          </span>
+        )}
+        {received && (
+          <span className="ms-auto shrink-0 text-[12px] font-medium text-board-muted" title={`התקבלה ${received[1]}`}>
+            <span dir="ltr">{received[1]}</span>
           </span>
         )}
       </div>
