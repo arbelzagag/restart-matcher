@@ -1,12 +1,11 @@
-// כרטיס לקוח — שם, סטטוס ומדדי פעילות, בצבע רקע עדין לפי סטטוס.
+// כרטיס לקוח — שם ומדדי פעילות, בצבע לפי קיום פנייה פעילה בלוח של ניר.
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { labelOf } from "@/lib/enum-labels";
 
+// תכלת = יש פנייה פעילה; אפור = אין פנייה פעילה.
 const TONES = {
-  active: { card: "bg-[#f3faf6] border-[#cfe8db]", bar: "bg-[#3f9a78]", chip: "bg-[#dcf0e5] text-[#1e6c56]" },
-  initial: { card: "bg-[#f3f7fc] border-[#d3e2f1]", bar: "bg-[#5a8fbf]", chip: "bg-[#dfeaf6] text-[#3b6a8c]" },
-  inactive: { card: "bg-[#f7f8f8] border-[#e2e6e7]", bar: "bg-[#a9b4b7]", chip: "bg-[#eceff0] text-[#5d6b6f]" },
+  active: { card: "bg-[#e9f6f8] border-[#b7dfe3]", bar: "bg-[#2a9aa6]" },
+  inactive: { card: "bg-[#f6f7f8] border-[#dfe3e5]", bar: "bg-[#b3bfc3]" },
 };
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", timeZone: "Asia/Jerusalem" }) : "—");
@@ -21,8 +20,8 @@ function Metric({ value, label, strong }) {
 }
 
 export function AccountCard({ account, stats, lastActivity }) {
-  const status = account.account_status;
-  const tone = TONES[status] || TONES.inactive;
+  const hasActive = (stats?.active || 0) > 0;
+  const tone = hasActive ? TONES.active : TONES.inactive;
 
   return (
     <Link
@@ -33,9 +32,6 @@ export function AccountCard({ account, stats, lastActivity }) {
       <span className={`absolute inset-y-0 right-0 w-1.5 ${tone.bar}`} aria-hidden />
       <div className="flex items-start justify-between gap-3">
         <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-foreground">{account.account_name}</h3>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone.chip}`}>
-          {status ? labelOf("account_status", status) : "ללא סטטוס"}
-        </span>
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-3 border-t border-black/5 pt-4">

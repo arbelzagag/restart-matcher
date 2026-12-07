@@ -14,9 +14,8 @@ import { STAGES } from "@/lib/stages";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 // כל מסנן = רשימת ערכים שנבחרו (או בתוך אותו מאפיין, וגם בין מאפיינים). ריק = הכול.
-const EMPTY_FILTERS = { activity: [], stage: [], account_status: [], customer_type: [], account_category: [], industry: [] };
+const EMPTY_FILTERS = { activity: [], stage: [], customer_type: [], account_category: [], industry: [] };
 const ENUM_FILTERS = [
-  { key: "account_status", label: "סטטוס" },
   { key: "customer_type", label: "סוג לקוח" },
   { key: "account_category", label: "קטגוריה" },
   { key: "industry", label: "תעשייה" },
