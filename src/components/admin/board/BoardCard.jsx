@@ -1,5 +1,5 @@
-import { AlertTriangle } from "lucide-react";
-import { cardLines, cardAlert } from "@/lib/board-cards";
+import { AlertTriangle, Clock } from "lucide-react";
+import { cardLines, cardAlert, isUrgentCard } from "@/lib/board-cards";
 
 const ALERT_TONE = {
   risk: "bg-amber-50 text-amber-800",
@@ -9,18 +9,26 @@ const ALERT_TONE = {
 // ערכי תאריך ושעה מוצגים בכיווניות מספרית (משמאל לימין).
 const LTR_LABELS = new Set(["מועד", "מועד מבוקש", "התקבלה"]);
 
-// כרטיס פנייה לבן ברוחב מלא — שם הלקוח בצבע קבוצת העל, פרטים זה לצד זה, וחיווי בתחתית רק כשיש בו מידע נוסף.
+// כרטיס פנייה לבן ברוחב מלא — שם הלקוח בצבע קבוצת העל, פרטים זה לצד זה, וחיווי עדין בלבד.
 export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
+  // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
+  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`w-full shrink-0 rounded-lg border bg-card px-3.5 py-2.5 text-start transition-colors hover:bg-board-page ${
-        alert?.tone === "risk" ? "border-amber-300" : "border-board-line"
-      }`}
+      className="w-full shrink-0 rounded-lg border border-board-line bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1"
     >
-      <div className={`truncate text-[15px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
+      <div className="flex items-center gap-1.5">
+        <span className={`min-w-0 truncate text-[15px] font-bold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</span>
+        {urgent && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-semibold text-board-muted">
+            <Clock className="h-3 w-3" />
+            דחוף
+          </span>
+        )}
+      </div>
       <dl className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] leading-snug">
         {cardLines(o, nameOf).map(([label, value]) => (
           <div key={label} className="flex min-w-0 max-w-full gap-1.5">

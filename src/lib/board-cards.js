@@ -1,10 +1,14 @@
 // תצוגת הלוח הראשי: מיון לכל תת־קטגוריה ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
-import { nextActionOf } from "@/lib/next-action";
+import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 
 export const RECENT_DAYS = 30;
 export const RECENT_MAX = 5;
 const NONE = "טרם נקבע";
+
+// אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
+export const URGENT_DAYS = 14;
+export const isUrgentCard = (o) => o.boardState === "open" && daysUntil(o.date) <= URGENT_DAYS;
 
 const fmtDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const when = (o) => (o.date ? `${fmtDate(o.date)}${o.time ? ` · ${o.time}` : ""}` : NONE);
