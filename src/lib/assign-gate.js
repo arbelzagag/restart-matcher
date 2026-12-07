@@ -1,0 +1,10 @@
+// שער השיבוץ הסופי — אותה בדיקה שהשרת אוכף, מיוצאת כדי שתהיה ניתנת לבדיקה ישירה.
+// שיבוץ מותר רק כשיש מחיר שסוכם עם הלקוח (או סימון מפורש ״ללא חיוב״), ושניר אישר שהלקוח אישר את הפרטים.
+// מחזיר אובייקט שגיאות (כמו שאר שכבת השמירה) או null כשאפשר לשבץ.
+export function assignGate(opp, { noCharge, clientApproved } = {}) {
+  const free = noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
+  if (opp.quoted_amount == null && !free)
+    return { quoted_amount: "לפני שיבוץ סופי יש להזין מחיר שסוכם עם הלקוח, או לסמן ״ללא חיוב ללקוח״" };
+  if (clientApproved !== true) return { _form: "יש לאשר שהלקוח אישר את הפרטים המוצגים" };
+  return null;
+}

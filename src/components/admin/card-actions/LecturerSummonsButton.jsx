@@ -7,6 +7,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { openWhatsApp, openEmail } from "@/lib/summons";
+import { upsertInvitation } from "@/lib/invitationService";
+import { invitationErrorText } from "@/lib/invitation-errors";
 
 // הודעת זימון מובנית מפרטי ההרצאה.
 function buildMessage(opportunity, lecturer) {
@@ -24,25 +26,28 @@ function buildMessage(opportunity, lecturer) {
 export function LecturerSummonsButton({ opportunity, lecturer, onChannelUsed }) {
   const msg = buildMessage(opportunity, lecturer);
 
-  const handleWhatsApp = () => {
-    const result = openWhatsApp(lecturer, msg);
-    if (!result.ok) {
-      toast.error(result.reason === "missing_phone" ? "חסר מספר טלפון למרצה" : "פתיחת WhatsApp נכשלה");
-      onChannelUsed?.("whatsapp", "failed");
+  // סדר מחייב: קודם בדיקת הזכאות והשמירה (מדיניות השרת), ורק אחריהן פתיחת הערוץ.
+  const send = async (channel) => {
+    try {
+      await upsertInvitation(opportunity, lecturer.id, channel, "sent");
+    } catch (err) {
+      toast.error("בקשת הזמינות לא נשלחה", { description: invitationErrorText(err) });
+      onChannelUsed?.(channel, "failed");
       return;
     }
-    onChannelUsed?.("whatsapp", "opened");
-  };
-
-  const handleEmail = () => {
-    const subject = `בקשת זמינות — הרצאה ב-${opportunity.org || ""}`;
-    const result = openEmail([lecturer], subject, msg);
+    const result = channel === "whatsapp"
+      ? openWhatsApp(lecturer, msg)
+      : openEmail([lecturer], `בקשת זמינות — הרצאה ב-${opportunity.org || ""}`, msg);
     if (!result.ok) {
-      toast.error(result.reason === "missing_email" ? "חסר אימייל למרצה" : "פתיחת דואר נכשלה");
-      onChannelUsed?.("email", "failed");
+      toast.error(
+        channel === "whatsapp"
+          ? (result.reason === "missing_phone" ? "חסר מספר טלפון למרצה" : "פתיחת WhatsApp נכשלה")
+          : (result.reason === "missing_email" ? "חסר אימייל למרצה" : "פתיחת דואר נכשלה")
+      );
+      onChannelUsed?.(channel, "failed");
       return;
     }
-    onChannelUsed?.("email", "sent");
+    onChannelUsed?.(channel, channel === "whatsapp" ? "opened" : "sent");
   };
 
   return (
@@ -57,10 +62,10 @@ export function LecturerSummonsButton({ opportunity, lecturer, onChannelUsed }) 
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onClick={handleWhatsApp}>
+        <DropdownMenuItem onClick={() => send("whatsapp")}>
           <MessageCircle className="ml-2 h-4 w-4" /> WhatsApp
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={handleEmail}>
+        <DropdownMenuItem onClick={() => send("email")}>
           <Mail className="ml-2 h-4 w-4" /> אימייל
         </DropdownMenuItem>
       </DropdownMenuContent>

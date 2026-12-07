@@ -163,9 +163,9 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
         <div className="rounded-xl border border-border bg-muted/30 p-3">
           <div className="flex items-center gap-2 text-[14px] font-bold text-foreground">
             {results.perLecturer.every((r) => r.success) ? (
-              <><CheckCircle2 className="h-4 w-4 text-green-600" /> השליחה הושלמה</>
+              <><CheckCircle2 className="h-4 w-4 text-green-600" /> {channel === "app" ? "הבקשות נרשמו" : "הבקשות נרשמו והערוץ נפתח"}</>
             ) : (
-              <><AlertCircle className="h-4 w-4 text-amber-600" /> חלק מהשליחות נכשלו</>
+              <><AlertCircle className="h-4 w-4 text-amber-600" /> חלק מהערוצים לא נפתחו</>
             )}
           </div>
           <div className="mt-2 space-y-1">

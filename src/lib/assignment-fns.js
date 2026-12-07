@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
+import { assignGate } from "@/lib/assign-gate";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
@@ -32,11 +33,9 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
     // לחיצה חוזרת על אותו מרצה — השיבוץ כבר קיים, לא נוצר שיבוץ כפול.
     if (opp.assigned_lecturer_id !== data.lecturerId) {
       // שיבוץ סופי: מחיר שסוכם או סימון מפורש ״ללא חיוב ללקוח״, ואישור ניר שהלקוח אישר את הפרטים.
+      const gate = assignGate(opp, data);
+      if (gate) return { ok: false, errors: gate };
       const noCharge = data.noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
-      if (opp.quoted_amount == null && !noCharge)
-        return { ok: false, errors: { quoted_amount: "לפני שיבוץ סופי יש להזין מחיר שסוכם עם הלקוח, או לסמן ״ללא חיוב ללקוח״" } };
-      if (data.clientApproved !== true)
-        return { ok: false, errors: { _form: "יש לאשר שהלקוח אישר את הפרטים המוצגים" } };
       const res = await saveRecord({
         service,
         entity: "Opportunity",
