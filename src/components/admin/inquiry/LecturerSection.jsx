@@ -5,6 +5,7 @@ import { textMatch } from "@/lib/text-match";
 import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES } from "@/lib/lecturer-ranking";
 import LecturerPickRow from "./LecturerPickRow";
 import LecturerSendBar from "./LecturerSendBar";
+import LecturerCounters from "./LecturerCounters";
 
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
@@ -49,17 +50,18 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
   const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} onAltDate={onAltDate} cancelBusy={!!busy} waDetails={waDetails} />;
 
   return (
-    <section id="lecturers" className="space-y-5">
-      <div className="flex items-end justify-between gap-4">
+    <section id="lecturers" className="scroll-mt-6 space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[22px] font-bold text-foreground">מרצים</h2>
-          <p className="mt-1 text-[14px] text-muted-foreground">
+          <h2 className="text-[18px] font-bold text-foreground">בקשות זמינות</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             {(opportunity?.preferred || []).length ? "המרצים שהלקוח ביקש, והשלמה בהמלצות עד 3" : "3 המלצות לפי התאמה לערכי הלקוח"}
           </p>
         </div>
+        <LecturerCounters invited={invited} />
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-1.5">
         {shownFeatured.map(row)}
         {!shownFeatured.length && t && <p className="py-2 text-[13px] text-muted-foreground">אין התאמה בין המועמדים המובילים</p>}
       </div>
@@ -70,7 +72,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="חיפוש מרצה לפי שם או נושא בכל המאגר"
-          className="w-full border-0 border-b border-border bg-transparent py-3 pr-7 text-[15px] placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus-visible:outline-none"
+          className="w-full border-0 border-b border-border bg-transparent py-2.5 pr-7 text-[14px] placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus-visible:outline-none"
         />
       </div>
 
@@ -82,7 +84,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
       )}
 
       {poolOpen && (
-        <div className="max-h-[360px] space-y-2 overflow-y-auto overscroll-contain rounded-2xl bg-muted/40 p-2.5">
+        <div className="max-h-[360px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/30 p-2">
           {shownPool.map(row)}
           {!shownPool.length && <p className="px-2 py-4 text-[13px] text-muted-foreground">לא נמצאו מרצים נוספים</p>}
         </div>

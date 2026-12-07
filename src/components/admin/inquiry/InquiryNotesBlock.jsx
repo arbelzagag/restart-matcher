@@ -1,21 +1,22 @@
 import { MessageSquareQuote } from "lucide-react";
 
 const AREA =
-  "mt-2 w-full resize-y rounded-xl border border-transparent bg-transparent p-0 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus-visible:outline-none";
+  "mt-1 w-full resize-y rounded-lg border border-border bg-background/60 px-2.5 py-2 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus-visible:outline-none";
 
-// הערות הלקוח מהטופס + סיכום שיחה והמשך טיפול של ניר — שני כרטיסים מובחנים.
+// הערות הלקוח מהטופס — שדה עריכה יחיד, קומפקטי, בתוך פאנל ההקשר.
 export default function InquiryNotesBlock({ clientNotes, set }) {
   return (
-    <section>
-      <h2 className="border-b border-border/70 pb-1 text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">הערות</h2>
-      <div className="mt-4">
-        <label className="block rounded-2xl border border-chart-4/40 border-s-4 border-s-chart-4 bg-card p-4 shadow-sm transition-shadow focus-within:shadow-[0_0_0_3px_hsl(var(--accent))]">
-          <span className="flex items-center gap-2 text-[15px] font-bold text-foreground">
-            <MessageSquareQuote className="h-5 w-5 text-chart-4" /> הערות הלקוח
-          </span>
-          <textarea rows={3} value={clientNotes} onChange={(e) => set("clientNotes", e.target.value)} placeholder="מה הלקוח ביקש להוסיף" className={AREA} />
-        </label>
-      </div>
-    </section>
+    <label className="block">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+        <MessageSquareQuote className="h-3.5 w-3.5" /> מה הלקוח ביקש להוסיף
+      </span>
+      <textarea
+        rows={2}
+        value={clientNotes}
+        onChange={(e) => set("clientNotes", e.target.value)}
+        placeholder="הערות שהגיעו מהלקוח"
+        className={AREA}
+      />
+    </label>
   );
 }

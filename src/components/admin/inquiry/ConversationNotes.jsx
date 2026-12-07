@@ -1,20 +1,18 @@
 import { NotebookPen } from "lucide-react";
-import SaveStatus from "./SaveStatus";
 
-// סיכום שיחה והמשך טיפול של ניר — באותו עיצוב כמו בהערות.
-export default function ConversationNotes({ notes, set, saveState }) {
+// סיכום השיחה והמשך הטיפול — נשמר אוטומטית; מצב השמירה מוצג בכותרת הקבוצה.
+export default function ConversationNotes({ notes, set }) {
   return (
-    <label className="block rounded-2xl border border-border border-s-4 border-s-primary bg-card p-4 transition-shadow focus-within:shadow-[0_0_0_3px_hsl(var(--accent))]">
-      <span className="flex items-center gap-2 text-[14px] font-bold text-foreground">
-        <NotebookPen className="h-4 w-4 text-primary" /> סיכום שיחה והמשך טיפול
-        <span className="ms-auto"><SaveStatus state={saveState} /></span>
+    <label className="block">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+        <NotebookPen className="h-3.5 w-3.5" /> מה סוכם ומה נשאר פתוח
       </span>
       <textarea
         rows={3}
         value={notes}
         onChange={(e) => set("notes", e.target.value)}
         placeholder="מה סוכם, מה נשאר פתוח, מתי חוזרים ללקוח"
-        className="mt-2 w-full resize-y rounded-xl border border-transparent bg-transparent p-0 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus-visible:outline-none"
+        className="mt-1 w-full resize-y rounded-lg border border-border bg-background/60 px-2.5 py-2 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus-visible:outline-none"
       />
     </label>
   );

@@ -2,21 +2,23 @@ import { FORMATS } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
 
 const LINE =
-  "w-full border-0 border-b border-border bg-transparent px-0 py-1.5 text-[16px] text-foreground placeholder:text-muted-foreground/50 transition-colors focus:border-primary focus:outline-none focus-visible:outline-none";
+  "w-full border-0 border-b border-border bg-transparent px-0 py-1.5 text-[15px] text-foreground placeholder:text-muted-foreground/50 transition-colors focus:border-primary focus:outline-none focus-visible:outline-none";
 
 // שדה בלי מסגרת — קו דק בלבד, כדי שהרשימה תרגיש כמו רשימה ולא כמו טופס.
 export default function FieldInput({ field, value, onChange, invalid }) {
   if (field.type === "choice") {
     return (
-      <div className="flex gap-2 pt-0.5">
+      <div className="flex gap-1.5 pt-0.5">
         {(field.options || FORMATS).map((o) => (
           <button
             key={o.value}
             type="button"
             onClick={() => onChange(value === o.value ? "" : o.value)}
             className={cn(
-              "h-9 rounded-full border px-5 text-[14px] font-semibold transition-all duration-200",
-              value === o.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
+              "h-8 rounded-lg border px-3 text-[13px] font-semibold transition-colors",
+              value === o.value
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
             )}
           >
             {o.label}

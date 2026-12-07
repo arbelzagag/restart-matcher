@@ -1,48 +1,74 @@
 import { Loader2 } from "lucide-react";
 import { STAGES, stageByNum } from "@/lib/stages";
+import { familyOf, FAMILY_ORDER } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// רצף ששת השלבים — קו דק, השלב הנוכחי מודגש.
-// onSelect (אופציונלי) — שלבים 1–3 לחיצים למעבר ידני.
-// pending — השלב שאליו עוברים כרגע: מסתובב ומוצג כיתוב ״עוברים ל…״.
+// שישה שלבים בשלוש משפחות צבע של הלוח: הושלם · נוכחי · הבא.
+// onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 export default function StageTrack({ current, onSelect, busy, pending }) {
+  const fam = familyOf(current);
+  const progress = (current - 1) / (STAGES.length - 1);
+
   return (
-    <div className="space-y-2">
-      <ol className="flex items-center gap-0 overflow-x-auto pb-1" aria-busy={!!pending}>
-        {STAGES.map((s, i) => {
-          const state = s.num < current ? "done" : s.num === current ? "now" : "next";
-          const loading = pending === s.num;
-          return (
-            <li key={s.num} className="flex shrink-0 items-center">
-              {i > 0 && <span className={cn("mx-2 h-px w-6 sm:w-10", s.num <= current ? "bg-primary/60" : "bg-border")} />}
-              <button
-                type="button"
-                disabled={!onSelect || (s.num > 3 && s.num >= current) || s.num === current || !!busy}
-                onClick={() => onSelect(s.num)}
-                title={onSelect && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
-                className="flex items-center gap-2 rounded-full transition-opacity enabled:hover:opacity-70 disabled:cursor-default"
-              >
-                <span
-                  className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold transition-colors",
-                    loading && "bg-primary/15 text-primary",
-                    !loading && state === "now" && "bg-primary text-primary-foreground",
-                    !loading && state === "done" && "bg-accent text-primary",
-                    !loading && state === "next" && "border border-border text-muted-foreground"
-                  )}
+    <div className="rounded-2xl border border-border/70 bg-card px-4 pb-3 pt-3" aria-busy={!!pending}>
+      <div className="grid grid-cols-3 gap-1.5">
+        {FAMILY_ORDER.map((f) => (
+          <div key={f.key} className={cn("rounded-md px-2.5 py-1 text-start text-[11px] font-bold", f.chip)}>
+            {f.title}
+          </div>
+        ))}
+      </div>
+
+      <div className="relative mt-3.5">
+        <span className="absolute inset-x-[8.333%] top-[13px] h-[2px] rounded-full bg-border" />
+        <span
+          className={cn("absolute right-[8.333%] top-[13px] h-[2px] rounded-full transition-all duration-500", fam.dot)}
+          style={{ width: `calc((100% - 16.666%) * ${progress})` }}
+        />
+        <ol className="relative grid grid-cols-6 items-start">
+          {STAGES.map((s) => {
+            const f = familyOf(s.num);
+            const state = s.num < current ? "done" : s.num === current ? "now" : "next";
+            const loading = pending === s.num;
+            return (
+              <li key={s.num} className="flex justify-center">
+                <button
+                  type="button"
+                  disabled={!onSelect || (s.num > 3 && s.num >= current) || s.num === current || !!busy}
+                  onClick={() => onSelect(s.num)}
+                  aria-current={state === "now" ? "step" : undefined}
+                  title={onSelect && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
+                  className="flex flex-col items-center gap-1.5 disabled:cursor-default"
                 >
-                  {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : s.num}
-                </span>
-                <span className={cn("text-[13px]", loading ? "inline font-bold text-primary" : state === "now" ? "font-bold text-foreground" : "hidden font-medium text-muted-foreground md:inline")}>
-                  {s.label}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+                  <span
+                    className={cn(
+                      "flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold transition-all",
+                      loading && "bg-primary/15 text-primary",
+                      !loading && state === "now" && cn(f.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
+                      !loading && state === "done" && cn(f.soft, f.text, "border", f.border),
+                      !loading && state === "next" && "border border-border bg-card text-muted-foreground"
+                    )}
+                  >
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : s.num}
+                  </span>
+                  <span
+                    className={cn(
+                      "max-w-[9rem] text-center text-[11px] leading-tight md:text-[12px]",
+                      state === "now" ? "font-bold text-foreground" : state === "done" ? "font-semibold text-foreground/60" : "text-muted-foreground",
+                      state === "now" ? "block" : "hidden md:block"
+                    )}
+                  >
+                    {s.label}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
       {pending && (
-        <p className="flex items-center gap-1.5 text-[12px] font-semibold text-primary" role="status">
+        <p className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-primary" role="status">
           <Loader2 className="h-3 w-3 animate-spin" /> עוברים ל״{stageByNum(pending).label}״…
         </p>
       )}

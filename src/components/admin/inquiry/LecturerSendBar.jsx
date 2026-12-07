@@ -5,7 +5,7 @@ import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
 export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], busy }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
   return (
-    <div className="sticky bottom-4 z-10 rounded-2xl bg-card px-5 py-4 shadow-[0_10px_34px_rgba(0,112,122,0.12)]">
+    <div className="sticky bottom-4 z-10 rounded-xl border border-border bg-card px-4 py-3 shadow-[0_6px_20px_rgba(18,54,59,0.08)]">
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">
@@ -28,7 +28,7 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
             </>
           )}
         </div>
-        <button type="button" onClick={() => onSend(chosenNew.map((l) => l.id))} disabled={!chosenNew.length || !canSend || !!busy} className="btn-primary h-12 px-6">
+        <button type="button" onClick={() => onSend(chosenNew.map((l) => l.id))} disabled={!chosenNew.length || !canSend || !!busy} className="btn-secondary h-10 px-5 text-[14px]">
           {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {chosenNew.length > 1 ? `שליחת בקשת זמינות ל־${chosenNew.length} מרצים` : "שליחת בקשת זמינות"}
         </button>
