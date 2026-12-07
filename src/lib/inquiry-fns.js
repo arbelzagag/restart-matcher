@@ -2,13 +2,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
+import { saveRecord } from "@/lib/schema/writer.server";
 import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, validConfirmed, formatErrorsOf } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
-import { NUDGE_AFTER_MS, NUDGE_KIND } from "@/lib/nudge";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -348,44 +347,4 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
       if (!res.ok) return res;
     }
     return { ok: true, sent, failed };
-  });
-
-// תזכורת למרצים שלא ענו 24 שעות. נשמרת כהודעה שהמרצה רואה בפניות אליו, ונדנוד חוזר מציג אותה שוב.
-export const adminNudgeLecturers = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))
-  .handler(async ({ data, context }) => {
-    const { service, save } = adminCtx(context);
-    const { opp, account, checks } = await loadInquiry(service, data.id);
-    if (["completed", "cancelled", "not_held"].includes(opp.operational_status) || opp.sales_status === "did_not_happen")
-      return fail("הפנייה כבר נסגרה");
-    const date = (opp.confirmed_datetime || opp.requested_date || "").slice(0, 10);
-    const pretty = date ? date.split("-").reverse().join("/") : "";
-    const org = account?.account_name || "";
-    const text = {
-      title: "תזכורת מניר",
-      message: `ניר מחכה לתשובתך על בקשת הזמינות${org ? ` להרצאה ב${org}` : ""}${pretty ? ` בתאריך ${pretty}` : ""}. אפשר לענות עכשיו באזור המרצים.`,
-    };
-    const nudged = [];
-    const failed = [];
-    for (const lecturerId of [...new Set(data.lecturerIds)]) {
-      const check = checks.find((c) => c.lecturer_id === lecturerId && c.availability_request_status === "pending" && c.delivery_status !== "draft" && c.delivery_status !== "failed");
-      const sentAt = Date.parse(check?.sent_at || "");
-      if (!check || !Number.isFinite(sentAt) || Date.now() - sentAt < NUDGE_AFTER_MS) {
-        failed.push({ lecturerId, message: "אפשר לנדנד רק אחרי 24 שעות בלי תשובה" });
-        continue;
-      }
-      const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
-      const existing = rowsOf(await service.entities.LecturerNotification.filter(
-        { lecturer_id: lecturerId, opportunity_id: opp.id, kind: NUDGE_KIND },
-        { limit: 1 },
-      ));
-      if (existing[0]) await deleteRecord({ service, entity: "LecturerNotification", id: existing[0].id });
-      const res = await save("LecturerNotification", undefined, { lecturer_id: lecturerId, opportunity_id: opp.id, kind: NUDGE_KIND, ...text });
-      const who = { id: lecturerId, name: lecturer?.full_name || "מרצה", inApp: !!lecturer?.user_id };
-      if (res.ok) nudged.push(who);
-      else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "הנדנוד לא נשמר" });
-    }
-    if (!nudged.length) return fail(failed[0]?.message || "לא נשלחה תזכורת");
-    return { ok: true, nudged, failed };
   });

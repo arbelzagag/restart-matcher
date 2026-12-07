@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Bell, CalendarClock, Loader2, MoreVertical, Phone } from "lucide-react";
+import { CalendarClock, MoreVertical, Phone } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { normalizePhone } from "@/lib/summons";
-import { isOverdueInvite } from "@/lib/nudge";
 import LecturerThumb from "./LecturerThumb";
 import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
@@ -14,10 +13,9 @@ import AltDateProposal from "./AltDateProposal";
 const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
 // שורת בקשת זמינות: מי, מה המצב (מהקבוצה שמעל), ופעולות קומפקטיות — וואטסאפ, חיוג, ותפריט משני לביטול.
-export default function ResponseRow({ lecturer, invite, preferred, onCancelInvite, onAltDate, onNudge, busy, nudgeBusyId, waDetails }) {
+export default function ResponseRow({ lecturer, invite, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const digits = normalizePhone(lecturer.phone);
-  const overdue = isOverdueInvite(invite);
 
   return (
     <div className="rounded-lg border border-border/70 bg-card">
@@ -40,18 +38,6 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          {overdue && onNudge && (
-            <button
-              type="button"
-              title={invite.nudged ? "נדנד שוב — התזכורת מוצגת למרצה" : "לא ענו כבר 24 שעות — נדנד"}
-              onClick={() => onNudge(invite.lecturerId)}
-              disabled={nudgeBusyId === invite.lecturerId}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-500 px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-40"
-            >
-              {nudgeBusyId === invite.lecturerId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
-              {invite.nudged ? "נדנד שוב" : "נדנד"}
-            </button>
-          )}
           {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
           {digits && (
             <a

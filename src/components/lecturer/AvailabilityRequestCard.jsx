@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Bell, CalendarClock, Check, X } from "lucide-react";
+import { CalendarClock, Check, X } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel, formatMoney } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
@@ -35,12 +35,6 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
           )}
         </div>
       </div>
-
-      {request.nudged && !request.locked && (
-        <p className="mb-4 flex items-center gap-2 rounded-[10px] border border-[#e8cfa4] bg-[#fff7e8] px-4 py-3 text-[15px] font-semibold text-[#8a5a00]">
-          <Bell className="h-4 w-4 shrink-0" /> תזכורת מניר: הבקשה ממתינה לתשובתך
-        </p>
-      )}
 
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
         <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : "יימסר בהמשך"} />

@@ -4,7 +4,6 @@ import { nextActionOf } from "@/lib/next-action";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
-import { NudgeAlert } from "./NudgeAlert";
 import BoardToolbar from "./board/BoardToolbar";
 import BoardGroup from "./board/BoardGroup";
 
@@ -108,7 +107,6 @@ export function AdminHome() {
       </div>
       <div className="px-4 pt-3 lg:px-6">
         <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
-        <NudgeAlert opps={opps} onOpen={openOpp} />
         <div className="mt-3 flex flex-col gap-3">
           {BOARD_GROUPS.map((g) => (
             <BoardGroup

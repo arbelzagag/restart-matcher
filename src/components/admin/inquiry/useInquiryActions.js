@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminNudgeLecturers } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -17,7 +17,6 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const [busy, setBusy] = useState(null);
   const [pendingStage, setPendingStage] = useState(null);
   const [waQueue, setWaQueue] = useState(null);
-  const [nudgeBusyId, setNudgeBusyId] = useState(null);
   const id = opportunity?.id;
 
   const run = async (key, fn) => {
@@ -151,22 +150,6 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
-  const nudge = (lecturerIds) => run("nudge", async () => {
-    setNudgeBusyId(lecturerIds[0]);
-    try {
-      const res = await adminNudgeLecturers({ data: { id, lecturerIds } });
-      if (res?.ok === false) return failWith("הנדנוד לא נשלח", res.errors);
-      const quiet = (res.nudged || []).filter((n) => !n.inApp).map((n) => n.name);
-      toast.success("התזכורת מוצגת למרצה", {
-        description: quiet.length ? `ל־${quiet.join(", ")} אין משתמש באפליקציה — אפשר גם לפתוח וואטסאפ` : "המרצה רואה «תזכורת מניר» בפניות אליו",
-      });
-      await reload();
-      return true;
-    } finally {
-      setNudgeBusyId(null);
-    }
-  });
-
   const cancelInvite = (checkId) => run("cancel_invite", async () => {
     const res = await adminCancelInvite({ data: { checkId } });
     if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
@@ -200,5 +183,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, nudge, nudgeBusyId, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

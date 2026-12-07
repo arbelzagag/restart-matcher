@@ -287,13 +287,11 @@ export default function InquiryWorkspace({ opportunity }) {
       selected={selected}
       toggle={toggleLecturer}
       onSend={send}
-      onNudge={(lecturerId) => actions.nudge([lecturerId])}
       onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
       onAltDate={actions.answerAltDate}
       canSend={canSend}
       blockers={sendReasons}
       busy={actions.busy}
-      nudgeBusyId={actions.nudgeBusyId}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}

@@ -3,7 +3,6 @@ import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
-import { NUDGE_KIND } from "@/lib/nudge";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
@@ -124,18 +123,16 @@ export async function listOpportunityViews(service, query = {}) {
   const opps = await all(E.Opportunity, query, 500);
   if (!opps.length) return [];
   const ids = opps.map((o) => o.id);
-  const [accounts, contacts, checks, oppValues, values, nudges] = await Promise.all([
+  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
     all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
     all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
     all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
     all(E.Value),
-    all(E.LecturerNotification, { kind: NUDGE_KIND, opportunity_id: { $in: ids } }, 2000),
   ]);
   const acc = byId(accounts);
   const con = byId(contacts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
-  const nudgedKey = new Set(nudges.map((n) => `${n.opportunity_id}:${n.lecturer_id}`));
 
   // הסתר פניות שמקושרות ללקוח שאינו קיים ב-DB — לא מציגים אותן במסך.
   return opps.filter((o) => acc.has(o.account_id)).map((o) => {
@@ -152,7 +149,6 @@ export async function listOpportunityViews(service, query = {}) {
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
-        nudged: nudgedKey.has(`${o.id}:${c.lecturer_id}`),
       }));
     const answers = { approved: 0, declined: 0, pending: 0 };
     // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות.
@@ -241,15 +237,13 @@ export async function listRequestCards(service, lecturerId) {
   const checks = rowsOf(await E.AvailabilityCheck.filter({ lecturer_id: lecturerId, delivery_status: { $ne: "draft" } }, { sort: "-created_date", limit: 200 }));
   if (!checks.length) return [];
   const opps = byId(await all(E.Opportunity, { id: { $in: [...new Set(checks.map((c) => c.opportunity_id))] } }));
-  const [accounts, oppValues, values, nudges] = await Promise.all([
+  const [accounts, oppValues, values] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set([...opps.values()].map((o) => o.account_id))] } }),
     all(E.OpportunityValue, { opportunity_id: { $in: [...opps.keys()] } }, 2000),
     all(E.Value),
-    all(E.LecturerNotification, { lecturer_id: lecturerId, kind: NUDGE_KIND }, 200),
   ]);
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
-  const nudgedOpps = new Set(nudges.map((n) => n.opportunity_id));
 
   // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
   const cancelledForMe = (c, o) =>
@@ -275,7 +269,6 @@ export async function listRequestCards(service, lecturerId) {
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
-        nudged: nudgedOpps.has(o.id),
         awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,

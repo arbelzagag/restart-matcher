@@ -226,8 +226,9 @@ export const listMyNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const me = await findMyLecturer(context);
     if (!me) return [];
+    // תזכורות נדנוד אינן מוצגות — הפיצ׳ר כבוי בשלב זה.
     const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
-      { lecturer_id: me.id, read_at: { $exists: false } },
+      { lecturer_id: me.id, read_at: { $exists: false }, kind: { $ne: "availability_nudge" } },
       { sort: "-created_date", limit: 20 }
     );
     return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
