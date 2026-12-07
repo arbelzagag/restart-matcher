@@ -5,6 +5,8 @@ export const PHONE_COUNTRIES = [
   { iso: "GB", name: "בריטניה", flag: "🇬🇧", code: "44", min: 10, max: 10, example: "7400-123456" },
   { iso: "FR", name: "צרפת", flag: "🇫🇷", code: "33", min: 9, max: 9, example: "6-12-34-56-78" },
   { iso: "DE", name: "גרמניה", flag: "🇩🇪", code: "49", min: 10, max: 11, example: "151-23456789" },
+  { iso: "IT", name: "איטליה", flag: "🇮🇹", code: "39", min: 9, max: 10, example: "312-345-6789" },
+  { iso: "ES", name: "ספרד", flag: "🇪🇸", code: "34", min: 9, max: 9, example: "612-345-678" },
   { iso: "RU", name: "רוסיה", flag: "🇷🇺", code: "7", min: 10, max: 10, example: "912-345-6789" },
   { iso: "UA", name: "אוקראינה", flag: "🇺🇦", code: "380", min: 9, max: 9, example: "50-123-4567" },
   { iso: "AR", name: "ארגנטינה", flag: "🇦🇷", code: "54", min: 10, max: 11, example: "9-11-2345-6789" },

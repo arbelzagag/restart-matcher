@@ -2,10 +2,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled } from "@/lib/inquiry";
+import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
+import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
+import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
+import { NUDGE_AFTER_MS, NUDGE_KIND } from "@/lib/nudge";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -46,9 +48,11 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1).max(64), form: formSchema }))
   .handler(async ({ data, context }) => {
+    const f = data.form;
+    const format = formatErrorsOf(f);
+    if (Object.keys(format).length) return { ok: false, errors: format };
     const { service, save } = adminCtx(context);
     const { opp, account, contact } = await loadInquiry(service, data.id);
-    const f = data.form;
     // שדה חובה של מסלול הקליטה אינו מתרוקן בעריכה.
     // (רק שדה שהיה מלא — פנייה ישנה שחסר בה פרט עדיין נשמרת.)
     const before = formFromRecord(opp, account, contact);
@@ -84,15 +88,30 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
         const res = await save("Contact", contact.id, patch);
         if (!res.ok) return res;
       }
-    } else if (contactData.full_name && (contactData.phone || contactData.email)) {
-      const res = await save("Contact", undefined, { ...contactData, contact_status: "active" });
-      if (!res.ok) return res;
-      const link = await save("ContactAccount", undefined, { contact_id: res.record.id, account_id: opp.account_id, contact_account_status: "current" });
-      if (!link.ok) return fail("ללקוח כבר משויך איש קשר אחר — עדכנו אותו בכרטיס הלקוח");
-      contactId = res.record.id;
+    } else if (!opp.contact_review_needed && contactData.full_name && (contactData.phone || contactData.email)) {
+      // איש קשר קיים (לפי אימייל / טלפון) משמש שוב. אם הוא משויך כרגע ללקוח אחר — השיוך לא משתנה מכאן.
+      const existing = await findContact(service, contactData);
+      const current = existing && (await currentAccountOf(service, existing.id));
+      if (current?.id === opp.account_id) contactId = existing.id;
+      else if (!current) {
+        let id = existing?.id;
+        if (!id) {
+          const res = await save("Contact", undefined, { ...contactData, contact_status: "active" });
+          if (!res.ok) return res;
+          id = res.record.id;
+        }
+        const old = existing && (await linkOf(service, id, opp.account_id));
+        const link = old
+          ? await save("ContactAccount", old.id, { contact_account_status: "current" })
+          : await save("ContactAccount", undefined, { contact_id: id, account_id: opp.account_id, contact_account_status: "current" });
+        if (!link.ok) return fail("איש הקשר כבר משויך ללקוח אחר — עדכנו את השיוך בכרטיס הלקוח");
+        contactId = id;
+      }
     }
 
     const next = { ...opportunityPatchOf(f, f.confirmed), requester_contact_id: contactId };
+    // בלי איש קשר מקושר, הפרטים שבפנייה עצמה הם מה שניר רואה — עריכה שלהם נשמרת שם.
+    if (!contactId) Object.assign(next, { requester_name: contactData.full_name, requester_phone: contactData.phone, requester_email: contactData.email });
     if (canon(next.requested_location) !== canon(opp.requested_location)) {
       next.requested_location_place_id = null;
       next.requested_location_lat = null;
@@ -252,6 +271,39 @@ export const adminCancelInvite = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
+// בדיקת איש הקשר בפנייה מהאתר שהפונה בה משויך ללקוח אחר:
+// move — איש הקשר עובר לארגון של הפנייה (השיוך הקודם הופך להיסטורי) ומקושר לפנייה.
+// keep — השיוך הקיים לא משתנה; הסימון יורד והפרטים שהוקלדו נשארים מוצגים בפנייה.
+export const adminResolveContactReview = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64), action: z.enum(["move", "keep"]) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id);
+    if (!opp.contact_review_needed) return { ok: true };
+    const done = { contact_review_needed: false, contact_review_note: null };
+    if (data.action === "keep") {
+      const res = await save("Opportunity", opp.id, done);
+      return res.ok ? { ok: true } : res;
+    }
+    const contact = await findContact(service, { email: opp.requester_email, phone: opp.requester_phone });
+    if (!contact) return fail("לא נמצא איש קשר עם הפרטים שהפונה הזין");
+    const currentLinks = rowsOf(await service.entities.ContactAccount.filter({ contact_id: contact.id, contact_account_status: "current" }, { limit: 10 }));
+    if (!currentLinks.some((l) => l.account_id === opp.account_id)) {
+      for (const l of currentLinks) {
+        const res = await save("ContactAccount", l.id, { contact_account_status: "historical" });
+        if (!res.ok) return res;
+      }
+      const old = await linkOf(service, contact.id, opp.account_id);
+      const link = old
+        ? await save("ContactAccount", old.id, { contact_account_status: "current" })
+        : await save("ContactAccount", undefined, { contact_id: contact.id, account_id: opp.account_id, contact_account_status: "current" });
+      if (!link.ok) return link;
+    }
+    const res = await save("Opportunity", opp.id, { ...done, requester_contact_id: contact.id });
+    return res.ok ? { ok: true } : res;
+  });
+
 export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))
@@ -288,4 +340,44 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
       else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
     }
     return { ok: true, sent, failed };
+  });
+
+// תזכורת למרצים שלא ענו 24 שעות. נשמרת כהודעה שהמרצה רואה בפניות אליו, ונדנוד חוזר מציג אותה שוב.
+export const adminNudgeLecturers = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const { opp, account, checks } = await loadInquiry(service, data.id);
+    if (["completed", "cancelled", "not_held"].includes(opp.operational_status) || opp.sales_status === "did_not_happen")
+      return fail("הפנייה כבר נסגרה");
+    const date = (opp.confirmed_datetime || opp.requested_date || "").slice(0, 10);
+    const pretty = date ? date.split("-").reverse().join("/") : "";
+    const org = account?.account_name || "";
+    const text = {
+      title: "תזכורת מניר",
+      message: `ניר מחכה לתשובתך על בקשת הזמינות${org ? ` להרצאה ב${org}` : ""}${pretty ? ` בתאריך ${pretty}` : ""}. אפשר לענות עכשיו באזור המרצים.`,
+    };
+    const nudged = [];
+    const failed = [];
+    for (const lecturerId of [...new Set(data.lecturerIds)]) {
+      const check = checks.find((c) => c.lecturer_id === lecturerId && c.availability_request_status === "pending" && c.delivery_status !== "draft" && c.delivery_status !== "failed");
+      const sentAt = Date.parse(check?.sent_at || "");
+      if (!check || !Number.isFinite(sentAt) || Date.now() - sentAt < NUDGE_AFTER_MS) {
+        failed.push({ lecturerId, message: "אפשר לנדנד רק אחרי 24 שעות בלי תשובה" });
+        continue;
+      }
+      const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
+      const existing = rowsOf(await service.entities.LecturerNotification.filter(
+        { lecturer_id: lecturerId, opportunity_id: opp.id, kind: NUDGE_KIND },
+        { limit: 1 },
+      ));
+      if (existing[0]) await deleteRecord({ service, entity: "LecturerNotification", id: existing[0].id });
+      const res = await save("LecturerNotification", undefined, { lecturer_id: lecturerId, opportunity_id: opp.id, kind: NUDGE_KIND, ...text });
+      const who = { id: lecturerId, name: lecturer?.full_name || "מרצה", inApp: !!lecturer?.user_id };
+      if (res.ok) nudged.push(who);
+      else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "הנדנוד לא נשמר" });
+    }
+    if (!nudged.length) return fail(failed[0]?.message || "לא נשלחה תזכורת");
+    return { ok: true, nudged, failed };
   });

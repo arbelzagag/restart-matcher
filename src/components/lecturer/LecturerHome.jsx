@@ -14,6 +14,7 @@ import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import FocusedRequest from "@/components/lecturer/FocusedRequest";
 import ClosureNotices from "@/components/lecturer/ClosureNotices";
+import { base44 } from "@/api/base44Client";
 import { listMyNotifications, dismissMyNotification } from "@/lib/server-fns";
 import {
   loadMyInvitations,
@@ -62,7 +63,8 @@ export function LecturerHome({ focusId }) {
     const unsubscribe = subscribeMyInvitations(() => {
       reload();
     });
-    return unsubscribe;
+    const offNotices = base44.entities.LecturerNotification.subscribe(() => reload());
+    return () => { unsubscribe?.(); offNotices?.(); };
   }, [reload]);
 
   // כרטיסי הבקשות — מהשרת, רק השדות שמותר למרצה לראות.

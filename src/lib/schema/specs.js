@@ -1,8 +1,12 @@
-// מפרט השדות של כל ישות (לפי ה-DBML): סוג, חובה, enum, קישור, סכום, טלפון.
+// מפרט השדות של כל ישות (לפי ה-DBML): סוג, חובה, enum, קישור, סכום, טלפון, אימייל, אתר, ספרות.
 // t: string | text | int | number | bool | date | datetime | time | strings
 // enum / arr: שם רשימה ב-ENUMS · ref: הישות שהשדה מצביע עליה · lang: קודי ISO 639-1
+import { DIGIT_LIMITS } from "@/lib/schema/fields";
 
 const s = { t: "string" };
+const email = { t: "string", email: true };
+const url = { t: "string", url: true };
+const digitsOf = (key) => ({ t: "string", digits: DIGIT_LIMITS[key] });
 const mid = { t: "string" }; // monday_item_id
 const ref = (entity, required) => ({ t: "string", ref: entity, required });
 const en = (name, required) => ({ t: "string", enumOf: name, required });
@@ -19,20 +23,20 @@ export const SPECS = {
     registration_number: s,
     registration_number_type: en("registration_number_type"),
     registration_country: s,
-    website_domain: s,
+    website_domain: url,
     primary_contact_id: ref("Contact"),
     account_status: en("account_status"),
     account_category: en("account_category"),
     industry: { t: "strings", arrOf: "industry" },
     address: s,
     phone,
-    email: s,
+    email,
     internal_notes: s,
   },
   Contact: {
     monday_item_id: mid,
     full_name: { t: "string", required: true },
-    email: s,
+    email,
     phone,
     job_title: en("job_title"),
     department: s,
@@ -95,12 +99,17 @@ export const SPECS = {
     no_client_charge: bool,
     client_details_confirmed_at: dt,
     client_details_confirmed_by: s,
+    requester_name: s,
+    requester_email: email,
+    requester_phone: phone,
+    contact_review_needed: bool,
+    contact_review_note: s,
   },
   Lecturer: {
     monday_item_id: mid,
     user_id: ref("User"),
     full_name: { t: "string", required: true },
-    email: s,
+    email,
     phone,
     lecturer_stage: { ...en("lecturer_stage", true), default: "onboarding" },
     bio: s,
@@ -112,12 +121,12 @@ export const SPECS = {
     internal_notes: s,
     account_holder: s,
     bank_name: s,
-    bank_branch: s,
+    bank_branch: digitsOf("bank_branch"),
     bank_branch_name: s,
-    bank_account_number: s,
+    bank_account_number: digitsOf("bank_account_number"),
     invoice_type: en("invoice_type"),
     invoice_name: s,
-    business_id: s,
+    business_id: digitsOf("business_id"),
   },
   Value: {
     monday_label_id: s,
@@ -160,12 +169,12 @@ export const SPECS = {
     lecturer_id: ref("Lecturer", true),
     account_holder: s,
     bank_name: s,
-    bank_branch: s,
+    bank_branch: digitsOf("bank_branch"),
     bank_branch_name: s,
-    bank_account_number: s,
+    bank_account_number: digitsOf("bank_account_number"),
     invoice_type: en("invoice_type"),
     invoice_name: s,
-    business_id: s,
+    business_id: digitsOf("business_id"),
     request_status: { ...en("bank_request_status", true), default: "pending" },
     requested_by_id: s,
     decided_at: dt,

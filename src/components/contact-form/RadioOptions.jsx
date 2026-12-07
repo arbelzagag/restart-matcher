@@ -1,7 +1,7 @@
 // בחירה אחת מתוך כמה אפשרויות — עיגולי בחירה בשורה.
-export default function RadioOptions({ id, value, options = [], onChange, invalid }) {
+export default function RadioOptions({ id, value, options = [], onChange, invalid, aria }) {
   return (
-    <div id={id} role="radiogroup" className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
+    <div id={id} role="radiogroup" {...aria} className="flex flex-wrap gap-x-8 gap-y-3 pt-1">
       {options.map((o) => {
         const on = value === o;
         return (

@@ -36,6 +36,12 @@ export default function BoardCard({ o, urgent, onOpen, history }) {
         )}
       </div>
       {o.topic && <div className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{o.topic}</div>}
+      {o.contactReview && (
+        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+          <AlertTriangle className="h-3 w-3" />
+          לבדוק איש קשר
+        </span>
+      )}
       <div className={`mt-2 flex items-center gap-1.5 text-[12px] font-semibold ${risk ? "text-amber-700" : next?.needsNir ? "text-foreground" : "text-muted-foreground"}`}>
         {risk && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
         <span className="line-clamp-1">{status}</span>

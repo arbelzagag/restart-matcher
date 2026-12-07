@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { PHONE_COUNTRIES, DEFAULT_COUNTRY, parsePhone, buildPhone } from "@/lib/phone-countries";
 
 // שדה טלפון: בחירת קידומת מדינה + ספרות בלבד. הערך נשמר בפורמט בינלאומי (+972501234567).
-export default function PhoneInput({ id, value, onChange, invalid }) {
+export default function PhoneInput({ id, value, onChange, invalid, aria }) {
   const parsed = parsePhone(value);
   const [iso, setIso] = useState((parsed.country || DEFAULT_COUNTRY).iso);
   const country = PHONE_COUNTRIES.find((c) => c.iso === iso) || DEFAULT_COUNTRY;
@@ -25,7 +25,7 @@ export default function PhoneInput({ id, value, onChange, invalid }) {
           {PHONE_COUNTRIES.map((c) => <option key={c.iso} value={c.iso}>{c.flag} {c.name} (+{c.code})</option>)}
         </select>
       </label>
-      <input id={id} type="tel" inputMode="numeric" autoComplete="tel-national" value={national} placeholder={country.example}
+      <input id={id} {...aria} type="tel" inputMode="numeric" autoComplete="tel-national" value={national} placeholder={country.example}
         onChange={(e) => { const n = e.target.value.replace(/\D/g, "").slice(0, country.max + 1); setNational(n); update(country, n); }}
         className="min-w-0 flex-1 bg-transparent px-4 py-3 text-[16px] tracking-wide text-foreground placeholder:text-muted-foreground/50 focus:outline-none" />
     </div>

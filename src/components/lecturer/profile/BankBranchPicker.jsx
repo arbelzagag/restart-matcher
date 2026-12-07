@@ -7,7 +7,7 @@ import { Field, FIELD } from "@/components/lecturer/profile/ProfileFields";
 
 // בחירת בנק וסניף מתוך רשימת הסניפים הרשמית של בנק ישראל,
 // כך שאי אפשר להקליד שם בנק או מספר סניף שגוי.
-export function BankBranchPicker({ value, onChange, disabled }) {
+export function BankBranchPicker({ value, onChange, disabled, error }) {
   const fetchBanks = useServerFn(listIsraeliBanks);
   const fetchBranches = useServerFn(listBankBranches);
   const [banks, setBanks] = useState(null);
@@ -117,6 +117,7 @@ export function BankBranchPicker({ value, onChange, disabled }) {
         <div className="order-2 sm:order-1 sm:flex-1">
           <Field
             label="סניף"
+            error={error}
             hint={
               !selectedBank
                 ? "אפשר לבחור סניף אחרי בחירת הבנק"

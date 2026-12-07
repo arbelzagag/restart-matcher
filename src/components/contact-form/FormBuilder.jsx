@@ -52,7 +52,7 @@ export default function FormBuilder({ initial }) {
         </section>
         <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="text-[17px] font-bold text-foreground">שדות הטופס</h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">אימייל או טלפון — הלקוח חייב למלא לפחות אחד מהם</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">חובה שדה שממופה לשם, לאימייל ולטלפון. אותו יעד לא יכול להופיע פעמיים</p>
           <div className="mt-4 space-y-3">
             {form.fields.map((f, i) => (
               <FieldEditorRow key={f.id} field={f} index={i} total={form.fields.length}

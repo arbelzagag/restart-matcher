@@ -5,7 +5,7 @@ import { textMatch } from "@/lib/text-match";
 
 // שדה שנפתח לרשימה עם חיפוש ותיבות סימון, עם מגבלת בחירה. items: [{ id, name }].
 // exclusive: אפשרות שבחירתה מחליפה את כל השאר (ולהפך) — מוצגת בראש הרשימה.
-export default function MultiSelectDropdown({ id, value = [], items, onChange, invalid, max, placeholder, searchPlaceholder, emptyText, clearLabel, numbered, exclusive }) {
+export default function MultiSelectDropdown({ id, value = [], items, onChange, invalid, max, placeholder, searchPlaceholder, emptyText, clearLabel, numbered, exclusive, aria }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const isExclusive = !!exclusive && value.includes(exclusive.id);
@@ -20,7 +20,7 @@ export default function MultiSelectDropdown({ id, value = [], items, onChange, i
 
   return (
     <div className={`overflow-hidden rounded-xl border bg-card transition-colors ${invalid ? "border-destructive" : open ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
-      <button id={id} type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-right">
+      <button id={id} type="button" {...aria} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-right">
         <span className={`text-[16px] ${value.length ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
           {isExclusive ? exclusive.name : value.length ? `נבחרו ${value.length} מתוך ${max}` : placeholder}
         </span>

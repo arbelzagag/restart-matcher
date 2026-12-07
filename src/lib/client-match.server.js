@@ -29,7 +29,14 @@ export async function findContact(service, { email, phone }) {
   return rows[0] || null;
 }
 
-export async function isLinked(service, contactId, accountId) {
-  const rows = rowsOf(await service.entities.ContactAccount.filter({ contact_id: contactId, account_id: accountId }, { limit: 1 }));
-  return rows.length > 0;
+// הלקוח שאיש הקשר משויך אליו כרגע (שיוך עכשווי) — או null.
+export async function currentAccountOf(service, contactId) {
+  const [link] = rowsOf(await service.entities.ContactAccount.filter({ contact_id: contactId, contact_account_status: "current" }, { limit: 1 }));
+  return link ? service.entities.Account.get(link.account_id).catch(() => ({ id: link.account_id })) : null;
+}
+
+// שיוך קיים (עכשווי או היסטורי) בין איש קשר ללקוח — או null.
+export async function linkOf(service, contactId, accountId) {
+  const [link] = rowsOf(await service.entities.ContactAccount.filter({ contact_id: contactId, account_id: accountId }, { limit: 1 }));
+  return link || null;
 }

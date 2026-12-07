@@ -19,6 +19,7 @@ import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
+import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 
@@ -44,7 +45,7 @@ export default function InquiryWorkspace({ opportunity }) {
   }, [catalog, form.valueIds, opportunity?.valueNames]);
   const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
   const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId: accountId === "new" ? null : accountId, phoneMatch } });
-  // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
+  // שמירה אוטומטית בפנייה קיימת: שדה טקסט אחרי הפסקת הקלדה, בחירה וסימון V מיד.
   const editRef = useRef(0);
   const [autoTick, setAutoTick] = useState(null);
   useEffect(() => {
@@ -77,7 +78,10 @@ export default function InquiryWorkspace({ opportunity }) {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
     editRef.current += 1;
-    if (key === "notes") queueAutoSave(800);
+    if (!isNew) {
+      actions.beginEdit();
+      queueAutoSave(key === "customerType" || key === "format" || key === "valueIds" ? 0 : 700);
+    }
   };
   // הסרת V = ״לבירור״ (הערך נשמר). סימון אינו משנה שלב או שיבוץ.
   const toggle = (key) => {
@@ -86,7 +90,10 @@ export default function InquiryWorkspace({ opportunity }) {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
     editRef.current += 1;
-    queueAutoSave(0);
+    if (!isNew) {
+      actions.beginEdit();
+      queueAutoSave(0);
+    }
   };
   const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -180,9 +187,10 @@ export default function InquiryWorkspace({ opportunity }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
-      <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} pendingStage={actions.pendingStage} />
+      <InquiryHeader title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"} subtitle={subtitle} source={opportunity?.source} stageNum={stageNum} onSelectStage={!isNew ? goTo : undefined} busy={actions.busy} pendingStage={actions.pendingStage} saveState={isNew ? null : actions.saveState} />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_300px] lg:gap-12">
         <div className="rise-anim min-w-0 space-y-10" style={{ animationDelay: "0.08s" }}>
+          {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
           {!isNew && stageNum >= 3 && <AssignmentSection opportunity={opportunity} stageNum={stageNum} />}
           <div className="grid gap-10 md:grid-cols-2 md:gap-8">
             <div className="space-y-10">
@@ -206,6 +214,7 @@ export default function InquiryWorkspace({ opportunity }) {
               selected={selected}
               toggle={toggleLecturer}
               onSend={send}
+              onNudge={(lecturerId) => actions.nudge([lecturerId])}
               onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
               onAltDate={actions.answerAltDate}
               canSend={complete}
@@ -219,7 +228,7 @@ export default function InquiryWorkspace({ opportunity }) {
         </div>
         <DecisionPanel
           deal={<ChecklistGroup group={GROUPS[2]} {...groupProps} />}
-          clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
+          clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} saveState={isNew ? null : actions.saveState} />}
           notes={<ConversationNotes notes={form.notes} set={set} saveState={isNew ? null : actions.saveState} />}
           step={step}
           stepAction={step.key === "held" && (

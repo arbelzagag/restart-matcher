@@ -1,57 +1,27 @@
-// אימות שדות ארגון — אימייל, טלפון (עם קידומת מדינה) וכתובת אתר.
+// אימות שדות ארגון — אותם כללי אימייל, טלפון ואתר כמו בשכבת השמירה.
 // מחזיר "" כשתקין, אחרת הודעת שגיאה קצרה בעברית.
+import { emailError, urlError } from "@/lib/schema/fields";
+import { PHONE_COUNTRIES, phoneError, parsePhone } from "@/lib/phone-countries";
 
-export const COUNTRY_CODES = [
-  { code: "+972", label: "ישראל ‏+972", min: 9, max: 10 },
-  { code: "+1", label: "ארה״ב / קנדה ‏+1", min: 10, max: 10 },
-  { code: "+44", label: "בריטניה ‏+44", min: 10, max: 10 },
-  { code: "+33", label: "צרפת ‏+33", min: 9, max: 9 },
-  { code: "+49", label: "גרמניה ‏+49", min: 10, max: 11 },
-  { code: "+39", label: "איטליה ‏+39", min: 9, max: 10 },
-  { code: "+34", label: "ספרד ‏+34", min: 9, max: 9 },
-  { code: "+61", label: "אוסטרליה ‏+61", min: 9, max: 9 },
-  { code: "+972", label: "ישראל ‏+972", min: 9, max: 10 },
-];
+export const COUNTRY_CODES = PHONE_COUNTRIES.map((c) => ({
+  code: `+${c.code}`,
+  label: `${c.name} ‏+${c.code}`,
+}));
 
-const COUNTRY_BY_CODE = new Map(COUNTRY_CODES.map((c) => [c.code, c]));
-
-// אימייל — מקבל כל סיומת תקינה (TLD), כולל סיומות ארוכות ומרובות נקודות.
 export function validateEmail(value) {
-  const v = String(value || "").trim();
-  if (!v) return "";
-  // local@domain.tld — TLD מ-2 תווים לפחות, מאפשר מספר תת-דומנים וסיומות ארוכות.
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}(?:\.[^\s@]{2,})?$/i.test(v)) return "כתובת אימייל לא תקינה";
-  return "";
+  return emailError(value) || "";
 }
 
-// טלפון — בודק אורך ספרות תקני לפי קידומת המדינה שנבחרה.
+// טלפון — אורך לפי מדינה, בלי 0 מוביל. קידומת חייבת להיות מהרשימה.
 export function validatePhone(prefix, local) {
   const digits = String(local || "").replace(/\D/g, "");
-  if (!digits && !prefix) return "";
-  const country = COUNTRY_BY_CODE.get(prefix);
-  if (country) {
-    if (digits.length < country.min) return `חסרות ספרות — נדרש ${country.min}–${country.max}`;
-    if (digits.length > country.max) return `הרבה ספרות — נדרש ${country.min}–${country.max}`;
-    return "";
-  }
-  // קידומת חופשית — פורמט +dd עד +dddd ומספר מקומי סביר
-  if (!/^\+\d{1,4}$/.test(prefix)) return "קידומת לא תקינה (למשל +972)";
-  if (digits.length < 3) return "מספר מקומי קצר מדי";
-  return "";
+  if (!digits) return "";
+  if (!/^\+\d{1,4}$/.test(String(prefix || "").trim())) return "קידומת לא תקינה (למשל +972)";
+  return phoneError(joinPhone(prefix, local)) || "";
 }
 
-// אתר אינטרנט — מקבל עם או בלי http(s)://, מנרמל לקישור מלא.
 export function validateWebsite(value) {
-  const v = String(value || "").trim();
-  if (!v) return "";
-  const withProto = /^https?:\/\//i.test(v) ? v : "https://" + v;
-  try {
-    const u = new URL(withProto);
-    if (!u.hostname.includes(".")) return "כתובת אתר לא תקינה";
-    return "";
-  } catch {
-    return "כתובת אתר לא תקינה";
-  }
+  return urlError(value) || "";
 }
 
 export function normalizeWebsite(value) {
@@ -60,22 +30,25 @@ export function normalizeWebsite(value) {
   return /^https?:\/\//i.test(v) ? v : "https://" + v;
 }
 
-// מפצל טלפון שמור לקידומת + מספר מקומי. ברירת מחדל: ישראל.
+// מפצל טלפון שמור לקידומת + מספר מקומי בלי 0 מוביל. ברירת מחדל: ישראל.
 export function splitPhone(fullPhone) {
   const s = String(fullPhone || "").trim();
   if (!s) return { prefix: "+972", local: "" };
-  const sorted = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
-  for (const c of sorted) {
-    if (s.startsWith(c.code)) return { prefix: c.code, local: s.slice(c.code.length).trim() };
-  }
-  // קידומת חופשית — מתחילה ב-+ ואז ספרות
-  const m = s.match(/^(\+\d{1,4})(.*)$/);
-  if (m) return { prefix: m[1], local: m[2].trim() };
-  return { prefix: "+972", local: s };
+  const compact = s.replace(/[\s-]/g, "");
+  const digits = compact.replace(/\D/g, "");
+  const international = compact.startsWith("+") ? compact : digits.startsWith("972") ? `+${digits}` : compact;
+  const parsed = parsePhone(international);
+  if (parsed.country) return { prefix: `+${parsed.country.code}`, local: parsed.national };
+  const m = compact.match(/^(\+\d{1,4})(.*)$/);
+  if (m) return { prefix: m[1], local: m[2].replace(/\D/g, "").replace(/^0+/, "") };
+  return { prefix: "+972", local: digits.replace(/^0+/, "") };
 }
 
+// מדביק קידומת ומספר מקומי, ומוחק 0 מוביל כדי שלא יישמר +9720…
 export function joinPhone(prefix, local) {
-  const digits = String(local || "").replace(/\D/g, "");
+  const digits = String(local || "").replace(/\D/g, "").replace(/^0+/, "");
   if (!digits) return "";
-  return `${prefix}${digits}`;
+  const code = String(prefix || "").replace(/\D/g, "");
+  if (!code) return "";
+  return `+${code}${digits}`;
 }

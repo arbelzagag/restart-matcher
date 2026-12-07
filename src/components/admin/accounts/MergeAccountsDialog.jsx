@@ -61,53 +61,52 @@ export function MergeAccountsDialog({ open, onClose, preselectedId }) {
     if (!canMerge) return;
     setMerging(true);
     try {
-      // 1. העברת כל הפניות מהכפיל ללקוח הראשי
-      const dupOpps = rowsOf(await base44.entities.Opportunity.filter({ account_id: duplicateId }, { limit: 500 }));
-      // מעבר על איש קשר עכשווי של הלקוח הראשי לבדיקת תקינות
-      const primaryCurrentLinks = (contactsByAccount[primaryId] || []).filter((l) => l.contact_account_status === "current");
+      // 1. העברת קישורי אנשי הקשר ללקוח הראשי — לפני הפניות, כדי שכל פנייה תשמור את האדם ששלח אותה.
+      // הקישור הישן נמחק קודם: לאיש קשר מותר לקוח עכשווי אחד בלבד.
+      const primaryLinks = contactsByAccount[primaryId] || [];
+      const primaryCurrentLinks = primaryLinks.filter((l) => l.contact_account_status === "current");
       const primaryCurrentContactId = primaryCurrentLinks[0]?.contact_id || null;
+      const currentAtPrimary = new Set(primaryCurrentLinks.map((l) => l.contact_id));
+      const dupLinks = contactsByAccount[duplicateId] || [];
 
-      for (const opp of dupOpps) {
-        const patch = { account_id: primaryId };
-        // אם איש הקשר של הפנייה אינו איש קשר עכשווי של הלקוח הראשי, ננקה או נחליף
-        if (opp.requester_contact_id && opp.requester_contact_id !== primaryCurrentContactId) {
-          const isCurrent = (contactsByAccount[primaryId] || []).some(
-            (l) => l.contact_id === opp.requester_contact_id && l.contact_account_status === "current"
-          );
-          if (!isCurrent) patch.requester_contact_id = primaryCurrentContactId || null;
-        }
-        const res = await adminSaveRecord({ data: { entity: "Opportunity", id: opp.id, data: patch } });
-        if (!res.ok) {
-          // נסיון עם ניקוי איש קשר
-          if (patch.requester_contact_id !== null) {
-            await adminSaveRecord({ data: { entity: "Opportunity", id: opp.id, data: { account_id: primaryId, requester_contact_id: null } } });
+      for (const link of dupLinks) {
+        await adminDeleteRecord({ data: { entity: "ContactAccount", id: link.id } });
+        const wantCurrent = link.contact_account_status === "current";
+        const existing = primaryLinks.find((l) => l.contact_id === link.contact_id);
+        if (existing) {
+          if (wantCurrent && existing.contact_account_status !== "current") {
+            const res = await adminSaveRecord({ data: { entity: "ContactAccount", id: existing.id, data: { contact_account_status: "current" } } });
+            if (res.ok) currentAtPrimary.add(link.contact_id);
           }
+          continue;
+        }
+        // ננסה לשמור את אותו סטטוס; אם קישור עכשווי נכשל — היסטורי.
+        let res = await adminSaveRecord({
+          data: { entity: "ContactAccount", data: { contact_id: link.contact_id, account_id: primaryId, contact_account_status: link.contact_account_status || "historical" } },
+        });
+        if (res.ok && wantCurrent) currentAtPrimary.add(link.contact_id);
+        if (!res.ok && wantCurrent) {
+          res = await adminSaveRecord({
+            data: { entity: "ContactAccount", data: { contact_id: link.contact_id, account_id: primaryId, contact_account_status: "historical" } },
+          });
         }
       }
 
-      // 2. העברת קישורי אנשי קשר: הפיכת קישורי הכפיל ל"היסטורי", יצירת קישורים חדשים ללקוח הראשי
-      const dupLinks = contactsByAccount[duplicateId] || [];
-      const primaryContactIds = new Set((contactsByAccount[primaryId] || []).map((l) => l.contact_id));
-
-      for (const link of dupLinks) {
-        if (!primaryContactIds.has(link.contact_id)) {
-          // יצירת קישור חדש ללקוח הראשי — ננסה "current", אם נכשל ננסה "historical"
-          let res = await adminSaveRecord({
-            data: { entity: "ContactAccount", data: { contact_id: link.contact_id, account_id: primaryId, contact_account_status: link.contact_account_status || "historical" } },
-          });
-          if (!res.ok && link.contact_account_status === "current") {
-            res = await adminSaveRecord({
-              data: { entity: "ContactAccount", data: { contact_id: link.contact_id, account_id: primaryId, contact_account_status: "historical" } },
-            });
-          }
+      // 2. העברת כל הפניות מהכפיל ללקוח הראשי. מגיש שאינו איש קשר עכשווי של הראשי — מוחלף באיש הקשר הראשי.
+      const dupOpps = rowsOf(await base44.entities.Opportunity.filter({ account_id: duplicateId }, { limit: 500 }));
+      const fallbackContactId = primaryCurrentContactId || [...currentAtPrimary][0] || null;
+      for (const opp of dupOpps) {
+        const patch = { account_id: primaryId };
+        if (opp.requester_contact_id && !currentAtPrimary.has(opp.requester_contact_id)) patch.requester_contact_id = fallbackContactId;
+        const res = await adminSaveRecord({ data: { entity: "Opportunity", id: opp.id, data: patch } });
+        if (!res.ok && patch.requester_contact_id !== null) {
+          await adminSaveRecord({ data: { entity: "Opportunity", id: opp.id, data: { account_id: primaryId, requester_contact_id: null } } });
         }
-        // מחיקת הקישור הישן מהכפיל
-        await adminDeleteRecord({ data: { entity: "ContactAccount", id: link.id } });
       }
 
       // 3. עדכון איש קשר ראשי בלקוח הראשי אם אין
-      if (!primaryCurrentContactId && dupLinks.length > 0) {
-        const firstCurrent = dupLinks.find((l) => l.contact_account_status === "current");
+      if (!primaryCurrentContactId) {
+        const firstCurrent = dupLinks.find((l) => currentAtPrimary.has(l.contact_id));
         if (firstCurrent) {
           await adminSaveRecord({ data: { entity: "Account", id: primaryId, data: { primary_contact_id: firstCurrent.contact_id } } });
         }

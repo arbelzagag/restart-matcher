@@ -27,6 +27,9 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     "aria-required": field.required || undefined,
     "aria-describedby": [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined,
   };
+  // כפתור (רשימה נפתחת / בחירת שעה) אינו תומך ב-aria-required.
+  const ariaButton = { ...aria, "aria-required": undefined };
+  const isRadio = field.type === "radio";
   let control;
   if (field.type === "textarea") {
     control = <textarea id={id} {...aria} rows={4} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-y`} />;
@@ -40,7 +43,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   } else if (field.type === "lecturer") {
     control = (
       <>
-        <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} />
+        <LecturerMultiSelect id={id} value={Array.isArray(value) ? value : []} lecturers={lecturers} onChange={onChange} invalid={!!error} aria={ariaButton} />
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
           בחירה של עד 3 מרצים עוזרת לנו מאוד, הבחירה משמשת לבדיקת זמינות והתאמה בלבד ואינה מהווה התחייבות לשיבוץ
         </p>
@@ -53,20 +56,20 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   } else if (field.type === "values") {
     control = (
       <>
-        <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} />
+        <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} aria={ariaButton} />
         <p className="mt-1.5 text-[13px] text-muted-foreground">יש לבחור 3 ערכים בדיוק, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
       </>
     );
   } else if (field.type === "radio") {
-    control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} />;
+    control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} aria={{ ...aria, "aria-labelledby": `${id}-label` }} />;
   } else if (field.type === "time") {
-    control = <TimeSlotPicker id={id} value={value} onChange={onChange} invalid={!!error} className={cls} />;
+    control = <TimeSlotPicker id={id} value={value} onChange={onChange} invalid={!!error} className={cls} aria={ariaButton} />;
   } else if (field.type === "phone") {
-    control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} />;
+    control = <PhoneInput id={id} value={value} onChange={onChange} invalid={!!error} aria={aria} />;
   } else if (field.type === "yesno") {
     control = (
       <div className="flex gap-2">
-        {["כן", "לא"].map((o) => (
+        {(field.options?.length ? field.options : ["כן", "לא"]).map((o) => (
           <button key={o} type="button" onClick={() => onChange(value === o ? "" : o)}
             className={`h-11 flex-1 rounded-xl border text-[15px] font-semibold transition-colors ${value === o ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-accent"}`}>
             {o}
@@ -79,7 +82,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   }
   return (
     <div className={inRow ? "flex h-full flex-col" : undefined}>
-      <label htmlFor={id} className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-foreground">
+      <label id={`${id}-label`} htmlFor={isRadio ? undefined : id} className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[14px] font-semibold text-foreground">
         <span>
           {field.label}
           {field.required && <span aria-hidden className="mr-1 text-[16px] font-bold text-destructive">*</span>}

@@ -15,8 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminSaveRecord } from "@/lib/data-fns";
 import { unwrap, errorText } from "@/lib/schema/client";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { emailError } from "@/lib/schema/fields";
 
 export function AddLecturerDialog({ open, onOpenChange, onCreated, existingEmails }) {
   const [fullName, setFullName] = useState("");
@@ -64,7 +63,8 @@ export function AddLecturerDialog({ open, onOpenChange, onCreated, existingEmail
 
     if (!name) return setFieldError({ full_name: "נדרש שם מלא" });
     if (!mail) return setFieldError({ email: "נדרש אימייל" });
-    if (!EMAIL_RE.test(mail)) return setFieldError({ email: "כתובת אימייל לא תקינה" });
+    const mailError = emailError(mail);
+    if (mailError) return setFieldError({ email: mailError });
 
     const existing = checkExisting(mail);
     if (existing) return;

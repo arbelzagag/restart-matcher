@@ -2,9 +2,10 @@
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
+import { dateError, timeError } from "@/lib/schema/fields";
 import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
-import { findIndividualAccount, findOrgAccount, findContact, isLinked } from "@/lib/client-match.server";
+import { findIndividualAccount, findOrgAccount, findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
 import { createRollback } from "@/lib/intake-rollback.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -93,8 +94,18 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     place.requested_location_lat = picked.lat;
     place.requested_location_lng = picked.lng;
   }
-  if (mapped.requested_date && !/^\d{4}-\d{2}-\d{2}$/.test(mapped.requested_date)) { notes.push(`תאריך מבוקש: ${mapped.requested_date}`); delete mapped.requested_date; }
-  if (mapped.requested_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(mapped.requested_time)) { notes.push(`שעה מבוקשת: ${mapped.requested_time}`); delete mapped.requested_time; }
+  const scheduleErrors = {};
+  const dateMsg = mapped.requested_date && dateError(mapped.requested_date);
+  const timeMsg = mapped.requested_time && timeError(mapped.requested_time);
+  if (dateMsg) {
+    const field = fields.find((f) => (f.maps_to || MAPS_TO_BY_ID[f.id]) === "requested_date");
+    scheduleErrors[field?.id || "_form"] = dateMsg;
+  }
+  if (timeMsg) {
+    const field = fields.find((f) => (f.maps_to || MAPS_TO_BY_ID[f.id]) === "requested_time");
+    scheduleErrors[field?.id || "_form"] = timeMsg;
+  }
+  if (Object.keys(scheduleErrors).length) return { ok: false, errors: scheduleErrors };
 
   const actor = { system: true, isAdmin: true };
   const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor }));
@@ -109,7 +120,8 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     .filter((k) => !(k === "orgName" && !isOrg)))];
 
   // לקוח שכבר קיים (לפי שם ארגון / אימייל / טלפון) משמש שוב — לא נוצר כרטיס כפול.
-  let accountId, contactId;
+  // בארגון יכולים להיות כמה אנשי קשר: כל פנייה מקושרת לאדם ששלח אותה.
+  let accountId, contactId = null, review = null;
   if (isOrg) {
     const existingAcc = await findOrgAccount(service, mapped.org_name);
     if (existingAcc) accountId = existingAcc.id;
@@ -119,15 +131,25 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       accountId = acc.record.id;
     }
     const existingCon = await findContact(service, mapped);
-    if (existingCon) contactId = existingCon.id;
-    else {
-      const con = await save("Contact", contactData);
-      if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
-      contactId = con.record.id;
-    }
-    if (!(await isLinked(service, contactId, accountId))) {
-      const link = await save("ContactAccount", { contact_id: contactId, account_id: accountId, contact_account_status: "current" });
-      if (!link.ok) contactId = null;
+    const current = existingCon && (await currentAccountOf(service, existingCon.id));
+    if (current && current.id !== accountId) {
+      // הפונה משויך כרגע לארגון אחר — השיוך הקיים לא משתנה עד שניר יבדוק.
+      review = `איש הקשר ${existingCon.full_name || ""} משויך כרגע ל: ${current.account_name || "לקוח אחר"}`.replace(/\s+/g, " ");
+    } else if (current) {
+      contactId = existingCon.id;
+    } else {
+      let id = existingCon?.id;
+      if (!id) {
+        const con = await save("Contact", contactData);
+        if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
+        id = con.record.id;
+      }
+      const old = existingCon && (await linkOf(service, id, accountId));
+      const link = old
+        ? await saveRecord({ service, entity: "ContactAccount", id: old.id, data: { contact_account_status: "current" }, mode: "app", actor })
+        : await save("ContactAccount", { contact_id: id, account_id: accountId, contact_account_status: "current" });
+      if (link.ok) contactId = id;
+      else review = "השיוך של איש הקשר לארגון לא נשמר — יש לבדוק את איש הקשר";
     }
   } else {
     // לקוח פרטי — איש הקשר נוצר אוטומטית מתוך הלקוח.
@@ -139,11 +161,17 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       accountId = acc.record.id;
     }
     contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
+    if (!contactId) review = "ללקוח אין איש קשר מקושר — יש לבדוק את פרטי הפונה";
   }
 
   const oppData = {
     account_id: accountId,
     requester_contact_id: contactId,
+    requester_name: mapped.full_name,
+    requester_email: mapped.email,
+    requester_phone: mapped.phone,
+    contact_review_needed: review ? true : undefined,
+    contact_review_note: review || undefined,
     opportunity_title: mapped.requested_topic || (isOrg ? mapped.org_name : "") || name,
     requested_topic: mapped.requested_topic,
     requested_date: mapped.requested_date,
@@ -163,9 +191,9 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     intake_required_fields: [...new Set(["customerType", ...intakeRequired])],
     form_answers: formAnswers,
   };
-  // כל פרט מלא בצ׳קליסט מקבל V; שדות החובה של הטופס אינם בצ׳קליסט.
+  // כל פרט מלא בצ׳קליסט מקבל V; שדות החובה של הטופס אינם בצ׳קליסט. ללקוח פרטי אין שם ארגון לאשר.
   const intakeForm = formFromRecord(oppData, { account_name: isOrg ? mapped.org_name : name, customer_type: customerType }, contactData);
-  oppData.confirmed_fields = autoConfirmed(intakeForm, excludedOf(oppData.intake_required_fields));
+  oppData.confirmed_fields = autoConfirmed(intakeForm, excludedOf([...oppData.intake_required_fields, ...(isOrg ? [] : ["orgName"])]));
   const opp = await save("Opportunity", oppData);
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
   // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — נשמרים כהעדפה בלבד.

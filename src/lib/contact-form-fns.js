@@ -67,6 +67,16 @@ export const saveContactForm = createServerFn({ method: "POST" })
     const selects = data.fields.filter((f) => (f.type === "select" || f.type === "radio") && !f.options.length);
     if (selects.length) return { ok: false, error: `לשדה "${selects[0].label}" חסרות אפשרויות בחירה` };
     if (new Set(data.fields.map((f) => f.id)).size !== data.fields.length) return { ok: false, error: "יש שדות כפולים בטופס" };
+    const mapLabel = (value) => MAPS_TO.find((m) => m.value === value)?.label || value;
+    const seen = new Set();
+    for (const field of data.fields) {
+      if (!field.maps_to) continue;
+      if (seen.has(field.maps_to)) return { ok: false, error: `שני שדות ממופים אל ${mapLabel(field.maps_to)}` };
+      seen.add(field.maps_to);
+    }
+    const requiredMaps = [["full_name", "שם איש הקשר"], ["email", "אימייל"], ["phone", "טלפון"]];
+    const missingMaps = requiredMaps.filter(([key]) => !data.fields.some((field) => field.maps_to === key));
+    if (missingMaps.length) return { ok: false, error: `חסר שדה שממופה אל: ${missingMaps.map(([, label]) => label).join(", ")}` };
     const service = context.getBase44().asServiceRole;
     const rows = await service.entities.ContactFormConfig.list("-updated_date", 1);
     const [row] = Array.isArray(rows) ? rows : rows?.items || [];

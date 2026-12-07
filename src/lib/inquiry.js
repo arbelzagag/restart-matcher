@@ -1,4 +1,6 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר (V), מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
+import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
+import { phoneError } from "@/lib/phone-countries";
 // V = הפרט סוכם/אושר מול הלקוח — לא רק שהוזן. ערך שנמחק מאבד את ה-V שלו.
 
 export const FORMATS = [
@@ -110,6 +112,25 @@ export function intakeErrorsOf(form, intakeRequired = []) {
   return errors;
 }
 
+const FEE_RE = /^\d+(\.\d{1,2})?$/;
+
+// פורמט בלבד — שדה ריק אינו נכשל. חובת המילוי נשארת ב-intakeErrorsOf.
+export function formatErrorsOf(form) {
+  const errors = {};
+  const emailMsg = emailError(str(form.email));
+  if (emailMsg) errors.email = emailMsg;
+  const phone = str(form.phone).trim();
+  const phoneMsg = phone && phoneError(normalizePhone(phone));
+  if (phoneMsg) errors.phone = phoneMsg;
+  const dateMsg = dateError(str(form.date));
+  if (dateMsg) errors.date = dateMsg;
+  const timeMsg = timeError(str(form.time));
+  if (timeMsg) errors.time = timeMsg;
+  const fee = str(form.fee).trim();
+  if (fee && !FEE_RE.test(fee)) errors.fee = "יש להזין מחיר אי-שלילי, עד 2 ספרות אחרי הנקודה";
+  return errors;
+}
+
 export function formFromView(o) {
   return {
     customerType: str(o.customerType),
@@ -136,9 +157,9 @@ export function formFromRecord(opp, account, contact) {
   return {
     customerType: str(account?.customer_type),
     orgName: str(account?.account_name),
-    contactName: str(contact?.full_name),
-    phone: str(contact?.phone),
-    email: str(contact?.email),
+    contactName: str(contact ? contact.full_name : opp.requester_name),
+    phone: str(contact ? contact.phone : opp.requester_phone),
+    email: str(contact ? contact.email : opp.requester_email),
     topic: str(opp.requested_topic),
     format: str(opp.lecture_format),
     date: str(opp.requested_date),
@@ -158,7 +179,8 @@ const orNull = (v) => str(v).trim() || null;
 export function opportunityPatchOf(form, confirmed = []) {
   const p = str(form.participants).trim();
   const numeric = /^\d+$/.test(p);
-  const fee = str(form.fee).trim() ? Number(form.fee) : null;
+  const feeRaw = str(form.fee).trim();
+  const feeOk = FEE_RE.test(feeRaw);
   return {
     opportunity_title: str(form.topic).trim() || (isIndividual(form) ? "" : str(form.orgName).trim()) || str(form.contactName).trim() || "פנייה",
     requested_topic: orNull(form.topic),
@@ -169,8 +191,7 @@ export function opportunityPatchOf(form, confirmed = []) {
     estimated_attendees: numeric ? Number(p) : null,
     attendees_text: numeric ? null : p || null,
     audience_description: orNull(form.audience),
-    quoted_amount: fee,
-    currency: fee != null ? "ILS" : null,
+    ...(feeRaw && !feeOk ? {} : { quoted_amount: feeOk ? Number(feeRaw) : null, currency: feeOk ? "ILS" : null }),
     client_notes: orNull(form.clientNotes),
     internal_notes: orNull(form.notes),
     confirmed_fields: validConfirmed(form, confirmed),

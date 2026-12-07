@@ -4,6 +4,7 @@ import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
+import { NudgeAlert } from "./NudgeAlert";
 import BoardToolbar from "./board/BoardToolbar";
 import BoardGroup from "./board/BoardGroup";
 
@@ -44,6 +45,7 @@ export function AdminHome() {
     <div className="min-h-screen bg-background px-5 py-6 md:px-8">
       <BoardToolbar counts={counts} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onNew={() => navigate({ to: "/inquiries/new" })} />
       <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
+      <NudgeAlert opps={opps} onOpen={openOpp} />
       <div className="mt-5 grid gap-4 xl:grid-cols-3">
         {BOARD_GROUPS.map((g) => (
           <BoardGroup key={g.key} group={g} byStatus={byStatus} isUrgent={isUrgent} onOpen={openOpp} />

@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminNudgeLecturers } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
-import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf } from "@/lib/inquiry";
+import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
@@ -34,6 +34,12 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   };
 
   const saveNow = async (conf = confirmed) => {
+    const format = formatErrorsOf(form);
+    if (Object.keys(format).length) {
+      setErrors(format);
+      toast.error("השמירה נכשלה", { description: firstError(format) });
+      return false;
+    }
     setErrors({});
     const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf } } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
@@ -42,10 +48,16 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   };
 
-  // שמירה אוטומטית (סיכום שיחה / סימוני V): בלי הודעות קופצות, רק מצב שמירה.
+  // שמירה אוטומטית אחרי הפסקת הקלדה: בלי הודעות קופצות, רק מצב שמירה.
   // עריכה שנעשתה בזמן השמירה נשארת «לא שמורה» ולא נדרסת ברענון.
   const [saveState, setSaveState] = useState(null);
+  const beginEdit = () => setSaveState((state) => (state === "saving" ? state : null));
   const autoSave = async (editRef) => {
+    const format = formatErrorsOf(form);
+    if (Object.keys(format).length) {
+      setErrors(format);
+      return setSaveState("error");
+    }
     const version = editRef.current;
     setSaveState("saving");
     const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed } } }).catch(() => null);
@@ -68,7 +80,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   const create = () => run("create", async () => {
     const intakeRequired = manualRequired(form);
-    const missing = intakeErrorsOf(form, intakeRequired);
+    const missing = { ...formatErrorsOf(form), ...intakeErrorsOf(form, intakeRequired) };
     if (Object.keys(missing).length) {
       setErrors(missing);
       toast.error("עוד לא אפשר לפתוח את הפנייה", { description: Object.values(missing).join(" · ") });
@@ -139,6 +151,17 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  const nudge = (lecturerIds) => run("nudge", async () => {
+    const res = await adminNudgeLecturers({ data: { id, lecturerIds } });
+    if (res?.ok === false) return failWith("הנדנוד לא נשלח", res.errors);
+    const quiet = (res.nudged || []).filter((n) => !n.inApp).map((n) => n.name);
+    toast.success("התזכורת מוצגת למרצה", {
+      description: quiet.length ? `ל־${quiet.join(", ")} אין משתמש באפליקציה — אפשר גם לפתוח וואטסאפ` : "המרצה רואה «תזכורת מניר» בפניות אליו",
+    });
+    await reload();
+    return true;
+  });
+
   const cancelInvite = (checkId) => run("cancel_invite", async () => {
     const res = await adminCancelInvite({ data: { checkId } });
     if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
@@ -156,11 +179,21 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // פונה שמשויך לארגון אחר: העברת איש הקשר לארגון של הפנייה, או השארת השיוך הקיים.
+  const resolveContactReview = (action) => run("contact_review", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminResolveContactReview({ data: { id, action } });
+    if (res?.ok === false) return failWith("איש הקשר לא עודכן", res.errors);
+    toast.success(action === "move" ? "איש הקשר הועבר לארגון הזה וקושר לפנייה" : "השיוך הקיים נשאר, פרטי הפונה שמורים בפנייה");
+    await reload();
+    return true;
+  });
+
   // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
   const openWhatsApp = (lecturers, waTemplate) => {
     const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, nudge, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }
