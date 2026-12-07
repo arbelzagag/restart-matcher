@@ -84,8 +84,8 @@ export function cardLines(o, nameOf) {
         { kind: "date", label: "מועד", value: when(o) },
         { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)) },
         { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
-        { kind: "counter", label: "סירבו", value: String(a.declined || 0) },
-        { kind: "counter", label: "ממתינים", value: String(a.pending || 0) },
+        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
       ];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
