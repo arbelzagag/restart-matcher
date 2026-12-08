@@ -89,6 +89,47 @@ export default function ChecklistGroup({
   // פרטים מהטופס הציבורי שהמנהל טרם שמר — אימות בלחיצה אחת, בלי מעבר לעריכה.
   const toVerify = completed ? 0 : items.filter((f) => isFilled(form, f.key) && !confirmed.includes(f.key)).length;
 
+  // שורת הכותרת נשארת לשם הקבוצה ולעריכה בלבד — כך השם אינו נקטע גם ברוחב צר.
+  // מונה הפרטים הפתוחים, אימות הפרטים ופעולות הקשר — בשורה משנית מתחתיה.
+  const badge = attention && !complete && !completed && openCount > 0 && (
+    <span className="shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+      {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
+    </span>
+  );
+  const verifyBtn = editable && open && !editing && toVerify > 0 && (
+    <button
+      type="button"
+      onClick={persist}
+      disabled={saving}
+      className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
+    >
+      {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+      אימות הפרטים
+    </button>
+  );
+  const saveCancel = (
+    <>
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving}
+        className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+      >
+        {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+        שמירה
+      </button>
+      <button
+        type="button"
+        onClick={cancel}
+        disabled={saving}
+        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+      >
+        <X className="h-3 w-3" /> ביטול
+      </button>
+    </>
+  );
+  const subRow = badge || actions || verifyBtn;
+
   return (
     <section
       id={anchorId}
@@ -97,79 +138,50 @@ export default function ChecklistGroup({
         panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >
-      <div className={cn("flex items-center gap-2", panel ? "py-2" : cn("px-4 py-2.5", tone?.soft))}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-right"
-        >
-          <ChevronDown
-            className={cn(
-              "shrink-0 text-muted-foreground transition-transform duration-200",
-              panel ? "h-3.5 w-3.5" : "h-4 w-4",
-              !open && "-rotate-90"
-            )}
-          />
-          {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
-          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
-            {title}
-          </h2>
-          {attention && !complete && !completed && openCount > 0 && (
-            <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
-              {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
-            </span>
-          )}
-        </button>
+      <div className={cn(!panel && cn("px-4 py-2.5", tone?.soft))}>
+        <div className={cn("flex items-center gap-2", panel && "py-2")}>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            className="flex min-w-0 flex-1 items-center gap-2 text-right"
+          >
+            <ChevronDown
+              className={cn(
+                "shrink-0 text-muted-foreground transition-transform duration-200",
+                panel ? "h-3.5 w-3.5" : "h-4 w-4",
+                !open && "-rotate-90"
+              )}
+            />
+            {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+            <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
+              {title}
+            </h2>
+          </button>
 
-        {actions}
-
-        {editable && open && (
-          <div className="flex shrink-0 items-center gap-1">
-            {editing ? (
-              <>
+          {/* בתפריט הצד שמירה וביטול מופיעים בתחתית הקבוצה — אין מקום לשניהם לצד השם. */}
+          {editable && open && !(panel && editing) && (
+            <div className="flex shrink-0 items-center gap-1">
+              {editing ? saveCancel : (
                 <button
                   type="button"
-                  onClick={save}
-                  disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                  onClick={startEdit}
+                  aria-label={`עריכת ${title}`}
+                  title="עריכה"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
                 >
-                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
-                  שמירה
-                </button>
-                <button
-                  type="button"
-                  onClick={cancel}
-                  disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                >
-                  <X className="h-3 w-3" /> ביטול
-                </button>
-              </>
-            ) : (
-              <>
-              {toVerify > 0 && (
-                <button
-                  type="button"
-                  onClick={persist}
-                  disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
-                  אימות הפרטים
+                  <Pencil className="h-3.5 w-3.5" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={startEdit}
-                aria-label={`עריכת ${title}`}
-                title="עריכה"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              </>
-            )}
+            </div>
+          )}
+        </div>
+
+        {subRow && (
+          <div className={cn("flex flex-wrap items-center gap-1.5", panel ? "-mt-0.5 pb-2" : "mt-2")}>
+            {badge}
+            {verifyBtn}
+            {actions}
           </div>
         )}
       </div>
@@ -226,6 +238,7 @@ export default function ChecklistGroup({
               {typeof footer === "function" ? footer({ readOnly }) : footer}
             </div>
           )}
+          {panel && editing && <div className="col-span-full flex items-center gap-1 pt-1">{saveCancel}</div>}
         </div>
       )}
     </section>

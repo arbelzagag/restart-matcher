@@ -301,15 +301,17 @@ export default function InquiryWorkspace({ opportunity }) {
     editRef.current += 1;
   };
 
-  const groupProps = (group, variant = "card", tone = FAMILIES.sales) => {
+  // side — קבוצה בתפריט הצד של הדף: מכווצת כברירת מחדל ונפתחת בלחיצה, בעריכה או במעבר לפרט חסר.
+  // פרט פתוח מסומן במונה שמתחת לכותרת הקבוצה, כך שאינו מוסתר גם כשהיא מכווצת.
+  const groupProps = (group, variant = "card", tone = FAMILIES.sales, side = false) => {
     const key = GROUP_KEY[group.title];
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
     const attention = !completed && groupAttention(group);
     return {
       group, variant, tone, form, confirmed, set, errors, skip, excluded, attention, completed,
       hidePreview: completed && key !== "client",
-      open: sectionOpen(key, attention),
-      onToggle: () => toggleSection(key, attention),
+      open: side ? !!sectionOverride[key] : sectionOpen(key, attention),
+      onToggle: side ? () => setSectionOverride((s) => ({ ...s, [key]: !s[key] })) : () => toggleSection(key, attention),
       editable: !isNew,
       editSignal: editRequest?.key === key ? editRequest.n : 0,
       anchorId: `group-${key}`,
@@ -325,19 +327,19 @@ export default function InquiryWorkspace({ opportunity }) {
     };
   };
 
-  // פרטי ההזמנה בשתי עמודות עצמאיות (בלי חללים בין שורות): לקוח ומועד · תוכן ההרצאה וקהל, זה לצד זה.
-  const fieldsBlock = (
-    <div className="grid items-start gap-3 md:grid-cols-2">
-      <div className="min-w-0 space-y-3">
+  // ארבע קבוצות פרטי ההזמנה. side — בתפריט הצד של הדף (רשימה קומפקטית); אחרת — כרטיסים באזור הראשי.
+  const orderGroups = (side) => {
+    const props = (key) => groupProps(groupOf(GROUP_TITLES[key]), side ? "panel" : "card", FAMILIES.sales, side);
+    return {
+      client: (
         <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.client))}
+          {...props("client")}
           actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
         />
-        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
-      </div>
-      <div className="min-w-0 space-y-3">
+      ),
+      content: (
         <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.content))}
+          {...props("content")}
           extraKeys={["valueIds", "clientNotes"]}
           footer={({ readOnly }) => (
             <div className="mt-0.5 space-y-2.5">
@@ -349,10 +351,11 @@ export default function InquiryWorkspace({ opportunity }) {
             </div>
           )}
         />
-        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
-      </div>
-    </div>
-  );
+      ),
+      logistics: <ChecklistGroup {...props("logistics")} />,
+      audience: <ChecklistGroup {...props("audience")} />,
+    };
+  };
   // שינוי שלא נשמר במועד או במיקום — אישורי הזמינות ניתנו למועד השמור, ולכן השיבוץ ממתין לשמירה.
   const savedView = isNew ? null : formFromView(opportunity);
   const scheduleDirty = !isNew && dirty && ["date", "time", "format", "location"].some((k) => String(form[k] ?? "") !== String(savedView[k] ?? ""));
@@ -380,12 +383,8 @@ export default function InquiryWorkspace({ opportunity }) {
   // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
   const showAssign = !isNew && (!!opportunity.lecturer || stageNum >= 5);
 
-  // אזורי העבודה לפי השלב: בירור — פרטי ההזמנה קודם; בדיקת זמינות ושיבוץ — מרכז המרצים;
-  // מתוכננת — השיבוץ ופרטי הביצוע; התקיימה — פרטי ההרצאה שהתקיימה. כותרת הראשון בשורת הכותרות המשותפת.
-  const orderArea = {
-    key: "order", title: "פרטי ההזמנה", tone: "sales", body: fieldsBlock,
-    action: completed && <OriginalFormLink answers={opportunity.formAnswers || []} />,
-  };
+  // אזורי העבודה לפי השלב: בירור, בדיקת זמינות ושיבוץ — מרכז המרצים; מתוכננת — השיבוץ ופרטי הביצוע;
+  // התקיימה — פרטי ההרצאה שהתקיימה. כותרת הראשון בשורת הכותרות המשותפת.
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
   // החלפת מרצה — דרך אישור החזרה לבדיקת זמינות (המנגנון הקיים). פתיחה או ביטול של האישור אינם משנים את השיבוץ.
@@ -414,13 +413,32 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "assign-history",
     body: <AssignmentHistory invited={opportunity.invited} assignedId={opportunity.lecturer} lecturerOf={lecturerOf} />,
   };
-  const [first, ...rest] = (
-    isNew || stageNum <= 2
-      ? [orderArea, lecturersArea]
-      : completed
-      ? [heldArea, orderArea, historyArea]
-      : [assignArea, lecturersArea, orderArea]
+  const mainAreas = (
+    isNew || stageNum <= 2 ? [lecturersArea] : completed ? [heldArea, historyArea] : [assignArea, lecturersArea]
   ).filter(Boolean);
+  // פרטי ההזמנה בתפריט צד בתוך הדף (מעל ניהול הטיפול) — לא בתפריט הניווט של האפליקציה.
+  // פנייה חדשה, או פנייה בלי אזור עבודה אחר, נשארת עם הפרטים באזור הראשי.
+  const sideOrder = !isNew && !!mainAreas[0]?.title;
+  const og = orderGroups(sideOrder);
+  const fieldsBlock = sideOrder ? (
+    <div className="rounded-xl border border-border bg-card px-4">
+      {og.client}
+      {og.content}
+      {og.logistics}
+      {og.audience}
+    </div>
+  ) : (
+    // באזור הראשי — שתי עמודות עצמאיות: לקוח ומועד · תוכן ההרצאה וקהל.
+    <div className="grid items-start gap-3 md:grid-cols-2">
+      <div className="min-w-0 space-y-3">{og.client}{og.logistics}</div>
+      <div className="min-w-0 space-y-3">{og.content}{og.audience}</div>
+    </div>
+  );
+  const orderArea = {
+    key: "order", title: "פרטי ההזמנה", tone: "sales", body: fieldsBlock,
+    action: completed && <OriginalFormLink answers={opportunity.formAnswers || []} />,
+  };
+  const [first, ...rest] = sideOrder ? mainAreas : [orderArea, ...mainAreas];
 
   // מה שנדרש לפני הפעולה הבאה — פעם אחת, ליד הפעולה, וכל פרט לחיץ.
   // בשלב 1 פרטים חסרים אינם חוסמים (המעבר תלוי בסימון «השיחה התקיימה»); בהרצאה שהתקיימה אין דרישות.
@@ -508,23 +526,39 @@ export default function InquiryWorkspace({ opportunity }) {
           )}
         </div>
 
-        <WorkspaceHeading id="treatment-heading" tone="primary" className="mt-3 lg:col-start-2 lg:row-start-1 lg:mt-0">
-          ניהול הטיפול
+        <WorkspaceHeading
+          id={sideOrder ? "order-heading" : "treatment-heading"}
+          tone={sideOrder ? "sales" : "primary"}
+          action={sideOrder ? orderArea.action : undefined}
+          className="mt-3 lg:col-start-2 lg:row-start-1 lg:mt-0"
+        >
+          {sideOrder ? orderArea.title : "ניהול הטיפול"}
         </WorkspaceHeading>
-        <ContextPanel
-          className="lg:col-start-2 lg:row-start-2"
-          openOf={sectionOpen}
-          toggle={toggleSection}
-          completed={completed}
-          contact={
-            <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
-              <ConversationNotes notes={form.notes} set={set} />
-            </CustomerTreatment>
-          }
-          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
-          saveState={isNew ? null : actions.saveState}
-          cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
-        />
+        <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-2">
+          {sideOrder && (
+            <>
+              <section aria-labelledby="order-heading" className="rise-anim" style={{ animationDelay: "0.1s" }}>
+                {fieldsBlock}
+              </section>
+              <WorkspaceHeading id="treatment-heading" tone="primary" className="pt-1.5">
+                ניהול הטיפול
+              </WorkspaceHeading>
+            </>
+          )}
+          <ContextPanel
+            openOf={sectionOpen}
+            toggle={toggleSection}
+            completed={completed}
+            contact={
+              <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
+                <ConversationNotes notes={form.notes} set={set} />
+              </CustomerTreatment>
+            }
+            deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
+            saveState={isNew ? null : actions.saveState}
+            cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
+          />
+        </div>
       </div>
 
       <ExtraLecturerConfirmDialog
