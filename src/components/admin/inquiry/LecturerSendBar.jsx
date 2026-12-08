@@ -24,7 +24,7 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
               </div>
               <p className={`mt-2 flex items-start gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-muted-foreground"}`}>
                 {canSend ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-                {canSend ? "כל פרטי ההזמנה אושרו — אפשר לשלוח" : blockers[0] || "אי אפשר לשלוח בקשות זמינות עדיין"}
+                {canSend ? "פרטי ההזמנה הושלמו — אפשר לשלוח" : blockers[0] || "אי אפשר לשלוח בקשות זמינות עדיין"}
               </p>
             </>
           )}

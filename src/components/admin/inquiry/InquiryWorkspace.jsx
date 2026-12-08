@@ -95,27 +95,16 @@ export default function InquiryWorkspace({ opportunity }) {
     setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // אישור (V) אינו ניתן אוטומטית: הזנה רגילה משאירה את הפרט ״לבירור״.
-  // שינוי ערך שאושר או ריקון הערך מבטלים את האישור; ערך שלא השתנה שומר עליו.
+  // אישור נקבע בשרת בשמירה: ערך שהמנהל הזין או עדכן מאושר אוטומטית. ריקון הערך מבטל את האישור.
   const set = (key, val) => {
-    const changedValue = String(form[key] ?? "") !== String(val ?? "");
     const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
     if (key === "orgName") setAccountId(null);
-    if (FIELD_KEYS.includes(key)) setConfirmed((c) => (!now ? c.filter((k) => k !== key) : changedValue && c.includes(key) ? c.filter((k) => k !== key) : c));
+    if (FIELD_KEYS.includes(key) && !now) setConfirmed((c) => c.filter((k) => k !== key));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
     editRef.current += 1;
     if (key === "notes") queueAutoSave(800);
-  };
-  // הסרת V = ״לבירור״ (הערך נשמר). סימון אינו משנה שלב או שיבוץ.
-  const toggle = (key) => {
-    if (!isFilled(form, key)) return;
-    setConfirmed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
-    setDirty(true);
-    editRef.current += 1;
-    queueAutoSave(0);
   };
   const toggleLecturer = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
@@ -282,7 +271,7 @@ export default function InquiryWorkspace({ opportunity }) {
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
     const attention = !completed && groupAttention(group);
     return {
-      group, variant, tone, form, confirmed, set, toggle, errors, skip, excluded, attention, completed,
+      group, variant, tone, form, confirmed, set, errors, skip, excluded, attention, completed,
       hidePreview: completed && key !== "client",
       open: sectionOpen(key, attention),
       onToggle: () => toggleSection(key, attention),
@@ -377,7 +366,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // בשלב 1 פרטים חסרים אינם חוסמים (המעבר תלוי בסימון «השיחה התקיימה»); בהרצאה שהתקיימה אין דרישות.
   const hint = !isNew && stageNum >= 2 && !completed && missing.length > 0 && (
     <MissingFieldsHint
-      prefix={stageNum === 2 ? "לפני שליחת בקשות זמינות נדרש להשלים ולאשר" : "נדרש להשלמה"}
+      prefix={stageNum === 2 ? "לפני שליחת בקשות זמינות נדרש להשלים" : "נדרש להשלמה"}
       fields={missing}
       onPick={focusField}
     />

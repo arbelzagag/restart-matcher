@@ -6,7 +6,7 @@ import { formFromRecord, missingOf, excludedOf, intakeRequiredOf } from "@/lib/i
 const CLOSED_SALES = ["did_not_happen", "future_opportunity"];
 const LOCKED_OP = ["assigned", "completed", "cancelled", "not_held"];
 
-// ליבת הכלל על ערכים מנורמלים. missingLabels = תוויות השדות שעוד לא אושרו (V).
+// ליבת הכלל על ערכים מנורמלים. missingLabels = תוויות השדות שעוד לא הושלמו (ריקים, או מהטופס וטרם נשמרו בידי המנהל).
 // רשימה ריקה = מותר לשלוח. המחיר אינו נדרש לשליחה — הוא נדרש רק בשיבוץ הסופי.
 export function sendBlockers({ assigned, callCompletedAt, salesStatus, operationalStatus, missingLabels = [] }) {
   if (assigned) return ["כבר שובץ מרצה לפנייה"];
@@ -16,7 +16,7 @@ export function sendBlockers({ assigned, callCompletedAt, salesStatus, operation
   const blockers = [];
   if (!callCompletedAt) blockers.push("יש לתעד שהשיחה עם הלקוח התקיימה לפני שליחת בקשות זמינות");
   if (salesStatus === "new") blockers.push("יש להעביר את הפנייה לבירור ומחיר לפני שליחת בקשות זמינות");
-  if (missingLabels.length) blockers.push(`יש להשלים ולאשר (V): ${missingLabels.join(", ")}`);
+  if (missingLabels.length) blockers.push(`נדרש להשלמה: ${missingLabels.join(", ")}`);
   return blockers;
 }
 

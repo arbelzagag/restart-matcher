@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, validConfirmed, formatErrorsOf } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
@@ -42,6 +42,8 @@ const formSchema = z.object({
   format: z.enum(["", "physical", "virtual"]), date: text(10), time: text(5), location: text(300),
   participants: text(60), audience: text(2000), fee: text(12), clientNotes: text(4000), notes: text(8000),
   confirmed: z.array(z.enum(FIELD_KEYS)).max(FIELD_KEYS.length),
+  // שמירת קבוצה מפורשת: הפרטים המלאים בקבוצה מאומתים גם בלי שינוי (למשל פרטים שהגיעו מהטופס).
+  verify: z.array(z.enum(FIELD_KEYS)).max(FIELD_KEYS.length).optional(),
 });
 
 export const adminSaveInquiry = createServerFn({ method: "POST" })
@@ -109,10 +111,13 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
       }
     }
 
-    // אישור (V) נשמר רק כשהערך לא השתנה — ערך חדש טרם סוכם עם הלקוח וחוזר ל״לבירור״.
+    // מאושר = פרט מלא ותקין שנשמר בידי המנהל: אישור קודם נשמר, ערך שהמנהל הזין או עדכן מאושר בשמירה,
+    // ושמירת קבוצה (verify) מאמתת גם פרטים שהגיעו מהטופס בלי שינוי. פרט שהתרוקן מאבד את האישור.
     const beforeForm = formFromRecord(opp, account, contact);
     const same = (a, b) => String(a ?? "") === String(b ?? "");
-    const confirmedNow = validConfirmed(f, f.confirmed).filter((k) => !isFilled(beforeForm, k) || same(beforeForm[k], f[k]));
+    const prior = new Set(opp.confirmed_fields || []);
+    const verify = new Set(f.verify || []);
+    const confirmedNow = FIELD_KEYS.filter((k) => isFilled(f, k) && (prior.has(k) || verify.has(k) || !same(beforeForm[k], f[k])));
     const next = { ...opportunityPatchOf(f, confirmedNow), requester_contact_id: contactId };
     // בלי איש קשר מקושר, הפרטים שבפנייה עצמה הם מה שניר רואה — עריכה שלהם נשמרת שם.
     if (!contactId) Object.assign(next, { requester_name: contactData.full_name, requester_phone: contactData.phone, requester_email: contactData.email });
@@ -197,7 +202,7 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
     }
     // התקדמות לשלב 3 = ממתינה לתשובות מרצים, גם אם חלק מהמרצים כבר השיבו.
     if (stage === 3 && current < 3) {
-      if (!complete) return fail("כדי לעבור להמתנה לתשובות יש לאשר את כל פרטי ההזמנה");
+      if (!complete) return fail("כדי לעבור להמתנה לתשובות יש להשלים את פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
     }
     Object.assign(patch, STAGE_PATCH[stage]);

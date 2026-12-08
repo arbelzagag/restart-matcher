@@ -1,7 +1,8 @@
-// עמוד פנייה: פרטי ההזמנה, מה אושר (V), מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
+// עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
-// V = הפרט סוכם/אושר מול הלקוח — לא רק שהוזן. ערך שנמחק מאבד את ה-V שלו.
+// מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
+// ערך שנמחק מאבד את האישור.
 
 export const FORMATS = [
   { value: "physical", label: "פיזי" },
@@ -254,17 +255,17 @@ export function nextStepOf(args) {
 }
 
 function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
-  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים ולאשר פרטים בהמשך", label: "פתיחת הפנייה" };
+  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
-    // חסר אישור V: «מעבר לפרטים הפתוחים» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
+    // פרטים פתוחים: «מעבר לפרטים הפתוחים» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
     if (!complete) return {
       key: "continue",
-      title: sentCount ? "נשאר לאשר פרטים" : "השלמת פרטי ההזמנה",
-      desc: `כדי להמשיך לשלב הבא יש לאשר (V): ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
+      title: sentCount ? "נשארו פרטים להשלמה" : "השלמת פרטי ההזמנה",
+      desc: `נדרש להשלמה: ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
       label: "מעבר לפרטים הפתוחים",
     };
-    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "כל הפרטים אושרו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
+    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "פרטי ההזמנה הושלמו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
     return {
       key: "send",
       title: "פנייה למרצים",

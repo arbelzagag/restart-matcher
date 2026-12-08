@@ -35,7 +35,7 @@ const display = (field, form) => {
 // actions — פעולות קבועות בכותרת, נגישות גם כשהקבוצה מכווצת. extraKeys — ערכים נוספים שחוזרים לקדמותם בביטול עריכה.
 // completed — הרצאה שהתקיימה: בלי חיווי חובה ואישור. hidePreview — בלי תצוגה מקדימה כשהמידע מוצג בסיכום.
 export default function ChecklistGroup({
-  group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, footer,
+  group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
   actions, extraKeys = [], completed = false, hidePreview = false,
 }) {
@@ -72,7 +72,8 @@ export default function ChecklistGroup({
   };
   const save = async () => {
     setSaving(true);
-    const ok = await onSave?.();
+    // שמירת הקבוצה מאמתת את כל הפרטים המלאים בה — פעולה אחת, בלי אישור נפרד לכל שדה.
+    const ok = await onSave?.(group.fields.map((f) => f.key));
     setSaving(false);
     if (ok === false) return;
     setSnap(null);
@@ -184,8 +185,6 @@ export default function ChecklistGroup({
               field={f}
               value={form[f.key]}
               has={isFilled(form, f.key)}
-              confirmed={confirmed.includes(f.key)}
-              onToggle={() => toggle(f.key)}
               error={errors[f.key]}
               required={!f.optional && !excluded.includes(f.key)}
               wide={f.type === "textarea"}

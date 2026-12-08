@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
-import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf } from "@/lib/inquiry";
+import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
@@ -33,7 +33,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return false;
   };
 
-  const saveNow = async (conf = confirmed) => {
+  // verify — מפתחות הקבוצה שנשמרה במפורש: הפרטים המלאים בה מאומתים בשרת.
+  const saveNow = async (conf = confirmed, verify = []) => {
     const format = formatErrorsOf(form);
     if (Object.keys(format).length) {
       setErrors(format);
@@ -41,7 +42,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       return false;
     }
     setErrors({});
-    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf } } });
+    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf, verify } } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
     setDirty(false);
     await reload();
@@ -68,12 +69,14 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setSaveState("saved");
   };
 
-  const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
+  // verify (אופציונלי) — שמירת קבוצה מתוך מצב העריכה שלה.
+  const save = (verify) => run("save", async () => (await saveNow(confirmed, Array.isArray(verify) ? verify : [])) && toast.success("הפרטים נשמרו"));
 
-  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר — בלי חלון קופץ.
+  // «המשך» כשיש פרטים פתוחים: יש שינויים — שומרים, והחיוויים מתעדכנים מהנתונים השמורים.
+  // אין שינויים — מסמנים בדיוק מה פתוח, בלי חלון קופץ.
   const proceed = (missing) => run("continue", async () => {
-    if (dirty && !(await saveNow())) return false;
-    setErrors(Object.fromEntries(missing.map((m) => [m.key, "יש לאשר (V) כדי להמשיך"])));
+    if (dirty) return (await saveNow()) && false;
+    setErrors(Object.fromEntries(missing.map((m) => [m.key, isFilled(form, m.key) ? "לאימות: עריכה ושמירה של הקבוצה" : "נדרש להשלמה"])));
     return false;
   });
 
@@ -87,7 +90,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     }
     const res = await createInquiry({
       form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
-      phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, confirmed), intake_required_fields: intakeRequired },
+      // פנייה שהמנהל פותח ידנית: כל פרט מלא נחשב מאושר.
+      phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, FIELD_KEYS), intake_required_fields: intakeRequired },
     });
     if (!res.ok) {
       setErrors(res.fieldErrors || {});
@@ -104,7 +108,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const stage = (action, n, conf) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
     setPendingStage(action === "call_done" ? 2 : n);
     try {
-      // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
+      // הפרטים נשמרים תמיד לפני מעבר שלב — ערך שהמנהל הזין מאושר בשמירה הזו.
       if (!(await saveNow(conf))) return false;
       const res = await adminInquiryStage({ data: { id, action, stage: n } });
       if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
