@@ -135,7 +135,6 @@ export default function InquiryWorkspace({ opportunity }) {
   // הרצאה שהתקיימה: המסך לסיכום, צפייה ותיעוד — רכיבי העבודה התפעוליים מוסתרים (תצוגה בלבד, שום נתון אינו נמחק).
   const completed = !isNew && stageNum === 6;
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
-  const approvedCount = (opportunity?.invited || []).filter((r) => r.status === "approved").length;
   // החיווי על מעבר שלב חסום מוסר כשהשלב משתנה.
   useEffect(() => {
     setNotice("");
@@ -146,7 +145,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const step = !isNew && stageNum === 5
     ? { key: "held", title: "תיעוד ביצוע", desc: later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
     : !isNew && stageNum >= 3
-    ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: "למרצים ולשיבוץ" }
+    ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum === 4 ? null : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, feeOpen: !isFilled(form, "fee"), selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
 
@@ -325,6 +324,9 @@ export default function InquiryWorkspace({ opportunity }) {
       </div>
     </div>
   );
+  // שינוי שלא נשמר במועד או במיקום — אישורי הזמינות ניתנו למועד השמור, ולכן השיבוץ ממתין לשמירה.
+  const savedView = isNew ? null : formFromView(opportunity);
+  const scheduleDirty = !isNew && dirty && ["date", "time", "format", "location"].some((k) => String(form[k] ?? "") !== String(savedView[k] ?? ""));
   const lecturersBlock = !isNew && stageNum <= 4 && !opportunity.lecturer ? (
     <LecturerSection
       opportunity={opportunity}
@@ -342,13 +344,11 @@ export default function InquiryWorkspace({ opportunity }) {
       view={lecturerView}
       onView={setLecturerView}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
+      editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
     />
   ) : null;
-  // שינוי שלא נשמר במועד או במיקום — אישורי הזמינות ניתנו למועד השמור, ולכן השיבוץ ממתין לשמירה.
-  const savedView = isNew ? null : formFromView(opportunity);
-  const scheduleDirty = !isNew && dirty && ["date", "time", "format", "location"].some((k) => String(form[k] ?? "") !== String(savedView[k] ?? ""));
-  // שיבוץ כבר רלוונטי משלב 3 כשיש מי שאישר זמינות; משלב 4 תמיד.
-  const showAssign = !isNew && stageNum >= 3 && (stageNum >= 4 || approvedCount > 0 || !!opportunity.lecturer);
+  // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
+  const showAssign = !isNew && (!!opportunity.lecturer || stageNum >= 5);
 
   // אזורי העבודה לפי השלב: בירור — פרטי ההזמנה קודם; בדיקת זמינות ושיבוץ — מרכז המרצים;
   // מתוכננת — השיבוץ ופרטי הביצוע; התקיימה — פרטי ההרצאה שהתקיימה. כותרת הראשון בשורת הכותרות המשותפת.
@@ -356,17 +356,11 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "order", title: "פרטי ההזמנה", tone: "sales", body: fieldsBlock,
     action: completed && <OriginalFormLink answers={opportunity.formAnswers || []} />,
   };
-  const lecturersArea = lecturersBlock && { key: "lecturers", title: "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
+  // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
+  const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
   const assignArea = showAssign && !completed && {
     key: "assign", title: assignmentTitle(stageNum), tone: "match",
-    body: (
-      <AssignmentSection
-        opportunity={opportunity}
-        stageNum={stageNum}
-        valueNames={valueNames}
-        editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
-      />
-    ),
+    body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} />,
   };
   const execArea = !isNew && stageNum === 5 && { key: "exec", title: "פרטי הביצוע", tone: "ops", body: <ExecutionSummary form={form} /> };
   const heldArea = completed && {
@@ -412,6 +406,8 @@ export default function InquiryWorkspace({ opportunity }) {
         busy={actions.busy}
         pendingStage={actions.pendingStage}
         urgency={urgency}
+        format={form.format}
+        location={form.location}
       />
 
       {notice && (

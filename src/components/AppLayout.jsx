@@ -152,7 +152,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
         {/* אזור המיתוג — הרקע הכהה של המותג באזור הזה בלבד; אותו גובה במצב פתוח ומכווץ */}
-        <div className={`flex h-16 shrink-0 items-center bg-brand-navy ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
+        <div className={`flex h-16 shrink-0 items-center bg-brand-band ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
           {!collapsed && <BrandMark tone="dark" />}
           <button
             onClick={() => setCollapsed((c) => !c)}

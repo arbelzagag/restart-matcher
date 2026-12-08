@@ -1,17 +1,12 @@
-import { LOGO_URL } from "@/components/RestartLogo";
+import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 
-// מיתוג המוצר בסרגל הניווט: הלוגו המקורי של RESTART, שם המוצר RESTORY והכיתוב ״מרכז המרצים״.
-// tone="dark" — על הרקע הכהה של אזור המיתוג.
+// הלוגו המקורי (RESTART · מרכז המרצים | RESTORY) על הרקע הכהה שלו — אותו קובץ בכל מקום.
+const LOCKUP_URL = "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/b3139ceb4cd484cc2b8dfb1498a60a8d_6e6090161b8c8fbaa5095c5662d8fcc0_a4f1c974061b737f50354fb8fdf37574b60540bdf87d1a6b59d9444454fe876d.png";
+
+// tone="dark" — בתוך אזור המיתוג הכהה. tone="light" — על רקע בהיר, בתוך משטח בצבע הלוגו.
 export default function BrandMark({ tone = "light" }) {
-  const dark = tone === "dark";
-  return (
-    <div className="flex items-center gap-2.5">
-      <img src={LOGO_URL} alt="RESTART" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full" />
-      <div className="flex flex-col leading-none">
-        <span className={cn("text-base font-bold tracking-[0.1em]", dark ? "text-brand-navy-foreground" : "text-foreground")}>RESTORY</span>
-        <span className={cn("mt-1 text-[12.5px]", dark ? "text-brand-navy-foreground/70" : "text-muted-foreground")}>מרכז המרצים</span>
-      </div>
-    </div>
-  );
+  const img = <Image src={LOCKUP_URL} alt="RESTART — מרכז המרצים | RESTORY" fittingType="fit" className="h-12 w-[99px]" />;
+  if (tone === "dark") return img;
+  return <div className={cn("inline-flex rounded-lg bg-brand-band px-1.5")}>{img}</div>;
 }

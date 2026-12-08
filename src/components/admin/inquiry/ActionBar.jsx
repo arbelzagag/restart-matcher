@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 // סרגל הפעולה: כפתור «המשך» אחד בלבד.
 // כשלא ניתן להתקדם — חיווי קצר ובתוך העמוד (לא חלון), והשדות עצמם מסמנים מה חסר.
 // צמוד לתחתית החלון בגלילה (גם כשרשימת המרצים ארוכה), דק ושקוף-למחצה כדי לא להסתיר תוכן.
+// בלי פעולת המשך (למשל בשלב השיבוץ — השיבוץ עצמו בכרטיס המרצה) מוצגים רק החיווי והשמירה.
 export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, stepAction }) {
+  if (!label && !stepAction && !hint && !dirty) return null;
   const sticky = !stepAction;
   return (
     <div
@@ -34,7 +36,7 @@ export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, st
               {busy === "save" ? "שומר…" : "שמירת שינויים"}
             </button>
           )}
-          {!stepAction && (
+          {!stepAction && label && (
             <button type="button" onClick={onStep} disabled={!!busy} className="btn-primary h-9 px-4 text-[13.5px]">
               {busy === "continue" || busy === "create" || busy === "call_done" || busy === "advance" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

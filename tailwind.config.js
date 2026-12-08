@@ -53,6 +53,7 @@ export default {
   				foreground: 'hsl(var(--brand-navy-foreground) / <alpha-value>)'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
+  			'brand-band': 'hsl(var(--brand-band) / <alpha-value>)',
   			board: {
   				sales: 'hsl(var(--board-sales) / <alpha-value>)',
   				'sales-soft': 'hsl(var(--board-sales-soft) / <alpha-value>)',

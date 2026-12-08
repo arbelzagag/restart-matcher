@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, Phone } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import { cn } from "@/lib/utils";
 
@@ -8,8 +8,12 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // כותרת הפנייה: שם הלקוח כאלומנט החזותי החזק, ומתחתיו שני פרטים מתויגים —
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
-export default function InquiryHeader({ title, topic, date, time, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency }) {
+// מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
+export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency }) {
   const fromSite = source === "website";
+  const virtual = format === "virtual";
+  const PlaceIcon = virtual ? Video : MapPin;
+  const place = virtual ? "הרצאה מקוונת" : String(location || "").trim();
   return (
     <>
       <header className="rise-anim overflow-hidden rounded-2xl border border-border bg-card">
@@ -47,7 +51,7 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
 
           <h1 className="mt-2 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
 
-          {(topic || date) && (
+          {(topic || date || format || place) && (
             <div className="mt-2 flex flex-wrap items-start gap-x-9 gap-y-2">
               {topic && (
                 <div className="min-w-0">
@@ -69,6 +73,14 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
                   </p>
                 </div>
               )}
+              <div className="min-w-0 max-w-[420px]">
+                <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
+                  <PlaceIcon className="h-3 w-3" /> מיקום
+                </span>
+                <p title={place || undefined} className={cn("mt-0.5 truncate text-[15px] leading-snug", place ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                  {place || "טרם נקבע"}
+                </p>
+              </div>
             </div>
           )}
         </div>
