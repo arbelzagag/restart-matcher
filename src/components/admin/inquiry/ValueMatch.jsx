@@ -8,9 +8,9 @@ export default function ValueMatch({ rank }) {
   const segments = Math.min(total, 6);
 
   return (
-    <span className="flex min-w-0 flex-col gap-1 md:border-s md:border-board-match/15 md:ps-4">
-      {/* בדסקטופ הכותרת בשורת הכותרות המשותפת */}
-      <span className="text-[12px] font-semibold text-muted-foreground md:sr-only">התאמת ערכים</span>
+    <span className="pick-cell flex min-w-0 flex-col gap-1">
+      {/* כשהעמודות פרוסות — הכותרת בשורת הכותרות המשותפת */}
+      <span className="pick-sr text-[12px] font-semibold text-muted-foreground">התאמת ערכים</span>
       {total ? (
         <>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

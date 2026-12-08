@@ -478,13 +478,13 @@ export default function InquiryWorkspace({ opportunity }) {
         </p>
       )}
 
-      {/* רשת אחת לשתי העמודות (כ־68% / 32%): שורת כותרות משותפת על אותו קו בסיס,
-          ומתחתיה התוכן — הכרטיס הראשון בשתי העמודות מתחיל באותו גובה. */}
-      <div className="mt-4 grid items-start gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)]">
-        <WorkspaceHeading id={`${first.key}-heading`} tone={first.tone} action={first.action} className="lg:col-start-1 lg:row-start-1">
+      {/* רשת אחת לשתי העמודות: מימין פרטי ההזמנה וניהול הטיפול (כ־32%), משמאל אזור העבודה (כ־68%).
+          שורת כותרות משותפת על אותו קו בסיס, ומתחתיה התוכן — הכרטיס הראשון בשתי העמודות מתחיל באותו גובה. */}
+      <div className="mt-4 grid items-start gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,32fr)_minmax(0,68fr)]">
+        <WorkspaceHeading id={`${first.key}-heading`} tone={first.tone} action={first.action} className="lg:col-start-2 lg:row-start-1">
           {first.title}
         </WorkspaceHeading>
-        <div className="rise-anim min-w-0 space-y-3 lg:col-start-1 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
+        <div className="rise-anim min-w-0 space-y-3 lg:col-start-2 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
 
           {first.body}
@@ -530,11 +530,11 @@ export default function InquiryWorkspace({ opportunity }) {
           id={sideOrder ? "order-heading" : "treatment-heading"}
           tone={sideOrder ? "sales" : "primary"}
           action={sideOrder ? orderArea.action : undefined}
-          className="mt-3 lg:col-start-2 lg:row-start-1 lg:mt-0"
+          className="mt-3 lg:col-start-1 lg:row-start-1 lg:mt-0"
         >
           {sideOrder ? orderArea.title : "ניהול הטיפול"}
         </WorkspaceHeading>
-        <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-2">
+        <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-2">
           {sideOrder && (
             <>
               <section aria-labelledby="order-heading" className="rise-anim" style={{ animationDelay: "0.1s" }}>
