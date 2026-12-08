@@ -1,6 +1,4 @@
 // גריד העמודות המשותף לכרטיסי המועמדים ולשורת הכותרות: מרצה · התאמת ערכים · הרצאות שהתקיימו.
-// העמודות נקבעות לפי רוחב מרכז המרצים עצמו (pick-scope ב־index.css), לא לפי רוחב המסך —
-// כשהאזור צר, המרצה בשורה מלאה ומתחתיו התאמת הערכים וההרצאות, כך שהטקסט אינו נמחץ.
-export const PICK_GRID = "pick-grid";
+export const PICK_GRID = "md:grid-cols-[minmax(15rem,1.1fr)_minmax(0,1.5fr)_9rem]";
 // אותו רוחב ואותו מרווח פס גלילה לכותרות, למועמדים ולשאר המאגר — כדי שהעמודות יתיישרו גם בגלילה.
 export const PICK_LIST = "-mx-1 overflow-y-auto px-1 [scrollbar-gutter:stable]";

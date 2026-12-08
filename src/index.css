@@ -430,32 +430,6 @@
 }
 .field-flash { animation: fieldFlash 1.6s ease-out; }
 
-/* Lecturer pick list — columns follow the lecturer center's own width, not the screen's.
-   Narrow: lecturer on a full row, value match and lecture count side by side under it, with their labels.
-   Wide: three aligned columns under one shared header row. */
-.pick-scope { container-type: inline-size; }
-.pick-grid { grid-template-columns: minmax(0, 1fr) auto; }
-.pick-grid > :first-child { grid-column: 1 / -1; }
-.pick-head { display: none; }
-@container (min-width: 38rem) {
-  .pick-grid { grid-template-columns: minmax(15rem, 1.1fr) minmax(0, 1.5fr) 9rem; }
-  .pick-grid > :first-child { grid-column: auto; }
-  .pick-head { display: block; }
-  .pick-cell { border-inline-start: 1px solid hsl(var(--board-match) / 0.15); padding-inline-start: 1rem; }
-  .pick-head .pick-cell { border-color: transparent; }
-  .pick-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border-width: 0;
-  }
-}
-
 /* Assignment success — check pops in, confetti scatters */
 @keyframes matchPop {
   0% { opacity: 0; transform: scale(.6); }
