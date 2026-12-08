@@ -11,7 +11,8 @@ import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 const firstError = (errors) => Object.values(errors || {})[0];
 
 // כל הפעולות של עמוד הפנייה: שמירה, השיחה התקיימה, שינוי שלב, שליחה למרצים.
-export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match }) {
+// onInvalid(errors) — פתיחה ידנית שנכשלה: המסך עובר לשדה החסר הראשון (בלי חלון חוסם).
+export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match, onInvalid }) {
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
   const [busy, setBusy] = useState(null);
@@ -87,7 +88,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     const missing = { ...formatErrorsOf(form), ...intakeErrorsOf(form, intakeRequired) };
     if (Object.keys(missing).length) {
       setErrors(missing);
-      toast.error("עוד לא אפשר לפתוח את הפנייה", { description: Object.values(missing).join(" · ") });
+      onInvalid?.(missing);
       return false;
     }
     const res = await createInquiry({
@@ -97,6 +98,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     });
     if (!res.ok) {
       setErrors(res.fieldErrors || {});
+      onInvalid?.(res.fieldErrors || {});
       toast.error(res.title, { description: firstError(res.fieldErrors || res.errors) });
       return false;
     }

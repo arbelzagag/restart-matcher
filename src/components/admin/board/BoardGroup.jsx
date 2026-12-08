@@ -3,7 +3,7 @@ import BoardLane from "./BoardLane";
 
 // רצועה ברוחב מלא — כותרת צבעונית חיה, ותתי־קטגוריות מוכללות ומופרדות בתוך הרצועה.
 // במצב מכווץ הרצועה הופכת לשורת סיכום קומפקטית.
-export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, onOpen, range, onRangeChange }) {
+export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, onOpen, range, onRangeChange, filtering }) {
   const Icon = group.icon;
   const laneCount = (lane) => byStatus[lane.status]?.length || 0;
   const active = group.lanes.filter((l) => !l.history).reduce((n, l) => n + laneCount(l), 0);
@@ -76,6 +76,7 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
             onOpen={onOpen}
             range={range}
             onRangeChange={onRangeChange}
+            filtering={filtering}
           />
         ))}
       </div>

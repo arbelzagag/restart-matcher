@@ -85,9 +85,10 @@ export const KEY_BY_TARGET = {
   audience_description: "audience", lecture_format: "format", attendees_text: "participants",
 };
 
-// פתיחה ידנית: סוג לקוח, שם איש קשר וטלפון או אימייל; בארגון גם שם הארגון.
+// פתיחה ידנית: סוג לקוח, שם ארגון (בלקוח ארגוני), שם מלא, טלפון ואימייל תקינים. יתר הפרטים — בהמשך.
+// נשמר בפנייה בפתיחתה (intake_required_fields), כך שפניות קיימות נשארות עם הדרישות שלהן.
 export const PHONE_OR_EMAIL = "phoneOrEmail";
-export const manualRequired = (form) => ["customerType", "contactName", PHONE_OR_EMAIL, ...(isIndividual(form) ? [] : ["orgName"])];
+export const manualRequired = (form) => ["customerType", ...(isIndividual(form) ? [] : ["orgName"]), "contactName", "phone", "email"];
 
 // שדות החובה במסלול הקליטה — לפנייה ישנה בלי רישום: לפי מקור הפנייה.
 export function intakeRequiredOf(opp) {

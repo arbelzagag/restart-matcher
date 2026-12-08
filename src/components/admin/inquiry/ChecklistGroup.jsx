@@ -37,7 +37,7 @@ const display = (field, form) => {
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
-  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
@@ -211,7 +211,8 @@ export default function ChecklistGroup({
               has={isFilled(form, f.key)}
               confirmed={confirmed.includes(f.key)}
               error={errors[f.key]}
-              required={!f.optional && !excluded.includes(f.key)}
+              required={!starKeys && !f.optional && !excluded.includes(f.key)}
+              star={starKeys ? starKeys.includes(f.key) : undefined}
               wide={f.type === "textarea"}
               readOnly={readOnly}
               completed={completed}

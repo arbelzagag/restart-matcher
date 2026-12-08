@@ -28,7 +28,7 @@ export default function AssignmentCelebration({ opportunity: o, form, lecturer, 
         ))}
       </ul>
       <ul className="space-y-1 pt-4 text-[14px]">
-        <li className={`flex items-center gap-2 py-2 ${notified ? "text-board-ops" : "text-signal-wait"}`}>
+        <li className={`flex items-center gap-2 py-2 ${notified ? "text-board-ops" : "text-signal-urgent"}`}>
           {notified ? <MailCheck className="h-4 w-4" aria-hidden="true" /> : <AlertCircle className="h-4 w-4" aria-hidden="true" />}
           {notified ? "אישור השיבוץ נשלח למרצה" : "השיבוץ נשמר, אך ההודעה למרצה לא נשמרה"}
         </li>

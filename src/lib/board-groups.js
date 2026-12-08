@@ -61,8 +61,8 @@ export const BOARD_GROUPS = [
       laneSoft: "bg-board-ops-lane/85",
     },
     lanes: [
-      // מתוכננת: חלוקה פנימית לפי קרבת המועד.
-      { status: "אושרה", label: "מתוכננת", periods: true },
+      // מתוכננת: חלוקה פנימית לפי קרבת המועד (sectionsOf).
+      { status: "אושרה", label: "מתוכננת" },
       { status: "בוצעה", label: "הרצאות שהתקיימו", history: true },
     ],
   },

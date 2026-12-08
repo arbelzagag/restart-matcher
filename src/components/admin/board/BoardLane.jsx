@@ -1,14 +1,17 @@
-import { Fragment } from "react";
-import { byPeriod } from "@/lib/board-cards";
+import { Fragment, useState } from "react";
+import { sectionsOf } from "@/lib/board-cards";
 import BoardCard from "./BoardCard";
 import CompletedRangeToggle from "./CompletedRangeToggle";
 import PeriodHeader from "./PeriodHeader";
 
 // תת־קטגוריה מוכללת: כותרת משנית וקלה, כרטיס אחד בשורה וגלילה פנימית מעבר לכשלושה.
-// lane.periods — חלוקה פנימית לפי קרבת המועד (השבוע הקרוב, החודש הקרוב, בהמשך).
-export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, onRangeChange }) {
-  const card = (o) => (
-    <BoardCard key={o.id} o={o} history={lane.history} nameOf={nameOf} nameTone={tone.name} onOpen={() => onOpen(o)} />
+// חלוקה פנימית (תצוגה בלבד): בירור וממתינה לשיבוץ — דחופות / יתר הפניות; בדיקת זמינות — לפי משך ההמתנה;
+// מתוכננת — לפי קרבת המועד. הקבוצות פתוחות כברירת מחדל, ובחיפוש או סינון — תמיד פתוחות.
+export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, onRangeChange, filtering }) {
+  const [closed, setClosed] = useState({});
+  const sections = lane.history ? null : sectionsOf(lane.status, items);
+  const card = (o, urgentSection) => (
+    <BoardCard key={o.id} o={o} history={lane.history} nameOf={nameOf} nameTone={tone.name} urgentSection={urgentSection} onOpen={() => onOpen(o)} />
   );
   return (
     <div className={`flex min-w-0 flex-col rounded-lg p-2.5 ${tone.lane}`}>
@@ -19,14 +22,17 @@ export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, on
       </div>
       {items.length ? (
         <div data-board-lane={lane.status} className="flex max-h-[330px] flex-col gap-2 overflow-y-auto">
-          {lane.periods
-            ? byPeriod(items).map((p) => (
-                <Fragment key={p.key}>
-                  <PeriodHeader label={p.label} count={p.items.length} tone={tone} />
-                  {p.items.map(card)}
-                </Fragment>
-              ))
-            : items.map(card)}
+          {sections
+            ? sections.map((s) => {
+                const open = filtering || !closed[s.key];
+                return (
+                  <Fragment key={s.key}>
+                    <PeriodHeader label={s.label} count={s.items.length} tone={tone} open={open} onToggle={() => setClosed((c) => ({ ...c, [s.key]: open }))} />
+                    {open && s.items.map((o) => card(o, s.key === "urgent"))}
+                  </Fragment>
+                );
+              })
+            : items.map((o) => card(o, false))}
         </div>
       ) : (
         <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>

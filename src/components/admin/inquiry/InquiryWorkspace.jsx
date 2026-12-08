@@ -80,7 +80,15 @@ export default function InquiryWorkspace({ opportunity }) {
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
   const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
-  const actions = useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match: { accountId: accountId === "new" ? null : accountId, phoneMatch } });
+  const actions = useInquiryActions({
+    opportunity, form, confirmed, setErrors, setDirty, dirty,
+    match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
+    // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
+    onInvalid: (errs) => {
+      const key = FIELD_KEYS.find((k) => errs[k]);
+      if (key) focusField(key);
+    },
+  });
   // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
   const editRef = useRef(0);
   const [autoTick, setAutoTick] = useState(null);
@@ -305,6 +313,8 @@ export default function InquiryWorkspace({ opportunity }) {
       editable: !isNew,
       editSignal: editRequest?.key === key ? editRequest.n : 0,
       anchorId: `group-${key}`,
+      // פנייה חדשה: כוכבית רק על פרטי הלקוח הנדרשים לפתיחה; יתר הפרטים ללא סימון חובה.
+      starKeys: isNew ? manualRequired(form) : null,
       onSave: actions.save,
       snapshot: snapshotOf,
       restore: restoreOf,

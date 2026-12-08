@@ -1,6 +1,7 @@
 // כללי תהליך — רק בשמירה רגילה (לא בייבוא), ורק כשהשדה שהכלל חל עליו משתנה באותה שמירה.
 import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
-import { isEmpty } from "@/lib/schema/fields";
+import { isEmpty, emailError, normalizePhone } from "@/lib/schema/fields";
+import { phoneError } from "@/lib/phone-countries";
 import { sendBlockersOf } from "@/lib/availability-rule";
 
 const HELD = ["assigned", "completed", "not_held"];
@@ -53,7 +54,18 @@ export const PROCESS = {
     if (byContact.length) err("contact_id", "איש הקשר כבר משויך ללקוח אחר");
   },
 
-  async Opportunity({ rec, err, changed, db, id, actor }) {
+  async Opportunity({ rec, err, changed, db, id, actor, isCreate }) {
+    // פתיחת פנייה ידנית (לא מהטופס הציבורי): פרטי הלקוח הנדרשים. חל רק ביצירה — לא על פניות קיימות.
+    if (isCreate && !actor.system && rec.inquiry_source !== "website") {
+      if (isEmpty(rec.requester_name)) err("requester_name", "שם איש הקשר נדרש");
+      const phoneMsg = isEmpty(rec.requester_phone) ? "טלפון נדרש" : phoneError(normalizePhone(rec.requester_phone));
+      if (phoneMsg) err("requester_phone", phoneMsg);
+      const emailMsg = isEmpty(rec.requester_email) ? "אימייל נדרש" : emailError(rec.requester_email);
+      if (emailMsg) err("requester_email", emailMsg);
+      const account = isEmpty(rec.account_id) ? null : await db.get("Account", rec.account_id);
+      if (!account?.customer_type) err("account_id", "יש לבחור סוג לקוח");
+    }
+
     // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
       const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;

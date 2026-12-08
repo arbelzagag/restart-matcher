@@ -36,8 +36,9 @@
     /* חיוויים תפעוליים — נפרדים מצבעי הקטגוריות */
     --signal-urgent: 6 66% 46%;
     --signal-risk: 356 64% 32%;
-    --signal-wait: 12 52% 42%;
-    --signal-wait-soft: 14 60% 96%;
+    /* ממתין לתשובה — גוון משני ניטרלי: המתנה רגילה אינה שגיאה */
+    --signal-wait: 200 16% 38%;
+    --signal-wait-soft: 200 20% 95%;
     --signal-ok: 144 56% 28%;
     --signal-ok-soft: 144 45% 94%;
     --signal-alt: 212 48% 42%;
@@ -107,8 +108,8 @@
     --warm-foreground: 34 100% 85%;
     --signal-urgent: 6 72% 64%;
     --signal-risk: 356 62% 62%;
-    --signal-wait: 12 62% 66%;
-    --signal-wait-soft: 12 30% 18%;
+    --signal-wait: 200 14% 68%;
+    --signal-wait-soft: 200 16% 18%;
     --signal-ok: 144 42% 56%;
     --signal-ok-soft: 144 24% 16%;
     --signal-alt: 210 55% 70%;

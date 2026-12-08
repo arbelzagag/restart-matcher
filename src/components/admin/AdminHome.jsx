@@ -153,6 +153,7 @@ export function AdminHome() {
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}
+                filtering={filtering}
               />
             ))}
           </div>
