@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { candidatesOf } from "@/lib/lecturer-candidates";
+import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import RequestedSlot from "./RequestedSlot";
 import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
@@ -10,11 +11,13 @@ import RequestsView from "./RequestsView";
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
 // בחירה ידנית של לשונית נשמרת אצל ההורה ואינה מתאפסת ברענון נתונים. מרצה עם בקשה פעילה אינו מופיע שוב כמועמד.
+// משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView,
+  canSend, blockers, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor,
 }) {
-  const { lecturers } = useOpportunityStore();
+  const { lecturers, reload } = useOpportunityStore();
+  const [pick, setPick] = useState(null);
   const byId = useMemo(() => new Map(lecturers.map((l) => [l.id, l])), [lecturers]);
   const preferred = useMemo(() => opportunity?.preferred || [], [opportunity]);
   // בקשות פעילות בלבד — טיוטה או בקשה שבוטלה אינן בקשה פתוחה.
@@ -72,13 +75,16 @@ export default function LecturerSection({
           byId={byId}
           preferred={new Set(preferred)}
           onMore={() => onView("candidates")}
-          canAssign={stageNum >= 3}
+          opportunity={opportunity}
+          onAssign={stageNum >= 3 ? setPick : undefined}
           onCancelInvite={onCancelInvite}
           onAltDate={onAltDate}
           busy={busy}
           waDetails={waDetails}
         />
       )}
+
+      <ConfirmationSendDialog opportunity={opportunity} lecturerId={pick} open={!!pick} editor={editor} onClose={() => setPick(null)} onConfirm={reload} />
     </section>
   );
 }

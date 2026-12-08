@@ -9,26 +9,34 @@ import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import AltDateProposal from "./AltDateProposal";
-import ResponseStatus, { waitingText } from "./ResponseStatus";
+import { waitingText } from "./ResponseStatus";
+import { slotText } from "@/lib/approval-validity";
 
 const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
-// שורת בקשת זמינות: מי, מצב התשובה, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: וואטסאפ, חיוג, ותפריט משני לביטול.
-export default function ResponseRow({ lecturer, invite, group, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
+// שורת בקשת זמינות: מי, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: שיבוץ (למי שאישר זמינות תקפה),
+// וואטסאפ, חיוג, ותפריט משני לביטול. מצב התשובה מוצג בכותרת הקבוצה.
+export default function ResponseRow({ lecturer, invite, group, valid, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const digits = normalizePhone(lecturer.phone);
   const wait = group === "pending" ? waitingText(invite.sentAt) : "";
+  const assignable = group === "approved" && onAssign;
 
   return (
-    <div className="rounded-lg border border-border/70 bg-card">
+    <div className={`rounded-lg border bg-card ${group === "approved" ? "border-[hsl(144_56%_34%)]/30" : "border-border/70"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
         <LecturerThumb lecturer={lecturer} size="row" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
             {preferred && <PreferredMark />}
-            <ResponseStatus group={group} />
           </div>
+          {/* אישור שניתן למועד אחר מהמועד הנוכחי של הפנייה אינו פותח שיבוץ. */}
+          {assignable && !valid && (
+            <p className="text-[12px] font-semibold text-destructive">
+              האישור ניתן למועד אחר{slotText(invite) && <> · <bdi className="tabular-nums">{slotText(invite)}</bdi></>} · יש לבקש זמינות למועד הנוכחי
+            </p>
+          )}
           {/* מועד שליחת הבקשה תמיד גלוי; הערת המרצה לצידו (בהצעת מועד חלופי ההערה מוצגת בהצעה עצמה). */}
           {(invite.sentAt || (!invite.altDate && invite.note)) && (
             <p className="truncate text-[12px] text-muted-foreground">
@@ -41,6 +49,11 @@ export default function ResponseRow({ lecturer, invite, group, preferred, onCanc
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {assignable && valid && (
+            <button type="button" onClick={() => onAssign(lecturer.id)} disabled={busy} className="btn-primary ms-1 h-8 px-3.5 text-[13px]">
+              שיבוץ להרצאה
+            </button>
+          )}
           {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
           {digits && (
             <a
