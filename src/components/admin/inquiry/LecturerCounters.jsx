@@ -1,53 +1,20 @@
 import { CalendarClock, Check, Clock, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { responseGroupOf } from "@/lib/response-groups";
 
 // מוני מצב הבקשות — מצב סמנטי אחד לכל מונה, וכל מונה משמש גם כסינון לרשימת התשובות.
-// המספר קודם ואחריו תווית מפורשת ואייקון — לא מסתמכים על צבע בלבד.
+// המספר קודם ואחריו תווית מפורשת ואייקון — לא מסתמכים על צבע בלבד. כל בקשה נספרת בקבוצה אחת בלבד.
 const ITEMS = [
-  {
-    key: "all",
-    label: "נשלחו",
-    text: "text-foreground",
-    active: "border-foreground/20 bg-muted",
-  },
-  {
-    key: "approved",
-    label: "זמין",
-    icon: Check,
-    text: "text-[hsl(144_56%_28%)]",
-    active: "border-[hsl(144_56%_34%)]/40 bg-[hsl(144_45%_94%)]",
-  },
-  {
-    key: "pending",
-    label: "ממתין לתשובה",
-    icon: Clock,
-    text: "text-[hsl(12_52%_40%)]",
-    active: "border-[hsl(12_52%_46%)]/35 bg-[hsl(14_60%_96%)]",
-  },
-  {
-    key: "declined",
-    label: "לא זמין",
-    icon: XCircle,
-    text: "text-muted-foreground",
-    active: "border-border bg-muted/70",
-  },
-  {
-    key: "alt",
-    label: "הציע מועד חלופי",
-    icon: CalendarClock,
-    text: "text-board-sales",
-    active: "border-board-sales/30 bg-board-sales-soft",
-  },
+  { key: "all", label: "נשלחו", text: "text-foreground", active: "border-foreground/20 bg-muted" },
+  { key: "approved", label: "זמין", icon: Check, text: "text-[hsl(144_56%_28%)]", active: "border-[hsl(144_56%_34%)]/40 bg-[hsl(144_45%_94%)]" },
+  { key: "pending", label: "ממתין לתשובה", icon: Clock, text: "text-[hsl(12_52%_40%)]", active: "border-[hsl(12_52%_46%)]/35 bg-[hsl(14_60%_96%)]" },
+  { key: "alt", label: "הציע מועד חלופי", icon: CalendarClock, text: "text-board-sales", active: "border-board-sales/30 bg-board-sales-soft" },
+  { key: "declined", label: "לא זמין", icon: XCircle, text: "text-muted-foreground", active: "border-border bg-muted/70" },
 ];
 
 export default function LecturerCounters({ invited = [], filter = "all", onFilter }) {
   if (!invited.length) return null;
-  const count = (key) =>
-    key === "all"
-      ? invited.length
-      : key === "alt"
-      ? invited.filter((r) => !!r.altDate).length
-      : invited.filter((r) => r.status === key).length;
+  const count = (key) => (key === "all" ? invited.length : invited.filter((r) => responseGroupOf(r) === key).length);
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="סינון תשובות מרצים">

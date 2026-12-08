@@ -1,15 +1,18 @@
 import { CalendarClock, Check, Clock, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { responseGroupOf } from "@/lib/response-groups";
 
 // פעילות מקבילה לפנייה: בקשות הזמינות שכבר נשלחו.
 // זו אינה שלב בצינור — היא מוצגת לצד הפעולה הבאה כדי שיהיה ברור על מה ממתינים.
-export default function ParallelActivity({ invited = [], nameOf, blockers = [] }) {
+// סיבות שחוסמות שליחה מוצגות ליד כפתור השליחה בלבד, לא כאן.
+export default function ParallelActivity({ invited = [], nameOf }) {
   const live = invited.filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
-  if (!live.length && !blockers.length) return null;
+  if (!live.length) return null;
 
-  const waiting = live.filter((r) => r.status === "pending");
-  const approved = live.filter((r) => r.status === "approved");
-  const alt = live.filter((r) => !!r.altDate);
+  const inGroup = (key) => live.filter((r) => responseGroupOf(r) === key);
+  const waiting = inGroup("pending");
+  const approved = inGroup("approved");
+  const alt = inGroup("alt");
   const names = waiting.slice(0, 3).map((r) => nameOf(r.lecturerId));
   const rest = waiting.length - names.length;
 
@@ -37,12 +40,6 @@ export default function ParallelActivity({ invited = [], nameOf, blockers = [] }
         <p className="mt-1 truncate text-[12px] text-muted-foreground">
           ממתינים ל: <span className="font-semibold text-foreground">{names.join(" · ")}</span>
           {rest > 0 && <span> ועוד {rest}</span>}
-        </p>
-      )}
-
-      {blockers.length > 0 && (
-        <p className="mt-1 text-[12px] font-medium leading-snug text-destructive">
-          לפני שליחת בקשות זמינות: {blockers.join(" · ")}
         </p>
       )}
     </div>

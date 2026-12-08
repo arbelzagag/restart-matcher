@@ -32,16 +32,19 @@ const display = (field, form) => {
 
 // קבוצת מידע: תצוגה קריאה כברירת מחדל, ומעבר לעריכה בלחיצה על ״עריכה״.
 // אותה שמירה ואותם אימותים — רק המצב החזותי משתנה.
+// actions — פעולות קבועות בכותרת, נגישות גם כשהקבוצה מכווצת. extraKeys — ערכים נוספים שחוזרים לקדמותם בביטול עריכה.
+// completed — הרצאה שהתקיימה: בלי חיווי חובה ואישור. hidePreview — בלי תצוגה מקדימה כשהמידע מוצג בסיכום.
 export default function ChecklistGroup({
   group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
+  actions, extraKeys = [], completed = false, hidePreview = false,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
   const [saving, setSaving] = useState(false);
   const panel = variant === "panel";
   const readOnly = editable && !editing;
-  const keys = group.fields.map((f) => f.key);
+  const keys = [...group.fields.map((f) => f.key), ...extraKeys];
   // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
   const title = label || group.title;
 
@@ -49,6 +52,8 @@ export default function ChecklistGroup({
   const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
   const complete = items.length > 0 && done === items.length;
+  // פרטים פתוחים: חובה שטרם אושרה, או שדה קליטה שהתרוקן — מצב טבעי בבירור, לא חסימה.
+  const openCount = items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
   const Icon = ICONS[group.title];
   const preview = (PREVIEW[group.title] || [])
     .map((k) => fields.find((f) => f.key === k))
@@ -98,12 +103,14 @@ export default function ChecklistGroup({
           <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
             {title}
           </h2>
-          {attention && !complete && (
-            <span className="ms-1 shrink-0 rounded-full bg-destructive/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive">
-              נדרש להשלמה
+          {attention && !complete && !completed && openCount > 0 && (
+            <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+              {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
             </span>
           )}
         </button>
+
+        {actions}
 
         {editable && open && (
           <div className="flex shrink-0 items-center gap-1">
@@ -142,7 +149,7 @@ export default function ChecklistGroup({
         )}
       </div>
 
-      {!open && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
+      {!open && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
@@ -183,6 +190,7 @@ export default function ChecklistGroup({
               required={!f.optional && !excluded.includes(f.key)}
               wide={f.type === "textarea"}
               readOnly={readOnly}
+              completed={completed}
             >
               <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
               {extra?.[f.key]}

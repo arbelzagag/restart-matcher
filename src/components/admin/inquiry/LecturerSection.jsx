@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Search, Star, Users } from "lucide-react";
+import { ChevronDown, Search, Star } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { textMatch } from "@/lib/text-match";
 import { rankLecturers, ELIGIBLE_STAGES, MAX_CANDIDATES } from "@/lib/lecturer-ranking";
+import { responseGroupOf } from "@/lib/response-groups";
 import { cn } from "@/lib/utils";
 import LecturerPickRow from "./LecturerPickRow";
 import LecturerResponses from "./LecturerResponses";
@@ -11,8 +12,10 @@ import LecturerCounters from "./LecturerCounters";
 import PreferredLecturers from "./PreferredLecturers";
 
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
+// אותו רוחב לרשימת המועמדים ולרשימת המאגר (גם כשהיא נגללת) — כדי שעמודות הכרטיסים יתיישרו.
+const LIST = "-mx-1 space-y-1.5 overflow-y-auto px-1 py-1 [scrollbar-gutter:stable]";
 
-// אזור המרצים: שתי תצוגות — מועמדים לפנייה ובקשות זמינות.
+// אזור המרצים: שתי תצוגות — בחירת מרצים ותשובות מרצים. הכותרת בשורת הכותרות של מרחב העבודה.
 // מרצה שנשלחה לו בקשה אינו מופיע שוב כמועמד.
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
@@ -63,7 +66,7 @@ export default function LecturerSection({
   const requestRows = useMemo(
     () =>
       live
-        .filter((r) => filter === "all" || (filter === "alt" ? !!r.altDate : r.status === filter))
+        .filter((r) => filter === "all" || responseGroupOf(r) === filter)
         .filter((r) => byId.get(r.lecturerId))
         .map((r) => ({ invite: r, lecturer: byId.get(r.lecturerId) })),
     [live, filter, byId]
@@ -91,45 +94,40 @@ export default function LecturerSection({
   ];
 
   return (
-    <section id="lecturers" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-board-match/15 bg-board-match-soft/70 px-3 py-2">
-        <h2 className="flex items-center gap-1.5 text-[18px] font-bold tracking-tight text-board-match">
-          <Users className="h-4 w-4" strokeWidth={2.1} /> התאמת מרצים וזמינות
-        </h2>
-        <div
-          className="inline-flex rounded-lg bg-card/70 p-0.5 ring-1 ring-inset ring-board-match/20"
-          role="tablist"
-          aria-label="תצוגת מרצים"
-        >
-          {tabs.map((tab) => {
-            const on = view === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setView(tab.key)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[13px] font-bold transition-colors",
-                  on ? "bg-card text-board-match shadow-sm" : "text-board-match/70 hover:text-board-match"
-                )}
-              >
-                {tab.label}
-                {tab.count > 0 && (
-                  <span className={cn("tabular-nums text-[11px] font-bold", on ? "text-board-match" : "text-board-match/60")}>
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+    <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
+      <div
+        className="inline-flex rounded-lg bg-board-match-soft/70 p-0.5 ring-1 ring-inset ring-board-match/20"
+        role="tablist"
+        aria-label="תצוגת מרצים"
+      >
+        {tabs.map((tab) => {
+          const on = view === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setView(tab.key)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[13px] font-bold transition-colors",
+                on ? "bg-card text-board-match shadow-sm" : "text-board-match/70 hover:text-board-match"
+              )}
+            >
+              {tab.label}
+              {tab.count > 0 && (
+                <span className={cn("tabular-nums text-[11px] font-bold", on ? "text-board-match" : "text-board-match/60")}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {(preferred.length > 0 || allowAlternatives === false) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-board-sales/20 bg-board-sales-soft/70 px-2.5 py-1.5">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-board-sales">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-board-pref/20 bg-board-pref-soft px-2.5 py-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-board-pref">
             <Star className="h-3 w-3" aria-hidden="true" /> העדפת הלקוח
           </span>
           {preferred.length > 0 ? (
@@ -138,14 +136,14 @@ export default function LecturerSection({
             <span className="text-[12px] text-muted-foreground">לא צוינו מרצים מועדפים</span>
           )}
           {allowAlternatives === false && (
-            <span className="text-[11.5px] font-semibold text-board-sales/80">· הלקוח ביקש מרצה זה בלבד</span>
+            <span className="text-[11.5px] font-semibold text-board-pref/80">· הלקוח ביקש מרצה זה בלבד</span>
           )}
         </div>
       )}
 
       {view === "candidates" ? (
         <>
-          <div className="space-y-1.5">
+          <div className={LIST}>
             {shownFeatured.map(row)}
             {!shownFeatured.length && (
               <p className="py-1.5 text-[13px] text-muted-foreground">
@@ -168,15 +166,15 @@ export default function LecturerSection({
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="flex items-center gap-1.5 text-[13px] font-semibold text-primary transition-opacity hover:opacity-75"
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-board-match transition-opacity hover:opacity-75"
             >
               <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${showAll ? "rotate-180" : ""}`} />
-              {showAll ? "הסתרת שאר המאגר" : `שאר המאגר (${pool.length})`}
+              {showAll ? "הסתרת שאר מאגר המרצים" : `שאר מאגר המרצים (${pool.length})`}
             </button>
           )}
 
           {poolOpen && (
-            <div className="max-h-[340px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border/60 bg-card p-2">
+            <div className={cn(LIST, "max-h-[360px] overscroll-contain")}>
               {shownPool.map(row)}
               {!shownPool.length && <p className="px-2 py-4 text-[13px] text-muted-foreground">לא נמצאו מרצים מתאימים</p>}
             </div>

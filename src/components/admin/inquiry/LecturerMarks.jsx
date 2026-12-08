@@ -1,11 +1,12 @@
 import { Sparkles, Star } from "lucide-react";
 
-// שני החיוויים הנפרדים של מרצה: העדפת הלקוח (כחול מרוסן) והמלצת המערכת (טורקיז עדין).
+// שני החיוויים הנפרדים של מרצה: העדפת הלקוח (כחול־אפור ניטרלי) והמלצת המערכת (טורקיז עדין).
+// הגוון של העדפת הלקוח אינו מתנגש עם הכחול של ״הציע מועד חלופי״.
 export function PreferredMark() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-board-sales/25 bg-board-sales/[0.06] px-1.5 py-px text-[11px] font-bold text-board-sales">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-board-pref/25 bg-board-pref-soft px-1.5 py-px text-[11px] font-bold text-board-pref">
       <Star className="h-2.5 w-2.5" aria-hidden="true" />
-      מועדף על הלקוח
+      העדפת הלקוח
     </span>
   );
 }

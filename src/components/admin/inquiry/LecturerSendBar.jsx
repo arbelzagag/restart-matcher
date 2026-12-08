@@ -5,7 +5,8 @@ import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
 export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], busy }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
   return (
-    <div className="sticky bottom-4 z-10 rounded-xl border border-border bg-card px-4 py-3 shadow-[0_6px_20px_rgba(18,54,59,0.08)]">
+    // צמוד מעל סרגל הפעולה הראשי, כך ששניהם נשארים גלויים בגלילה ואינם מסתירים זה את זה.
+    <div className="sticky bottom-[4.75rem] z-10 rounded-xl border border-border bg-card px-4 py-3 shadow-[0_6px_20px_rgba(18,54,59,0.08)]">
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5">

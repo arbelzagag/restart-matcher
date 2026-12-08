@@ -8,7 +8,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // כותרת הפנייה: שם הלקוח כאלומנט החזותי החזק, ומתחתיו שני פרטים מתויגים —
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
-export default function InquiryHeader({ title, topic, date, time, source, accountId, stageNum, onSelectStage, busy, pendingStage, urgency }) {
+export default function InquiryHeader({ title, topic, date, time, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency }) {
   const fromSite = source === "website";
   return (
     <>
@@ -60,7 +60,8 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
               {date && (
                 <div className="shrink-0">
                   <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
-                    <CalendarDays className="h-3 w-3" /> מועד מבוקש
+                    {/* לפני השיבוץ — ״מועד מבוקש״, כדי שלא ייראה שההרצאה כבר מתוכננת. */}
+                    <CalendarDays className="h-3 w-3" /> {stageNum >= 5 ? "מועד ההרצאה" : "מועד מבוקש"}
                   </span>
                   <p className="mt-0.5 text-[15px] font-semibold tabular-nums text-foreground">
                     {fmtDate(date)}
@@ -74,7 +75,7 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
       </header>
 
       <div className="mt-3">
-        <StageTrack current={stageNum} onSelect={onSelectStage} busy={busy} pending={pendingStage} />
+        <StageTrack current={stageNum} onSelect={onSelectStage} lockBefore={lockBefore} busy={busy} pending={pendingStage} />
       </div>
     </>
   );

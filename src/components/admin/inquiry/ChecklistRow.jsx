@@ -1,25 +1,30 @@
 import { cn } from "@/lib/utils";
 import FieldValue from "./FieldValue";
 
-// שדה בודד: תווית (עם כוכבית אדומה לשדה חובה) מעל הערך.
-// שדה חובה שחסר מסומן בתווית מפורשת ״חסר״ — לא בנקודה בלבד. שדה שמולא וטרם אושר מסומן ב״טרם אושר״.
-export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, required, wide, readOnly, children }) {
-  const missing = required && !has;
+// פרטים שנקבעים בתיאום (ולא ״מוזנים״) — מסומנים ״טרם נקבע״.
+const SCHEDULE = ["date", "time", "location", "format"];
+
+// שדה בודד: תווית מעל הערך, ומצב הפרט במילים — ״טרם הוזן״ / ״טרם נקבע״ (ניטרלי) או ״טרם אושר״.
+// אף אחד מהם אינו חסימה בפני עצמו; מה שנדרש לפני פעולה מסוימת מוצג ליד הפעולה.
+// completed — הרצאה שהתקיימה: בלי חיווי חובה ואישור.
+export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, required, wide, readOnly, completed, children }) {
+  const req = required && !completed;
+  const missing = req && !has;
   return (
-    <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "col-span-full")}>
+    <div id={`field-${field.key}`} tabIndex={-1} className={cn("min-w-0 scroll-mt-24 rounded-md focus:outline-none", wide && "col-span-full")}>
       <div className="mb-0.5 flex items-center gap-1.5">
         <span className="text-[12px] font-semibold text-muted-foreground">{field.label}</span>
-        {required && (
+        {req && (
           <span aria-hidden="true" className="-ms-0.5 text-[13px] font-bold leading-none text-destructive/80">
             *
           </span>
         )}
         {missing && (
-          <span className="shrink-0 rounded bg-destructive/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive">
-            חסר
+          <span className="shrink-0 rounded bg-muted px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground">
+            {SCHEDULE.includes(field.key) ? "טרם נקבע" : "טרם הוזן"}
           </span>
         )}
-        {!missing && has && !confirmed && required && (
+        {!missing && has && !confirmed && req && (
           <button
             type="button"
             onClick={onToggle}

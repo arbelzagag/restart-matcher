@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { Loader2, UserCheck } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
-import LectureSummaryRow from "./LectureSummaryRow";
 import LecturerThumb from "./LecturerThumb";
 import { PreferredMark } from "./LecturerMarks";
+
+// כותרת אזור השיבוץ — מוצגת בשורת הכותרות של מרחב העבודה.
+export const assignmentTitle = (stageNum) => (stageNum >= 6 ? "סיכום ההרצאה" : stageNum >= 5 ? "ההרצאה מתוכננת" : "שיבוץ מרצה");
 
 // אזור השיבוץ: המרצה שנבחר, או המרצים שאישרו זמינות ומחכים להחלטה.
 // מרצה שאישר זמינות מופיע כאן בלבד — לא ברשימת המועמדים.
@@ -17,7 +19,6 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
   const nameOf = (id) => byId(id)?.name || "מרצה";
   const approved = (o.invited || []).filter((r) => r.status === "approved" && r.sendStatus !== "draft");
   const preferred = new Set(o.preferred || []);
-  const title = stageNum >= 6 ? "סיכום ההרצאה" : stageNum >= 5 ? "ההרצאה מתוכננת" : "שיבוץ מרצה";
   const release = async () => {
     setBusy(true);
     await updateOpportunity(o.id, { lecturer: "", status: "ממתין לתשובות" });
@@ -27,11 +28,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
   return (
     <section id="assign" className="scroll-mt-6 rounded-2xl border border-board-match/30 bg-board-match-soft/60 p-4 md:p-5">
       <div>
-        <h2 className="flex items-center gap-2 text-[18px] font-bold text-board-match">
-          <span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-board-match" />
-          {title}
-        </h2>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {o.lecturer
             ? "המרצה שנבחר להרצאה"
             : approved.length
@@ -101,7 +98,6 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
         ) : (
           <p className="py-4 text-[13px] text-muted-foreground">עדיין אין מרצה שאישר זמינות</p>
         )}
-        {o.opStatus === "completed" && <LectureSummaryRow opportunity={o} />}
       </div>
 
       <ConfirmationSendDialog opportunity={o} lecturerId={pick} open={!!pick} onClose={() => setPick(null)} onConfirm={reload} />

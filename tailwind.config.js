@@ -66,7 +66,9 @@ export default {
   				ink: 'hsl(var(--board-ink) / <alpha-value>)',
   				muted: 'hsl(var(--board-muted) / <alpha-value>)',
   				line: 'hsl(var(--board-line) / <alpha-value>)',
-  				page: 'hsl(var(--board-page) / <alpha-value>)'
+  				page: 'hsl(var(--board-page) / <alpha-value>)',
+  				pref: 'hsl(var(--board-pref) / <alpha-value>)',
+  				'pref-soft': 'hsl(var(--board-pref-soft) / <alpha-value>)'
   			},
   			warm: {
   				DEFAULT: 'hsl(var(--warm))',

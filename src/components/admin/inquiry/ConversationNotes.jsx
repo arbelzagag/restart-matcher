@@ -5,7 +5,7 @@ export default function ConversationNotes({ notes, set }) {
   return (
     <label className="block">
       <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
-        <NotebookPen className="h-3.5 w-3.5" /> מה סוכם ומה נשאר פתוח
+        <NotebookPen className="h-3.5 w-3.5" /> סיכום שיחה
       </span>
       <textarea
         rows={2}

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export default function TreatmentTimeline({ events }) {
   if (!events.length) return null;
   return (
-    <ol className="mb-2.5 max-h-[300px] overflow-y-auto border-b border-border/60 pb-2.5">
+    <ol className="max-h-[300px] overflow-y-auto">
       {events.map((e, i) => (
         <li key={e.key} className="relative flex gap-2.5 pb-2.5 last:pb-0">
           {i < events.length - 1 && (

@@ -1,11 +1,13 @@
 import { cn } from "@/lib/utils";
+import { responseGroupOf } from "@/lib/response-groups";
 import ResponseRow from "./ResponseRow";
 
-// בקשות הזמינות כספר מצב אחד: אישרו זמינות · ממתינים · לא זמינים.
-// כל מרצה מופיע פעם אחת; השיבוץ עצמו מתבצע באזור השיבוץ.
+// בקשות הזמינות כספר מצב אחד: זמין · ממתין לתשובה · הציע מועד חלופי · לא זמין.
+// כל מרצה מופיע פעם אחת; הצעת מועד חלופי אינה אישור למועד המקורי. השיבוץ עצמו מתבצע באזור השיבוץ.
 const GROUPS = [
   { key: "approved", title: "זמין", dot: "bg-[hsl(144_56%_34%)]", text: "text-[hsl(144_56%_28%)]", count: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_28%)]" },
   { key: "pending", title: "ממתין לתשובה", dot: "bg-[hsl(12_52%_46%)]", text: "text-[hsl(12_52%_40%)]", count: "bg-[hsl(14_60%_94%)] text-[hsl(12_52%_40%)]" },
+  { key: "alt", title: "הציע מועד חלופי", dot: "bg-board-sales", text: "text-board-sales", count: "bg-board-sales-soft text-board-sales" },
   { key: "declined", title: "לא זמין", dot: "bg-muted-foreground/40", text: "text-muted-foreground", count: "bg-muted text-muted-foreground" },
 ];
 
@@ -14,7 +16,7 @@ export default function LecturerResponses({ rows, preferred, onCancelInvite, onA
   return (
     <div className="space-y-2.5">
       {GROUPS.map((g) => {
-        const items = rows.filter((r) => r.invite.status === g.key);
+        const items = rows.filter((r) => responseGroupOf(r.invite) === g.key);
         if (!items.length) return null;
         return (
           <div key={g.key} className="space-y-1.5">
@@ -31,9 +33,7 @@ export default function LecturerResponses({ rows, preferred, onCancelInvite, onA
                 preferred={preferred.has(r.lecturer.id)}
                 onCancelInvite={onCancelInvite}
                 onAltDate={onAltDate}
-
                 busy={busy}
-
                 waDetails={waDetails}
               />
             ))}

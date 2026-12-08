@@ -20,7 +20,7 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
   return (
     <div className="rounded-lg border border-border/70 bg-card">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
-        <LecturerThumb lecturer={lecturer} />
+        <LecturerThumb lecturer={lecturer} size="row" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
@@ -31,9 +31,13 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
               </span>
             )}
           </div>
-          {!invite.altDate && invite.note && <p className="truncate text-[12px] text-muted-foreground">״{invite.note}״</p>}
-          {!invite.altDate && !invite.note && invite.sentAt && (
-            <p className="text-[12px] text-muted-foreground">הבקשה נשלחה · {fmt(String(invite.sentAt).slice(0, 10))}</p>
+          {/* מועד שליחת הבקשה תמיד גלוי; הערת המרצה לצידו (בהצעת מועד חלופי ההערה מוצגת בהצעה עצמה). */}
+          {(invite.sentAt || (!invite.altDate && invite.note)) && (
+            <p className="truncate text-[12px] text-muted-foreground">
+              {invite.sentAt && <>הבקשה נשלחה · <span className="tabular-nums">{fmt(String(invite.sentAt).slice(0, 10))}</span></>}
+              {invite.sentAt && !invite.altDate && invite.note && " · "}
+              {!invite.altDate && invite.note && `״${invite.note}״`}
+            </p>
           )}
         </div>
 

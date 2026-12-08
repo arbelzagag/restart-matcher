@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 // מחזור חיים של הפנייה: הושלם · נוכחי · טרם החל.
 // המספרים (1–6) הם חיווי התמצאות בלבד — לא כלל מעבר. הצבע נשאר לפי משפחת השלב.
 // onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
-export default function StageTrack({ current, onSelect, busy, pending }) {
+// lockBefore — שלבים לתצוגה בלבד (הרצאה שהתקיימה: בלי חזרה חופשית לשלבים 1–4).
+export default function StageTrack({ current, onSelect, busy, pending, lockBefore = 0 }) {
   const fam = familyOf(current);
   const progress = (current - 1) / (STAGES.length - 1);
 
@@ -47,10 +48,10 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
               <li key={s.num} className="flex justify-center">
                 <button
                   type="button"
-                  disabled={!onSelect || (s.num > 3 && s.num >= current) || s.num === current || !!busy}
+                  disabled={!onSelect || s.num < lockBefore || (s.num > 3 && s.num >= current) || s.num === current || !!busy}
                   onClick={() => onSelect(s.num)}
                   aria-current={state === "now" ? "step" : undefined}
-                  title={onSelect && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
+                  title={onSelect && s.num >= lockBefore && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
                   className="flex flex-col items-center gap-1 disabled:cursor-default"
                 >
                   <span
