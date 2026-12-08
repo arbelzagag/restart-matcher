@@ -1,7 +1,8 @@
-import { AlertTriangle } from "lucide-react";
-import { cardLines, cardAlert, isUrgentCard } from "@/lib/board-cards";
+import { AlertTriangle, Check } from "lucide-react";
+import { cardLines, cardAlert, isUrgentCard, matchSignals } from "@/lib/board-cards";
 import CardHeader from "./CardHeader";
 import CardCounters from "./CardCounters";
+import CardSignals from "./CardSignals";
 
 const NONE = "טרם נקבע";
 // חיווי תפעולי: טקסט וצבע בלבד — בלי רקעים מלאים.
@@ -9,6 +10,7 @@ const ALERT_TONE = {
   risk: "text-red-700",
   action: "text-amber-800",
   wait: "text-board-muted",
+  ready: "text-emerald-700",
 };
 
 const metaTone = (m) =>
@@ -17,6 +19,7 @@ const metaTone = (m) =>
 // כרטיס פנייה לבן: ראש עם שם הלקוח, מועד ההרצאה במיקום קבוע ובולט, ומידע משני מתחתיו.
 export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
+  const signals = history ? [] : matchSignals(o);
   // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
   const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
   const lines = cardLines(o, nameOf);
@@ -132,9 +135,12 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
         </div>
       )}
 
+      <CardSignals signals={signals} />
+
       {alert && (
         <div className={`mt-1.5 flex min-w-0 items-center gap-1 text-[12px] font-medium leading-snug ${ALERT_TONE[alert.tone]}`}>
           {alert.tone === "risk" && <AlertTriangle className="h-3 w-3 shrink-0" />}
+          {alert.tone === "ready" && <Check className="h-3 w-3 shrink-0" strokeWidth={2.6} />}
           <span className="truncate">{alert.text}</span>
         </div>
       )}

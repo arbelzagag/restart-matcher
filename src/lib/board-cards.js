@@ -1,6 +1,7 @@
 // תצוגת הלוח הראשי: מיון לכל תת־קטגוריה ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
+import { responseGroupOf } from "@/lib/response-groups";
 
 export const RECENT_DAYS = 30;
 export const RECENT_MAX = 5;
@@ -56,8 +57,39 @@ function missingText(o) {
   return missing.map((f) => f.label).join(", ");
 }
 
+// מועד בלי אזור זמן נשמר כ-UTC.
+const toTime = (s) => Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
+const fmtDay = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).format(t);
+
+// חיוויים קומפקטיים באזור ״התאמה ושיבוץ״ — רק מנתוני בקשות הזמינות הקיימים, בלי כללים חדשים.
+// alt = הצעת מועד חלופי שממתינה להחלטה · wait = הבקשה הוותיקה שעדיין ממתינה לתשובה (לפי מועד השליחה בלבד).
+export function matchSignals(o) {
+  if (o.status !== "ממתין לתשובות" && o.status !== "מרצה נבחר") return [];
+  const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
+  const signals = [];
+  const alt = live.filter((r) => responseGroupOf(r) === "alt").length;
+  if (alt) signals.push({ key: "alt", tone: "alt", text: alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  if (o.status === "ממתין לתשובות") {
+    const sent = live.filter((r) => r.status === "pending" && r.sentAt).map((r) => toTime(r.sentAt)).filter(Number.isFinite);
+    if (sent.length) {
+      const oldest = Math.min(...sent);
+      const days = Math.floor((Date.now() - oldest) / 864e5);
+      signals.push({
+        key: "wait",
+        tone: "wait",
+        text: days <= 0 ? "הבקשה הוותיקה נשלחה היום" : days === 1 ? "הבקשה הוותיקה ממתינה יום אחד" : `הבקשה הוותיקה ממתינה ${days} ימים`,
+        title: `הבקשה הוותיקה שעדיין ממתינה לתשובה נשלחה ב־${fmtDay(oldest)}`,
+      });
+    }
+  }
+  return signals;
+}
+
+// אישור זמינות תקף (אותו כלל של nextActionOf) — חיווי ירוק ועדין.
+const READY = { text: "ניתן לשבץ", tone: "ready" };
+
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
-// נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" } או null.
+// נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
 export function cardAlert(o) {
   if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
   const next = nextActionOf(o);
@@ -66,9 +98,10 @@ export function cardAlert(o) {
     case "פרטים אושרו":
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
     case "ממתין לתשובות":
-      return next.needsNir ? { text: next.action === "שיבוץ מרצה" ? "ניתן לשבץ מרצה" : `${next.desc} · ${next.action}`, tone: "action" } : null;
+      if (next.action === "שיבוץ מרצה") return READY;
+      return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
     case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return null;
+      if (next.action === "שיבוץ מרצה") return READY;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     case "אושרה":
       return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
