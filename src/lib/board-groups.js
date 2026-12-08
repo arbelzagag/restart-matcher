@@ -15,7 +15,7 @@ export const BOARD_GROUPS = [
       rule: "border-board-sales",
       bar: "bg-board-sales",
       chip: "bg-board-sales/10 text-board-sales",
-      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-sales)/0.14),hsl(var(--board-sales)/0.055)_42%,transparent_74%)]",
+      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-sales)/0.07),hsl(var(--board-sales)/0.025)_45%,transparent_78%)]",
       laneSoft: "bg-board-sales-lane/85",
     },
     lanes: [
@@ -36,7 +36,7 @@ export const BOARD_GROUPS = [
       rule: "border-board-match",
       bar: "bg-board-match",
       chip: "bg-board-match/10 text-board-match",
-      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-match)/0.14),hsl(var(--board-match)/0.055)_42%,transparent_74%)]",
+      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-match)/0.07),hsl(var(--board-match)/0.025)_45%,transparent_78%)]",
       laneSoft: "bg-board-match-lane/85",
     },
     lanes: [
@@ -57,7 +57,7 @@ export const BOARD_GROUPS = [
       rule: "border-board-ops",
       bar: "bg-board-ops",
       chip: "bg-board-ops/10 text-board-ops",
-      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-ops)/0.14),hsl(var(--board-ops)/0.055)_42%,transparent_74%)]",
+      halo: "bg-[radial-gradient(ellipse_at_78%_50%,hsl(var(--board-ops)/0.07),hsl(var(--board-ops)/0.025)_45%,transparent_78%)]",
       laneSoft: "bg-board-ops-lane/85",
     },
     lanes: [
