@@ -61,7 +61,10 @@ export default {
   				ok: 'hsl(var(--signal-ok) / <alpha-value>)',
   				'ok-soft': 'hsl(var(--signal-ok-soft) / <alpha-value>)',
   				alt: 'hsl(var(--signal-alt) / <alpha-value>)',
-  				'alt-soft': 'hsl(var(--signal-alt-soft) / <alpha-value>)'
+  				'alt-soft': 'hsl(var(--signal-alt-soft) / <alpha-value>)',
+  				sent: 'hsl(var(--signal-sent) / <alpha-value>)',
+  				declined: 'hsl(var(--signal-declined) / <alpha-value>)',
+  				pending: 'hsl(var(--signal-pending) / <alpha-value>)'
   			},
   			board: {
   				sales: 'hsl(var(--board-sales) / <alpha-value>)',

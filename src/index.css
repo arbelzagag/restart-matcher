@@ -43,6 +43,10 @@
     --signal-ok-soft: 144 45% 94%;
     --signal-alt: 212 48% 42%;
     --signal-alt-soft: 210 62% 96%;
+    /* מוני תשובות הזמינות */
+    --signal-sent: 184 72% 30%;
+    --signal-declined: 358 48% 47%;
+    --signal-pending: 34 78% 36%;
     --chart-1: 212 69% 39%;
     --chart-2: 267 44% 44%;
     --chart-3: 327 54% 41%;
@@ -114,6 +118,9 @@
     --signal-ok-soft: 144 24% 16%;
     --signal-alt: 210 55% 70%;
     --signal-alt-soft: 212 30% 20%;
+    --signal-sent: 184 58% 56%;
+    --signal-declined: 358 58% 70%;
+    --signal-pending: 38 72% 62%;
     --board-sales: 210 55% 70%;
     --board-sales-soft: 212 30% 20%;
     --board-sales-lane: 212 24% 16%;

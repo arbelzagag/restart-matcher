@@ -186,7 +186,7 @@ export function cardLines(o, nameOf) {
     case "ממתין לתשובות":
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)) },
+        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
         { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
         { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
         { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },

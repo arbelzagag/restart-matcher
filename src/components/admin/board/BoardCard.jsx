@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
 import CardCounters from "./CardCounters";
 import CardDate from "./CardDate";
@@ -6,7 +7,7 @@ import CardIndicators from "./CardIndicators";
 const NONE = "טרם נקבע";
 const metaTone = (m) =>
   m.value === NONE ? "text-board-muted"
-    : m.tone === "positive" ? (Number(m.value) > 0 ? "text-signal-ok" : "text-board-ink")
+    : m.tone === "positive" ? (Number(m.value) > 0 ? "text-signal-ok" : "text-board-muted")
     : m.tone === "pref" ? "text-board-pref" : "text-board-ink";
 
 // כרטיס פנייה: מימין שם הלקוח, הנושא ופרטי המרצה והמיקום כשרלוונטיים; משמאל המועד — תאריך ומתחתיו השעה;
@@ -36,7 +37,16 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen, urgent
           )}
           {topic && <Line label={topic.label} value={topic.value} className="mt-1" />}
           {meta.map((m) => (
-            <Line key={m.label} label={m.label} value={m.value} valueClass={metaTone(m)} className="mt-0.5" />
+            // מונה אישורי הזמינות (ממתינה לשיבוץ) — באותה שפה של סרגל המונים: צבע על המספר, התווית והאייקון.
+            m.tone === "positive" ? (
+              <div key={m.label} className={`mt-0.5 flex items-center gap-1 text-[13px] leading-snug ${metaTone(m)}`}>
+                <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                <span className="font-medium">{m.label}</span>
+                <span className="text-[14px] font-bold tabular-nums">{m.value}</span>
+              </div>
+            ) : (
+              <Line key={m.label} label={m.label} value={m.value} valueClass={metaTone(m)} className="mt-0.5" />
+            )
           ))}
         </div>
         <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} />
