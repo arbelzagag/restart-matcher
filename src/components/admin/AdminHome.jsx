@@ -6,7 +6,6 @@ import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 import { NudgeAlert } from "./NudgeAlert";
 import BoardToolbar from "./board/BoardToolbar";
-import { overdueInvites } from "@/lib/nudge";
 import BoardGroup from "./board/BoardGroup";
 
 const SHOWN_ORGS = ["test", "test1"];
@@ -31,8 +30,6 @@ export function AdminHome() {
   const done = useMemo(() => shown.filter((o) => o.boardState === "done").sort((a, b) => byDate(b, a)).slice(0, RECENT_DONE), [shown]);
   const openOpp = (o) => navigate({ to: "/inquiries/$id", params: { id: o.id } });
 
-  const [nudgeOpen, setNudgeOpen] = useState(true);
-  const nudgeCount = useMemo(() => opps.filter((o) => overdueInvites(o).length).length, [opps]);
   const counts = useMemo(() => Object.fromEntries(Object.entries(PREDICATES).map(([k, p]) => [k, opps.filter(p).length])), [opps]);
 
   const byStatus = useMemo(() => {
@@ -46,10 +43,9 @@ export function AdminHome() {
 
   return (
     <div className="min-h-screen bg-background px-5 py-6 md:px-8">
-      <BoardToolbar counts={counts} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onNew={() => navigate({ to: "/inquiries/new" })}
-        nudgeCount={nudgeCount} nudgeOpen={nudgeOpen} onToggleNudge={() => setNudgeOpen((v) => !v)} />
+      <BoardToolbar counts={counts} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onNew={() => navigate({ to: "/inquiries/new" })} />
       <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
-      {nudgeOpen && <NudgeAlert opps={opps} onOpen={openOpp} />}
+      <NudgeAlert opps={opps} onOpen={openOpp} />
       <div className="mt-5 grid gap-4 xl:grid-cols-3">
         {BOARD_GROUPS.map((g) => (
           <BoardGroup key={g.key} group={g} byStatus={byStatus} isUrgent={isUrgent} onOpen={openOpp} />
