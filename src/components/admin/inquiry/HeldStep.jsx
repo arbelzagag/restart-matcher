@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2, CalendarClock } from "lucide-react";
 import { daysUntil } from "@/lib/next-action";
 
-const fmtDay = (d) => d.split("-").reverse().join("/");
-
-// הצעד הבא בהזמנה מתוכננת: אישור שההרצאה התקיימה, עם מספר משתתפים בפועל (חובה).
+// אישור ביצוע ידני (שלב 5 → 6). לפני המועד — חיווי ניטרלי בלבד; מיום ההרצאה — ממתינה לאישור ביצוע,
+// עם מספר המשתתפים בפועל (חובה). אותם כללים שהשרת אוכף; אין מעבר אוטומטי לשלב ״התקיימה״.
 export default function HeldStep({ hasLecturer, date, busy, onConfirm }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
-  const blocker = !hasLecturer
+  const info = !hasLecturer
     ? "לא שובץ מרצה להרצאה"
     : !date
-    ? "לא נקבע מועד להרצאה. אם ההרצאה התקיימה, עדכנו את המועד בפרטי ההזמנה"
+    ? "לא נקבע מועד להרצאה. אם ההרצאה התקיימה, יש לעדכן את המועד בפרטי ההזמנה"
     : daysUntil(date) > 0
-    ? `מועד ההרצאה (${fmtDay(date)}) עוד לא הגיע. אם ההרצאה התקיימה במועד אחר, עדכנו את המועד בפרטי ההזמנה`
+    ? "ניתן לאשר את ביצוע ההרצאה לאחר המועד המתוכנן"
     : "";
 
   const submit = async () => {
@@ -23,13 +22,22 @@ export default function HeldStep({ hasLecturer, date, busy, onConfirm }) {
     if (res && !res.ok && res.error) setError(res.error);
   };
 
+  if (info) {
+    return (
+      <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+        <CalendarClock className="h-4 w-4 shrink-0 text-board-ops" aria-hidden="true" /> {info}
+      </p>
+    );
+  }
+
   return (
-    <div className="mt-5 space-y-3">
-      {blocker ? (
-        <p className="rounded-xl bg-muted px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground">{blocker}</p>
-      ) : (
-        <label className="block space-y-1.5">
-          <span className="block text-[13px] font-semibold text-foreground">משתתפים בפועל <span className="text-destructive">*</span></span>
+    <div className="space-y-2">
+      <p className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-board-ops">
+        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> ממתינה לאישור ביצוע
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-[12rem] flex-1 space-y-1">
+          <span className="block text-[12.5px] font-semibold text-foreground">משתתפים בפועל <span className="text-destructive">*</span></span>
           <input
             type="number"
             min={0}
@@ -37,15 +45,15 @@ export default function HeldStep({ hasLecturer, date, busy, onConfirm }) {
             value={value}
             onChange={(e) => { setValue(e.target.value); if (error) setError(""); }}
             aria-invalid={!!error}
-            className={`h-11 w-full rounded-xl border bg-card px-3.5 text-[15px] focus:border-primary focus:outline-none ${error ? "border-destructive" : "border-border"}`}
+            className={`h-10 w-full rounded-lg border bg-card px-3 text-[15px] focus:border-primary focus:outline-none ${error ? "border-destructive" : "border-border"}`}
           />
-          {error && <span className="block text-[12px] font-medium text-destructive">{error}</span>}
         </label>
-      )}
-      <button type="button" onClick={submit} disabled={!!busy || !!blocker} className="btn-primary h-12 w-full text-[15px]">
-        {busy === "held" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-        אישור שההרצאה התקיימה
-      </button>
+        <button type="button" onClick={submit} disabled={!!busy} className="btn-primary h-10 text-[14px]">
+          {busy === "held" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+          סימון הרצאה כהתקיימה
+        </button>
+      </div>
+      {error && <p className="text-[12px] font-medium text-destructive">{error}</p>}
     </div>
   );
 }

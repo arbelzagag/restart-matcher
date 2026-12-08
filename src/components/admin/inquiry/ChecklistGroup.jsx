@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, CalendarClock, Check, ChevronDown, Loader2, Pencil, Receipt, User, Users, X } from "lucide-react";
 import { isFilled } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,7 @@ const display = (field, form) => {
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
-  actions, extraKeys = [], completed = false, hidePreview = false,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
@@ -65,6 +65,10 @@ export default function ChecklistGroup({
     setSnap(snapshot?.(keys) ?? null);
     setEditing(true);
   };
+  // בקשת עריכה מבחוץ (למשל מפרטי ההרצאה המתוכננת) — אותו מצב עריכה בדיוק.
+  useEffect(() => {
+    if (editSignal && editable && !editing) startEdit();
+  }, [editSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const cancel = () => {
     if (snap) restore?.(snap);
     setSnap(null);
@@ -87,7 +91,9 @@ export default function ChecklistGroup({
 
   return (
     <section
+      id={anchorId}
       className={cn(
+        "scroll-mt-6",
         panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >

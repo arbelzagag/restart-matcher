@@ -27,7 +27,8 @@ import MissingFieldsHint from "./MissingFieldsHint";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
-import ExecutionSummary from "./ExecutionSummary";
+import PlannedLecture from "./PlannedLecture";
+import EditDetailsButton from "./EditDetailsButton";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import ContactReviewAlert from "./ContactReviewAlert";
@@ -66,6 +67,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [sectionOverride, setSectionOverride] = useState({});
   // לשונית שנבחרה ידנית במרכז המרצים — נשמרת גם כשהנתונים מתרעננים. null = ברירת המחדל של השלב.
   const [lecturerView, setLecturerView] = useState(null);
+  // בקשת עריכה לקבוצת פרטים מסוימת (מכרטיס ההרצאה המתוכננת) — n עולה בכל בקשה.
+  const [editRequest, setEditRequest] = useState(null);
   const { lecturers } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
@@ -261,6 +264,12 @@ export default function InquiryWorkspace({ opportunity }) {
     key in sectionOverride ? sectionOverride[key] : defaults.includes(key) || !!extra;
   const toggleSection = (key, extra = false) =>
     setSectionOverride((s) => ({ ...s, [key]: !sectionOpen(key, extra) }));
+  // פתיחת קבוצת פרטים קיימת במצב עריכה, וגלילה אליה — אותו טופס ואותה שמירה.
+  const editGroup = (key) => {
+    setSectionOverride((s) => ({ ...s, [key]: true }));
+    setEditRequest((r) => ({ key, n: (r?.n || 0) + 1 }));
+    setTimeout(() => document.getElementById(`group-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   // קבוצה עם שדה חסר או לא מאושר נשארת פתוחה — מידע שמעכב התקדמות אינו מוסתר.
   const groupAttention = (group) =>
     group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key))));
@@ -289,6 +298,8 @@ export default function InquiryWorkspace({ opportunity }) {
       open: sectionOpen(key, attention),
       onToggle: () => toggleSection(key, attention),
       editable: !isNew,
+      editSignal: editRequest?.key === key ? editRequest.n : 0,
+      anchorId: `group-${key}`,
       onSave: actions.save,
       snapshot: snapshotOf,
       restore: restoreOf,
@@ -361,11 +372,19 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
-  const assignArea = showAssign && !completed && {
-    key: "assign", title: assignmentTitle(stageNum), tone: "match",
-    body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} />,
-  };
-  const execArea = !isNew && stageNum === 5 && { key: "exec", title: "פרטי הביצוע", tone: "ops", body: <ExecutionSummary form={form} /> };
+  // החלפת מרצה — דרך אישור החזרה לבדיקת זמינות (המנגנון הקיים). פתיחה או ביטול של האישור אינם משנים את השיבוץ.
+  const replaceLecturer = () => setBackTo(3);
+  // שלב 5: המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, בירוק של תפעול וביצוע.
+  const assignArea = showAssign && !completed && (stageNum === 5
+    ? {
+        key: "assign", title: assignmentTitle(stageNum), tone: "ops",
+        action: <EditDetailsButton onClick={() => editGroup("logistics")} />,
+        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
+      }
+    : {
+        key: "assign", title: assignmentTitle(stageNum), tone: "match",
+        body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} onReplace={replaceLecturer} />,
+      });
   const heldArea = completed && !closed && {
     key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
     body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
@@ -379,7 +398,7 @@ export default function InquiryWorkspace({ opportunity }) {
       ? [orderArea, lecturersArea]
       : completed
       ? [heldArea, orderArea, historyArea]
-      : [assignArea, execArea, lecturersArea, orderArea]
+      : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 
   // מה שנדרש לפני הפעולה הבאה — פעם אחת, ליד הפעולה, וכל פרט לחיץ.
@@ -450,7 +469,8 @@ export default function InquiryWorkspace({ opportunity }) {
           {/* בהרצאה שהתקיימה הטופס המקורי נפתח מהקישור שליד ״פרטי ההזמנה״. */}
           {!isNew && !completed && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
 
-          {!isNew && !completed && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
+          {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
+          {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
 
           {!completed && (
             <ActionBar

@@ -1,0 +1,34 @@
+import { Link } from "@tanstack/react-router";
+import { Repeat, UserCheck } from "lucide-react";
+import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
+import LecturerThumb from "./LecturerThumb";
+import { PreferredMark } from "./LecturerMarks";
+
+// המרצה המשובץ בהרצאה מתוכננת: תמונה, שם, חיווי ״מרצה משובץ״, פעולות התקשורת הקיימות והחלפת מרצה.
+export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, onReplace }) {
+  const name = lecturer?.name || "מרצה";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card px-3.5 py-2.5">
+      <LecturerThumb lecturer={lecturer} size="row" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Link to="/lecturers/$lecturerId" params={{ lecturerId }} className="truncate text-[16px] font-bold text-foreground hover:text-primary">
+            {name}
+          </Link>
+          {preferred && <PreferredMark />}
+        </div>
+        <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-signal-ok-soft px-2 py-0.5 text-[12px] font-bold text-signal-ok">
+          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> מרצה משובץ
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <LecturerContactButtons phone={lecturer?.phone} name={name} />
+        {onReplace && (
+          <button type="button" onClick={onReplace} className="btn-ghost h-[38px] px-3 text-[13px]">
+            <Repeat className="h-4 w-4" aria-hidden="true" /> החלפת מרצה
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

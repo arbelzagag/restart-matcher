@@ -201,6 +201,7 @@ export async function listOpportunityViews(service, query = {}) {
       assignmentAtRisk,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
+      noClientCharge: o.no_client_charge === true,
       executionDate: datePart(o.completed_at),
       ...statusOfOpportunity(o),
       paymentStatus: labelOf("payment_status", o.client_payment_status),

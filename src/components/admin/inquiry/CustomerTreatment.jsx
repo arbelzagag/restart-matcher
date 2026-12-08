@@ -3,22 +3,29 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus } from "lucide-react";
 import { listInquiryActivities } from "@/lib/activity-fns";
-import { ACTIVITY_TYPES, OUTCOMES, labelOf, currentStateOf, fmtNaive } from "@/lib/customer-activity";
+import { ACTIVITY_TYPES, OUTCOMES, labelOf, currentStateOf, changesState, fmtNaive } from "@/lib/customer-activity";
 import { fmtDateTime, toDate } from "@/lib/treatment-history";
 import TreatmentTimeline from "./TreatmentTimeline";
 import TreatmentStatus from "./TreatmentStatus";
 import FollowupRow from "./FollowupRow";
 import ActivityForm from "./ActivityForm";
 
-const activityEvent = (a) => ({
-  key: a.id,
-  at: a.created_date,
-  when: fmtDateTime(a.created_date),
-  title: labelOf(ACTIVITY_TYPES, a.activity_type),
-  meta: [a.outcome !== "no_change" && labelOf(OUTCOMES, a.outcome), a.author_name].filter(Boolean).join(" · "),
-  detail: a.summary,
-  followup: a.followup_at ? `נקבע מעקב · ${fmtNaive(a.followup_at)}${a.followup_action ? ` · ${a.followup_action}` : ""}` : "",
-});
+// כותרת: תוצאת הטיפול. הערה פנימית — ״הערה פנימית״; פעולה בלי שינוי במצב — סוג הפעולה עצמו.
+// שורת משנה: סוג הפעולה (כשאינו הכותרת) ומי תיעד.
+const activityEvent = (a) => {
+  const note = a.activity_type === "internal_note";
+  const outcome = changesState(a) ? labelOf(OUTCOMES, a.outcome) : "";
+  const type = labelOf(ACTIVITY_TYPES, a.activity_type);
+  return {
+    key: a.id,
+    at: a.created_date,
+    when: fmtDateTime(a.created_date),
+    title: note ? "הערה פנימית" : outcome || type,
+    meta: [outcome && type, a.author_name].filter(Boolean).join(" · "),
+    detail: a.summary,
+    followup: a.followup_at ? `נקבע מעקב · ${fmtNaive(a.followup_at)}${a.followup_action ? ` · ${a.followup_action}` : ""}` : "",
+  };
+};
 
 // קשר עם הלקוח: מצב הטיפול, המעקב הפעיל, היסטוריית הטיפול עם תיעוד חדש, וסיכום השיחה הקיים.
 export default function CustomerTreatment({ opportunityId, events = [], children }) {

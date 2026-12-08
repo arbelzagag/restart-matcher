@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Loader2, UserCheck } from "lucide-react";
+import { UserCheck } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import LecturerThumb from "./LecturerThumb";
 import { PreferredMark } from "./LecturerMarks";
@@ -8,20 +7,15 @@ import { PreferredMark } from "./LecturerMarks";
 // כותרת אזור השיבוץ — מוצגת בשורת הכותרות של מרחב העבודה.
 export const assignmentTitle = (stageNum) => (stageNum >= 6 ? "סיכום ההרצאה" : stageNum >= 5 ? "ההרצאה מתוכננת" : "שיבוץ מרצה");
 
-// המרצה שנבחר להרצאה (אחרי השיבוץ). לפני השיבוץ, הבחירה והשיבוץ נעשים במרכז המרצים והזמינות.
-export default function AssignmentSection({ opportunity: o, stageNum }) {
-  const { lecturers, updateOpportunity } = useOpportunityStore();
-  const [busy, setBusy] = useState(false);
+// המרצה המשובץ (מחוץ לשלב ״מתוכננת״, שבו מוצג מרכז ההרצאה המתוכננת). לפני השיבוץ — מרכז המרצים והזמינות.
+// החלפת מרצה עוברת דרך אישור (onReplace) — לחיצה לבדה אינה מבטלת שיבוץ.
+export default function AssignmentSection({ opportunity: o, stageNum, onReplace }) {
+  const { lecturers } = useOpportunityStore();
   const lecturer = lecturers.find((l) => l.id === o.lecturer);
-  const release = async () => {
-    setBusy(true);
-    await updateOpportunity(o.id, { lecturer: "", status: "ממתין לתשובות" });
-    setBusy(false);
-  };
 
   return (
     <section id="assign" className="scroll-mt-6 rounded-2xl border border-board-match/30 bg-board-match-soft/60 p-4 md:p-5">
-      <p className="text-[13px] text-muted-foreground">{o.lecturer ? "המרצה שנבחר להרצאה" : "טרם שובץ מרצה להרצאה"}</p>
+      <p className="text-[13px] text-muted-foreground">{o.lecturer ? "המרצה המשובץ להרצאה" : "טרם שובץ מרצה להרצאה"}</p>
 
       {o.lecturer && (
         <div className="mt-3 flex items-center justify-between gap-4 rounded-xl bg-card px-3.5 py-3">
@@ -36,19 +30,18 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
                 {lecturer?.name || "מרצה"}
               </Link>
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-board-match">
-                <UserCheck className="h-3 w-3" /> נבחר לשיבוץ
+                <UserCheck className="h-3 w-3" /> מרצה משובץ
                 {(o.preferred || []).includes(o.lecturer) && <PreferredMark />}
               </div>
             </div>
           </div>
-          {stageNum < 6 && (
+          {stageNum < 6 && onReplace && (
             <button
               type="button"
-              onClick={release}
-              disabled={busy}
-              className="text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+              onClick={onReplace}
+              className="text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "החלפת מרצה"}
+              החלפת מרצה
             </button>
           )}
         </div>
