@@ -26,7 +26,7 @@ export default function ChecklistRow({ field, value, has, confirmed, error, requ
           </span>
         )}
         {toVerify && (
-          <span className="shrink-0 rounded bg-board-match-soft px-1.5 py-px text-[10.5px] font-bold leading-tight text-board-match">
+          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-primary">
             לאימות
           </span>
         )}

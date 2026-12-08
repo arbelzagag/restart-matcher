@@ -6,9 +6,9 @@ import { responseGroupOf } from "@/lib/response-groups";
 // המספר קודם ואחריו תווית מפורשת ואייקון — לא מסתמכים על צבע בלבד. כל בקשה נספרת בקבוצה אחת בלבד.
 const ITEMS = [
   { key: "all", label: "נשלחו", text: "text-foreground", active: "border-foreground/20 bg-muted" },
-  { key: "approved", label: "אישרו זמינות", icon: Check, text: "text-[hsl(144_56%_28%)]", active: "border-[hsl(144_56%_34%)]/40 bg-[hsl(144_45%_94%)]" },
-  { key: "pending", label: "ממתינים לתשובה", icon: Clock, text: "text-[hsl(12_52%_40%)]", active: "border-[hsl(12_52%_46%)]/35 bg-[hsl(14_60%_96%)]" },
-  { key: "alt", label: "הציע מועד חלופי", icon: CalendarClock, text: "text-board-sales", active: "border-board-sales/30 bg-board-sales-soft" },
+  { key: "approved", label: "אישרו זמינות", icon: Check, text: "text-signal-ok", active: "border-signal-ok/40 bg-signal-ok-soft" },
+  { key: "pending", label: "ממתינים לתשובה", icon: Clock, text: "text-signal-wait", active: "border-signal-wait/35 bg-signal-wait-soft" },
+  { key: "alt", label: "הציע מועד חלופי", icon: CalendarClock, text: "text-signal-alt", active: "border-signal-alt/30 bg-signal-alt-soft" },
   { key: "declined", label: "לא זמינים", icon: XCircle, text: "text-muted-foreground", active: "border-border bg-muted/70" },
 ];
 

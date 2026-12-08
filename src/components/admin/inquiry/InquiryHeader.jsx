@@ -9,7 +9,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency }) {
+export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const fromSite = source === "website";
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
@@ -87,7 +87,8 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
       </header>
 
       <div className="mt-3">
-        <StageTrack current={stageNum} onSelect={onSelectStage} lockBefore={lockBefore} busy={busy} pending={pendingStage} />
+        {/* פנייה שנסגרה (בוטלה / לא התקיימה) — מצב יציאה ולא שלב: במקום מחוון השלבים. */}
+        {closedNotice || <StageTrack current={stageNum} onSelect={onSelectStage} lockBefore={lockBefore} busy={busy} pending={pendingStage} />}
       </div>
     </>
   );

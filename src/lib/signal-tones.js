@@ -1,0 +1,11 @@
+// שפה סמנטית אחת לחיוויים תפעוליים בכל המערכת. צבע הקטגוריה אינו צבע של דחיפות, שגיאה או מצב.
+export const SIGNAL = {
+  urgent: "text-signal-urgent", // דחוף — אדום־קורל
+  risk: "text-signal-risk", // בסיכון — אדום כהה
+  blocking: "text-signal-urgent", // פרט חובה חסר שחוסם פעולה
+  wait: "text-signal-wait", // ממתין לתשובה — קורל מעודן
+  ok: "text-signal-ok", // אישר זמינות / ניתן לשבץ
+  alt: "text-signal-alt", // הציע מועד חלופי
+  neutral: "text-board-muted", // טרם נקבע (לא חוסם) / לא זמין
+  action: "text-primary", // פעולה נדרשת שאינה שגיאה
+};

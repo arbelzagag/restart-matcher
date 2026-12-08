@@ -11,6 +11,11 @@ const NONE = "טרם נקבע";
 export const URGENT_DAYS = 14;
 // הרצאה מתוכננת כבר שובצה — אינה מסומנת כדחופה.
 export const isUrgentCard = (o) => o.boardState === "open" && o.status !== "אושרה" && daysUntil(o.date) <= URGENT_DAYS;
+// הסיבה לדחיפות, בקצרה — מתוך אותו נתון (מועד ההרצאה).
+export function urgencyText(o) {
+  const d = daysUntil(o.date);
+  return d < 0 ? "המועד עבר" : d === 0 ? "ההרצאה היום" : d === 1 ? "ההרצאה מחר" : `בעוד ${d} ימים`;
+}
 
 const fmtDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const when = (o) => (o.date ? `${fmtDate(o.date)}${o.time ? ` · ${o.time}` : ""}` : NONE);
@@ -127,7 +132,7 @@ export function cardLines(o, nameOf) {
       return [
         { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
         { kind: "date", label: "מועד מבוקש", value: requestedWhen(o) },
-        ...(missing ? [{ kind: "missing", label: "חסר", value: missing }] : []),
+        ...(missing ? [{ kind: "missing", label: "נדרש להשלמה", value: missing }] : []),
       ];
     }
     case "ממתין לתשובות":

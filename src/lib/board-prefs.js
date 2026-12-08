@@ -1,13 +1,26 @@
-// העדפות התצוגה של הלוח — נשמרות בדפדפן בלבד, ללא שדות במסד הנתונים.
+import { FILTER_KEYS, CATEGORY_KEYS } from "@/lib/board-filters";
+
+// העדפות התצוגה של הלוח — נשמרות בדפדפן בלבד (localStorage), ללא שדות במסד הנתונים.
 const KEY = "restart:board:v1";
+const RANGES = [30, 60, 90];
 
-export const DEFAULT_PREFS = { filter: "all", query: "", collapsed: {}, range: 30, scroll: 0, lanes: {} };
+export const DEFAULT_PREFS = { filter: "all", category: "all", query: "", collapsed: {}, range: 30, scroll: 0, lanes: {} };
 
+// ערך שמור שאינו תקף עוד (למשל אחרי שינוי גרסה) חוזר לברירת המחדל; בחירה תקפה נשמרת כמו שהיא.
 export function readBoardPrefs() {
   if (typeof window === "undefined") return DEFAULT_PREFS;
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) || "{}");
-    return { ...DEFAULT_PREFS, ...saved, collapsed: saved.collapsed || {}, lanes: saved.lanes || {} };
+    return {
+      ...DEFAULT_PREFS,
+      ...saved,
+      filter: FILTER_KEYS.includes(saved.filter) ? saved.filter : "all",
+      category: CATEGORY_KEYS.includes(saved.category) ? saved.category : "all",
+      query: typeof saved.query === "string" ? saved.query : "",
+      range: RANGES.includes(saved.range) ? saved.range : 30,
+      collapsed: saved.collapsed || {},
+      lanes: saved.lanes || {},
+    };
   } catch {
     return DEFAULT_PREFS;
   }

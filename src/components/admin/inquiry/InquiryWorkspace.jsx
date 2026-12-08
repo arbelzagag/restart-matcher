@@ -36,6 +36,7 @@ import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
+import ClosedInquiryNotice from "./ClosedInquiryNotice";
 
 const GROUP_KEY = {
   "פרטי הלקוח": "client",
@@ -133,7 +134,9 @@ export default function InquiryWorkspace({ opportunity }) {
   const canSend = sendReasons.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
   // הרצאה שהתקיימה: המסך לסיכום, צפייה ותיעוד — רכיבי העבודה התפעוליים מוסתרים (תצוגה בלבד, שום נתון אינו נמחק).
-  const completed = !isNew && stageNum === 6;
+  // פנייה שנסגרה (בוטלה / לא התקיימה) מוצגת לצפייה כמו הרצאה שהתקיימה, אבל לא נספרת ולא מסומנת כ״התקיימה״.
+  const closed = !isNew && opportunity.boardState === "closed";
+  const completed = !isNew && (stageNum === 6 || closed);
   const sentCount = (opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").length;
   // החיווי על מעבר שלב חסום מוסר כשהשלב משתנה.
   useEffect(() => {
@@ -190,13 +193,13 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // מחוון דחיפות — נגזר ממועד ההרצאה שכבר קיים בפנייה.
   const urgency = useMemo(() => {
-    if (isNew || !form.date || stageNum >= 6) return null;
+    if (isNew || closed || !form.date || stageNum >= 6) return null;
     const d = daysUntil(form.date);
-    if (d < 0) return { label: "המועד עבר", tone: "bg-destructive/10 text-destructive" };
-    if (d === 0) return { label: "ההרצאה היום", tone: "bg-board-match-soft text-board-match" };
-    if (d <= 3) return { label: `בעוד ${d} ימים`, tone: "bg-board-match-soft text-board-match" };
+    if (d < 0) return { label: "המועד עבר", tone: "bg-signal-urgent/10 text-signal-urgent" };
+    if (d === 0) return { label: "ההרצאה היום", tone: "bg-signal-urgent/10 text-signal-urgent" };
+    if (d <= 3) return { label: `בעוד ${d} ימים`, tone: "bg-signal-urgent/10 text-signal-urgent" };
     return null;
-  }, [isNew, form.date, stageNum]);
+  }, [isNew, closed, form.date, stageNum]);
 
   const onStep = () => {
     if (step.key === "create") return actions.create();
@@ -327,7 +330,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // שינוי שלא נשמר במועד או במיקום — אישורי הזמינות ניתנו למועד השמור, ולכן השיבוץ ממתין לשמירה.
   const savedView = isNew ? null : formFromView(opportunity);
   const scheduleDirty = !isNew && dirty && ["date", "time", "format", "location"].some((k) => String(form[k] ?? "") !== String(savedView[k] ?? ""));
-  const lecturersBlock = !isNew && stageNum <= 4 && !opportunity.lecturer ? (
+  const lecturersBlock = !isNew && !closed && stageNum <= 4 && !opportunity.lecturer ? (
     <LecturerSection
       opportunity={opportunity}
       valueNames={valueNames}
@@ -363,7 +366,7 @@ export default function InquiryWorkspace({ opportunity }) {
     body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} />,
   };
   const execArea = !isNew && stageNum === 5 && { key: "exec", title: "פרטי הביצוע", tone: "ops", body: <ExecutionSummary form={form} /> };
-  const heldArea = completed && {
+  const heldArea = completed && !closed && {
     key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
     body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
   };
@@ -401,7 +404,8 @@ export default function InquiryWorkspace({ opportunity }) {
         source={opportunity?.source}
         accountId={opportunity?.accountId}
         stageNum={stageNum}
-        onSelectStage={!isNew ? goTo : undefined}
+        onSelectStage={!isNew && !closed ? goTo : undefined}
+        closedNotice={closed && <ClosedInquiryNotice opportunity={opportunity} />}
         lockBefore={completed ? 5 : 0}
         busy={actions.busy}
         pendingStage={actions.pendingStage}
@@ -478,7 +482,7 @@ export default function InquiryWorkspace({ opportunity }) {
           }
           deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
           saveState={isNew ? null : actions.saveState}
-          cancel={!isNew && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} /> : null}
+          cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
         />
       </div>
 

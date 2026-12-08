@@ -9,6 +9,7 @@ import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import AltDateProposal from "./AltDateProposal";
+import ApprovedMatchLine from "./ApprovedMatchLine";
 import { waitingText } from "./ResponseStatus";
 import { slotText } from "@/lib/approval-validity";
 
@@ -16,14 +17,14 @@ const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
 // שורת בקשת זמינות: מי, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: שיבוץ (למי שאישר זמינות תקפה),
 // וואטסאפ, חיוג, ותפריט משני לביטול. מצב התשובה מוצג בכותרת הקבוצה.
-export default function ResponseRow({ lecturer, invite, group, valid, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
+export default function ResponseRow({ lecturer, invite, group, valid, rank, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const digits = normalizePhone(lecturer.phone);
   const wait = group === "pending" ? waitingText(invite.sentAt) : "";
   const assignable = group === "approved" && onAssign;
 
   return (
-    <div className={`rounded-lg border bg-card ${group === "approved" ? "border-[hsl(144_56%_34%)]/30" : "border-border/70"}`}>
+    <div className={`rounded-lg border bg-card ${group === "approved" ? "border-signal-ok/30" : "border-border/70"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
         <LecturerThumb lecturer={lecturer} size="row" />
         <div className="min-w-0 flex-1">
@@ -31,6 +32,8 @@ export default function ResponseRow({ lecturer, invite, group, valid, preferred,
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
             {preferred && <PreferredMark />}
           </div>
+          {/* לצורך החלטת השיבוץ: התאמת הערכים והרצאות שהתקיימו — רק למי שאישר זמינות. */}
+          {group === "approved" && rank && <ApprovedMatchLine rank={rank} />}
           {/* אישור שניתן למועד אחר מהמועד הנוכחי של הפנייה אינו פותח שיבוץ. */}
           {assignable && !valid && (
             <p className="text-[12px] font-semibold text-destructive">

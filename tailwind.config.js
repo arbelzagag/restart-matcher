@@ -53,7 +53,16 @@ export default {
   				foreground: 'hsl(var(--brand-navy-foreground) / <alpha-value>)'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
-  			'brand-band': 'hsl(var(--brand-band) / <alpha-value>)',
+  			signal: {
+  				urgent: 'hsl(var(--signal-urgent) / <alpha-value>)',
+  				risk: 'hsl(var(--signal-risk) / <alpha-value>)',
+  				wait: 'hsl(var(--signal-wait) / <alpha-value>)',
+  				'wait-soft': 'hsl(var(--signal-wait-soft) / <alpha-value>)',
+  				ok: 'hsl(var(--signal-ok) / <alpha-value>)',
+  				'ok-soft': 'hsl(var(--signal-ok-soft) / <alpha-value>)',
+  				alt: 'hsl(var(--signal-alt) / <alpha-value>)',
+  				'alt-soft': 'hsl(var(--signal-alt-soft) / <alpha-value>)'
+  			},
   			board: {
   				sales: 'hsl(var(--board-sales) / <alpha-value>)',
   				'sales-soft': 'hsl(var(--board-sales-soft) / <alpha-value>)',

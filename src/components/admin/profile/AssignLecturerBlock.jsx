@@ -15,7 +15,7 @@ export default function AssignLecturerBlock({ lecturer, approval, valid, preferr
           {preferred && <PreferredMark />}
         </div>
         {valid ? (
-          <p className="mt-0.5 inline-flex flex-wrap items-center gap-1 text-[12.5px] font-semibold text-[hsl(144_56%_28%)]">
+          <p className="mt-0.5 inline-flex flex-wrap items-center gap-1 text-[12.5px] font-semibold text-signal-ok">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> אישר זמינות
             {slot && <> למועד <bdi className="whitespace-nowrap tabular-nums">{slot}</bdi></>}
           </p>

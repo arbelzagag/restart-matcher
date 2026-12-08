@@ -1,12 +1,18 @@
-import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
+import RestoryWordmark from "./RestoryWordmark";
 
-// הלוגו המקורי (RESTART · מרכז המרצים | RESTORY) על הרקע הכהה שלו — אותו קובץ בכל מקום.
-const LOCKUP_URL = "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/b3139ceb4cd484cc2b8dfb1498a60a8d_6e6090161b8c8fbaa5095c5662d8fcc0_a4f1c974061b737f50354fb8fdf37574b60540bdf87d1a6b59d9444454fe876d.png";
-
-// tone="dark" — בתוך אזור המיתוג הכהה. tone="light" — על רקע בהיר, בתוך משטח בצבע הלוגו.
-export default function BrandMark({ tone = "light" }) {
-  const img = <Image src={LOCKUP_URL} alt="RESTART — מרכז המרצים | RESTORY" fittingType="fit" className="h-12 w-[99px]" />;
-  if (tone === "dark") return img;
-  return <div className={cn("inline-flex rounded-lg bg-brand-band px-1.5")}>{img}</div>;
+// מיתוג המוצר על רקע לבן: RESTORY בולט, ״מרכז המרצים״ ככותרת משנית ו״מבית RESTART״ בשורה עדינה.
+// size="sm" — לפס העליון במובייל ולתפריט הנפתח.
+export default function BrandMark({ size = "lg" }) {
+  const lg = size === "lg";
+  return (
+    <div className="flex min-w-0 flex-col items-start">
+      <RestoryWordmark className={lg ? "text-[30px]" : "text-[21px]"} />
+      <span className={cn("font-semibold text-foreground/80", lg ? "mt-1.5 text-[14px] leading-tight" : "mt-0.5 text-[12px] leading-tight")}>
+        מרכז המרצים
+        {!lg && <span className="font-normal text-muted-foreground"> · מבית RESTART</span>}
+      </span>
+      {lg && <span className="mt-0.5 text-[11.5px] leading-tight text-muted-foreground">מבית RESTART</span>}
+    </div>
+  );
 }

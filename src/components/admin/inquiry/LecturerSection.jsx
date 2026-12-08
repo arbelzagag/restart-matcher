@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { candidatesOf } from "@/lib/lecturer-candidates";
+import { rankLecturers, ELIGIBLE_STAGES } from "@/lib/lecturer-ranking";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import RequestedSlot from "./RequestedSlot";
 import LecturerTabs from "./LecturerTabs";
@@ -31,6 +32,12 @@ export default function LecturerSection({
     () => candidatesOf({ lecturers, preferred, liveIds, values: valueNames || [] }),
     [lecturers, preferred, liveIds, valuesKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // אותו דירוג ואותה קבוצת ייחוס כמו במועמדים — לסיכום ההתאמה של מי שכבר קיבל בקשה.
+  const ranks = useMemo(() => {
+    const eligible = lecturers.filter((l) => ELIGIBLE_STAGES.includes(l.stageKey));
+    const list = live.map((r) => byId.get(r.lecturerId)).filter(Boolean);
+    return new Map(rankLecturers(list, valueNames || [], eligible).map((r) => [r.lecturer.id, r]));
+  }, [lecturers, live, byId, valuesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sent = live.length > 0;
   const view = chosenView || (stageNum >= 3 && sent ? "requests" : "candidates");
@@ -77,6 +84,7 @@ export default function LecturerSection({
           onMore={() => onView("candidates")}
           opportunity={opportunity}
           onAssign={stageNum >= 3 ? setPick : undefined}
+          ranks={ranks}
           onCancelInvite={onCancelInvite}
           onAltDate={onAltDate}
           busy={busy}

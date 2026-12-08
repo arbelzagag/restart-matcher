@@ -6,7 +6,7 @@ import LecturerThumb from "./LecturerThumb";
 
 const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const STATUS = {
-  approved: { label: "אישר זמינות", tone: "bg-[hsl(144_45%_92%)] text-[hsl(144_56%_28%)]" },
+  approved: { label: "אישר זמינות", tone: "bg-signal-ok-soft text-signal-ok" },
   alt: { label: "הציע מועד חלופי", tone: "bg-board-sales-soft text-board-sales" },
   declined: { label: "לא זמין", tone: "bg-muted text-muted-foreground" },
   pending: { label: "לא התקבלה תשובה", tone: "bg-muted text-muted-foreground" },

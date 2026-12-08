@@ -1,27 +1,28 @@
-import { AlertTriangle, Check } from "lucide-react";
-import { cardLines, cardAlert, isUrgentCard, matchSignals } from "@/lib/board-cards";
+import { AlertTriangle, Check, Clock, Hand, Info } from "lucide-react";
+import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
+import SignalText from "@/components/SignalText";
 import CardHeader from "./CardHeader";
 import CardCounters from "./CardCounters";
 import CardSignals from "./CardSignals";
 
 const NONE = "טרם נקבע";
-// חיווי תפעולי: טקסט וצבע בלבד — בלי רקעים מלאים.
-const ALERT_TONE = {
-  risk: "text-red-700",
-  action: "text-amber-800",
-  wait: "text-board-muted",
-  ready: "text-emerald-700",
+// חיווי תפעולי בשפה הסמנטית המשותפת: טקסט, אייקון וצבע — בלי רקעים מלאים.
+const ALERT = {
+  risk: { tone: "risk", icon: AlertTriangle },
+  action: { tone: "action", icon: Hand },
+  wait: { tone: "wait", icon: Clock },
+  ready: { tone: "ok", icon: Check },
 };
 
 const metaTone = (m) =>
-  m.tone === "positive" && Number(m.value) > 0 ? "text-emerald-700" : m.value === NONE ? "text-board-muted" : "text-board-ink";
+  m.tone === "positive" && Number(m.value) > 0 ? "text-signal-ok" : m.value === NONE ? "text-board-muted" : "text-board-ink";
 
 // כרטיס פנייה לבן: ראש עם שם הלקוח, מועד ההרצאה במיקום קבוע ובולט, ומידע משני מתחתיו.
 export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
   const alert = history ? null : cardAlert(o);
   const signals = history ? [] : matchSignals(o);
   // דחיפות מוצגת כחיווי קטן; כשיש התראת סיכון היא כבר מכסה את המצב.
-  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk";
+  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk" ? urgencyText(o) : null;
   const lines = cardLines(o, nameOf);
   const received = lines.find((l) => l.kind === "received");
   const topic = lines.find((l) => l.kind === "topic");
@@ -48,7 +49,7 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
     <div className="mt-1 flex min-w-0 items-baseline gap-1.5 text-[14px] leading-tight">
       <span className="shrink-0 text-[12px] text-board-muted">{date.label}</span>
       <span
-        className={`min-w-0 truncate font-semibold tabular-nums ${date.value === NONE ? "text-destructive/70" : "text-board-ink"}`}
+        className={`min-w-0 truncate font-semibold tabular-nums ${date.value === NONE ? "text-board-muted" : "text-board-ink"}`}
         dir={date.value === NONE ? undefined : "ltr"}
         title={date.value}
       >
@@ -85,7 +86,7 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
               <div className="flex min-w-0 items-baseline justify-end gap-1 text-[12px] leading-snug">
                 <span className="shrink-0 font-medium text-board-muted">{date.label}</span>
                 <span
-                  className={`min-w-0 truncate font-bold tabular-nums ${date.value === NONE ? "text-destructive/70" : "text-board-ink"}`}
+                  className={`min-w-0 truncate font-bold tabular-nums ${date.value === NONE ? "text-board-muted" : "text-board-ink"}`}
                   dir={date.value === NONE ? undefined : "ltr"}
                   title={date.value}
                 >
@@ -106,9 +107,8 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
       {counters.length > 0 && <CardCounters counters={counters} />}
 
       {o.contactReview && (
-        <div className="mt-1.5 flex min-w-0 items-center gap-1 text-[12.5px] font-medium leading-snug text-amber-800">
-          <AlertTriangle className="h-3 w-3 shrink-0" />
-          <span className="truncate">לבדוק איש קשר</span>
+        <div className="mt-1.5 flex min-w-0">
+          <SignalText tone="action" icon={Info}>לבדוק איש קשר</SignalText>
         </div>
       )}
 
@@ -125,23 +125,20 @@ export default function BoardCard({ o, history, nameOf, nameTone, onOpen }) {
         </dl>
       )}
 
+      {/* בבירור — פרטים שחוסמים שליחת בקשות זמינות. */}
       {missing && (
-        <div className="mt-1.5 flex min-w-0 items-start gap-1 text-[12.5px] leading-snug text-amber-800">
-          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-          <span className="min-w-0 truncate" title={missing.value}>
-            <span className="font-semibold">{missing.label}: </span>
-            {missing.value}
-          </span>
+        <div className="mt-1.5 flex min-w-0">
+          <SignalText tone="blocking" icon={AlertTriangle} title={missing.value}>
+            {missing.label}: <span className="font-medium">{missing.value}</span>
+          </SignalText>
         </div>
       )}
 
       <CardSignals signals={signals} />
 
       {alert && (
-        <div className={`mt-1.5 flex min-w-0 items-center gap-1 text-[12px] font-medium leading-snug ${ALERT_TONE[alert.tone]}`}>
-          {alert.tone === "risk" && <AlertTriangle className="h-3 w-3 shrink-0" />}
-          {alert.tone === "ready" && <Check className="h-3 w-3 shrink-0" strokeWidth={2.6} />}
-          <span className="truncate">{alert.text}</span>
+        <div className="mt-1.5 flex min-w-0">
+          <SignalText tone={ALERT[alert.tone].tone} icon={ALERT[alert.tone].icon}>{alert.text}</SignalText>
         </div>
       )}
     </button>

@@ -1,0 +1,24 @@
+import { Ban } from "lucide-react";
+import { labelOf } from "@/lib/enum-labels";
+
+// פנייה שנסגרה: מה קרה וסיבת הביטול הקיימת. הפנייה וכל פרטיה נשמרים, ונגישים גם מכרטיס הלקוח.
+export default function ClosedInquiryNotice({ opportunity }) {
+  const cancelled = opportunity.opStatus === "cancelled" || opportunity.salesStatus === "did_not_happen";
+  const title = cancelled
+    ? opportunity.lecturer ? "ההרצאה בוטלה" : "הפנייה בוטלה"
+    : opportunity.opStatus === "not_held" ? "ההרצאה לא התקיימה" : "הפנייה נסגרה כהזדמנות עתידית";
+  const reason = opportunity.lossReason ? labelOf("loss_reason", opportunity.lossReason) : "";
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border/70 bg-card px-5 py-3">
+      <span className="inline-flex items-center gap-1.5 text-[15px] font-bold text-foreground">
+        <Ban className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {title}
+      </span>
+      {reason && (
+        <span className="text-[13px] text-muted-foreground">
+          סיבת הביטול: <span className="font-semibold text-foreground">{reason}</span>
+        </span>
+      )}
+      <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
+    </div>
+  );
+}

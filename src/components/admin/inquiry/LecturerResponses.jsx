@@ -4,9 +4,9 @@ import ResponseRow from "./ResponseRow";
 
 // כותרת כל קבוצה — מצב התשובה מוצג פעם אחת כאן, ולא שוב בכל כרטיס.
 const GROUPS = {
-  approved: { title: "אישרו זמינות", text: "text-[hsl(144_56%_28%)]", dot: "bg-[hsl(144_56%_34%)]" },
-  pending: { title: "ממתינים לתשובה", text: "text-[hsl(12_52%_40%)]", dot: "bg-[hsl(12_52%_46%)]" },
-  alt: { title: "הציעו מועד חלופי", text: "text-board-sales", dot: "bg-board-sales" },
+  approved: { title: "אישרו זמינות", text: "text-signal-ok", dot: "bg-signal-ok" },
+  pending: { title: "ממתינים לתשובה", text: "text-signal-wait", dot: "bg-signal-wait" },
+  alt: { title: "הציעו מועד חלופי", text: "text-signal-alt", dot: "bg-signal-alt" },
   declined: { title: "לא זמינים", text: "text-muted-foreground", dot: "bg-muted-foreground/40" },
 };
 
@@ -29,6 +29,7 @@ export default function LecturerResponses({ rows, preferred, onAssign, onCancelI
               invite={r.invite}
               group={r.group}
               valid={r.valid}
+              rank={r.rank}
               preferred={preferred.has(r.lecturer.id)}
               onAssign={onAssign}
               onCancelInvite={onCancelInvite}

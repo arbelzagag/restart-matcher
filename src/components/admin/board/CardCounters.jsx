@@ -1,9 +1,9 @@
 // מוני תשובות הזמינות — ארבע קבוצות קומפקטיות: נשלחו, אישרו, סירבו, ממתינים.
-// צבע המספר מבטא משמעות: ירוק = אישרו, אדום = סירבו, ענבר = ממתינים. אפס נשאר אפור ואינו מושך את העין.
+// צבע המספר לפי השפה הסמנטית המשותפת: ירוק = אישרו, אפור = לא זמינים, קורל מעודן = ממתינים. אפס נשאר אפור בהיר.
 const TONE = {
-  positive: "text-emerald-700",
-  negative: "text-red-700",
-  waiting: "text-amber-700",
+  positive: "text-signal-ok",
+  negative: "text-board-muted",
+  waiting: "text-signal-wait",
 };
 
 export default function CardCounters({ counters }) {

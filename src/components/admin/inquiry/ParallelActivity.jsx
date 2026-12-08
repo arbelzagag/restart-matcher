@@ -31,8 +31,8 @@ export default function ParallelActivity({ invited = [], nameOf }) {
           <Users className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
           פעילות מקבילה לפנייה
         </span>
-        {chip(<Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, approved.length, "אישרו זמינות", "text-[hsl(144_56%_28%)]")}
-        {chip(<Clock className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, waiting.length, "ממתינים לתשובה", "text-[hsl(12_52%_40%)]")}
+        {chip(<Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, approved.length, "אישרו זמינות", "text-signal-ok")}
+        {chip(<Clock className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, waiting.length, "ממתינים לתשובה", "text-signal-wait")}
         {chip(<CalendarClock className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, alt.length, "הציעו מועד חלופי", "text-board-sales")}
       </div>
 

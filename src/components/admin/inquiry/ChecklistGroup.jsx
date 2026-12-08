@@ -147,7 +147,7 @@ export default function ChecklistGroup({
                   type="button"
                   onClick={persist}
                   disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-board-match/40 bg-card px-2 text-[12px] font-semibold text-board-match transition-colors hover:bg-board-match-soft disabled:opacity-50"
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
                   אימות הפרטים

@@ -17,7 +17,7 @@ export default function ActionBar({ label, onStep, busy, dirty, onSave, hint, st
     >
       <div className="flex items-center justify-between gap-3">
         {hint ? (
-          <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold leading-snug text-destructive" role="status">
+          <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-semibold leading-snug text-signal-urgent" role="status">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="line-clamp-2">{hint}</span>
           </p>

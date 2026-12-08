@@ -13,7 +13,7 @@ export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, on
   return (
     <div className={`flex min-w-0 flex-col rounded-lg p-2.5 ${tone.lane}`}>
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 pb-2">
-        <span className={`text-[17px] font-semibold leading-tight ${tone.name}`}>{lane.label}</span>
+        <span className={`text-[16px] font-semibold leading-tight ${tone.name}`}>{lane.label}</span>
         <span className="rounded-full bg-card px-2 py-0.5 text-[12px] font-bold text-board-muted">{items.length}</span>
         {lane.history && <CompletedRangeToggle value={range} onChange={onRangeChange} />}
       </div>

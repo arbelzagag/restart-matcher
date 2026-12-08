@@ -10,14 +10,15 @@ const MORE = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bo
 
 // לשונית בקשות הזמינות: סיכום מצב (שמשמש גם לסינון) והבקשות בקבוצות לפי מצב התשובה.
 // אישור תקף ראשון; השיבוץ עצמו — מהכרטיס של המרצה שאישר (onAssign), בלי אזור שיבוץ נפרד.
-export default function RequestsView({ live, byId, preferred, onMore, opportunity, onAssign, ...rowProps }) {
+// ranks — סיכום ההתאמה מהדירוג הקיים, מוצג ליד מי שאישר זמינות לצורך החלטת השיבוץ.
+export default function RequestsView({ live, byId, preferred, onMore, opportunity, onAssign, ranks, ...rowProps }) {
   const [filter, setFilter] = useState("all");
   const approved = live.some((r) => responseGroupOf(r) === "approved");
   const rows = live
     .filter((r) => byId.get(r.lecturerId) && (filter === "all" || responseGroupOf(r) === filter))
     .map((r) => {
       const group = responseGroupOf(r);
-      return { invite: r, lecturer: byId.get(r.lecturerId), group, valid: group === "approved" && approvalValid(r, opportunity) };
+      return { invite: r, lecturer: byId.get(r.lecturerId), group, valid: group === "approved" && approvalValid(r, opportunity), rank: ranks?.get(r.lecturerId) };
     })
     .sort((a, b) => RESPONSE_ORDER.indexOf(a.group) - RESPONSE_ORDER.indexOf(b.group) || Number(b.valid) - Number(a.valid));
 

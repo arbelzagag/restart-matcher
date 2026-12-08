@@ -29,12 +29,12 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           <ChevronDown className="absolute start-3.5 top-3.5 h-4 w-4 text-board-muted" />
           <span className={`text-[20px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</span>
           <span className="text-[12.5px] text-board-muted">
-            <span className="text-[14px] font-bold text-board-ink">{active}</span> פעילות
+            <span className="text-[14px] font-bold text-board-ink">{active}</span> פניות פעילות
           </span>
           <span className="mt-1 grid w-full max-w-[420px] grid-cols-2 gap-2.5">
             {group.lanes.map((lane) => (
               <span key={lane.status} className={`flex flex-col items-center gap-1 rounded-lg py-2 ${group.tone.laneSoft}`}>
-                <span className={`text-[17px] font-semibold leading-tight ${group.tone.name}`}>{lane.label}</span>
+                <span className={`text-[16px] font-semibold leading-tight ${group.tone.name}`}>{lane.label}</span>
                 <span className="text-[19px] font-bold leading-none text-board-ink">{laneCount(lane)}</span>
               </span>
             ))}
@@ -60,7 +60,7 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
         </span>
         <h2 className={`mt-1 text-center text-[20px] font-bold leading-tight tracking-tight ${group.tone.name}`}>{group.title}</h2>
         <span className="absolute end-4 top-1/2 -translate-y-1/2 text-[12.5px] text-board-muted">
-          <span className="font-bold text-board-ink">{active}</span> פעילות
+          <span className="font-bold text-board-ink">{active}</span> פניות פעילות
         </span>
         <ChevronUp className="absolute start-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-board-muted" />
         <span className={`absolute inset-x-0 bottom-0 h-[2px] ${group.tone.bar} opacity-60`} />
