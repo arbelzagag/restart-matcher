@@ -28,6 +28,7 @@ import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
+import AssignmentCelebration from "./AssignmentCelebration";
 import EditDetailsButton from "./EditDetailsButton";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
@@ -69,6 +70,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [lecturerView, setLecturerView] = useState(null);
   // בקשת עריכה לקבוצת פרטים מסוימת (מכרטיס ההרצאה המתוכננת) — n עולה בכל בקשה.
   const [editRequest, setEditRequest] = useState(null);
+  // רגע השיבוץ: תוצאת שיבוץ שהושלם עכשיו — מציגה את כרטיס ההצלחה עד היציאה מהפנייה.
+  const [celebration, setCelebration] = useState(null);
   const { lecturers } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
@@ -100,6 +103,7 @@ export default function InquiryWorkspace({ opportunity }) {
     const sentIds = new Set((opportunity?.invited || []).map((r) => r.lecturerId));
     setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
     setLecturerView(null);
+    setCelebration(null);
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // אישור נקבע בשרת בשמירה: ערך שהמנהל הזין או עדכן מאושר אוטומטית. ריקון הערך מבטל את האישור.
@@ -192,6 +196,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const confirmBack = () => {
     const n = backTo;
     setBackTo(null);
+    setCelebration(null);
     actions.setStage(n);
   };
   // מחוון דחיפות — נגזר ממועד ההרצאה שכבר קיים בפנייה.
@@ -359,6 +364,7 @@ export default function InquiryWorkspace({ opportunity }) {
       onView={setLecturerView}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
       editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
+      onAssigned={setCelebration}
     />
   ) : null;
   // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
@@ -375,7 +381,12 @@ export default function InquiryWorkspace({ opportunity }) {
   // החלפת מרצה — דרך אישור החזרה לבדיקת זמינות (המנגנון הקיים). פתיחה או ביטול של האישור אינם משנים את השיבוץ.
   const replaceLecturer = () => setBackTo(3);
   // שלב 5: המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, בירוק של תפעול וביצוע.
-  const assignArea = showAssign && !completed && (stageNum === 5
+  const assignArea = showAssign && !completed && (stageNum === 5 && celebration
+    ? {
+        key: "assign", title: "הרצאה מתוכננת", tone: "ops",
+        body: <AssignmentCelebration opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} outcome={celebration} onReplace={replaceLecturer} />,
+      }
+    : stageNum === 5
     ? {
         key: "assign", title: assignmentTitle(stageNum), tone: "ops",
         action: <EditDetailsButton onClick={() => editGroup("logistics")} />,

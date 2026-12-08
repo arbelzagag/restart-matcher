@@ -19,11 +19,11 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
 
   const close = () => {
     if (busy) return;
-    const done = !!outcome;
+    const done = outcome;
     setOutcome(null);
     setError("");
     onClose?.();
-    if (done) onConfirm?.();
+    if (done) onConfirm?.(done);
   };
 
   // פרטים שהושלמו בחלון נשמרים קודם בשמירת הפנייה הרגילה; השיבוץ מתבצע רק אחרי שמירה מוצלחת.

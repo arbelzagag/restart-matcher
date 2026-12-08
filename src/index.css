@@ -421,3 +421,19 @@
   100% { background: transparent; box-shadow: 0 0 0 4px transparent; }
 }
 .field-flash { animation: fieldFlash 1.6s ease-out; }
+
+/* Assignment success — check pops in, confetti scatters */
+@keyframes matchPop {
+  0% { opacity: 0; transform: scale(.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes matchConfetti {
+  from { opacity: 0; transform: translateY(10px) scale(.4) rotate(-40deg); }
+  to { opacity: 1; transform: none; }
+}
+.match-pop { animation: matchPop .6s cubic-bezier(.2,.8,.2,1) .1s both; }
+.match-confetti { animation: matchConfetti .7s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .match-pop, .match-confetti { animation: none; }
+}
