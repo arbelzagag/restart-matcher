@@ -1,4 +1,4 @@
-import { Search, Plus, Hand, AlertCircle, LayoutGrid, AlertTriangle } from "lucide-react";
+import { Search, Plus, Hand, AlertCircle, LayoutGrid, AlertTriangle, Bell, ChevronUp, ChevronDown } from "lucide-react";
 
 const FILTERS = [
   { key: "all", label: "כל הפעילות", icon: LayoutGrid },
@@ -8,7 +8,7 @@ const FILTERS = [
 ];
 
 // שורת הכותרת: כותרת, חיפוש, פנייה חדשה ומסנני מיקוד עם מונים.
-export default function BoardToolbar({ counts, filter, setFilter, query, setQuery, onNew }) {
+export default function BoardToolbar({ counts, filter, setFilter, query, setQuery, onNew, nudgeCount, nudgeOpen, onToggleNudge }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="me-auto">
@@ -40,6 +40,13 @@ export default function BoardToolbar({ counts, filter, setFilter, query, setQuer
           className="h-10 w-56 rounded-xl border border-border bg-card ps-9 pe-3 text-[14px] outline-none focus:border-primary"
         />
       </div>
+      {nudgeCount > 0 && (
+        <button type="button" onClick={onToggleNudge} aria-pressed={nudgeOpen} title={nudgeOpen ? "צמצום לוח הנדנוד" : "פתיחת לוח הנדנוד"}
+          className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[14px] font-semibold transition-colors ${nudgeOpen ? "border-amber-300 bg-amber-100 text-amber-900" : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}>
+          <Bell className="h-4 w-4" /> נדנוד {nudgeCount}
+          {nudgeOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+      )}
       <button type="button" onClick={onNew} className="btn-primary">
         <Plus className="h-4 w-4" /> פנייה חדשה
       </button>
