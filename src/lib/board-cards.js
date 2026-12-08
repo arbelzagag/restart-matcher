@@ -8,7 +8,8 @@ const NONE = "טרם נקבע";
 
 // אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
 export const URGENT_DAYS = 14;
-export const isUrgentCard = (o) => o.boardState === "open" && daysUntil(o.date) <= URGENT_DAYS;
+// הרצאה מתוכננת כבר שובצה — אינה מסומנת כדחופה.
+export const isUrgentCard = (o) => o.boardState === "open" && o.status !== "אושרה" && daysUntil(o.date) <= URGENT_DAYS;
 
 const fmtDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const when = (o) => (o.date ? `${fmtDate(o.date)}${o.time ? ` · ${o.time}` : ""}` : NONE);
@@ -31,6 +32,23 @@ export const LANE_SORT = {
 export function recentDone(items, days = RECENT_DAYS) {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   return items.filter((o) => (o.date || o.executionDate || "") >= since).sort((a, b) => byDate(b, a));
+}
+
+// מתוכננת: חלוקה לפי קרבת המועד. הרשימה כבר ממוינת לפי מועד, כך שהסדר נשמר בתוך כל תקופה.
+const PERIODS = [
+  { key: "past", label: "המועד עבר", test: (d) => d < 0 },
+  { key: "week", label: "השבוע הקרוב", test: (d) => d <= 7 },
+  { key: "month", label: "החודש הקרוב", test: (d) => d <= 30 },
+  { key: "later", label: "בהמשך", test: () => true },
+];
+
+export function byPeriod(items) {
+  const groups = PERIODS.map((p) => ({ key: p.key, label: p.label, items: [] }));
+  items.forEach((o) => {
+    const d = daysUntil(o.date);
+    groups[PERIODS.findIndex((p) => p.test(d))].items.push(o);
+  });
+  return groups.filter((g) => g.items.length);
 }
 
 function missingText(o) {
