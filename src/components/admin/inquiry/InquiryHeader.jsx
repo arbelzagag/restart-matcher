@@ -13,7 +13,7 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
   return (
     <>
       <header className="rise-anim overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="px-5 pb-4 pt-3">
+        <div className="px-5 pb-3 pt-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/dashboard"
@@ -45,10 +45,10 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
             </div>
           </div>
 
-          <h1 className="mt-3 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
+          <h1 className="mt-2 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
 
           {(topic || date) && (
-            <div className="mt-2.5 flex flex-wrap items-start gap-x-9 gap-y-2.5">
+            <div className="mt-2 flex flex-wrap items-start gap-x-9 gap-y-2">
               {topic && (
                 <div className="min-w-0">
                   <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
@@ -73,7 +73,7 @@ export default function InquiryHeader({ title, topic, date, time, source, accoun
         </div>
       </header>
 
-      <div className="mt-5">
+      <div className="mt-3">
         <StageTrack current={stageNum} onSelect={onSelectStage} busy={busy} pending={pendingStage} />
       </div>
     </>

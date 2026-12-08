@@ -9,7 +9,7 @@ export default function ContextSection({ title, meta, status, icon: Icon, open, 
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="group flex w-full items-center gap-2 py-2.5 text-right"
+        className="group flex w-full items-center gap-2 py-2 text-right"
       >
         <ChevronDown
           className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")}
@@ -19,7 +19,7 @@ export default function ContextSection({ title, meta, status, icon: Icon, open, 
         {meta != null && meta !== "" && <span className="text-[12px] font-semibold text-muted-foreground">{meta}</span>}
         {status && <span className="ms-auto shrink-0">{status}</span>}
       </button>
-      {open && <div className="pb-3.5">{children}</div>}
+      {open && <div className="pb-2.5">{children}</div>}
     </section>
   );
 }

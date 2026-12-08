@@ -2,7 +2,7 @@ import { MessageSquareQuote, NotebookPen } from "lucide-react";
 import ContextSection from "./ContextSection";
 import SaveStatus from "./SaveStatus";
 
-// פאנל ההקשר: מידע משני בלבד — העסקה, הערות הלקוח וסיכום השיחה הפנימי.
+// פאנל ניהול הטיפול: מידע משני בלבד — העסקה, הערות הלקוח וסיכום השיחה הפנימי.
 // פרטי הלקוח, ההרצאה והעדפות המרצים נמצאים באזור העבודה המרכזי ואינם משוכפלים כאן.
 export default function ContextPanel({ openOf, toggle, deal, clientNotes, notes, saveState, cancel }) {
   const isOpen = (key, extra) => openOf(key, extra);
@@ -13,7 +13,7 @@ export default function ContextPanel({ openOf, toggle, deal, clientNotes, notes,
       <div className="overflow-hidden rounded-xl border border-border bg-card px-4 pb-1">
         <h2 className="flex items-center gap-2 border-b border-border/60 pb-2 pt-3 text-[12.5px] font-bold text-primary">
           <span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-primary" />
-          הקשר פנימי
+          ניהול הטיפול
         </h2>
 
         {deal}

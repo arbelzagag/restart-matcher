@@ -97,11 +97,9 @@ export default function ChecklistGroup({
             {group.title}
           </h2>
           {attention && !complete && (
-            <span
-              title="דורש טיפול"
-              aria-label="דורש טיפול"
-              className="ms-1 h-2 w-2 shrink-0 rounded-full bg-destructive"
-            />
+            <span className="ms-1 shrink-0 rounded-full bg-destructive/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive">
+              נדרש להשלמה
+            </span>
           )}
         </button>
 
@@ -167,8 +165,8 @@ export default function ChecklistGroup({
       {open && (
         <div
           className={cn(
-            "grid gap-x-6 gap-y-2.5",
-            panel ? "pb-3" : "border-t border-border/50 px-4 py-3 sm:grid-cols-2"
+            "grid gap-x-6 gap-y-2",
+            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2.5 sm:grid-cols-2"
           )}
         >
           {fields.map((f) => (

@@ -265,7 +265,7 @@ export default function InquiryWorkspace({ opportunity }) {
   };
 
   const fieldsBlock = (
-    <section className="space-y-3">
+    <section className="space-y-2.5">
       <h2 className="flex items-center gap-2 px-0.5 text-[18px] font-bold tracking-tight text-board-sales">
         <span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-board-sales" /> פרטי ההזמנה
       </h2>
@@ -310,7 +310,7 @@ export default function InquiryWorkspace({ opportunity }) {
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-5 py-6 md:px-8">
+    <div className="mx-auto max-w-[1440px] px-5 py-5 md:px-8">
       <InquiryHeader
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
         topic={form.topic}
@@ -326,13 +326,13 @@ export default function InquiryWorkspace({ opportunity }) {
       />
 
       {notice && (
-        <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-medium text-destructive">
+        <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-medium text-destructive">
           <Info className="h-3.5 w-3.5 shrink-0" /> {notice}
         </p>
       )}
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rise-anim min-w-0 space-y-3.5" style={{ animationDelay: "0.08s" }}>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="rise-anim min-w-0 space-y-2.5" style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
 
           {/* שלבי הבירור: הפרטים קודם; משלב 3 אזור המרצים עומד בראש. */}
@@ -367,7 +367,13 @@ export default function InquiryWorkspace({ opportunity }) {
             busy={actions.busy}
             dirty={dirty}
             onSave={actions.save}
-            hint={nudge && missing.length ? `כדי להמשיך יש לאשר (V): ${missing.map((m) => m.label).join(", ")}` : ""}
+            hint={
+              nudge && missing.length
+                ? `כדי להמשיך יש לאשר: ${missing.map((m) => m.label).join(", ")}`
+                : !isNew && missing.length
+                  ? `נדרש להשלמה: ${missing.map((m) => m.label).join(", ")}`
+                  : ""
+            }
           />
         </div>
 

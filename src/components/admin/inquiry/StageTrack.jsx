@@ -1,17 +1,17 @@
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { STAGES, stageByNum } from "@/lib/stages";
 import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// מחזור חיים של הפנייה (לא אשף מספרים): הושלם · נוכחי · טרם החל.
-// הושלם = סימון, נוכחי = נקודה מלאה בצבע המשפחה, הבא = עיגול מקווקו עם נקודה חיוורת.
+// מחזור חיים של הפנייה: הושלם · נוכחי · טרם החל.
+// המספרים (1–6) הם חיווי התמצאות בלבד — לא כלל מעבר. הצבע נשאר לפי משפחת השלב.
 // onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 export default function StageTrack({ current, onSelect, busy, pending }) {
   const fam = familyOf(current);
   const progress = (current - 1) / (STAGES.length - 1);
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card px-5 pb-3.5 pt-3" aria-busy={!!pending}>
+    <div className="rounded-2xl border border-border/70 bg-card px-5 pb-2.5 pt-2.5" aria-busy={!!pending}>
       <div className="grid grid-cols-3 gap-2">
         {FAMILY_ORDER.map((f) => {
           const here = fam.key === f.key;
@@ -32,7 +32,7 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
         })}
       </div>
 
-      <div className="relative mt-3.5">
+      <div className="relative mt-3">
         <span className="absolute inset-x-[8.333%] top-[15px] h-[2px] rounded-full bg-border" />
         <span
           className={cn("absolute right-[8.333%] top-[15px] h-[2px] rounded-full transition-all duration-500", fam.dot)}
@@ -51,27 +51,19 @@ export default function StageTrack({ current, onSelect, busy, pending }) {
                   onClick={() => onSelect(s.num)}
                   aria-current={state === "now" ? "step" : undefined}
                   title={onSelect && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
-                  className="flex flex-col items-center gap-1.5 disabled:cursor-default"
+                  className="flex flex-col items-center gap-1 disabled:cursor-default"
                 >
                   <span
                     className={cn(
-                      "flex items-center justify-center rounded-full transition-all",
-                      state === "now" ? "h-8 w-8" : "h-[26px] w-[26px]",
+                      "flex items-center justify-center rounded-full font-bold tabular-nums transition-all",
+                      state === "now" ? "h-8 w-8 text-[13px]" : "h-[26px] w-[26px] text-[12px]",
                       loading && "bg-primary/15 text-primary",
                       !loading && state === "now" && cn(f.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
                       !loading && state === "done" && cn(f.soft, f.text, "border", f.border),
-                      !loading && state === "next" && "border border-dashed border-border bg-card"
+                      !loading && state === "next" && "border border-dashed border-border bg-card text-muted-foreground"
                     )}
                   >
-                    {loading ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : state === "done" ? (
-                      <Check className="h-3 w-3" strokeWidth={3} />
-                    ) : state === "now" ? (
-                      <span className="h-2 w-2 rounded-full bg-primary-foreground" />
-                    ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
-                    )}
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : s.num}
                   </span>
                   <span
                     className={cn(

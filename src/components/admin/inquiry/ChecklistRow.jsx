@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import FieldValue from "./FieldValue";
 
 // שדה בודד: תווית (עם כוכבית אדומה לשדה חובה) מעל הערך.
-// חיווי יחיד — נקודה אדומה קטנה, ורק בשדה חובה שחסר. שדה שמולא וטרם אושר מסומן ב״טרם אושר״ (לחיץ לאישור).
+// שדה חובה שחסר מסומן בתווית מפורשת ״חסר״ — לא בנקודה בלבד. שדה שמולא וטרם אושר מסומן ב״טרם אושר״.
 export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, required, wide, readOnly, children }) {
   const missing = required && !has;
   return (
@@ -15,7 +15,9 @@ export default function ChecklistRow({ field, value, has, confirmed, onToggle, e
           </span>
         )}
         {missing && (
-          <span title="חסר מידע" aria-label="חסר מידע" className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
+          <span className="shrink-0 rounded bg-destructive/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive">
+            חסר
+          </span>
         )}
         {!missing && has && !confirmed && required && (
           <button
