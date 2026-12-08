@@ -10,7 +10,9 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
 
   if (!open) {
     return (
-      <section className="overflow-hidden rounded-xl border border-board-line bg-card">
+      <section className="relative isolate overflow-hidden rounded-xl border border-board-line bg-card shadow-[0_2px_8px_rgba(34,57,72,.06)]">
+        {/* הילה רכה בגוון הקטגוריה — רק במצב מכווץ. */}
+        <span aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 ${group.tone.halo}`} />
         <button
           type="button"
           onClick={onToggle}
@@ -31,7 +33,7 @@ export default function BoardGroup({ group, open, onToggle, byStatus, nameOf, on
           </span>
           <span className="mt-1 grid w-full max-w-[420px] grid-cols-2 gap-2.5">
             {group.lanes.map((lane) => (
-              <span key={lane.status} className={`flex flex-col items-center gap-1 rounded-lg py-2 ${group.tone.lane}`}>
+              <span key={lane.status} className={`flex flex-col items-center gap-1 rounded-lg py-2 ${group.tone.laneSoft}`}>
                 <span className={`text-[17px] font-semibold leading-tight ${group.tone.name}`}>{lane.label}</span>
                 <span className="text-[19px] font-bold leading-none text-board-ink">{laneCount(lane)}</span>
               </span>
