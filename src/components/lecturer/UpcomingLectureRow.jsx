@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { CalendarDays, ChevronDown, MapPin, Users, Wallet } from "lucide-react";
-import { formatDateLong, formatMoney, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
+import { CalendarDays, ChevronDown, MapPin, Users } from "lucide-react";
+import { formatDateLong, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
 import { LectureDetail } from "@/components/lecturer/LectureDetail";
 
 // הרצאה נוספת — שורה קומפקטית שנפתחת לפרטים המלאים.
@@ -42,7 +42,6 @@ export function UpcomingLectureRow({ lecture }) {
           <LectureDetail icon={CalendarDays} label="מועד" value={`${formatDateLong(lecture.date)} · ${lecture.time}`} />
           <LectureDetail icon={MapPin} label="מיקום" value={lecture.location} />
           <LectureDetail icon={Users} label="משתתפים" value={`${lecture.participants} משתתפים`} />
-          <LectureDetail icon={Wallet} label="השכר שלך" value={formatMoney(lecture.fee)} strong />
         </div>
       )}
     </div>

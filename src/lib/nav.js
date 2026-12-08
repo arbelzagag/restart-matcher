@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Inbox, Wallet, User, CalendarDays, Building2, IdCard, ClipboardList } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Building2, IdCard, ClipboardList } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
@@ -14,6 +14,6 @@ export const lecturerNav = () => [
   { to: "/lecturer", label: "ראשי", icon: LayoutDashboard, exact: true },
   { to: "/lecturer/requests", label: "פניות אליי", icon: Inbox },
   { to: "/lecturer/calendar", label: "לוח הרצאות", icon: CalendarDays },
-  { to: "/lecturer/lectures", label: "ההרצאות שלי", icon: Wallet },
+  { to: "/lecturer/lectures", label: "ההרצאות שלי", icon: Presentation },
   { to: "/lecturer/profile", label: "הפרופיל שלי", icon: IdCard },
 ];

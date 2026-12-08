@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
-import { formatDateLong, daysFromToday, relativeLabel, formatMoney } from "@/lib/lecturer-format";
+import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 
@@ -54,7 +54,6 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         <Row label="מיקום ואופן ההרצאה" value={placeOf(request)} />
         <Row label="משתתפים" value={participants} />
         <Row label="קהל יעד" value={request.audience || TBD} />
-        <Row label="התגמול המוצע לך" value={request.fee != null ? formatMoney(request.fee) : TBD} />
       </dl>
 
       {!request.locked && (

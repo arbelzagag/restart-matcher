@@ -268,7 +268,6 @@ export async function listRequestCards(service, lecturerId) {
         participants: o.estimated_attendees ?? (o.attendees_text || o.attendees_range || null),
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
-        fee: c.offered_fee ?? null,
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
@@ -289,7 +288,11 @@ const HISTORY_STATUS = {
   assigned: { key: "scheduled", label: "מתוכננת" },
 };
 
-export async function listLecturerHistoryViews(service, lecturerId) {
+// בממשק המרצה: נושא ההרצאה מהשדה הייעודי בלבד, בלי ערכי הלקוח.
+const lecturerTopic = (o) => o.requestedTopic || o.title || "";
+
+// forLecturer — התצוגה שהמרצה מקבל: בלי שום נתון כספי. האדמין מקבל גם את השכר וסטטוס התשלום.
+export async function listLecturerHistoryViews(service, lecturerId, { forLecturer = false } = {}) {
   const opps = await listOpportunityViews(service, {
     assigned_lecturer_id: lecturerId,
     operational_status: { $in: ["assigned", "completed", "cancelled", "not_held"] },
@@ -300,12 +303,11 @@ export async function listLecturerHistoryViews(service, lecturerId) {
       id: o.id,
       date: o.date,
       time: o.time,
-      topic: o.topic,
+      topic: forLecturer ? lecturerTopic(o) : o.topic,
       org: o.org,
       location: o.location,
       participants: o.actualAttendees ?? o.participants ?? 0,
-      fee: o.lecturerFee,
-        paymentStatus: o.lecturerPaymentLabel,
+      ...(forLecturer ? {} : { fee: o.lecturerFee, paymentStatus: o.lecturerPaymentLabel }),
       statusKey: HISTORY_STATUS[o.opStatus].key,
       statusLabel: HISTORY_STATUS[o.opStatus].label,
     }))
@@ -337,19 +339,17 @@ export async function listPerformedLecturesLean(service, lecturerId) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
-// ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — עם השכר שלו בלבד.
+// ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — בלי שום נתון כספי.
 export async function listMyLectureViews(service, lecturerId) {
   const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
   const toLecture = (o) => ({
     id: o.id,
     date: o.date,
     time: o.time,
-    topic: o.topic,
+    topic: lecturerTopic(o),
     org: o.org,
     location: o.location,
     participants: o.actualAttendees ?? o.participants ?? 0,
-    fee: o.lecturerFee,
-    paymentStatus: o.lecturerPaymentLabel,
   });
   return {
     upcoming: opps.filter((o) => o.opStatus === "assigned").map(toLecture),
