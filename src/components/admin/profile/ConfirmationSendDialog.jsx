@@ -6,6 +6,8 @@ import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
 import { AssignmentOutcome } from "./AssignmentOutcome";
 import AssignmentTerms from "./AssignmentTerms";
+import { formFromView, assignMissingOf } from "@/lib/inquiry";
+import { assignMissingMessage } from "@/lib/assign-gate";
 
 // חלונית שיבוץ — ניר מאשר את המרצה הנבחר; השרת משבץ, סוגר בקשות מקבילות ומחזיר את מצב ההודעות.
 // אין שלב אישור לקוח: ההודעות יוצאות מיד עם השיבוץ.
@@ -18,7 +20,9 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   const [clientApproved, setClientApproved] = useState(false);
   const lecturer = lecturerId ? lecturerById(lecturerId) : null;
   const hasFee = opportunity?.fee != null && opportunity?.fee !== "";
-  const ready = (hasFee || noCharge) && clientApproved;
+  // מספר משתתפים וקהל יעד — אותה בדיקה שהשרת אוכף בשיבוץ.
+  const detailsMissing = opportunity ? assignMissingOf(formFromView(opportunity)) : [];
+  const ready = (hasFee || noCharge) && clientApproved && !detailsMissing.length;
 
   if (!lecturer) return null;
 
@@ -65,6 +69,11 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
               <div className="text-[14px] text-foreground">{[opportunity.topic, opportunity.date, opportunity.time].filter(Boolean).join(" · ") || "—"}</div>
             </Block>
             <AssignmentTerms fee={opportunity.fee} noCharge={noCharge} setNoCharge={setNoCharge} clientApproved={clientApproved} setClientApproved={setClientApproved} />
+            {detailsMissing.length > 0 && (
+              <p className="flex items-center gap-2 text-[13.5px] font-semibold text-destructive">
+                <AlertCircle className="h-4 w-4 shrink-0" /> {assignMissingMessage(detailsMissing)}
+              </p>
+            )}
             <p className="text-[13px] text-muted-foreground">
               עם האישור: המרצה ישובץ, בקשות הזמינות של שאר המרצים ייסגרו (התשובות נשמרות), המרצה יקבל הודעה במערכת והלקוח יקבל עדכון בדוא״ל
             </p>

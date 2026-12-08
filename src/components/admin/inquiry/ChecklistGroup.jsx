@@ -70,15 +70,20 @@ export default function ChecklistGroup({
     setSnap(null);
     setEditing(false);
   };
-  const save = async () => {
+  // שמירת הקבוצה מאמתת את כל הפרטים המלאים בה — פעולה אחת, בלי אישור נפרד לכל שדה.
+  const persist = async () => {
     setSaving(true);
-    // שמירת הקבוצה מאמתת את כל הפרטים המלאים בה — פעולה אחת, בלי אישור נפרד לכל שדה.
     const ok = await onSave?.(group.fields.map((f) => f.key));
     setSaving(false);
-    if (ok === false) return;
+    return ok;
+  };
+  const save = async () => {
+    if ((await persist()) === false) return;
     setSnap(null);
     setEditing(false);
   };
+  // פרטים מהטופס הציבורי שהמנהל טרם שמר — אימות בלחיצה אחת, בלי מעבר לעריכה.
+  const toVerify = completed ? 0 : items.filter((f) => isFilled(form, f.key) && !confirmed.includes(f.key)).length;
 
   return (
     <section
@@ -136,6 +141,18 @@ export default function ChecklistGroup({
                 </button>
               </>
             ) : (
+              <>
+              {toVerify > 0 && (
+                <button
+                  type="button"
+                  onClick={persist}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-board-match/40 bg-card px-2 text-[12px] font-semibold text-board-match transition-colors hover:bg-board-match-soft disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+                  אימות הפרטים
+                </button>
+              )}
               <button
                 type="button"
                 onClick={startEdit}
@@ -145,6 +162,7 @@ export default function ChecklistGroup({
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
+              </>
             )}
           </div>
         )}
@@ -185,6 +203,7 @@ export default function ChecklistGroup({
               field={f}
               value={form[f.key]}
               has={isFilled(form, f.key)}
+              confirmed={confirmed.includes(f.key)}
               error={errors[f.key]}
               required={!f.optional && !excluded.includes(f.key)}
               wide={f.type === "textarea"}

@@ -76,7 +76,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // אין שינויים — מסמנים בדיוק מה פתוח, בלי חלון קופץ.
   const proceed = (missing) => run("continue", async () => {
     if (dirty) return (await saveNow()) && false;
-    setErrors(Object.fromEntries(missing.map((m) => [m.key, isFilled(form, m.key) ? "לאימות: עריכה ושמירה של הקבוצה" : "נדרש להשלמה"])));
+    setErrors(Object.fromEntries(missing.map((m) => [m.key, isFilled(form, m.key) ? "לאימות — «אימות הפרטים» בכותרת הקבוצה" : "נדרש להשלמה"])));
     return false;
   });
 

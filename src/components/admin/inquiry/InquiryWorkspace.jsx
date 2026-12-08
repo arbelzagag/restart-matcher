@@ -5,7 +5,7 @@ import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired } from "@/lib/inquiry";
+import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf } from "@/lib/inquiry";
 import { sendBlockers } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
@@ -112,6 +112,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const excluded = excludedOf(isNew ? manualRequired(form) : opportunity.intakeRequired);
   const missing = missingOf(form, confirmed, excluded);
   const complete = missing.length === 0;
+  // נדרשים רק לפני השיבוץ הסופי — מוצגים משלב בדיקת הזמינות ועד השיבוץ.
+  const assignMissing = !isNew && [3, 4].includes(stageByStatus(opportunity.status).num) ? assignMissingOf(form) : [];
   // אותה מדיניות שליחה שהשרת אוכף — הסיבות שמונעות שליחת בקשות זמינות.
   const blockArgs = isNew ? null : {
     assigned: !!opportunity.lecturer,
@@ -243,7 +245,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   // ---- קבוצות המידע: ברירת מחדל לפי שלב, פתיחה ידנית גוברת ----
   const defaults = openSectionsOf(stageNum);
-  const attentionKeys = new Set(missing.map((m) => m.key));
+  const attentionKeys = new Set([...missing, ...assignMissing].map((m) => m.key));
   const sectionOpen = (key, extra = false) =>
     key in sectionOverride ? sectionOverride[key] : defaults.includes(key) || !!extra;
   const toggleSection = (key, extra = false) =>
@@ -364,10 +366,12 @@ export default function InquiryWorkspace({ opportunity }) {
 
   // מה שנדרש לפני הפעולה הבאה — פעם אחת, ליד הפעולה, וכל פרט לחיץ.
   // בשלב 1 פרטים חסרים אינם חוסמים (המעבר תלוי בסימון «השיחה התקיימה»); בהרצאה שהתקיימה אין דרישות.
-  const hint = !isNew && stageNum >= 2 && !completed && missing.length > 0 && (
+  // בבדיקת זמינות ובשיבוץ — גם מה שנדרש רק לפני השיבוץ הסופי (מספר משתתפים, קהל יעד).
+  const hintFields = missing.length ? missing : assignMissing;
+  const hint = !isNew && stageNum >= 2 && !completed && hintFields.length > 0 && (
     <MissingFieldsHint
-      prefix={stageNum === 2 ? "לפני שליחת בקשות זמינות נדרש להשלים" : "נדרש להשלמה"}
-      fields={missing}
+      prefix={stageNum === 2 ? "לפני שליחת בקשות זמינות נדרש להשלים" : missing.length ? "נדרש להשלמה" : "לפני שיבוץ סופי נדרש להשלים"}
+      fields={hintFields}
       onPick={focusField}
     />
   );

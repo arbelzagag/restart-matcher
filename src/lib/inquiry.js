@@ -101,10 +101,14 @@ export function intakeRequiredOf(opp) {
 export const excludedOf = (intakeRequired = []) =>
   [...new Set(["customerType", ...intakeRequired.flatMap((k) => (k === PHONE_OR_EMAIL ? ["phone", "email"] : [k]))])];
 
-// פריטי הצ׳קליסט — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
-// המחיר יכול להישאר פתוח לאורך ההתאמה — הוא נדרש רק בשיבוץ הסופי (או ״ללא חיוב ללקוח״).
+// נדרשים רק לפני השיבוץ הסופי — אינם חוסמים שליחת בקשות זמינות.
+export const ASSIGN_ONLY_KEYS = ["participants", "audience"];
+export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFilled(form, k)).map(fieldByKey);
+
+// הפרטים שנדרשים לפני שליחת בקשות זמינות — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
+// המחיר, מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
-  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !excluded.includes(f.key) &&
+  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
     !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
 }
 
