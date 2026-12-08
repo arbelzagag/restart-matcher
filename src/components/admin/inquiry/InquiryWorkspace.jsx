@@ -63,6 +63,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
   const [sectionOverride, setSectionOverride] = useState({});
+  // לשונית שנבחרה ידנית במרכז המרצים — נשמרת גם כשהנתונים מתרעננים. null = ברירת המחדל של השלב.
+  const [lecturerView, setLecturerView] = useState(null);
   const { lecturers } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
@@ -93,6 +95,7 @@ export default function InquiryWorkspace({ opportunity }) {
   useEffect(() => {
     const sentIds = new Set((opportunity?.invited || []).map((r) => r.lecturerId));
     setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
+    setLecturerView(null);
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // אישור נקבע בשרת בשמירה: ערך שהמנהל הזין או עדכן מאושר אוטומטית. ריקון הערך מבטל את האישור.
@@ -216,7 +219,13 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   const preferredIds = opportunity?.preferred || [];
   const activeSentIds = () => new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
-  const doSend = (ids) => actions.send(ids, null).then((ok) => ok && setSelected((s) => s.filter((x) => !ids.includes(x))));
+  // אחרי שליחה שנשמרה בפועל — מעבר לבקשות הזמינות כדי לראות את מה שנשלח.
+  const doSend = (ids) => actions.send(ids, null).then((ok) => {
+    if (!ok) return ok;
+    setSelected((s) => s.filter((x) => !ids.includes(x)));
+    setLecturerView("requests");
+    return ok;
+  });
   // הלקוח ביקש מרצה מסוים וניר בוחר מרצה נוסף → אישור לפני כל זימון, והמרצה המבוקש מצורף אוטומטית.
   const send = (ids) => {
     const extra = ids.filter((id) => !preferredIds.includes(id));
@@ -330,6 +339,8 @@ export default function InquiryWorkspace({ opportunity }) {
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
+      view={lecturerView}
+      onView={setLecturerView}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
     />
   ) : null;

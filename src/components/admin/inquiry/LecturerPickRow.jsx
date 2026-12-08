@@ -4,6 +4,7 @@ import LecturerThumb from "./LecturerThumb";
 import { PreferredMark, SystemMark } from "./LecturerMarks";
 import ValueMatch from "./ValueMatch";
 import LectureHistory from "./LectureHistory";
+import { PICK_GRID } from "./pick-grid";
 
 // מרצה בהעדפת הלקוח שאינו כשיר כרגע — נשאר ברשימה, עם חיווי ניטרלי.
 const STAGE_NOTE = { onboarding: "בתהליך קליטה", inactive: "לא פעיל במאגר" };
@@ -20,7 +21,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
       aria-pressed={selected}
       className={cn(
         "grid w-full items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3.5 py-2.5 text-right transition-colors",
-        "md:grid-cols-[minmax(15rem,1.1fr)_minmax(0,1.5fr)_9rem]",
+        PICK_GRID,
         selected ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]" : "border-border/80 hover:border-board-match/45"
       )}
     >

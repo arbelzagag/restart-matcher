@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, MoreVertical, Phone } from "lucide-react";
+import { MoreVertical, Phone } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -9,13 +9,15 @@ import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import AltDateProposal from "./AltDateProposal";
+import ResponseStatus, { waitingText } from "./ResponseStatus";
 
 const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
-// שורת בקשת זמינות: מי, מה המצב (מהקבוצה שמעל), ופעולות קומפקטיות — וואטסאפ, חיוג, ותפריט משני לביטול.
-export default function ResponseRow({ lecturer, invite, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
+// שורת בקשת זמינות: מי, מצב התשובה, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: וואטסאפ, חיוג, ותפריט משני לביטול.
+export default function ResponseRow({ lecturer, invite, group, preferred, onCancelInvite, onAltDate, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const digits = normalizePhone(lecturer.phone);
+  const wait = group === "pending" ? waitingText(invite.sentAt) : "";
 
   return (
     <div className="rounded-lg border border-border/70 bg-card">
@@ -25,16 +27,13 @@ export default function ResponseRow({ lecturer, invite, preferred, onCancelInvit
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
             {preferred && <PreferredMark />}
-            {invite.altDate && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-board-sales/25 bg-board-sales-soft px-1.5 py-px text-[11px] font-bold text-board-sales">
-                <CalendarClock className="h-2.5 w-2.5" aria-hidden="true" /> מועד חלופי
-              </span>
-            )}
+            <ResponseStatus group={group} />
           </div>
           {/* מועד שליחת הבקשה תמיד גלוי; הערת המרצה לצידו (בהצעת מועד חלופי ההערה מוצגת בהצעה עצמה). */}
           {(invite.sentAt || (!invite.altDate && invite.note)) && (
             <p className="truncate text-[12px] text-muted-foreground">
               {invite.sentAt && <>הבקשה נשלחה · <span className="tabular-nums">{fmt(String(invite.sentAt).slice(0, 10))}</span></>}
+              {wait && <> · <span className="font-semibold text-foreground/70">{wait}</span></>}
               {invite.sentAt && !invite.altDate && invite.note && " · "}
               {!invite.altDate && invite.note && `״${invite.note}״`}
             </p>
