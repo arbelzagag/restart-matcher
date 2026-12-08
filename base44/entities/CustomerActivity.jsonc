@@ -1,0 +1,81 @@
+{
+  "type": "object",
+  "name": "CustomerActivity",
+  "properties": {
+    "opportunity_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Opportunity"
+    },
+    "activity_type": {
+      "type": "string",
+      "enum": [
+        "phone",
+        "whatsapp",
+        "email",
+        "internal_note"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "gray"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "no_answer",
+        "in_progress",
+        "awaiting_client",
+        "no_open_treatment",
+        "no_change"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "purple",
+        "green",
+        "gray"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "author_id": {
+      "type": "string",
+      "description": "\u05d4\u05de\u05e9\u05ea\u05de\u05e9 \u05d4\u05de\u05ea\u05e2\u05d3"
+    },
+    "author_name": {
+      "type": "string"
+    },
+    "followup_at": {
+      "type": "string",
+      "description": "\u05de\u05e2\u05e7\u05d1 \u05e9\u05e0\u05e7\u05d1\u05e2 \u05d9\u05d7\u05d3 \u05e2\u05dd \u05d4\u05ea\u05d9\u05e2\u05d5\u05d3 (\u05e9\u05e2\u05d5\u05df \u05d9\u05e9\u05e8\u05d0\u05dc)",
+      "format": "date-time"
+    },
+    "followup_action": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "activity_type",
+    "outcome",
+    "summary"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

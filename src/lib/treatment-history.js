@@ -3,7 +3,7 @@
 const SOURCE = { website: "דרך טופס האתר", phone: "בטלפון", email: "באימייל", whatsapp: "בוואטסאפ" };
 
 // מועד יצירת הרשומה מגיע לפעמים בלי אזור זמן — הוא תמיד UTC.
-const toDate = (s) => new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
+export const toDate = (s) => new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
 const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hour12: false });
 

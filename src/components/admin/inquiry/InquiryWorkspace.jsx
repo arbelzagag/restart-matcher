@@ -462,7 +462,7 @@ export default function InquiryWorkspace({ opportunity }) {
           toggle={toggleSection}
           completed={completed}
           contact={
-            <CustomerTreatment callCompletedAt={opportunity?.callCompletedAt} events={isNew ? [] : treatmentEventsOf(opportunity)}>
+            <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
               <ConversationNotes notes={form.notes} set={set} />
             </CustomerTreatment>
           }

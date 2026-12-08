@@ -22,7 +22,9 @@ export default function TreatmentTimeline({ events }) {
               <span className="text-[13px] font-semibold text-foreground">{e.title}</span>
               <span dir="ltr" className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">{e.when}</span>
             </div>
-            {e.detail && <p className="text-[12px] leading-snug text-muted-foreground">{e.detail}</p>}
+            {e.meta && <p className="text-[12px] font-semibold leading-snug text-primary">{e.meta}</p>}
+            {e.detail && <p className="whitespace-pre-line text-[12.5px] leading-snug text-foreground/80">{e.detail}</p>}
+            {e.followup && <p className="text-[11.5px] leading-snug text-muted-foreground">{e.followup}</p>}
           </div>
         </li>
       ))}

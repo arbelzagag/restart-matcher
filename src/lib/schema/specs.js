@@ -187,6 +187,16 @@ export const SPECS = {
     message: { t: "string", required: true },
     read_at: dt,
   },
+  CustomerActivity: {
+    opportunity_id: ref("Opportunity", true),
+    activity_type: { t: "string", required: true },
+    outcome: { t: "string", required: true },
+    summary: { t: "text", required: true },
+    author_id: s,
+    author_name: s,
+    followup_at: dt,
+    followup_action: s,
+  },
 };
 
 // צירופים ייחודיים (ישויות קישור ומאגר הערכים).
@@ -200,7 +210,7 @@ export const UNIQUE = {
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
 export const CASCADE = {
-  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"]],
+  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
   Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
 };
 
@@ -221,4 +231,5 @@ export const ENTITY_LABELS = {
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
   LecturerNotification: "הודעה למרצה",
+  CustomerActivity: "תיעוד פעילות",
 };
