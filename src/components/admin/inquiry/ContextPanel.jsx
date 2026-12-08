@@ -1,40 +1,41 @@
-import { MessageSquareQuote, NotebookPen } from "lucide-react";
+import { History as HistoryIcon, MessageSquareQuote, UserRound } from "lucide-react";
+import { cn } from "@/lib/utils";
 import ContextSection from "./ContextSection";
 import SaveStatus from "./SaveStatus";
 
-// פאנל ניהול הטיפול: מידע משני בלבד — העסקה, הערות הלקוח וסיכום השיחה הפנימי.
-// פרטי הלקוח, ההרצאה והעדפות המרצים נמצאים באזור העבודה המרכזי ואינם משוכפלים כאן.
-export default function ContextPanel({ openOf, toggle, deal, clientNotes, notes, saveState, cancel }) {
-  const isOpen = (key, extra) => openOf(key, extra);
-  const head = (key, extra) => () => toggle(key, extra);
+const CARD = "rounded-xl border border-border bg-card px-4";
 
+// ניהול הטיפול, לפי סדר העבודה: מצב מול הלקוח ופעולות פנייה, היסטוריית הטיפול,
+// מחיר ותנאי ההזמנה והערות מהלקוח. הכותרת עצמה נמצאת בשורת הכותרות המשותפת של מרחב העבודה.
+// כל קבוצה נפתחת ונסגרת ידנית; מצב הלקוח וההיסטוריה פתוחים כברירת מחדל בכל שלב.
+export default function ContextPanel({ className, openOf, toggle, customer, history, deal, clientNotes, saveState, cancel }) {
   return (
-    <aside className="rise-anim space-y-3" style={{ animationDelay: "0.12s" }}>
-      <div className="overflow-hidden rounded-xl border border-border bg-card px-4 pb-1">
-        <h2 className="flex items-center gap-2 border-b border-border/60 pb-2 pt-3 text-[12.5px] font-bold text-primary">
-          <span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-primary" />
-          ניהול הטיפול
-        </h2>
+    <aside aria-labelledby="treatment-heading" className={cn("rise-anim min-w-0 space-y-3", className)} style={{ animationDelay: "0.12s" }}>
+      {customer && (
+        <div className={CARD}>
+          <ContextSection title="מצב מול הלקוח" icon={UserRound} open={openOf("customer", true)} onToggle={() => toggle("customer", true)}>
+            {customer}
+          </ContextSection>
+        </div>
+      )}
 
-        {deal}
-
+      <div className={CARD}>
         <ContextSection
-          title="הערות הלקוח"
-          icon={MessageSquareQuote}
-          open={isOpen("clientNotes")}
-          onToggle={head("clientNotes")}
-        >
-          {clientNotes}
-        </ContextSection>
-
-        <ContextSection
-          title="סיכום שיחה פנימי"
-          icon={NotebookPen}
-          open={isOpen("notes")}
-          onToggle={head("notes")}
+          title="היסטוריית טיפול"
+          icon={HistoryIcon}
+          open={openOf("notes", true)}
+          onToggle={() => toggle("notes", true)}
           status={<SaveStatus state={saveState} />}
         >
-          {notes}
+          {history}
+        </ContextSection>
+      </div>
+
+      <div className={CARD}>{deal}</div>
+
+      <div className={CARD}>
+        <ContextSection title="הערות מהלקוח" icon={MessageSquareQuote} open={openOf("clientNotes")} onToggle={() => toggle("clientNotes")}>
+          {clientNotes}
         </ContextSection>
       </div>
 

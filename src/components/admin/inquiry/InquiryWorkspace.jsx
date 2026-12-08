@@ -19,6 +19,10 @@ import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
+import CustomerTreatment from "./CustomerTreatment";
+import TreatmentTimeline from "./TreatmentTimeline";
+import WorkspaceHeading from "./WorkspaceHeading";
+import { treatmentEventsOf } from "@/lib/treatment-history";
 import ExecutionSummary from "./ExecutionSummary";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
@@ -144,7 +148,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const goTo = (n) => {
     if (n === stageNum) return;
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
-      return setNotice("יש להשלים את שדות החובה כדי להתקדם לשלב הבא");
+      return setNotice("המעבר לשלב הבא נפתח אחרי סימון «השיחה התקיימה»");
     }
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
@@ -264,11 +268,9 @@ export default function InquiryWorkspace({ opportunity }) {
     };
   };
 
+  // ארבע קבוצות המידע ברשת 2×2 בדסקטופ — גובה לפי התוכן, בלי מתיחה. הכותרת בשורת הכותרות המשותפת.
   const fieldsBlock = (
-    <section className="space-y-2.5">
-      <h2 className="flex items-center gap-2 px-0.5 text-[18px] font-bold tracking-tight text-board-sales">
-        <span aria-hidden="true" className="h-4 w-[3px] rounded-full bg-board-sales" /> פרטי ההזמנה
-      </h2>
+    <section aria-labelledby="order-heading" className="grid items-start gap-3 md:grid-cols-2">
       <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.client))} />
       <ChecklistGroup
         {...groupProps(groupOf(GROUP_TITLES.content))}
@@ -331,16 +333,18 @@ export default function InquiryWorkspace({ opportunity }) {
         </p>
       )}
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_330px] xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rise-anim min-w-0 space-y-2.5" style={{ animationDelay: "0.08s" }}>
+      {/* רשת אחת לשתי העמודות (כ־68% / 32%): שורת כותרות משותפת על אותו קו בסיס,
+          ומתחתיה התוכן — הכרטיס הראשון בשתי העמודות מתחיל באותו גובה. */}
+      <div className="mt-4 grid items-start gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)]">
+        <WorkspaceHeading id="order-heading" bar="bg-board-sales" className="text-board-sales lg:col-start-1 lg:row-start-1">
+          פרטי ההזמנה
+        </WorkspaceHeading>
+        <div className="rise-anim min-w-0 space-y-3 lg:col-start-1 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
 
-          {/* שלבי הבירור: הפרטים קודם; משלב 3 אזור המרצים עומד בראש. */}
-          {stageNum <= 2 ? (
-            <>{fieldsBlock}{lecturersBlock}</>
-          ) : (
-            <>{stageBlock}{lecturersBlock}{fieldsBlock}</>
-          )}
+          {fieldsBlock}
+          {stageBlock}
+          {lecturersBlock}
 
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
 
@@ -367,22 +371,40 @@ export default function InquiryWorkspace({ opportunity }) {
             busy={actions.busy}
             dirty={dirty}
             onSave={actions.save}
+            /* בשלב 1 פרטים חסרים אינם חוסמים — המעבר לבירור תלוי רק בסימון «השיחה התקיימה». */
             hint={
               nudge && missing.length
                 ? `כדי להמשיך יש לאשר: ${missing.map((m) => m.label).join(", ")}`
-                : !isNew && missing.length
-                  ? `נדרש להשלמה: ${missing.map((m) => m.label).join(", ")}`
+                : !isNew && stageNum >= 2 && missing.length
+                  ? `${stageNum === 2 ? "נדרש להשלמה לפני שליחת בקשות זמינות" : "נדרש להשלמה"}: ${missing.map((m) => m.label).join(", ")}`
                   : ""
             }
           />
         </div>
 
+        <WorkspaceHeading id="treatment-heading" bar="bg-primary" className="mt-3 text-primary lg:col-start-2 lg:row-start-1 lg:mt-0">
+          ניהול הטיפול
+        </WorkspaceHeading>
         <ContextPanel
+          className="lg:col-start-2 lg:row-start-2"
           openOf={sectionOpen}
           toggle={toggleSection}
-          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} />}
+          customer={!isNew && (
+            <CustomerTreatment
+              contact={opportunity.contact}
+              phone={opportunity.contactPhone}
+              email={opportunity.contactEmail}
+              callCompletedAt={opportunity.callCompletedAt}
+            />
+          )}
+          history={
+            <>
+              {!isNew && <TreatmentTimeline events={treatmentEventsOf(opportunity)} />}
+              <ConversationNotes notes={form.notes} set={set} />
+            </>
+          }
+          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
           clientNotes={<InquiryNotesBlock clientNotes={form.clientNotes} set={set} />}
-          notes={<ConversationNotes notes={form.notes} set={set} />}
           saveState={isNew ? null : actions.saveState}
           cancel={!isNew && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} /> : null}
         />

@@ -34,7 +34,7 @@ const display = (field, form) => {
 // אותה שמירה ואותם אימותים — רק המצב החזותי משתנה.
 export default function ChecklistGroup({
   group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, footer,
-  open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore,
+  open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
@@ -42,6 +42,8 @@ export default function ChecklistGroup({
   const panel = variant === "panel";
   const readOnly = editable && !editing;
   const keys = group.fields.map((f) => f.key);
+  // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
+  const title = label || group.title;
 
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
   const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
@@ -94,7 +96,7 @@ export default function ChecklistGroup({
           />
           {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
           <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
-            {group.title}
+            {title}
           </h2>
           {attention && !complete && (
             <span className="ms-1 shrink-0 rounded-full bg-destructive/10 px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive">
@@ -129,7 +131,7 @@ export default function ChecklistGroup({
               <button
                 type="button"
                 onClick={startEdit}
-                aria-label={`עריכת ${group.title}`}
+                aria-label={`עריכת ${title}`}
                 title="עריכה"
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
               >
@@ -166,7 +168,7 @@ export default function ChecklistGroup({
         <div
           className={cn(
             "grid gap-x-6 gap-y-2",
-            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2.5 sm:grid-cols-2"
+            panel ? "pb-2.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
           )}
         >
           {fields.map((f) => (
@@ -187,7 +189,7 @@ export default function ChecklistGroup({
             </ChecklistRow>
           ))}
           {footer && (
-            <div className="min-w-0 sm:col-span-2">
+            <div className="col-span-full min-w-0">
               {typeof footer === "function" ? footer({ readOnly }) : footer}
             </div>
           )}

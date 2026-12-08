@@ -6,7 +6,7 @@ import FieldValue from "./FieldValue";
 export default function ChecklistRow({ field, value, has, confirmed, onToggle, error, required, wide, readOnly, children }) {
   const missing = required && !has;
   return (
-    <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "sm:col-span-2")}>
+    <div id={`field-${field.key}`} className={cn("min-w-0 scroll-mt-24", wide && "col-span-full")}>
       <div className="mb-0.5 flex items-center gap-1.5">
         <span className="text-[12px] font-semibold text-muted-foreground">{field.label}</span>
         {required && (
