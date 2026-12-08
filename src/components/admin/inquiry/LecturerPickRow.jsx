@@ -19,7 +19,7 @@ const BADGE = {
 const fmt = (d) => (d ? d.split("-").reverse().join("/") : "");
 
 // כרטיס מרצה: בחירה, מקור (ביקש הלקוח / מומלץ), התאמה, ומצב הבקשה + פעולות אחרי השליחה.
-export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, onAltDate, onNudge, cancelBusy, nudgeBusy, waDetails }) {
+export default function LecturerPickRow({ lecturer, selected, onToggle, invite, badge, rank, onCancelInvite, onAltDate, onNudge, cancelBusy, nudgeBusyId, waDetails }) {
   const overdue = isOverdueInvite(invite);
   const st = invite && (invite.altDate
     ? { label: "הוצע מועד אחר", title: [fmt(invite.altDate), invite.altTime].filter(Boolean).join(" · "), cls: "bg-chart-4/10 text-chart-4" }
@@ -44,17 +44,13 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, invite, 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-3 ps-[3.25rem] sm:pb-0 sm:ps-0">
           {st && <span title={st.title} className={cn("rounded-full px-2.5 py-1 text-[11px] font-bold", st.cls)}>{st.label}</span>}
           {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
+          {overdue && onNudge && (
+            <button type="button" title={invite.nudged ? "נדנד שוב — התזכורת מוצגת למרצה" : "לא ענו כבר 24 שעות — נדנד"} onClick={() => onNudge(invite.lecturerId)} disabled={nudgeBusyId === invite.lecturerId} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-amber-500 px-3 text-[12px] font-semibold text-white hover:bg-amber-600 disabled:opacity-40">
+              {nudgeBusyId === invite.lecturerId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+              {invite.nudged ? "נדנד שוב" : "נדנד"}
+            </button>
+          )}
           {onCancelInvite && <CancelInviteButton name={lecturer.name} disabled={cancelBusy} onConfirm={() => onCancelInvite(invite.id, lecturer.id)} />}
-        </div>
-      )}
-      {overdue && onNudge && (
-        <div className="flex basis-full flex-wrap items-center gap-2 pb-3 ps-[3.25rem] sm:ps-3">
-          <span className="text-[12px] font-semibold text-amber-800">לא ענו כבר 24 שעות</span>
-          {invite.nudged && <span className="text-[12px] font-semibold text-primary">התזכורת מוצגת למרצה</span>}
-          <button type="button" onClick={() => onNudge(invite.lecturerId)} disabled={nudgeBusy} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-amber-500 px-3 text-[12px] font-semibold text-white hover:bg-amber-600 disabled:opacity-40">
-            {nudgeBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
-            {invite.nudged ? "נדנד שוב" : "נדנד"}
-          </button>
         </div>
       )}
       {invite?.altDate && onAltDate && (

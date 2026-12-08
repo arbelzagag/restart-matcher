@@ -9,7 +9,7 @@ import LecturerSendBar from "./LecturerSendBar";
 const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x) => textMatch(x, t));
 
 // בחירה מרוכזת: רשימה אחת עם סימון מקור לכל מרצה, חיפוש, הצגת כל המאגר וסיכום שליחה.
-export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onNudge, canSend, missingCount, busy, waDetails }) {
+export default function LecturerSection({ opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onNudge, canSend, missingCount, busy, nudgeBusyId, waDetails }) {
   const { lecturers } = useOpportunityStore();
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -46,7 +46,7 @@ export default function LecturerSection({ opportunity, valueNames, selected, tog
   const shownPool = pool.filter((r) => matches(r.lecturer, t));
   const poolOpen = showAll || !!t;
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} onAltDate={onAltDate} onNudge={onNudge} cancelBusy={!!busy} nudgeBusy={busy === "nudge"} waDetails={waDetails} />;
+  const row = (r) => <LecturerPickRow key={r.lecturer.id} lecturer={r.lecturer} rank={r} badge={r.source} selected={selected.includes(r.lecturer.id)} onToggle={() => toggle(r.lecturer.id)} invite={inviteOf(r.lecturer.id)} onCancelInvite={onCancelInvite} onAltDate={onAltDate} onNudge={onNudge} cancelBusy={!!busy} nudgeBusyId={nudgeBusyId} waDetails={waDetails} />;
 
   return (
     <section id="lecturers" className="space-y-5">

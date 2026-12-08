@@ -220,6 +220,7 @@ export default function InquiryWorkspace({ opportunity }) {
               canSend={complete}
               missingCount={missing.length}
               busy={actions.busy}
+              nudgeBusyId={actions.nudgeBusyId}
               waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
             />
             )}
