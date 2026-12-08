@@ -34,15 +34,17 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   };
 
   // verify — מפתחות הקבוצה שנשמרה במפורש: הפרטים המלאים בה מאומתים בשרת.
-  const saveNow = async (conf = confirmed, verify = []) => {
-    const format = formatErrorsOf(form);
+  // patch — פרטים שהושלמו מחוץ לטופס (חלון השיבוץ), נשמרים באותה שמירה ובאותם אימותים.
+  const saveNow = async (conf = confirmed, verify = [], patch = null) => {
+    const data = patch ? { ...form, ...patch } : form;
+    const format = formatErrorsOf(data);
     if (Object.keys(format).length) {
       setErrors(format);
       toast.error("השמירה נכשלה", { description: firstError(format) });
       return false;
     }
     setErrors({});
-    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf, verify } } });
+    const res = await adminSaveInquiry({ data: { id, form: { ...data, confirmed: conf, verify } } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
     setDirty(false);
     await reload();
@@ -187,5 +189,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
+  const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
+
+  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

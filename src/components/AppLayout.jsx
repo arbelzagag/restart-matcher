@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ExternalLink, LogOut, Menu, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
-import { RestartLogo } from "@/components/RestartLogo";
+import BrandMark from "@/components/BrandMark";
 import CopyLinkButton from "@/components/CopyLinkButton";
 import {
   Sheet,
@@ -151,11 +151,12 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
     <div className="flex min-h-screen bg-background" dir="rtl">
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
-        <div className={`flex h-16 items-center border-b border-border ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
-          {!collapsed && <RestartLogo />}
+        {/* אזור המיתוג — הרקע הכהה של המותג באזור הזה בלבד; אותו גובה במצב פתוח ומכווץ */}
+        <div className={`flex h-16 shrink-0 items-center bg-brand-navy ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}>
+          {!collapsed && <BrandMark tone="dark" />}
           <button
             onClick={() => setCollapsed((c) => !c)}
-            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-brand-navy-foreground/70 transition-colors hover:bg-brand-navy-foreground/10 hover:text-brand-navy-foreground"
             aria-label={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
             title={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
           >
@@ -183,7 +184,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
             <SheetContent side="right" className="flex w-72 flex-col p-0">
               <SheetHeader className="flex h-16 items-center border-b border-border px-5">
                 <SheetTitle className="text-right">
-                  <RestartLogo />
+                  <BrandMark />
                 </SheetTitle>
               </SheetHeader>
               <nav className="flex-1 space-y-1 px-3 py-4">
@@ -199,7 +200,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
               </div>
             </SheetContent>
           </Sheet>
-          <RestartLogo />
+          <BrandMark />
         </header>
 
         <main className="flex-1 overflow-x-hidden">{children}</main>

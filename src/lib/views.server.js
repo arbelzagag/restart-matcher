@@ -146,6 +146,9 @@ export async function listOpportunityViews(service, query = {}) {
         sendStatus: c.delivery_status,
         sentAt: c.sent_at,
         offeredFee: c.offered_fee ?? null,
+        // המועד שאליו נשלחה הבקשה — לבדיקת תקפות אישור הזמינות לפני שיבוץ.
+        proposedDate: datePart(c.proposed_datetime),
+        proposedTime: timePart(c.proposed_datetime),
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",

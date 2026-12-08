@@ -2,23 +2,34 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, UserCheck } from "lucide-react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import { rankLecturers, ELIGIBLE_STAGES } from "@/lib/lecturer-ranking";
+import { approvalValid } from "@/lib/approval-validity";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import LecturerThumb from "./LecturerThumb";
 import { PreferredMark } from "./LecturerMarks";
+import ApprovedLecturerRow from "./ApprovedLecturerRow";
 
 // כותרת אזור השיבוץ — מוצגת בשורת הכותרות של מרחב העבודה.
 export const assignmentTitle = (stageNum) => (stageNum >= 6 ? "סיכום ההרצאה" : stageNum >= 5 ? "ההרצאה מתוכננת" : "שיבוץ מרצה");
 
-// אזור השיבוץ: המרצה שנבחר, או המרצים שאישרו זמינות ומחכים להחלטה.
-// מרצה שאישר זמינות מופיע כאן בלבד — לא ברשימת המועמדים.
-export default function AssignmentSection({ opportunity: o, stageNum }) {
+// אזור השיבוץ: המרצה שנבחר, או המרצים שאישרו זמינות ומחכים להחלטה — אישור תקף קודם.
+// editor — הטופס ושמירת הפנייה, להשלמת פרטים מתוך חלון השיבוץ.
+export default function AssignmentSection({ opportunity: o, stageNum, valueNames = [], editor }) {
   const { lecturers, updateOpportunity, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
   const [busy, setBusy] = useState(false);
   const byId = (id) => lecturers.find((l) => l.id === id);
   const nameOf = (id) => byId(id)?.name || "מרצה";
-  const approved = (o.invited || []).filter((r) => r.status === "approved" && r.sendStatus !== "draft");
   const preferred = new Set(o.preferred || []);
+  const approved = (o.invited || [])
+    .filter((r) => r.status === "approved" && r.sendStatus !== "draft")
+    .map((r) => ({ invite: r, valid: approvalValid(r, o) }))
+    .sort((a, b) => Number(b.valid) - Number(a.valid));
+  // נתוני ההתאמה הקיימים (אותו דירוג) — לעזרה בבחירה בין מי שאישרו.
+  const eligible = lecturers.filter((l) => ELIGIBLE_STAGES.includes(l.stageKey));
+  const ranks = new Map(
+    rankLecturers(approved.map((a) => byId(a.invite.lecturerId)).filter(Boolean), valueNames, eligible).map((r) => [r.lecturer.id, r])
+  );
   const release = async () => {
     setBusy(true);
     await updateOpportunity(o.id, { lecturer: "", status: "ממתין לתשובות" });
@@ -27,15 +38,13 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
 
   return (
     <section id="assign" className="scroll-mt-6 rounded-2xl border border-board-match/30 bg-board-match-soft/60 p-4 md:p-5">
-      <div>
-        <p className="text-[13px] text-muted-foreground">
-          {o.lecturer
-            ? "המרצה שנבחר להרצאה"
-            : approved.length
-            ? "המרצים האלה אישרו זמינות — בוחרים אחד ומשבצים"
-            : "כאן יופיעו המרצים שיאשרו זמינות, ומכאן משבצים"}
-        </p>
-      </div>
+      <p className="text-[13px] text-muted-foreground">
+        {o.lecturer
+          ? "המרצה שנבחר להרצאה"
+          : approved.length
+          ? "המרצים האלה אישרו זמינות — בוחרים אחד ומשבצים"
+          : "כאן יופיעו המרצים שיאשרו זמינות, ומכאן משבצים"}
+      </p>
 
       <div className="mt-3 rounded-xl bg-card px-3.5">
         {o.lecturer ? (
@@ -77,21 +86,16 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
               </span>
             </div>
             <div className="divide-y divide-border/60">
-              {approved.map((r) => (
-                <div key={r.lecturerId} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <LecturerThumb lecturer={byId(r.lecturerId)} />
-                    <span className="truncate text-[15px] font-semibold text-foreground">{nameOf(r.lecturerId)}</span>
-                    {preferred.has(r.lecturerId) && <PreferredMark />}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPick(r.lecturerId)}
-                    className="btn-primary h-8 shrink-0 px-3.5 text-[13px]"
-                  >
-                    שיבוץ להרצאה
-                  </button>
-                </div>
+              {approved.map(({ invite, valid }) => (
+                <ApprovedLecturerRow
+                  key={invite.lecturerId}
+                  lecturer={byId(invite.lecturerId)}
+                  invite={invite}
+                  preferred={preferred.has(invite.lecturerId)}
+                  rank={ranks.get(invite.lecturerId)}
+                  valid={valid}
+                  onAssign={() => setPick(invite.lecturerId)}
+                />
               ))}
             </div>
           </div>
@@ -100,7 +104,7 @@ export default function AssignmentSection({ opportunity: o, stageNum }) {
         )}
       </div>
 
-      <ConfirmationSendDialog opportunity={o} lecturerId={pick} open={!!pick} onClose={() => setPick(null)} onConfirm={reload} />
+      <ConfirmationSendDialog opportunity={o} lecturerId={pick} open={!!pick} editor={editor} onClose={() => setPick(null)} onConfirm={reload} />
     </section>
   );
 }

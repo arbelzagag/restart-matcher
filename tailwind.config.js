@@ -50,7 +50,7 @@ export default {
   			logo: 'hsl(var(--logo))',
   			'brand-navy': {
   				DEFAULT: 'hsl(var(--brand-navy) / <alpha-value>)',
-  				foreground: 'hsl(var(--brand-navy-foreground))'
+  				foreground: 'hsl(var(--brand-navy-foreground) / <alpha-value>)'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
   			board: {

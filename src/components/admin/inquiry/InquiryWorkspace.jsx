@@ -344,6 +344,9 @@ export default function InquiryWorkspace({ opportunity }) {
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
     />
   ) : null;
+  // שינוי שלא נשמר במועד או במיקום — אישורי הזמינות ניתנו למועד השמור, ולכן השיבוץ ממתין לשמירה.
+  const savedView = isNew ? null : formFromView(opportunity);
+  const scheduleDirty = !isNew && dirty && ["date", "time", "format", "location"].some((k) => String(form[k] ?? "") !== String(savedView[k] ?? ""));
   // שיבוץ כבר רלוונטי משלב 3 כשיש מי שאישר זמינות; משלב 4 תמיד.
   const showAssign = !isNew && stageNum >= 3 && (stageNum >= 4 || approvedCount > 0 || !!opportunity.lecturer);
 
@@ -356,7 +359,14 @@ export default function InquiryWorkspace({ opportunity }) {
   const lecturersArea = lecturersBlock && { key: "lecturers", title: "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
   const assignArea = showAssign && !completed && {
     key: "assign", title: assignmentTitle(stageNum), tone: "match",
-    body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} />,
+    body: (
+      <AssignmentSection
+        opportunity={opportunity}
+        stageNum={stageNum}
+        valueNames={valueNames}
+        editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
+      />
+    ),
   };
   const execArea = !isNew && stageNum === 5 && { key: "exec", title: "פרטי הביצוע", tone: "ops", body: <ExecutionSummary form={form} /> };
   const heldArea = completed && {
