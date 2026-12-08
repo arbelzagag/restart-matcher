@@ -93,7 +93,7 @@ export const listMyLectureHistory = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const me = await findMyLecturer(context);
     if (!me) return [];
-    return listLecturerHistoryViews(context.getBase44().asServiceRole, me.id);
+    return listLecturerHistoryViews(context.getBase44().asServiceRole, me.id, { forLecturer: true });
   });
 
 // היסטוריית ההרצאות של מרצה נבחר — לאדמין בלבד.

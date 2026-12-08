@@ -52,10 +52,10 @@ export default function LecturerOverview() {
           ))}
         </OverviewCard>
 
-        <OverviewCard icon={CheckCircle2} title="הרצאות שהתקיימו" count={performed.length} countLabel="סה״כ" to="/lecturer/lectures" linkLabel="להרצאות ולתשלומים" delay={0.19}
+        <OverviewCard icon={CheckCircle2} title="הרצאות שהתקיימו" count={performed.length} countLabel="סה״כ" to="/lecturer/lectures" linkLabel="לכל ההרצאות" delay={0.19}
           empty={!performed.length && "עוד לא התקיימו הרצאות"}>
           {performed.slice(0, SHOWN).map((l) => (
-            <OverviewItem key={l.id} to="/lecturer/lectures" topic={l.topic} org={l.org} date={l.date} tag={l.paymentStatus} />
+            <OverviewItem key={l.id} to="/lecturer/lectures" topic={l.topic} org={l.org} date={l.date} />
           ))}
         </OverviewCard>
       </div>

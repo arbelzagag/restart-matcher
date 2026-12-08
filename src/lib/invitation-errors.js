@@ -20,7 +20,13 @@ export const INVITATION_ERRORS = {
 };
 
 // [שדה, מילת מפתח בהודעת השרת, הודעה]. הסדר קובע: הראשון שמתאים מנצח.
+// "server" = להציג את הודעת השרת כפי שהיא (מדיניות השליחה האחידה).
 const RULES = [
+  ["opportunity_id", "השיחה", "server"],
+  ["opportunity_id", "בירור ומחיר", "server"],
+  ["opportunity_id", "להשלים", "server"],
+  ["opportunity_id", "שיבוץ", "server"],
+  ["opportunity_id", "לא יצאה", "server"],
   ["opportunity_id", "שאושרה", "notApproved"],
   ["opportunity_id", "לא קיימת", "opportunityMissing"],
   ["opportunity_id", "חובה", "opportunityMissing"],
@@ -43,5 +49,6 @@ export function invitationErrorText(error) {
   if (!fe) return /forbidden/i.test(error?.message || "") ? INVITATION_ERRORS.forbidden : INVITATION_ERRORS.fallback;
   if (Object.values(fe).some((m) => String(m).includes("הצירוף הזה כבר קיים"))) return INVITATION_ERRORS.duplicate;
   const hit = RULES.find(([field, word]) => fe[field] && String(fe[field]).includes(word));
-  return hit ? INVITATION_ERRORS[hit[2]] : INVITATION_ERRORS.fallback;
+  if (!hit) return INVITATION_ERRORS.fallback;
+  return hit[2] === "server" ? String(fe[hit[0]]) : INVITATION_ERRORS[hit[2]];
 }

@@ -1,23 +1,26 @@
-import { MessageSquareQuote } from "lucide-react";
-import SaveStatus from "./SaveStatus";
-
 const AREA =
-  "mt-2 w-full resize-y rounded-xl border border-transparent bg-transparent p-0 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus-visible:outline-none";
+  "w-full resize-y rounded-lg border border-border bg-background/60 px-2.5 py-2 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus-visible:outline-none";
 
-// הערות הלקוח מהטופס + סיכום שיחה והמשך טיפול של ניר — שני כרטיסים מובחנים.
-export default function InquiryNotesBlock({ clientNotes, set, saveState }) {
+// בקשות והערות מהלקוח — חלק מפרטי ההרצאה. בתצוגה: הטקסט, או שורה קצרה כשאין; בעריכת הקבוצה: שדה טקסט.
+export default function InquiryNotesBlock({ clientNotes, set, readOnly }) {
+  const text = String(clientNotes || "").trim();
   return (
-    <section>
-      <h2 className="border-b border-border/70 pb-1 text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">הערות</h2>
-      <div className="mt-4">
-        <label className="block rounded-2xl border border-chart-4/40 border-s-4 border-s-chart-4 bg-card p-4 shadow-sm transition-shadow focus-within:shadow-[0_0_0_3px_hsl(var(--accent))]">
-          <span className="flex items-center gap-2 text-[15px] font-bold text-foreground">
-            <MessageSquareQuote className="h-5 w-5 text-chart-4" /> הערות הלקוח
-            <span className="ms-auto"><SaveStatus state={saveState} /></span>
-          </span>
-          <textarea rows={3} value={clientNotes} onChange={(e) => set("clientNotes", e.target.value)} placeholder="מה הלקוח ביקש להוסיף" className={AREA} />
-        </label>
-      </div>
-    </section>
+    <div>
+      <div className="mb-1 text-[12px] font-semibold text-muted-foreground">בקשות והערות מהלקוח</div>
+      {!readOnly ? (
+        <textarea
+          rows={2}
+          value={clientNotes}
+          onChange={(e) => set("clientNotes", e.target.value)}
+          placeholder="בקשות או הערות שהגיעו מהלקוח"
+          aria-label="בקשות והערות מהלקוח"
+          className={AREA}
+        />
+      ) : text ? (
+        <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{text}</p>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">אין הערות נוספות</p>
+      )}
+    </div>
   );
 }

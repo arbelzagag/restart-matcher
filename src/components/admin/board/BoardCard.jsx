@@ -1,64 +1,71 @@
-import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Calendar, ArrowLeft } from "lucide-react";
-import { nextActionOf } from "@/lib/next-action";
-import AnswerDots from "./AnswerDots";
+import { Check } from "lucide-react";
+import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
+import CardCounters from "./CardCounters";
+import CardDate from "./CardDate";
+import CardIndicators from "./CardIndicators";
 
-const fmt = (d) => (d ? d.split("-").reverse().slice(0, 2).join("/") : "");
+const NONE = "טרם נקבע";
+const metaTone = (m) =>
+  m.value === NONE ? "text-board-muted"
+    : m.tone === "positive" ? (Number(m.value) > 0 ? "text-signal-ok" : "text-board-muted")
+    : m.tone === "pref" ? "text-board-pref" : "text-board-ink";
 
-// כרטיס פנייה קומפקטי: שם, נושא, מועד, שורת מצב אחת ופעולה ראשית אחת.
-export default function BoardCard({ o, urgent, onOpen, history }) {
-  const next = history ? null : nextActionOf(o);
-  const risk = o.assignmentAtRisk;
-  const Icon = next?.icon || ArrowLeft;
-  const status = risk ? "המרצה עדכן שאינו יכול · שיבוץ בסיכון" : next ? (next.needsNir ? next.desc : next.waiting) : "ההרצאה התקיימה";
+// כרטיס פנייה: מימין שם הלקוח, הנושא ופרטי המרצה והמיקום כשרלוונטיים; משמאל המועד — תאריך ומתחתיו השעה;
+// בתחתית מוני הזמינות (בבדיקת זמינות) וחיווי תפעולי ממוקד. urgentSection — הכרטיס בקבוצת ״דחופות״.
+export default function BoardCard({ o, history, nameOf, nameTone, onOpen, urgentSection = false }) {
+  const alert = history ? null : cardAlert(o);
+  const signals = history ? [] : matchSignals(o);
+  // דחיפות מוצגת ליד המועד; כשיש התראת סיכון היא כבר מכסה את המצב.
+  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk" ? urgencyText(o) : null;
+  const lines = cardLines(o, nameOf);
+  const pick = (kind) => lines.find((l) => l.kind === kind);
+  const topic = pick("topic");
+  const counters = lines.filter((l) => l.kind === "counter");
+  const meta = lines.filter((l) => l.kind === "meta");
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onOpen}
-      className={`group relative cursor-pointer rounded-xl border bg-card p-3 transition-all hover:-translate-y-px hover:shadow-[0_6px_18px_rgba(18,54,59,.09)] ${
-        risk ? "border-amber-300 border-s-[3px] border-s-amber-500" : "border-border hover:border-primary/40"
-      } ${history ? "opacity-75" : ""}`}
+      className="w-full shrink-0 rounded-lg border border-board-line bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1"
     >
-      <div className="flex items-start justify-between gap-2">
-        <Link
-          to="/inquiries/$id"
-          params={{ id: o.id }}
-          onClick={(e) => e.stopPropagation()}
-          className="min-w-0 truncate text-[14px] font-bold leading-tight text-foreground hover:text-primary"
-        >
-          {o.org || o.contact || "פנייה"}
-        </Link>
-        {o.date && (
-          <span className={`inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold ${urgent ? "text-red-700" : "text-muted-foreground"}`}>
-            <Calendar className="h-3 w-3" />
-            {fmt(o.date)}
-          </span>
-        )}
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className={`truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
+          {o.status === "חדשה" && o.org && o.contact && (
+            <Line label="לקוח" value={o.contact} className="mt-0.5" />
+          )}
+          {topic && <Line label={topic.label} value={topic.value} className="mt-1" />}
+          {meta.map((m) => (
+            // מונה אישורי הזמינות (ממתינה לשיבוץ) — באותה שפה של סרגל המונים: צבע על המספר, התווית והאייקון.
+            m.tone === "positive" ? (
+              <div key={m.label} className={`mt-0.5 flex items-center gap-1 text-[13px] leading-snug ${metaTone(m)}`}>
+                <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                <span className="font-medium">{m.label}</span>
+                <span className="text-[14px] font-bold tabular-nums">{m.value}</span>
+              </div>
+            ) : (
+              <Line key={m.label} label={m.label} value={m.value} valueClass={metaTone(m)} className="mt-0.5" />
+            )
+          ))}
+        </div>
+        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} />
       </div>
-      {o.topic && <div className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{o.topic}</div>}
-      {o.contactReview && (
-        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-          <AlertTriangle className="h-3 w-3" />
-          לבדוק איש קשר
-        </span>
-      )}
-      <div className={`mt-2 flex items-center gap-1.5 text-[12px] font-semibold ${risk ? "text-amber-700" : next?.needsNir ? "text-foreground" : "text-muted-foreground"}`}>
-        {risk && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
-        <span className="line-clamp-1">{status}</span>
-      </div>
-      {(o.status === "ממתין לתשובות" || o.status === "מרצה נבחר") && <div className="mt-1.5"><AnswerDots answers={o.answers} /></div>}
-      {next && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onOpen(); }}
-          className={`mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
-            risk ? "bg-amber-500 text-white hover:bg-amber-600" : next.needsNir ? "bg-primary text-primary-foreground hover:bg-primary-hover" : "bg-accent text-accent-foreground hover:bg-accent/70"
-          }`}
-        >
-          <Icon className="h-3.5 w-3.5" />
-          {risk ? "טפל בשיבוץ" : next.action}
-        </button>
-      )}
+
+      {counters.length > 0 && <CardCounters counters={counters} />}
+
+      <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />
+    </button>
+  );
+}
+
+function Line({ label, value, valueClass, className = "" }) {
+  return (
+    <div className={`flex min-w-0 gap-1.5 text-[13px] leading-snug ${className}`}>
+      <span className="shrink-0 text-board-muted">{label}</span>
+      <span className={`min-w-0 truncate font-medium ${valueClass || (value === NONE ? "text-board-muted" : "text-board-ink")}`} title={value}>
+        {value}
+      </span>
     </div>
   );
 }

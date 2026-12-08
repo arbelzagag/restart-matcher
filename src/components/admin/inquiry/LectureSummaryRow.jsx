@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 
-// אחרי שההרצאה התקיימה: משתתפים בפועל, נשמר ביציאה מהשדה.
+// משתתפים בפועל בהרצאה שהתקיימה — עריכה במקום, נשמר ביציאה מהשדה (כמו קודם).
 export default function LectureSummaryRow({ opportunity: o }) {
   const { updateOpportunity } = useOpportunityStore();
   const [value, setValue] = useState(o.actualAttendees ?? "");
@@ -13,16 +13,17 @@ export default function LectureSummaryRow({ opportunity: o }) {
     if (next !== (o.actualAttendees ?? null)) updateOpportunity(o.id, { actualAttendees: next });
   };
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
-      <span className="text-[15px] font-semibold text-foreground">משתתפים בפועל</span>
+    <label className="inline-flex items-baseline gap-1.5">
+      <span className="text-[12px] font-medium text-muted-foreground">בפועל</span>
       <input
         type="number"
         min={0}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onBlur={commit}
-        className="w-28 border-0 border-b border-border bg-transparent py-1.5 text-left text-[15px] focus:border-primary focus:outline-none"
+        aria-label="מספר המשתתפים בפועל"
+        className="w-20 border-0 border-b border-border bg-transparent py-0.5 text-[15px] font-semibold tabular-nums text-foreground focus:border-primary focus:outline-none"
       />
-    </div>
+    </label>
   );
 }

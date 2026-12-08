@@ -12,6 +12,8 @@ const FIELD_LABELS = { actual_attendees: "משתתפים בפועל" };
 export function OpportunityStoreProvider({ isAdmin, children }) {
   const [board, setBoard] = useState({ opportunities: [], lecturers: [], topicValues: [] });
   const [loading, setLoading] = useState(isAdmin);
+  // שגיאה בטעינה הראשונה — מוצגת במפורש, כדי שלא תתפרש כ״אין פניות״.
+  const [loadError, setLoadError] = useState(false);
   const timer = useRef(null);
 
   const reload = useCallback(async () => {
@@ -24,16 +26,25 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     setLoading(false);
   }, []);
 
+  const firstLoad = useCallback(() => {
+    setLoadError(false);
+    setLoading(true);
+    reload().catch(() => {
+      setLoadError(true);
+      setLoading(false);
+    });
+  }, [reload]);
+
   useEffect(() => {
     if (!isAdmin) return;
-    reload();
+    firstLoad();
     const later = () => {
       clearTimeout(timer.current);
       timer.current = setTimeout(reload, 400);
     };
     const offs = ["Opportunity", "AvailabilityCheck", "Lecturer", "Account", "Contact"].map((e) => base44.entities[e].subscribe(later));
     return () => { clearTimeout(timer.current); offs.forEach((off) => off()); };
-  }, [isAdmin, reload]);
+  }, [isAdmin, reload, firstLoad]);
 
   // כל עדכון עובר בשרת דרך שכבת השמירה; אחרי שמירה הלוח נטען מחדש עם הסטטוסים המחושבים.
   const updateOpportunity = useCallback(async (id, patch) => {
@@ -52,6 +63,16 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
         <span className="mr-3 text-[15px]">טוען נתונים…</span>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-[16px] font-semibold text-foreground">לא הצלחנו לטעון את הפניות</p>
+        <p className="text-[13.5px] text-muted-foreground">הנתונים לא נמחקו. כדאי לנסות שוב בעוד רגע.</p>
+        <button type="button" onClick={firstLoad} className="btn-primary h-9 text-[13.5px]">נסו שוב</button>
       </div>
     );
   }

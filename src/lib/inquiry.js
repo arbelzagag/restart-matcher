@@ -1,7 +1,8 @@
-// עמוד פנייה: פרטי ההזמנה, מה אושר (V), מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
+// עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
-// V = הפרט סוכם/אושר מול הלקוח — לא רק שהוזן. ערך שנמחק מאבד את ה-V שלו.
+// מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
+// ערך שנמחק מאבד את האישור.
 
 export const FORMATS = [
   { value: "physical", label: "פיזי" },
@@ -14,9 +15,11 @@ export const CUSTOMER_TYPES = [
   { value: "organization", label: "ארגון / חברה" },
 ];
 
+// חמש קבוצות מידע — לקוח, תוכן, מועד ולוגיסטיקה, קהל, עסקה.
+// אותם שדות בדיוק ובאותו מיפוי שמירה; רק החלוקה לקבוצות השתנתה.
 export const GROUPS = [
   {
-    title: "הלקוח",
+    title: "פרטי הלקוח",
     fields: [
       { key: "customerType", label: "סוג לקוח", type: "choice", options: CUSTOMER_TYPES },
       { key: "orgName", label: "ארגון", placeholder: "שם הארגון או החברה" },
@@ -26,22 +29,40 @@ export const GROUPS = [
     ],
   },
   {
-    title: "ההרצאה",
+    title: "תוכן ההרצאה",
+    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" }],
+  },
+  {
+    title: "מועד ומיקום",
     fields: [
-      { key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" },
-      { key: "format", label: "אופן ההרצאה", type: "choice" },
       { key: "date", label: "תאריך", type: "date" },
       { key: "time", label: "שעה", type: "time" },
+      { key: "format", label: "אופן ההרצאה", type: "choice" },
       { key: "location", label: "מיקום", placeholder: "עיר, רחוב ומספר" },
-      { key: "participants", label: "משתתפים", placeholder: "לדוגמה: 80" },
+    ],
+  },
+  {
+    title: "קהל ומשתתפים",
+    fields: [
+      { key: "participants", label: "מספר משתתפים", placeholder: "לדוגמה: 80" },
       { key: "audience", label: "קהל יעד", placeholder: "מי הקהל ומה חשוב לדעת עליו", type: "textarea" },
     ],
   },
   {
-    title: "העסקה",
+    title: "פרטי העסקה",
     fields: [{ key: "fee", label: "מחיר ללקוח", type: "number", placeholder: "₪", ltr: true }],
   },
 ];
+
+export const GROUP_TITLES = {
+  client: "פרטי הלקוח",
+  content: "תוכן ההרצאה",
+  logistics: "מועד ומיקום",
+  audience: "קהל ומשתתפים",
+  deal: "פרטי העסקה",
+};
+
+export const groupOf = (title) => GROUPS.find((g) => g.title === title);
 
 export const FIELDS = GROUPS.flatMap((g) => g.fields);
 
@@ -64,9 +85,10 @@ export const KEY_BY_TARGET = {
   audience_description: "audience", lecture_format: "format", attendees_text: "participants",
 };
 
-// פתיחה ידנית: סוג לקוח, שם איש קשר וטלפון או אימייל; בארגון גם שם הארגון.
+// פתיחה ידנית: סוג לקוח, שם ארגון (בלקוח ארגוני), שם מלא, טלפון ואימייל תקינים. יתר הפרטים — בהמשך.
+// נשמר בפנייה בפתיחתה (intake_required_fields), כך שפניות קיימות נשארות עם הדרישות שלהן.
 export const PHONE_OR_EMAIL = "phoneOrEmail";
-export const manualRequired = (form) => ["customerType", "contactName", PHONE_OR_EMAIL, ...(isIndividual(form) ? [] : ["orgName"])];
+export const manualRequired = (form) => ["customerType", ...(isIndividual(form) ? [] : ["orgName"]), "contactName", "phone", "email"];
 
 // שדות החובה במסלול הקליטה — לפנייה ישנה בלי רישום: לפי מקור הפנייה.
 export function intakeRequiredOf(opp) {
@@ -80,10 +102,14 @@ export function intakeRequiredOf(opp) {
 export const excludedOf = (intakeRequired = []) =>
   [...new Set(["customerType", ...intakeRequired.flatMap((k) => (k === PHONE_OR_EMAIL ? ["phone", "email"] : [k]))])];
 
-// פריטי הצ׳קליסט — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
-// המחיר יכול להישאר פתוח לאורך ההתאמה — הוא נדרש רק בשיבוץ הסופי (או ״ללא חיוב ללקוח״).
+// נדרשים רק לפני השיבוץ הסופי — אינם חוסמים שליחת בקשות זמינות.
+export const ASSIGN_ONLY_KEYS = ["participants", "audience"];
+export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFilled(form, k)).map(fieldByKey);
+
+// הפרטים שנדרשים לפני שליחת בקשות זמינות — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
+// המחיר, מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
-  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !excluded.includes(f.key) &&
+  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
     !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
 }
 
@@ -234,17 +260,17 @@ export function nextStepOf(args) {
 }
 
 function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
-  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים ולאשר פרטים בהמשך", label: "פתיחת הפנייה" };
+  if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
-    // חסר אישור V: «המשך» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
-    if (!complete && !selectedCount) return {
+    // פרטים פתוחים: «מעבר לפרטים הפתוחים» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
+    if (!complete) return {
       key: "continue",
-      title: sentCount ? "נשאר לאשר פרטים" : "השלמת פרטי ההזמנה",
-      desc: `כדי להמשיך לשלב הבא יש לאשר (V): ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
-      label: "המשך",
+      title: sentCount ? "נשארו פרטים להשלמה" : "השלמת פרטי ההזמנה",
+      desc: `נדרש להשלמה: ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
+      label: "מעבר לפרטים הפתוחים",
     };
-    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "כל הפרטים אושרו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
+    if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "פרטי ההזמנה הושלמו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
     return {
       key: "send",
       title: "פנייה למרצים",

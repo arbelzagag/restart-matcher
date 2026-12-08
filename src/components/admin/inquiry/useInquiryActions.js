@@ -2,22 +2,22 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminNudgeLecturers } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
-import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf } from "@/lib/inquiry";
+import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
 const firstError = (errors) => Object.values(errors || {})[0];
 
 // כל הפעולות של עמוד הפנייה: שמירה, השיחה התקיימה, שינוי שלב, שליחה למרצים.
-export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match }) {
+// onInvalid(errors) — פתיחה ידנית שנכשלה: המסך עובר לשדה החסר הראשון (בלי חלון חוסם).
+export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match, onInvalid }) {
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
   const [busy, setBusy] = useState(null);
   const [pendingStage, setPendingStage] = useState(null);
   const [waQueue, setWaQueue] = useState(null);
-  const [nudgeBusyId, setNudgeBusyId] = useState(null);
   const id = opportunity?.id;
 
   const run = async (key, fn) => {
@@ -34,15 +34,18 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return false;
   };
 
-  const saveNow = async (conf = confirmed) => {
-    const format = formatErrorsOf(form);
+  // verify — מפתחות הקבוצה שנשמרה במפורש: הפרטים המלאים בה מאומתים בשרת.
+  // patch — פרטים שהושלמו מחוץ לטופס (חלון השיבוץ), נשמרים באותה שמירה ובאותם אימותים.
+  const saveNow = async (conf = confirmed, verify = [], patch = null) => {
+    const data = patch ? { ...form, ...patch } : form;
+    const format = formatErrorsOf(data);
     if (Object.keys(format).length) {
       setErrors(format);
       toast.error("השמירה נכשלה", { description: firstError(format) });
       return false;
     }
     setErrors({});
-    const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed: conf } } });
+    const res = await adminSaveInquiry({ data: { id, form: { ...data, confirmed: conf, verify } } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
     setDirty(false);
     await reload();
@@ -69,13 +72,14 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setSaveState("saved");
   };
 
-  const save = () => run("save", async () => (await saveNow()) && toast.success("הפרטים נשמרו"));
+  // verify (אופציונלי) — שמירת קבוצה מתוך מצב העריכה שלה.
+  const save = (verify) => run("save", async () => (await saveNow(confirmed, Array.isArray(verify) ? verify : [])) && toast.success("הפרטים נשמרו"));
 
-  // «המשך» כשחסר אישור V: שומרים (רק אם יש שינויים), נשארים בשלב ומסמנים בדיוק מה חסר.
+  // «המשך» כשיש פרטים פתוחים: יש שינויים — שומרים, והחיוויים מתעדכנים מהנתונים השמורים.
+  // אין שינויים — מסמנים בדיוק מה פתוח, בלי חלון קופץ.
   const proceed = (missing) => run("continue", async () => {
-    if (dirty && !(await saveNow())) return false;
-    setErrors(Object.fromEntries(missing.map((m) => [m.key, "יש לאשר (V) כדי להמשיך"])));
-    toast(dirty ? "הפרטים נשמרו · עוד לא עוברים לשלב הבא" : "עוד לא עוברים לשלב הבא", { description: `חסר אישור V: ${missing.map((m) => m.label).join(", ")}` });
+    if (dirty) return (await saveNow()) && false;
+    setErrors(Object.fromEntries(missing.map((m) => [m.key, isFilled(form, m.key) ? "לאימות — «אימות הפרטים» בכותרת הקבוצה" : "נדרש להשלמה"])));
     return false;
   });
 
@@ -84,15 +88,17 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     const missing = { ...formatErrorsOf(form), ...intakeErrorsOf(form, intakeRequired) };
     if (Object.keys(missing).length) {
       setErrors(missing);
-      toast.error("עוד לא אפשר לפתוח את הפנייה", { description: Object.values(missing).join(" · ") });
+      onInvalid?.(missing);
       return false;
     }
     const res = await createInquiry({
       form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
-      phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, confirmed), intake_required_fields: intakeRequired },
+      // פנייה שהמנהל פותח ידנית: כל פרט מלא נחשב מאושר.
+      phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, FIELD_KEYS), intake_required_fields: intakeRequired },
     });
     if (!res.ok) {
       setErrors(res.fieldErrors || {});
+      onInvalid?.(res.fieldErrors || {});
       toast.error(res.title, { description: firstError(res.fieldErrors || res.errors) });
       return false;
     }
@@ -106,7 +112,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const stage = (action, n, conf) => run(action === "call_done" ? "call_done" : n === 3 ? "advance" : "stage", async () => {
     setPendingStage(action === "call_done" ? 2 : n);
     try {
-      // הפרטים וסימוני ה-V נשמרים תמיד לפני מעבר שלב — ערך בלי V נשאר לא מאושר.
+      // הפרטים נשמרים תמיד לפני מעבר שלב — ערך שהמנהל הזין מאושר בשמירה הזו.
       if (!(await saveNow(conf))) return false;
       const res = await adminInquiryStage({ data: { id, action, stage: n } });
       if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
@@ -152,22 +158,6 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
-  const nudge = (lecturerIds) => run("nudge", async () => {
-    setNudgeBusyId(lecturerIds[0]);
-    try {
-      const res = await adminNudgeLecturers({ data: { id, lecturerIds } });
-      if (res?.ok === false) return failWith("הנדנוד לא נשלח", res.errors);
-      const quiet = (res.nudged || []).filter((n) => !n.inApp).map((n) => n.name);
-      toast.success("התזכורת מוצגת למרצה", {
-        description: quiet.length ? `ל־${quiet.join(", ")} אין משתמש באפליקציה — אפשר גם לפתוח וואטסאפ` : "המרצה רואה «תזכורת מניר» בפניות אליו",
-      });
-      await reload();
-      return true;
-    } finally {
-      setNudgeBusyId(null);
-    }
-  });
-
   const cancelInvite = (checkId) => run("cancel_invite", async () => {
     const res = await adminCancelInvite({ data: { checkId } });
     if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
@@ -201,5 +191,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     setWaQueue({ lecturers, message });
   };
 
-  return { saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, nudge, nudgeBusyId, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
+  const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
+
+  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

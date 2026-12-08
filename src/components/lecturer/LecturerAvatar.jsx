@@ -3,6 +3,7 @@ const DEFAULT_LECTURER_LOGO =
 
 const SIZES = {
   sm: "h-8 w-8 text-xs",
+  row: "h-[52px] w-[52px] text-sm",
   md: "h-11 w-11 text-sm",
   lg: "h-24 w-24 text-3xl",
   header: "h-11 w-11 text-base md:h-16 md:w-16 md:text-xl",

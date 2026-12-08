@@ -50,9 +50,39 @@ export default {
   			logo: 'hsl(var(--logo))',
   			'brand-navy': {
   				DEFAULT: 'hsl(var(--brand-navy) / <alpha-value>)',
-  				foreground: 'hsl(var(--brand-navy-foreground))'
+  				foreground: 'hsl(var(--brand-navy-foreground) / <alpha-value>)'
   			},
   			'brand-cyan': 'hsl(var(--brand-cyan))',
+  			signal: {
+  				urgent: 'hsl(var(--signal-urgent) / <alpha-value>)',
+  				risk: 'hsl(var(--signal-risk) / <alpha-value>)',
+  				wait: 'hsl(var(--signal-wait) / <alpha-value>)',
+  				'wait-soft': 'hsl(var(--signal-wait-soft) / <alpha-value>)',
+  				ok: 'hsl(var(--signal-ok) / <alpha-value>)',
+  				'ok-soft': 'hsl(var(--signal-ok-soft) / <alpha-value>)',
+  				alt: 'hsl(var(--signal-alt) / <alpha-value>)',
+  				'alt-soft': 'hsl(var(--signal-alt-soft) / <alpha-value>)',
+  				sent: 'hsl(var(--signal-sent) / <alpha-value>)',
+  				declined: 'hsl(var(--signal-declined) / <alpha-value>)',
+  				pending: 'hsl(var(--signal-pending) / <alpha-value>)'
+  			},
+  			board: {
+  				sales: 'hsl(var(--board-sales) / <alpha-value>)',
+  				'sales-soft': 'hsl(var(--board-sales-soft) / <alpha-value>)',
+  				'sales-lane': 'hsl(var(--board-sales-lane) / <alpha-value>)',
+  				match: 'hsl(var(--board-match) / <alpha-value>)',
+  				'match-soft': 'hsl(var(--board-match-soft) / <alpha-value>)',
+  				'match-lane': 'hsl(var(--board-match-lane) / <alpha-value>)',
+  				ops: 'hsl(var(--board-ops) / <alpha-value>)',
+  				'ops-soft': 'hsl(var(--board-ops-soft) / <alpha-value>)',
+  				'ops-lane': 'hsl(var(--board-ops-lane) / <alpha-value>)',
+  				ink: 'hsl(var(--board-ink) / <alpha-value>)',
+  				muted: 'hsl(var(--board-muted) / <alpha-value>)',
+  				line: 'hsl(var(--board-line) / <alpha-value>)',
+  				page: 'hsl(var(--board-page) / <alpha-value>)',
+  				pref: 'hsl(var(--board-pref) / <alpha-value>)',
+  				'pref-soft': 'hsl(var(--board-pref-soft) / <alpha-value>)'
+  			},
   			warm: {
   				DEFAULT: 'hsl(var(--warm))',
   				soft: 'hsl(var(--warm-soft))',

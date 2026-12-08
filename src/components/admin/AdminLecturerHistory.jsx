@@ -27,7 +27,7 @@ export function AdminLecturerHistory({ lecturerId }) {
           <Loader2 className="h-5 w-5 animate-spin text-primary" /><span className="mr-2 text-sm">טוען…</span>
         </div>
       ) : (
-        <LecturerHistoryPanel lectures={items} />
+        <LecturerHistoryPanel lectures={items} showFee />
       )}
     </div>
   );

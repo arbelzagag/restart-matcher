@@ -1,23 +1,42 @@
+import { Fragment, useState } from "react";
+import { sectionsOf } from "@/lib/board-cards";
 import BoardCard from "./BoardCard";
+import CompletedRangeToggle from "./CompletedRangeToggle";
+import PeriodHeader from "./PeriodHeader";
 
-// תת־שלב בתוך קבוצה: כותרת קטנה, מונה, ורשימת כרטיסים עם גלילה פנימית.
-export default function BoardLane({ lane, items, isUrgent, onOpen }) {
+// תת־קטגוריה מוכללת: כותרת משנית וקלה, כרטיס אחד בשורה וגלילה פנימית מעבר לכשלושה.
+// חלוקה פנימית (תצוגה בלבד): בירור וממתינה לשיבוץ — דחופות / יתר הפניות; בדיקת זמינות — לפי משך ההמתנה;
+// מתוכננת — לפי קרבת המועד. הקבוצות פתוחות כברירת מחדל, ובחיפוש או סינון — תמיד פתוחות.
+export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, onRangeChange, filtering }) {
+  const [closed, setClosed] = useState({});
+  const sections = lane.history ? null : sectionsOf(lane.status, items);
+  const card = (o, urgentSection) => (
+    <BoardCard key={o.id} o={o} history={lane.history} nameOf={nameOf} nameTone={tone.name} urgentSection={urgentSection} onOpen={() => onOpen(o)} />
+  );
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="mb-2 flex items-center justify-center gap-2 px-1">
-        <span className="text-[13px] font-bold text-foreground">{lane.label}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${lane.history ? "bg-muted text-muted-foreground" : "bg-card text-foreground ring-1 ring-border"}`}>
-          {items.length}
-        </span>
+    <div className={`flex min-w-0 flex-col rounded-lg p-2.5 ${tone.lane}`}>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 pb-2">
+        <span className={`text-[16px] font-semibold leading-tight ${tone.name}`}>{lane.label}</span>
+        <span className="rounded-full bg-card px-2 py-0.5 text-[12px] font-bold text-board-muted">{items.length}</span>
+        {lane.history && <CompletedRangeToggle value={range} onChange={onRangeChange} />}
       </div>
-      <div className="flex max-h-[calc(100vh-330px)] min-h-[120px] flex-col gap-2 overflow-y-auto pb-1 pe-0.5">
-        {items.map((o) => (
-          <BoardCard key={o.id} o={o} urgent={isUrgent(o)} history={lane.history} onOpen={() => onOpen(o)} />
-        ))}
-        {!items.length && (
-          <div className="rounded-xl border border-dashed border-border py-6 text-center text-[12.5px] text-muted-foreground">אין פניות</div>
-        )}
-      </div>
+      {items.length ? (
+        <div data-board-lane={lane.status} className="flex max-h-[330px] flex-col gap-2 overflow-y-auto">
+          {sections
+            ? sections.map((s) => {
+                const open = filtering || !closed[s.key];
+                return (
+                  <Fragment key={s.key}>
+                    <PeriodHeader label={s.label} count={s.items.length} tone={tone} open={open} onToggle={() => setClosed((c) => ({ ...c, [s.key]: open }))} />
+                    {open && s.items.map((o) => card(o, s.key === "urgent"))}
+                  </Fragment>
+                );
+              })
+            : items.map((o) => card(o, false))}
+        </div>
+      ) : (
+        <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>
+      )}
     </div>
   );
 }

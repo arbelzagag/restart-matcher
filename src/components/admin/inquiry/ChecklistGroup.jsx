@@ -1,36 +1,233 @@
+import { useEffect, useState } from "react";
+import { BookOpen, CalendarClock, Check, ChevronDown, Loader2, Pencil, Receipt, User, Users, X } from "lucide-react";
 import { isFilled } from "@/lib/inquiry";
+import { cn } from "@/lib/utils";
 import ChecklistRow from "./ChecklistRow";
 import FieldInput from "./FieldInput";
 
-// קבוצת פרטים (לקוח / הרצאה / עסקה) — כותרת עדינה, שורות מופרדות בקווים דקים.
-// שדות החובה של מסלול הקליטה מוצגים וניתנים לעריכה, אבל אינם נספרים במונה.
-export default function ChecklistGroup({ group, form, confirmed, set, toggle, errors, skip, excluded = [], extra, compact }) {
+const ICONS = {
+  "פרטי הלקוח": User,
+  "תוכן ההרצאה": BookOpen,
+  "מועד ומיקום": CalendarClock,
+  "קהל ומשתתפים": Users,
+  "פרטי העסקה": Receipt,
+};
+
+// תצוגה מקדימה בקבוצה מכווצת — הערכים הרלוונטיים ביותר של אותה קבוצה.
+const PREVIEW = {
+  "פרטי הלקוח": ["orgName", "contactName"],
+  "תוכן ההרצאה": ["topic"],
+  "מועד ומיקום": ["date", "time", "location"],
+  "קהל ומשתתפים": ["participants"],
+  "פרטי העסקה": ["fee"],
+};
+
+const display = (field, form) => {
+  const v = String(form[field.key] ?? "").trim();
+  if (field.type === "date") return v.split("-").reverse().join("/");
+  if (field.type === "choice") return (field.options || []).find((o) => o.value === v)?.label || v;
+  if (field.type === "number") return `₪${v}`;
+  return v;
+};
+
+// קבוצת מידע: תצוגה קריאה כברירת מחדל, ומעבר לעריכה בלחיצה על ״עריכה״.
+// אותה שמירה ואותם אימותים — רק המצב החזותי משתנה.
+// actions — פעולות קבועות בכותרת, נגישות גם כשהקבוצה מכווצת. extraKeys — ערכים נוספים שחוזרים לקדמותם בביטול עריכה.
+// completed — הרצאה שהתקיימה: בלי חיווי חובה ואישור. hidePreview — בלי תצוגה מקדימה כשהמידע מוצג בסיכום.
+export default function ChecklistGroup({
+  group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
+  open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null,
+}) {
+  const [editing, setEditing] = useState(false);
+  const [snap, setSnap] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const panel = variant === "panel";
+  const readOnly = editable && !editing;
+  const keys = [...group.fields.map((f) => f.key), ...extraKeys];
+  // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
+  const title = label || group.title;
+
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
   const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
+  const complete = items.length > 0 && done === items.length;
+  // פרטים פתוחים: חובה שטרם אושרה, או שדה קליטה שהתרוקן — מצב טבעי בבירור, לא חסימה.
+  const openCount = items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
+  const Icon = ICONS[group.title];
+  const preview = (PREVIEW[group.title] || [])
+    .map((k) => fields.find((f) => f.key === k))
+    .filter((f) => f && String(form[f.key] ?? "").trim())
+    .map((f) => ({ key: f.key, label: f.label, value: display(f, form) }));
+  const valuesCount = (form.valueIds || []).length;
+
+  const startEdit = () => {
+    setSnap(snapshot?.(keys) ?? null);
+    setEditing(true);
+  };
+  // בקשת עריכה מבחוץ (למשל מפרטי ההרצאה המתוכננת) — אותו מצב עריכה בדיוק.
+  useEffect(() => {
+    if (editSignal && editable && !editing) startEdit();
+  }, [editSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cancel = () => {
+    if (snap) restore?.(snap);
+    setSnap(null);
+    setEditing(false);
+  };
+  // שמירת הקבוצה מאמתת את כל הפרטים המלאים בה — פעולה אחת, בלי אישור נפרד לכל שדה.
+  const persist = async () => {
+    setSaving(true);
+    const ok = await onSave?.(group.fields.map((f) => f.key));
+    setSaving(false);
+    return ok;
+  };
+  const save = async () => {
+    if ((await persist()) === false) return;
+    setSnap(null);
+    setEditing(false);
+  };
+  // פרטים מהטופס הציבורי שהמנהל טרם שמר — אימות בלחיצה אחת, בלי מעבר לעריכה.
+  const toVerify = completed ? 0 : items.filter((f) => isFilled(form, f.key) && !confirmed.includes(f.key)).length;
+
   return (
-    <section>
-      <div className="flex items-baseline justify-between pb-1">
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h2>
-        {items.length > 0 && <span className="text-[12px] font-semibold text-muted-foreground/80">{done}/{items.length}</span>}
+    <section
+      id={anchorId}
+      className={cn(
+        "scroll-mt-6",
+        panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
+      )}
+    >
+      <div className={cn("flex items-center gap-2", panel ? "py-2" : cn("px-4 py-2.5", tone?.soft))}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-right"
+        >
+          <ChevronDown
+            className={cn(
+              "shrink-0 text-muted-foreground transition-transform duration-200",
+              panel ? "h-3.5 w-3.5" : "h-4 w-4",
+              !open && "-rotate-90"
+            )}
+          />
+          {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
+            {title}
+          </h2>
+          {attention && !complete && !completed && openCount > 0 && (
+            <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+              {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
+            </span>
+          )}
+        </button>
+
+        {actions}
+
+        {editable && open && (
+          <div className="flex shrink-0 items-center gap-1">
+            {editing ? (
+              <>
+                <button
+                  type="button"
+                  onClick={save}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+                  שמירה
+                </button>
+                <button
+                  type="button"
+                  onClick={cancel}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+                >
+                  <X className="h-3 w-3" /> ביטול
+                </button>
+              </>
+            ) : (
+              <>
+              {toVerify > 0 && (
+                <button
+                  type="button"
+                  onClick={persist}
+                  disabled={saving}
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+                  אימות הפרטים
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label={`עריכת ${title}`}
+                title="עריכה"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/70 hover:text-primary"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
-      <div className="divide-y divide-border/70 border-y border-border/70">
-        {fields.map((f) => (
-          <ChecklistRow
-            key={f.key}
-            field={f}
-            has={isFilled(form, f.key)}
-            confirmed={confirmed.includes(f.key)}
-            onToggle={() => toggle(f.key)}
-            error={errors[f.key]}
-            fixed={excluded.includes(f.key)}
-            compact={compact}
-          >
-            <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
-            {extra?.[f.key]}
-          </ChecklistRow>
-        ))}
-      </div>
+
+      {!open && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
+            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2"
+          )}
+        >
+          {preview.map((p) => (
+            <span key={p.key} className="inline-flex min-w-0 items-baseline gap-1">
+              <span className="shrink-0 text-muted-foreground">{p.label}:</span>
+              <span className="truncate font-semibold text-foreground">{p.value}</span>
+            </span>
+          ))}
+          {group.title === "תוכן ההרצאה" && valuesCount > 0 && (
+            <span className="inline-flex items-baseline gap-1">
+              <span className="text-muted-foreground">ערכים:</span>
+              <span className="font-semibold text-foreground">{valuesCount}</span>
+            </span>
+          )}
+        </div>
+      )}
+
+      {open && (
+        <div
+          className={cn(
+            "grid gap-x-6 gap-y-2",
+            panel ? "pb-2.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
+          )}
+        >
+          {fields.map((f) => (
+            <ChecklistRow
+              key={f.key}
+              field={f}
+              value={form[f.key]}
+              has={isFilled(form, f.key)}
+              confirmed={confirmed.includes(f.key)}
+              error={errors[f.key]}
+              required={!starKeys && !f.optional && !excluded.includes(f.key)}
+              star={starKeys ? starKeys.includes(f.key) : undefined}
+              wide={f.type === "textarea"}
+              readOnly={readOnly}
+              completed={completed}
+            >
+              <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
+              {extra?.[f.key]}
+            </ChecklistRow>
+          ))}
+          {footer && (
+            <div className="col-span-full min-w-0">
+              {typeof footer === "function" ? footer({ readOnly }) : footer}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

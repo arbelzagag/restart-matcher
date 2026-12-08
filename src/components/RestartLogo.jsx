@@ -1,4 +1,4 @@
-const LOGO_URL = "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/c44b987f1f8912cf28312022fc96c295_restart-logo.png";
+export const LOGO_URL = "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/c44b987f1f8912cf28312022fc96c295_restart-logo.png";
 
 export function RestartLogo({ size = "md" }) {
   const dim = size === "sm" ? 28 : 36;

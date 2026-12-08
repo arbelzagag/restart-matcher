@@ -5,6 +5,8 @@ import { Send, Mail, MessageCircle, CheckCircle2, AlertCircle, Loader2 } from "l
 import { toast } from "sonner";
 import { lecturerById } from "@/lib/live-data";
 import { openWhatsAppBulk, openEmail, personalizeMessage, CHANNEL_LABELS } from "@/lib/summons";
+import { upsertInvitation } from "@/lib/invitationService";
+import { invitationErrorText } from "@/lib/invitation-errors";
 
 // דיאלוג עריכת הודעת זימון — בחירת ערוץ (מייל/וואטסאפ) בכל שליחה.
 // מייל: פותח תיבת דואר עם כל הנמענים. וואטסאפ: פותח WhatsApp לכל מרצה בזה אחר זה עם הודעה מוכנה.
@@ -27,55 +29,64 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
     setSending(true);
     setResults(null);
 
-    const perLecturer = [];
-    const tracking = {}; // { [id]: { channel, sendStatus, sentAt } }
+    const fee = opportunity.isVolunteer ? null : Number(offeredFee) || null;
     const now = new Date().toISOString();
 
-    if (channel === "email") {
-      const result = openEmail(recipients, subject, message);
-      recipients.forEach((l) => {
+    // קודם בדיקת הזכאות והשמירה — מדיניות השליחה נאכפת בשמירה עצמה.
+    // כשהיא חוסמת, לא נשמרת רשומה, מוצגת הסיבה בעברית, ואף ערוץ לא נפתח.
+    const saved = [];
+    const persistErrors = [];
+    for (const l of recipients) {
+      try {
+        await upsertInvitation(opportunity, l.id, channel, "sent", fee);
+        saved.push(l);
+      } catch (err) {
+        persistErrors.push({ name: l.name, text: invitationErrorText(err) });
+      }
+    }
+
+    // ורק אחרי שמירה מוצלחת — פתיחת הערוץ.
+    const perLecturer = [];
+    const tracking = {}; // { [id]: { channel, sendStatus, sentAt } }
+    if (saved.length && channel === "email") {
+      const result = openEmail(saved, subject, message);
+      saved.forEach((l) => {
         const ok = result.ok && !!l.email;
         const reason = !l.email ? "missing_email" : result.reason;
         perLecturer.push({ id: l.id, name: l.name, success: ok, reason });
-        tracking[l.id] = {
-          channel: "email",
-          sendStatus: ok ? "sent" : "failed",
-          sentAt: now,
-        };
+        tracking[l.id] = { channel: "email", sendStatus: ok ? "sent" : "failed", sentAt: now };
       });
-    } else {
+    } else if (saved.length) {
       // WhatsApp — פתיחה לכל מרצה בזה אחר זה.
-      await openWhatsAppBulk(recipients, message, (l, result) => {
-        const ok = result.ok;
-        perLecturer.push({
-          id: l.id,
-          name: l.name,
-          success: ok,
-          reason: result.reason,
-        });
-        tracking[l.id] = {
-          channel: "whatsapp",
-          sendStatus: ok ? "opened" : "failed",
-          sentAt: now,
-        };
+      await openWhatsAppBulk(saved, message, (l, result) => {
+        perLecturer.push({ id: l.id, name: l.name, success: result.ok, reason: result.reason });
+        tracking[l.id] = { channel: "whatsapp", sendStatus: result.ok ? "opened" : "failed", sentAt: now };
       });
     }
 
     setSending(false);
-    setResults({ perLecturer });
+    if (perLecturer.length) setResults({ perLecturer });
 
-    const successCount = perLecturer.filter((r) => r.success).length;
-    if (successCount === recipients.length) {
-      toast.success(`${CHANNEL_LABELS[channel]} נפתח ל־${successCount} מרצים`);
-    } else if (successCount > 0) {
-      toast.info(`${successCount} מתוך ${recipients.length} — נפתחו`);
-    } else {
-      toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
+    if (persistErrors.length) {
+      const all = persistErrors.length === recipients.length;
+      toast.error(all ? "בקשת הזמינות לא נשלחה" : `${persistErrors.length} בקשות זמינות לא נשלחו`, {
+        description: [...new Set(persistErrors.map((e) => e.text))].slice(0, 3).join(" · "),
+      });
     }
 
-    const fee = opportunity.isVolunteer ? null : Number(offeredFee) || null;
+    const opened = perLecturer.filter((r) => r.success).length;
+    if (opened > 0 && opened === perLecturer.length) {
+      toast.success(`${CHANNEL_LABELS[channel]} נפתח ל־${opened} מרצים`, {
+        description: "פתיחת ההודעה אינה אישור מסירה — יש לאשר את השליחה בערוץ",
+      });
+    } else if (opened > 0) {
+      toast.info(`${opened} מתוך ${perLecturer.length} — נפתחו`);
+    } else if (perLecturer.length) {
+      toast.error("פתיחת ערוץ התקשורת נכשלה — בדוק פרטי קשר של המרצים");
+    }
+
     Object.values(tracking).forEach((t) => { t.offeredFee = fee; });
-    onSent?.(tracking);
+    if (perLecturer.length) onSent?.(tracking);
   };
 
   const handleClose = () => {
@@ -161,9 +172,7 @@ export function InvitationMessageDialog({ opportunity, lecturerIds, open, onClos
                 <div key={r.id} className="flex items-center justify-between text-[13px]">
                   <span className="font-medium text-foreground">{r.name}</span>
                   {r.success ? (
-                    <span className="font-semibold text-green-700">
-                      {channel === "email" ? "נשלח ✓" : "נפתח ✓"}
-                    </span>
+                    <span className="font-semibold text-green-700">נפתח ✓</span>
                   ) : (
                     <span className="font-semibold text-red-600">
                       נכשל — {r.reason === "missing_email" ? "חסר אימייל" : r.reason === "missing_phone" ? "חסר טלפון" : "שגיאה"}

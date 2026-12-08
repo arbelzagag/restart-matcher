@@ -3,7 +3,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
-import { KEY_BY_TARGET, formFromRecord, autoConfirmed, excludedOf } from "@/lib/inquiry";
+import { KEY_BY_TARGET } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
 import { createRollback } from "@/lib/intake-rollback.server";
@@ -191,28 +191,12 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     intake_required_fields: [...new Set(["customerType", ...intakeRequired])],
     form_answers: formAnswers,
   };
-  // כל פרט מלא בצ׳קליסט מקבל V; שדות החובה של הטופס אינם בצ׳קליסט. ללקוח פרטי אין שם ארגון לאשר.
-  const intakeForm = formFromRecord(oppData, { account_name: isOrg ? mapped.org_name : name, customer_type: customerType }, contactData);
-  oppData.confirmed_fields = autoConfirmed(intakeForm, excludedOf([...oppData.intake_required_fields, ...(isOrg ? [] : ["orgName"])]));
+  // הטופס הציבורי אינו מאשר פרטים בשם מנהל התפעול — כל אישור (V) נעשה בידי המנהל בתיק הפנייה.
+  oppData.confirmed_fields = [];
   const opp = await save("Opportunity", oppData);
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
-  // הלקוח בחר מרצים וציין תאריך ושעה — בקשות זמינות נשלחות מיד. בלי תאריך או שעה — נשמרים כהעדפה בלבד.
-  // בקשה שנכשלה (למשל מרצה שאינו פעיל) לא מבטלת את הפנייה.
-  if (mapped.requested_date && mapped.requested_time) {
-    const proposed = `${mapped.requested_date}T${mapped.requested_time}:00`;
-    const autoActor = { ...actor, publicFormAutoSend: true };
-    for (const lecturerId of preferred.slice(0, MAX_LECTURERS)) {
-      const lecturer = await service.entities.Lecturer.get(lecturerId).catch(() => null);
-      if (!lecturer) continue;
-      track("AvailabilityCheck", await saveRecord({
-        service, entity: "AvailabilityCheck", mode: "app", actor: autoActor,
-        data: {
-          opportunity_id: opp.record.id, lecturer_id: lecturerId, availability_request_status: "pending",
-          delivery_status: "sent", delivery_channel: lecturer.user_id ? "app" : "whatsapp", proposed_datetime: proposed,
-        },
-      }));
-    }
-  }
+  // בקשות זמינות אינן נשלחות מהטופס הציבורי. המרצים שהלקוח ביקש נשמרים כהעדפה בלבד,
+  // והמנהל שולח בקשות בפעולה מפורשת אחרי שיחה, השלמת הצ׳קליסט ובחירת מרצים.
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (!values.some((v) => v.id === value_id)) continue;

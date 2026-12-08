@@ -1,55 +1,163 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
-import { NudgeAlert } from "./NudgeAlert";
 import BoardToolbar from "./board/BoardToolbar";
 import BoardGroup from "./board/BoardGroup";
+import BoardEmptyState from "./board/BoardEmptyState";
+
+import { LANE_SORT, recentDone, RECENT_MAX } from "@/lib/board-cards";
+import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
+import { readBoardPrefs, writeBoardPrefs, readLaneScroll } from "@/lib/board-prefs";
 
 const SHOWN_ORGS = ["test", "test1"];
-const RECENT_DONE = 6;
 const SHOWN_FROM = "2026-12-05";
-
-const isUrgent = (o) => o.boardState === "open" && daysUntil(o.date) <= 14;
-const needsNir = (o) => o.assignmentAtRisk || nextActionOf(o)?.needsNir;
-const PREDICATES = { all: () => true, mine: needsNir, urgent: isUrgent, risk: (o) => o.assignmentAtRisk };
-const byDate = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
 
 export function AdminHome() {
   const navigate = useNavigate();
-  const { opportunities } = useOpportunityStore();
+  const { opportunities, lecturers } = useOpportunityStore();
+  const nameOf = useMemo(() => {
+    const names = new Map(lecturers.map((l) => [l.id, l.name]));
+    return (id) => names.get(id) || "";
+  }, [lecturers]);
   const [filter, setFilter] = useState("all");
+  const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState({});
+  const [range, setRange] = useState(30);
+  const [ready, setReady] = useState(false);
+  const scrollRestored = useRef(false);
+
+  // שחזור סביבת העבודה — מסנן, קטגוריה, חיפוש ומצב קטגוריות — גם אחרי רענון.
+  useEffect(() => {
+    const prefs = readBoardPrefs();
+    setFilter(prefs.filter);
+    setCategory(prefs.category);
+    setQuery(prefs.query);
+    setCollapsed(prefs.collapsed);
+    setRange(prefs.range);
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (ready) writeBoardPrefs({ filter, category, query, collapsed, range });
+  }, [ready, filter, category, query, collapsed, range]);
+
+  // שמירת מיקום הגלילה (עמוד ורשימות) בזמן הגלילה, לחזרה מדויקת ללוח.
+  useEffect(() => {
+    let timer;
+    const save = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() }), 250);
+    };
+    window.addEventListener("scroll", save, true);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", save, true);
+    };
+  }, []);
+
+  // שחזור מיקום הגלילה לאחר שהנתונים נטענו.
+  useEffect(() => {
+    if (!ready || scrollRestored.current || !opportunities.length) return;
+    scrollRestored.current = true;
+    const prefs = readBoardPrefs();
+    requestAnimationFrame(() => {
+      window.scrollTo(0, prefs.scroll || 0);
+      document.querySelectorAll("[data-board-lane]").forEach((el) => {
+        const top = prefs.lanes[el.getAttribute("data-board-lane")];
+        if (top) el.scrollTop = top;
+      });
+    });
+  }, [ready, opportunities.length]);
+
   // תצוגה בלבד: בלוח מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
   // פניות חדשות (מהיום והלאה) מוצגות תמיד.
   const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase()) || String(o.createdDate || "") >= SHOWN_FROM), [opportunities]);
   const opps = useMemo(() => shown.filter((o) => o.boardState === "open"), [shown]);
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
-  const done = useMemo(() => shown.filter((o) => o.boardState === "done").sort((a, b) => byDate(b, a)).slice(0, RECENT_DONE), [shown]);
-  const openOpp = (o) => navigate({ to: "/inquiries/$id", params: { id: o.id } });
+  const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done"), range), [shown, range]);
+  const openOpp = (o) => {
+    writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() });
+    navigate({ to: "/inquiries/$id", params: { id: o.id } });
+  };
 
-  const counts = useMemo(() => Object.fromEntries(Object.entries(PREDICATES).map(([k, p]) => [k, opps.filter(p).length])), [opps]);
+  // הקטגוריה והחיפוש חלים על הכל — גם על מוני המסננים, כך שהמונה על כל מסנן תואם למה שיוצג בלחיצה עליו.
+  const scoped = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const keep = (o) => inCategory(o, category) && (!q || [o.org, o.contact, o.topic].some((v) => String(v || "").toLowerCase().includes(q)));
+    return { open: opps.filter(keep), done: done.filter(keep) };
+  }, [opps, done, category, query]);
+
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scoped.open.filter(f.test).length])), [scoped]);
+  // הסיכום בכותרת — תמיד על כל הפניות הפעילות בלוח, בלי קשר לסינון.
+  const totals = useMemo(() => ({ all: opps.length, mine: opps.filter(filterTest("mine")).length }), [opps]);
 
   const byStatus = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const match = (o) => !q || [o.org, o.contact, o.topic].some((v) => String(v || "").toLowerCase().includes(q));
+    const test = filterTest(filter);
     const m = {};
-    opps.filter((o) => PREDICATES[filter](o) && match(o)).sort(byDate).forEach((o) => (m[o.status] ||= []).push(o));
-    m["בוצעה"] = filter === "all" ? done.filter(match) : [];
+    scoped.open.filter(test).forEach((o) => (m[o.status] ||= []).push(o));
+    Object.entries(LANE_SORT).forEach(([status, sort]) => m[status]?.sort(sort));
+    m["בוצעה"] = filter === "all" ? scoped.done.slice(0, RECENT_MAX) : [];
     return m;
-  }, [opps, done, filter, query]);
+  }, [scoped, filter]);
+
+  const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
+  const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
+
+  // חיפוש או סינון פעילים פותחים כל קטגוריה שיש בה תוצאות; ניקויים מחזיר את המצב השמור.
+  const filtering = filter !== "all" || category !== "all" || query.trim() !== "";
+  const clearFilters = () => {
+    setFilter("all");
+    setCategory("all");
+    setQuery("");
+  };
+  const groupOpen = (g) => (filtering && g.lanes.some((l) => (byStatus[l.status] || []).length) ? true : collapsed[g.key] !== true);
+  const toggleGroup = (g) => setCollapsed((c) => ({ ...c, [g.key]: c[g.key] !== true }));
 
   return (
-    <div className="min-h-screen bg-background px-5 py-6 md:px-8">
-      <BoardToolbar counts={counts} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onNew={() => navigate({ to: "/inquiries/new" })} />
-      <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
-      <NudgeAlert opps={opps} onOpen={openOpp} />
-      <div className="mt-5 grid gap-4 xl:grid-cols-3">
-        {BOARD_GROUPS.map((g) => (
-          <BoardGroup key={g.key} group={g} byStatus={byStatus} isUrgent={isUrgent} onOpen={openOpp} />
-        ))}
+    <div className="min-h-screen bg-board-page pb-6">
+      <div className="sticky top-14 z-20 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:top-0 lg:px-6">
+        <BoardToolbar
+          counts={counts}
+          totals={totals}
+          filter={filter}
+          setFilter={setFilter}
+          category={category}
+          setCategory={setCategory}
+          query={query}
+          setQuery={setQuery}
+          onClear={filtering ? clearFilters : null}
+          onNew={() => navigate({ to: "/inquiries/new" })}
+        />
+      </div>
+      <div className="px-4 pt-3 lg:px-6">
+        <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
+        {results === 0 ? (
+          <BoardEmptyState
+            {...emptyMessage({ filter, category, query })}
+            onClear={filtering ? clearFilters : null}
+            onNew={() => navigate({ to: "/inquiries/new" })}
+          />
+        ) : (
+          <div className="mt-3 flex flex-col gap-3">
+            {groups.map((g) => (
+              <BoardGroup
+                key={g.key}
+                group={g}
+                open={groupOpen(g)}
+                onToggle={() => toggleGroup(g)}
+                byStatus={byStatus}
+                nameOf={nameOf}
+                onOpen={openOpp}
+                range={range}
+                onRangeChange={setRange}
+                filtering={filtering}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

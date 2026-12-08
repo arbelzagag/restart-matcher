@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Bell, CalendarClock, Check, X } from "lucide-react";
-import { formatDateLong, daysFromToday, relativeLabel, formatMoney } from "@/lib/lecturer-format";
+import { CalendarClock, Check, X } from "lucide-react";
+import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 
@@ -16,7 +16,8 @@ const BTN_ALT = "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00] hover:bg-[#fdeecd]
 export function AvailabilityRequestCard({ request, primary, onRespond, onShowCalendar }) {
   const [showAlt, setShowAlt] = useState(false);
   const days = request.date ? daysFromToday(request.date) : null;
-  const participants = request.participants == null ? "—" : `${request.participants} משתתפים`;
+  const participants = request.participants == null || request.participants === "" ? TBD : `${request.participants} משתתפים`;
+  const values = request.values || [];
 
   return (
     <article
@@ -25,7 +26,18 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       }`}
     >
       <div className="mb-4 flex items-start justify-between gap-4">
-        <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.topic || "נושא יימסר בהמשך"}</h3>
+        <div className="min-w-0">
+          <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.org || "ארגון טרם נקבע"}</h3>
+          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{request.topic || "נושא ההרצאה טרם נקבע"}</p>
+          {values.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
+              {values.map((v) => (
+                <span key={v} className="rounded-md bg-[#e0f4f7] px-2 py-0.5 text-[12.5px] font-semibold text-[#00808f]">{v}</span>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
           {days != null && (
@@ -36,21 +48,17 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         </div>
       </div>
 
-      {request.nudged && !request.locked && (
-        <p className="mb-4 flex items-center gap-2 rounded-[10px] border border-[#e8cfa4] bg-[#fff7e8] px-4 py-3 text-[15px] font-semibold text-[#8a5a00]">
-          <Bell className="h-4 w-4 shrink-0" /> תזכורת מניר: הבקשה ממתינה לתשובתך
-        </p>
-      )}
-
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
-        <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : "יימסר בהמשך"} />
-        <Row label="שעה" value={request.time || "—"} />
+        <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : TBD} />
+        <Row label="שעה" value={request.time || TBD} />
+        <Row label="מיקום ואופן ההרצאה" value={placeOf(request)} />
         <Row label="משתתפים" value={participants} />
-        <Row label="מיקום" value={request.location || "—"} />
-        <Row label="ארגון" value={request.org || "—"} />
-        <Row label="קהל" value={request.audience || "—"} />
-        <Row label="הסכום שהוצע" value={request.fee != null ? formatMoney(request.fee) : "—"} />
+        <Row label="קהל יעד" value={request.audience || TBD} />
       </dl>
+
+      {!request.locked && (
+        <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
+      )}
 
       <AnimatePresence initial={false}>
         {request.locked ? (
@@ -73,6 +81,15 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       </AnimatePresence>
     </article>
   );
+}
+
+const TBD = "טרם נקבע";
+
+// מיקום ואופן ההרצאה בשורה אחת: וירטואלי · או ״כתובת · פיזי״.
+function placeOf(r) {
+  if (r.format === "virtual") return "וירטואלי";
+  if (r.format === "physical") return `${r.location || "מיקום טרם נקבע"} · פיזי`;
+  return r.location || TBD;
 }
 
 function Row({ label, value }) {

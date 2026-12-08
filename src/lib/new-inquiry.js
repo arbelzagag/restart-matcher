@@ -42,7 +42,8 @@ export function toOpportunityData(form, { accountId, contactId, complete }) {
 
 // שגיאות שמירה לפי שדה ברשומה ← שדה בטופס.
 const ERROR_FIELDS = {
-  account_name: "orgName", phone: "phone", email: "phone", full_name: "contactName",
+  account_name: "orgName", phone: "phone", email: "email", full_name: "contactName",
+  requester_name: "contactName", requester_phone: "phone", requester_email: "email", account_id: "customerType",
   opportunity_title: "topic", requested_topic: "topic", requested_date: "date", requested_time: "time",
   requested_location: "location", audience_description: "audience", estimated_attendees: "participants",
   quoted_amount: "fee", internal_notes: "notes",

@@ -1,0 +1,217 @@
+// תצוגת הלוח הראשי: מיון לכל תת־קטגוריה, חלוקה פנימית לקבוצות ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
+import { nextActionOf, daysUntil } from "@/lib/next-action";
+import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
+import { responseGroupOf } from "@/lib/response-groups";
+
+export const RECENT_DAYS = 30;
+export const RECENT_MAX = 5;
+const NONE = "טרם נקבע";
+
+// אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
+export const URGENT_DAYS = 14;
+// הרצאה מתוכננת כבר שובצה — אינה מסומנת כדחופה.
+export const isUrgentCard = (o) => o.boardState === "open" && o.status !== "אושרה" && daysUntil(o.date) <= URGENT_DAYS;
+// הסיבה לדחיפות, בקצרה — מתוך אותו נתון (מועד ההרצאה).
+export function urgencyText(o) {
+  const d = daysUntil(o.date);
+  return d < 0 ? "המועד עבר" : d === 0 ? "ההרצאה היום" : d === 1 ? "ההרצאה מחר" : `נותרו ${d} ימים`;
+}
+
+const fmtDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
+const byDate = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
+const byAge = (a, b) => String(a.createdDate || "").localeCompare(String(b.createdDate || ""));
+const nirFirst = (a, b) => Number(!!nextActionOf(b)?.needsNir) - Number(!!nextActionOf(a)?.needsNir);
+
+// פנייה חדשה: לפי ותק (הוותיקה קודם). בירור: דורשות טיפול קודם, ואז ותק. התאמה ומתוכננות: מועד קרוב קודם.
+export const LANE_SORT = {
+  "חדשה": byAge,
+  "פרטים אושרו": (a, b) => nirFirst(a, b) || byAge(a, b),
+  "ממתין לתשובות": byDate,
+  "מרצה נבחר": byDate,
+  "אושרה": byDate,
+};
+
+// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30), מהחדשה לישנה.
+export function recentDone(items, days = RECENT_DAYS) {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  return items.filter((o) => (o.date || o.executionDate || "") >= since).sort((a, b) => byDate(b, a));
+}
+
+// מועד בלי אזור זמן נשמר כ-UTC.
+const toTime = (s) => Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
+const fmtDay = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).format(t);
+const dayIL = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(t);
+// ימים קלנדריים (שעון ישראל) מאז השליחה: 0 = נשלחה היום.
+const daysSince = (t) => Math.round((Date.parse(dayIL(Date.now())) - Date.parse(dayIL(t))) / 864e5);
+
+// מועדי השליחה של בקשות הזמינות הפעילות שעדיין ממתינות לתשובה. בקשה שנענתה, בוטלה או שהיא טיוטה — אינה נכללת.
+const pendingSentTimes = (o) =>
+  (o.invited || [])
+    .filter((r) => r.sendStatus !== "draft" && r.status === "pending" && r.sentAt)
+    .map((r) => toTime(r.sentAt))
+    .filter(Number.isFinite);
+// משך ההמתנה של הפנייה = הבקשה הממתינה הארוכה ביותר. null כשאין בקשות ממתינות.
+export function maxWaitOf(o) {
+  const times = pendingSentTimes(o);
+  return times.length ? daysSince(Math.min(...times)) : null;
+}
+
+const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
+function waitText(waits) {
+  const max = Math.max(...waits);
+  if (waits.some((d) => d !== max)) return `זמן המתנה מרבי: ${daysText(max)}`;
+  if (max <= 0) return waits.length === 1 ? "בקשת הזמינות נשלחה היום" : "בקשות הזמינות נשלחו היום";
+  return max === 1 ? "ממתינים לתשובה יום אחד" : `ממתינים לתשובה כבר ${max} ימים`;
+}
+
+// ---- חלוקה פנימית בתוך תת־קטגוריה: כל פנייה בקבוצה אחת בלבד, והמיון הקיים נשמר בתוך כל קבוצה ----
+function partition(items, buckets, valueOf) {
+  const groups = buckets.map((b) => ({ key: b.key, label: b.label, items: [] }));
+  items.forEach((o) => {
+    const v = valueOf(o);
+    groups[buckets.findIndex((b) => b.test(v))].items.push(o);
+  });
+  return groups.filter((g) => g.items.length);
+}
+
+// מתוכננת: לפי קרבת המועד.
+const PERIODS = [
+  { key: "past", label: "המועד עבר", test: (d) => d < 0 },
+  { key: "week", label: "השבוע הקרוב", test: (d) => d <= 7 },
+  { key: "month", label: "החודש הקרוב", test: (d) => d <= 30 },
+  { key: "later", label: "בהמשך", test: () => true },
+];
+// בירור וממתינה לשיבוץ: לפי מנגנון הדחיפות הקיים בלבד.
+const URGENCY = [
+  { key: "urgent", label: "דחופות", test: isUrgentCard },
+  { key: "rest", label: "יתר הפניות", test: () => true },
+];
+// בדיקת זמינות: לפי משך ההמתנה לתשובות. פנייה בלי בקשות ממתינות (למשל כולם השיבו) מוצגת בקבוצה משלה.
+const WAITS = [
+  { key: "wait3", label: "ממתינות 3 ימים ומעלה", test: (d) => d != null && d >= 3 },
+  { key: "wait1", label: "ממתינות 1–2 ימים", test: (d) => d != null && d >= 1 },
+  { key: "wait0", label: "ממתינות מהיום", test: (d) => d != null },
+  { key: "none", label: "אין בקשות ממתינות", test: () => true },
+];
+
+// הקבוצות של תת־קטגוריה, או null כשהיא מוצגת כרשימה אחת (פנייה חדשה, הרצאות שהתקיימו).
+export function sectionsOf(status, items) {
+  if (status === "אושרה") return partition(items, PERIODS, (o) => daysUntil(o.date));
+  if (status === "ממתין לתשובות") return partition(items, WAITS, maxWaitOf);
+  if (status === "פרטים אושרו" || status === "מרצה נבחר") {
+    const groups = partition(items, URGENCY, (o) => o);
+    // בלי פניות דחופות אין מה להפריד — רשימה אחת, בלי כותרת ״יתר הפניות״ בודדת.
+    return groups.some((g) => g.key === "urgent") ? groups : null;
+  }
+  return null;
+}
+
+// ״תאריך ושעה״ — רשימה טבעית בעברית.
+const listText = (labels) => (labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} ו${labels[labels.length - 1]}`);
+function missingText(o) {
+  const missing = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired));
+  return listText(missing.map((f) => f.label));
+}
+
+// חיוויים קומפקטיים באזור ״התאמה ושיבוץ״ — רק מנתוני בקשות הזמינות הקיימים, בלי כללים חדשים.
+// alt = הצעת מועד חלופי שממתינה להחלטה · wait = משך ההמתנה לתשובה (ניטרלי — המתנה אינה שגיאה).
+export function matchSignals(o) {
+  if (o.status !== "ממתין לתשובות" && o.status !== "מרצה נבחר") return [];
+  const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
+  const signals = [];
+  const alt = live.filter((r) => responseGroupOf(r) === "alt").length;
+  if (alt) signals.push({ key: "alt", tone: "alt", text: alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  if (o.status === "ממתין לתשובות") {
+    const times = pendingSentTimes(o);
+    if (times.length) {
+      signals.push({
+        key: "wait",
+        tone: "wait",
+        text: waitText(times.map(daysSince)),
+        title: `ממתינים לתשובה מאז ${fmtDay(Math.min(...times))}`,
+      });
+    }
+  }
+  return signals;
+}
+
+// אישור זמינות תקף (אותו כלל של nextActionOf) — חיווי ירוק ועדין.
+const READY = { text: "ניתן לשבץ", tone: "ready" };
+
+// חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
+// נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
+export function cardAlert(o) {
+  if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
+  const next = nextActionOf(o);
+  if (!next) return null;
+  switch (o.status) {
+    case "פרטים אושרו":
+      return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
+    case "ממתין לתשובות":
+      if (next.action === "שיבוץ מרצה") return READY;
+      return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
+    case "מרצה נבחר":
+      if (next.action === "שיבוץ מרצה") return READY;
+      return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
+    case "אושרה":
+      return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
+    default:
+      return null;
+  }
+}
+
+// מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
+const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
+
+// שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
+// received = תאריך קבלה · topic = נושא · date = מועד · counter = מוני זמינות · meta = מידע משני · missing = חסר שחוסם.
+export function cardLines(o, nameOf) {
+  const a = o.answers || {};
+  switch (o.status) {
+    case "חדשה":
+      return [
+        { kind: "received", label: "התקבלה", value: fmtDate(o.createdDate) || NONE },
+        // נושא הבקשה בלבד — בלי תגיות הערכים.
+        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
+        dateLine(o, "מועד מבוקש"),
+      ];
+    case "פרטים אושרו": {
+      const missing = missingText(o);
+      return [
+        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
+        dateLine(o, "מועד מבוקש"),
+        ...(missing ? [{ kind: "missing", label: "נדרש להשלמה", value: missing }] : []),
+      ];
+    }
+    case "ממתין לתשובות":
+      return [
+        dateLine(o, "מועד מבוקש"),
+        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
+        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+      ];
+    case "מרצה נבחר": {
+      const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
+      return [
+        dateLine(o, "מועד מבוקש"),
+        { kind: "meta", label: "אישרו זמינות", value: String(a.approved || 0), tone: "positive" },
+        // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
+        ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
+      ];
+    }
+    case "אושרה":
+      return [
+        dateLine(o, "מועד ההרצאה"),
+        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
+        { kind: "meta", label: "מיקום", value: o.location || NONE },
+      ];
+    case "בוצעה":
+      return [
+        { kind: "date", label: "מועד ההרצאה", value: fmtDate(o.date) || NONE, time: "" },
+        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
+      ];
+    default:
+      return [];
+  }
+}

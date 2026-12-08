@@ -31,7 +31,8 @@ function StatusBadge({ item }) {
 }
 
 // פאנל היסטוריית הרצאות של מרצה — מקבל את הפריטים המחושבים בשרת.
-export function LecturerHistoryPanel({ lectures = [] }) {
+// showFee — עמודת השכר מוצגת רק בצד האדמין; בממשק המרצה אין שום נתון כספי.
+export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
   const [filter, setFilter] = useState("all");
   const navigate = useNavigate();
   const openLead = (id) => navigate({ to: `/opportunities/${id}` });
@@ -86,7 +87,7 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                   <th className="px-4 py-3 text-start font-medium">ארגון</th>
                   <th className="px-4 py-3 text-start font-medium">מיקום</th>
                   <th className="px-4 py-3 text-center font-medium">סטטוס</th>
-                  <th className="px-4 py-3 text-start font-medium">השכר שלי</th>
+                  {showFee && <th className="px-4 py-3 text-start font-medium">השכר שלי</th>}
                 </tr>
               </thead>
               <tbody>
@@ -104,7 +105,7 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                     <td className="px-4 py-3 text-foreground/80">{l.org || "—"}</td>
                     <td className="px-4 py-3 text-foreground/80">{l.location || "—"}</td>
                     <td className="px-4 py-3 text-center"><StatusBadge item={l} /></td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-primary">{formatMoney(l.fee)}</td>
+                    {showFee && <td className="whitespace-nowrap px-4 py-3 font-semibold text-primary">{formatMoney(l.fee)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -130,7 +131,7 @@ export function LecturerHistoryPanel({ lectures = [] }) {
                   <span>{formatDate(l.date)}{l.time ? ` · ${l.time}` : ""}</span>
                   {l.location ? <span>{l.location}</span> : null}
                 </div>
-                <div className="mt-2 text-sm font-semibold text-primary">{formatMoney(l.fee)}</div>
+                {showFee && <div className="mt-2 text-sm font-semibold text-primary">{formatMoney(l.fee)}</div>}
               </button>
             ))}
           </div>

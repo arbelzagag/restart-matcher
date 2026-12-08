@@ -1,6 +1,8 @@
 // כללי תהליך — רק בשמירה רגילה (לא בייבוא), ורק כשהשדה שהכלל חל עליו משתנה באותה שמירה.
 import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
-import { isEmpty } from "@/lib/schema/fields";
+import { isEmpty, emailError, normalizePhone } from "@/lib/schema/fields";
+import { phoneError } from "@/lib/phone-countries";
+import { sendBlockersOf } from "@/lib/availability-rule";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
@@ -52,7 +54,18 @@ export const PROCESS = {
     if (byContact.length) err("contact_id", "איש הקשר כבר משויך ללקוח אחר");
   },
 
-  async Opportunity({ rec, err, changed, db, id, actor }) {
+  async Opportunity({ rec, err, changed, db, id, actor, isCreate }) {
+    // פתיחת פנייה ידנית (לא מהטופס הציבורי): פרטי הלקוח הנדרשים. חל רק ביצירה — לא על פניות קיימות.
+    if (isCreate && !actor.system && rec.inquiry_source !== "website") {
+      if (isEmpty(rec.requester_name)) err("requester_name", "שם איש הקשר נדרש");
+      const phoneMsg = isEmpty(rec.requester_phone) ? "טלפון נדרש" : phoneError(normalizePhone(rec.requester_phone));
+      if (phoneMsg) err("requester_phone", phoneMsg);
+      const emailMsg = isEmpty(rec.requester_email) ? "אימייל נדרש" : emailError(rec.requester_email);
+      if (emailMsg) err("requester_email", emailMsg);
+      const account = isEmpty(rec.account_id) ? null : await db.get("Account", rec.account_id);
+      if (!account?.customer_type) err("account_id", "יש לבחור סוג לקוח");
+    }
+
     // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
       const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
@@ -136,15 +149,18 @@ export const PROCESS = {
 
     // שליחה = בקשה חדשה שנשלחת, מעבר מטיוטה לנשלחה, או שליחה חוזרת (מועד נגדי).
     const resending = !isCreate && changed("sent_at") && !isEmpty(rec.sent_at) && rec.delivery_status !== "draft";
-    if (isSending({ rec, before, changed, isCreate }) || resending) {
+    if (isSending({ rec, before, changed, isCreate })) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
+      // מדיניות השליחה הסמכותית — זהה לממשק ולפעולת השליחה. אין חריגים לפי תפקיד או מקור פנייה.
       const opp = await db.get("Opportunity", rec.opportunity_id);
-      // אכיפה גלובלית: פנייה חדשה (לפני שיחה ובירור של מנהל התפעול) חסומה לשליחה — לכל מסלול, כולל פעולות מערכת.
-      // חריג יחיד: שליחה אוטומטית מהטופס הציבורי למרצים שהלקוח בחר, כשצוינו תאריך ושעה.
-      if (!opp || (opp.sales_status === "new" && !actor.publicFormAutoSend))
-        err("opportunity_id", "הפנייה עדיין חדשה — יש לקדם אותה לבירור ומחיר ולאשר את הפרטים לפני שליחת בקשות זמינות");
-      // מנהל (ניר) רשאי לשלוח לפי שיקול דעתו גם לפני שכל הפרטים אושרו.
-      else if (opp.sales_status !== "approved" && !actor.isAdmin) err("opportunity_id", "שולחים בקשת זמינות רק להזדמנות שאושרה");
+      const [account, contact] = await Promise.all([
+        opp?.account_id ? db.get("Account", opp.account_id) : null,
+        opp?.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
+      ]);
+      const blockers = sendBlockersOf(opp, account, contact);
+      if (blockers.length) err("opportunity_id", blockers[0]);
+    } else if (resending) {
+      if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
     }
 
     if (anyChanged(changed, ["delivery_channel", "lecturer_id"]) && rec.delivery_channel === "app") {

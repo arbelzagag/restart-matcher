@@ -33,58 +33,74 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
     setSending(true);
     setResults(null);
 
-    const perLecturer = [];
-    const tracking = {};
+    const fee = opportunity.isVolunteer ? null : Number(offeredFee) || null;
     const now = new Date().toISOString();
 
-    if (channel === "email") {
-      const result = openEmail(recipients, subject, message);
-      for (const l of recipients) {
+    // 1–3. בדיקת הזכאות והשמירה קודמות לכל פתיחה של ערוץ תקשורת.
+    // מדיניות השליחה נאכפת בשמירה עצמה: כשהיא חוסמת — לא נשמרת רשומה, מוצגת הסיבה בעברית,
+    // ואף ערוץ לא נפתח. רק מרצה שהבקשה שלו נשמרה בפועל ממשיך הלאה.
+    const saved = [];
+    const persistErrors = [];
+    for (const l of recipients) {
+      try {
+        await upsertInvitation(opportunity, l.id, channel, "sent", fee);
+        saved.push(l);
+      } catch (err) {
+        persistErrors.push({ name: l.name, text: invitationErrorText(err) });
+      }
+    }
+
+    // 4. פתיחת ערוץ התקשורת — רק אחרי שמירה מוצלחת.
+    const perLecturer = [];
+    const tracking = {};
+    if (saved.length && channel === "email") {
+      const result = openEmail(saved, subject, message);
+      for (const l of saved) {
         const ok = result.ok && !!l.email;
-        const reason = !l.email ? "missing_email" : result.reason;
-        perLecturer.push({ id: l.id, name: l.name, success: ok, reason });
+        perLecturer.push({ id: l.id, name: l.name, success: ok, reason: !l.email ? "missing_email" : result.reason });
         tracking[l.id] = { channel: "email", sendStatus: ok ? "sent" : "failed", sentAt: now };
       }
-    } else if (channel === "whatsapp") {
-      await openWhatsAppBulk(recipients, message, (l, result) => {
-        const ok = result.ok;
-        perLecturer.push({ id: l.id, name: l.name, success: ok, reason: result.reason });
-        tracking[l.id] = { channel: "whatsapp", sendStatus: ok ? "opened" : "failed", sentAt: now };
+    } else if (saved.length && channel === "whatsapp") {
+      await openWhatsAppBulk(saved, message, (l, result) => {
+        perLecturer.push({ id: l.id, name: l.name, success: result.ok, reason: result.reason });
+        tracking[l.id] = { channel: "whatsapp", sendStatus: result.ok ? "opened" : "failed", sentAt: now };
       });
-    } else {
-      // ערוץ אפליקציה — הבקשה נרשמת במסד ומופיעה בממשק המרצה בלבד.
-      recipients.forEach((l) => {
+    } else if (saved.length) {
+      // ערוץ אפליקציה — הרשומה שנשמרה היא ההודעה עצמה.
+      saved.forEach((l) => {
         perLecturer.push({ id: l.id, name: l.name, success: true });
         tracking[l.id] = { channel: "app", sendStatus: "sent", sentAt: now };
       });
     }
 
-    // שמירת כל הזימונים במסד הנתונים — לכל ערוץ.
-    const persistErrors = [];
-    for (const l of recipients) {
+    // תיעוד התוצאה בפועל של הערוץ על הבקשה שכבר נשמרה.
+    for (const l of saved) {
       const t = tracking[l.id];
-      try {
-        await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus, opportunity.isVolunteer ? null : Number(offeredFee) || null);
-      } catch (err) {
-        persistErrors.push(`${l.name}: ${invitationErrorText(err)}`);
-      }
+      if (!t || t.sendStatus === "sent") continue;
+      await upsertInvitation(opportunity, l.id, t.channel, t.sendStatus, fee).catch(() => {});
     }
 
     setSending(false);
-    setResults({ perLecturer });
+    if (perLecturer.length) setResults({ perLecturer });
 
-    const successCount = perLecturer.filter((r) => r.success).length;
-    if (successCount === recipients.length && persistErrors.length === 0) {
-      toast.success(`בקשות זמינות נשלחו ל־${successCount} מרצים דרך ${CHANNEL_LABELS[channel] || channel}`);
-    } else if (successCount > 0) {
-      toast.info(`${successCount} מתוך ${recipients.length} — נשלחו`);
-    } else {
-      toast.error("השליחה נכשלה — בדוק פרטי קשר של המרצים");
-    }
-    if (persistErrors.length > 0) {
-      toast.error(`${persistErrors.length} בקשות זמינות לא נשמרו`, {
-        description: persistErrors.slice(0, 3).join(" · "),
+    if (persistErrors.length) {
+      const all = persistErrors.length === recipients.length;
+      toast.error(all ? "בקשת הזמינות לא נשלחה" : `${persistErrors.length} בקשות זמינות לא נשלחו`, {
+        description: [...new Set(persistErrors.map((e) => e.text))].slice(0, 3).join(" · "),
       });
+    }
+
+    const opened = perLecturer.filter((r) => r.success).length;
+    if (opened > 0 && opened === perLecturer.length) {
+      toast.success(`בקשות הזמינות נרשמו ונפתח ${CHANNEL_LABELS[channel] || channel} ל־${opened} מרצים`, {
+        description: channel === "app"
+          ? "הבקשה מופיעה אצל המרצה באפליקציה"
+          : "פתיחת ההודעה אינה אישור מסירה — יש לאשר את השליחה בערוץ",
+      });
+    } else if (opened > 0) {
+      toast.info(`${opened} מתוך ${perLecturer.length} — נשמרו ונפתחו`);
+    } else if (perLecturer.length) {
+      toast.error("פתיחת ערוץ התקשורת נכשלה — בדוק פרטי קשר של המרצים");
     }
 
     onSent?.(tracking);
@@ -147,9 +163,9 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
         <div className="rounded-xl border border-border bg-muted/30 p-3">
           <div className="flex items-center gap-2 text-[14px] font-bold text-foreground">
             {results.perLecturer.every((r) => r.success) ? (
-              <><CheckCircle2 className="h-4 w-4 text-green-600" /> השליחה הושלמה</>
+              <><CheckCircle2 className="h-4 w-4 text-green-600" /> {channel === "app" ? "הבקשות נרשמו" : "הבקשות נרשמו והערוץ נפתח"}</>
             ) : (
-              <><AlertCircle className="h-4 w-4 text-amber-600" /> חלק מהשליחות נכשלו</>
+              <><AlertCircle className="h-4 w-4 text-amber-600" /> חלק מהערוצים לא נפתחו</>
             )}
           </div>
           <div className="mt-2 space-y-1">
@@ -158,7 +174,7 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
                 <span className="font-medium text-foreground">{r.name}</span>
                 {r.success ? (
                   <span className="font-semibold text-green-700">
-                    {channel === "email" ? "נשלח ✓" : channel === "whatsapp" ? "נפתח ✓" : "נרשם ✓"}
+                    {channel === "app" ? "נרשם ✓" : "נפתח ✓"}
                   </span>
                 ) : (
                   <span className="font-semibold text-red-600">
@@ -168,6 +184,11 @@ export function AvailabilitySendPanel({ opportunity, lecturerIds, onSent, disabl
               </div>
             ))}
           </div>
+          {channel !== "app" && (
+            <p className="mt-2 text-[12px] text-muted-foreground">
+              פתיחת ההודעה אינה הוכחת מסירה — יש לאשר את השליחה בערוץ
+            </p>
+          )}
         </div>
       )}
 
