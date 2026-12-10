@@ -1,0 +1,16 @@
+// רשימת הבורדים היחידה שמותר לקרוא ממנה או לכתוב אליה דרך Monday API.
+// כל בקשה ל-Monday עוברת בבדיקה מול הרשימה הזו — אין דרך לפנות לבורד אחר.
+export const ALLOWED_BOARD_IDS = [
+  "18441119562",
+  "18441119576",
+  "18441120103",
+  "18441122288",
+  "18441122327",
+  "18441122759",
+];
+
+// הבורד שאליו מחובר מאגר המרצים.
+export const LECTURERS_BOARD_ID = "18441120103";
+export const LECTURERS_BOARD_URL = `https://restart-ensemble.monday.com/boards/${LECTURERS_BOARD_ID}`;
+
+export const isAllowedBoard = (boardId) => ALLOWED_BOARD_IDS.includes(String(boardId ?? ""));

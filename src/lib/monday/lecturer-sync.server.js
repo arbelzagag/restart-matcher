@@ -1,0 +1,114 @@
+// סנכרון דו־כיווני של מאגר המרצים עם בורד המרצים במאנדי.
+// הקישור בין הרשומות הוא monday_item_id; אין כפילויות לפריט שכבר מקושר.
+// כל הכתיבות במערכת עוברות ב-saveRecord במצב ייבוא, ולכן אינן מפעילות דחיפה חוזרת (אין לולאה).
+import { saveRecord } from "@/lib/schema/writer.server";
+import { isEmpty } from "@/lib/schema/fields";
+import { LECTURERS_BOARD_ID } from "@/lib/monday/boards";
+import { columnsFromLecturer, patchFromItem } from "@/lib/monday/lecturer-map";
+import { listBoardItems, createBoardItem, updateBoardItem } from "@/lib/monday/client.server";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const canon = (v) => JSON.stringify(v ?? null);
+const failText = (errors) => Object.values(errors || {})[0] || "השמירה נכשלה";
+const nameKey = (v) => String(v || "").replace(/\s+/g, " ").trim();
+// פריט שנמחק מהבורד או מזהה שמגיע מבורד אחר — במקרה כזה נוצר פריט חדש במקומו.
+const isMissingItem = (error) => /not found|does not exist|invalid item|item.*missing/i.test(error?.message || "");
+const sameValue = (field, current, next) =>
+  field === "email"
+    ? String(current || "").trim().toLowerCase() === String(next || "").trim().toLowerCase()
+    : canon(current) === canon(next);
+
+// מרצה אחד → פריט בבורד. בלי מזהה Monday נוצר פריט חדש והמזהה נשמר ברשומה.
+export async function pushLecturer(service, lecturerId) {
+  const lecturer = await service.entities.Lecturer.get(lecturerId);
+  if (!lecturer) return { ok: false, message: "המרצה לא נמצא" };
+  const values = columnsFromLecturer(lecturer);
+  if (lecturer.monday_item_id) {
+    try {
+      await updateBoardItem(LECTURERS_BOARD_ID, lecturer.monday_item_id, values);
+      return { ok: true, action: "updated" };
+    } catch (error) {
+      if (!isMissingItem(error)) throw error;
+    }
+  }
+  const itemId = await createBoardItem(LECTURERS_BOARD_ID, lecturer.full_name || "מרצה", values);
+  if (String(lecturer.monday_item_id) === itemId) return { ok: true, action: "updated" };
+  const res = await saveRecord({
+    service,
+    entity: "Lecturer",
+    id: lecturer.id,
+    mode: "import",
+    data: { monday_item_id: itemId },
+    actor: { system: true },
+  });
+  if (!res.ok) return { ok: false, message: failText(res.errors) };
+  return { ok: true, action: "created", itemId };
+}
+
+// בורד → מערכת: פריטים חדשים נוצרים, פריטים מקושרים מתעדכנים רק בשדות שהשתנו.
+async function pullLecturers(service) {
+  const items = await listBoardItems(LECTURERS_BOARD_ID);
+  const lecturers = rowsOf(await service.entities.Lecturer.filter({}, { limit: 500 }));
+  const byMondayId = new Map(lecturers.filter((l) => l.monday_item_id).map((l) => [String(l.monday_item_id), l]));
+  const byEmail = new Map(lecturers.filter((l) => l.email).map((l) => [l.email.trim().toLowerCase(), l]));
+  // שם זהה משמש לקישור רק כשהוא ייחודי — שם כפול אינו מזהה.
+  const byName = new Map();
+  for (const lecturer of lecturers) {
+    const key = nameKey(lecturer.full_name);
+    if (key) byName.set(key, byName.has(key) ? null : lecturer);
+  }
+  const stats = { created: 0, linked: 0, updated: 0, skipped: 0, failed: [] };
+
+  for (const item of items) {
+    const patch = patchFromItem(item);
+    if (!patch.full_name) {
+      stats.skipped += 1;
+      continue;
+    }
+    const linked = byMondayId.get(String(item.id));
+    // מרצה קיים עם אותו אימייל — מקשרים לפריט הקיים במקום ליצור רשומה כפולה.
+    const existing = linked || (patch.email ? byEmail.get(patch.email.toLowerCase()) : null) || byName.get(nameKey(patch.full_name)) || null;
+    try {
+      if (!existing) {
+        const res = await saveRecord({
+          service,
+          entity: "Lecturer",
+          mode: "import",
+          data: { ...patch, monday_item_id: String(item.id) },
+        });
+        if (!res.ok) stats.failed.push({ name: patch.full_name, message: failText(res.errors) });
+        else stats.created += 1;
+        continue;
+      }
+      const changes = Object.fromEntries(
+        Object.entries(patch).filter(([field, value]) => !isEmpty(value) && !sameValue(field, existing[field], value))
+      );
+      if (!linked) changes.monday_item_id = String(item.id);
+      if (!Object.keys(changes).length) continue;
+      const res = await saveRecord({ service, entity: "Lecturer", id: existing.id, mode: "import", data: changes });
+      if (!res.ok) stats.failed.push({ name: patch.full_name, message: failText(res.errors) });
+      else if (linked) stats.updated += 1;
+      else stats.linked += 1;
+    } catch (error) {
+      stats.failed.push({ name: patch.full_name, message: error?.message || "הסנכרון נכשל" });
+    }
+  }
+  return stats;
+}
+
+// סנכרון מלא: קודם מושכים את השינויים מהבורד, אחר כך דוחפים מרצים שטרם קושרו לפריט.
+export async function syncLecturerPool(service) {
+  const pulled = await pullLecturers(service);
+  const unlinked = rowsOf(await service.entities.Lecturer.filter({}, { limit: 500 })).filter((l) => !l.monday_item_id);
+  const pushed = { created: 0, failed: [] };
+  for (const lecturer of unlinked) {
+    try {
+      const res = await pushLecturer(service, lecturer.id);
+      if (res.ok) pushed.created += 1;
+      else pushed.failed.push({ name: lecturer.full_name, message: res.message });
+    } catch (error) {
+      pushed.failed.push({ name: lecturer.full_name, message: error?.message || "הדחיפה נכשלה" });
+    }
+  }
+  return { pulled, pushed };
+}

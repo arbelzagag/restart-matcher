@@ -4,6 +4,7 @@ import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
 import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
+import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
 // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
@@ -43,6 +44,16 @@ export const AFTER = {
       contactId = contact.record.id;
     }
     if (record.primary_contact_id !== contactId) return save({ entity: "Account", id: record.id, data: { primary_contact_id: contactId } });
+  },
+
+  // מאגר המרצים מסונכרן עם הבורד במאנדי: שינוי בפרטי הזהות נכתב לפריט הבורד.
+  // כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה. הכתיבה מהסנכרון עצמו אינה מפעילה את זה (מצב ייבוא).
+  async Lecturer({ record, isCreate, changed, service }) {
+    const touched = isCreate || SYNCED_FIELDS.some((field) => changed(field));
+    if (!touched || !service) return;
+    const { pushLecturer } = await import("@/lib/monday/lecturer-sync.server");
+    const res = await pushLecturer(service, record.id).catch((error) => ({ ok: false, message: error?.message }));
+    if (res?.ok === false) return { ok: false, errors: { _form: `המרצה נשמר, אבל העדכון במאנדי נכשל: ${res.message}` } };
   },
 
   async Opportunity(ctx) {

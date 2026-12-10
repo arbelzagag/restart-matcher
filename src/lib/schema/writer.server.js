@@ -45,7 +45,7 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   const rec = { ...before, ...patch };
   const changed = (f) => (isCreate ? !isEmpty(rec[f]) : f in patch && canon(before[f]) !== canon(patch[f]));
   const set = (f, v) => { patch[f] = v; rec[f] = v; };
-  const ctx = { db, id, isCreate, before, rec, patch, changed, set, err, errors, actor };
+  const ctx = { service, db, id, isCreate, before, rec, patch, changed, set, err, errors, actor };
 
   if (mode === "app") {
     await AUTOFILL[entity]?.(ctx);
