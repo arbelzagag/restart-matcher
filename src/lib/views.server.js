@@ -4,6 +4,8 @@ import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
+// מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
+const TOPIC_TBD = "נושא ההרצאה טרם נקבע";
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
 const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
@@ -265,7 +267,7 @@ export async function listRequestCards(service, lecturerId) {
         status: ANSWER[c.availability_request_status] || "pending",
         org: acc.get(o.account_id)?.account_name || "",
         // נושא ההרצאה לבד; הערכים שהלקוח ביקש — רשימה נפרדת (כמו ביומן המרצה).
-        topic: o.requested_topic || o.opportunity_title || "",
+        topic: o.requested_topic || TOPIC_TBD,
         values: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
         format: o.lecture_format || "",
         location: o.confirmed_location || o.requested_location || "",
@@ -294,7 +296,8 @@ const HISTORY_STATUS = {
 };
 
 // בממשק המרצה: נושא ההרצאה מהשדה הייעודי בלבד, בלי ערכי הלקוח.
-const lecturerTopic = (o) => o.requestedTopic || o.title || "";
+// שם הפנייה הוא שם הארגון (מוצג בנפרד) — לכן בלי נושא מציגים "טרם נקבע" ולא את שם הפנייה.
+const lecturerTopic = (o) => o.requestedTopic || TOPIC_TBD;
 
 // forLecturer — התצוגה שהמרצה מקבל: בלי שום נתון כספי. האדמין מקבל גם את השכר וסטטוס התשלום.
 export async function listLecturerHistoryViews(service, lecturerId, { forLecturer = false } = {}) {
