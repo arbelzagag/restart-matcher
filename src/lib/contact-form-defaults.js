@@ -72,7 +72,7 @@ export const DEFAULT_FORM = {
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
-    { id: "values", label: "אילו 3 ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: true, maps_to: "" },
+    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 3)", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
@@ -107,7 +107,9 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
   for (const f of activeFields(fields, answers)) {
     if (f.type === "values") {
       const ids = lecturerIdsOf(answers[f.id]);
-      if (ids.length !== MAX_VALUES && (isFieldRequired(f) || ids.length)) errors[f.id] = `יש לבחור בדיוק ${MAX_VALUES} ערכים`;
+      // לפחות ערך אחד (השדה תמיד חובה) ועד MAX_VALUES — לא חייבים בדיוק MAX_VALUES.
+      if (!ids.length && isFieldRequired(f)) errors[f.id] = "יש לבחור לפחות ערך אחד";
+      else if (ids.length > MAX_VALUES) errors[f.id] = `אפשר לבחור עד ${MAX_VALUES} ערכים`;
       else if (ids.some((id) => !values.some((v) => v.id === id))) errors[f.id] = "יש לבחור ערכים מהרשימה";
       continue;
     }
