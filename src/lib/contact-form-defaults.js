@@ -72,7 +72,7 @@ export const DEFAULT_FORM = {
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
     { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
-    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 3)", type: "values", required: true, maps_to: "" },
+    { id: "values", label: "ערכים חשובים להרצאה (1–3)", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },

@@ -5,6 +5,6 @@ import { MAX_VALUES } from "@/lib/contact-form-defaults";
 export default function ValueChips({ id, value = [], values, onChange, invalid, aria }) {
   return (
     <MultiSelectDropdown id={id} value={value} items={values} onChange={onChange} invalid={invalid} aria={aria} max={MAX_VALUES}
-      placeholder={`בחירת עד ${MAX_VALUES} ערכים`} searchPlaceholder="חיפוש ערך" emptyText="לא נמצא ערך כזה" clearLabel="ניקוי" />
+      placeholder={`בחירת 1–${MAX_VALUES} ערכים`} searchPlaceholder="חיפוש ערך" emptyText="לא נמצא ערך כזה" clearLabel="ניקוי" />
   );
 }

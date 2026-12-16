@@ -3,7 +3,6 @@
 const BY_MAPS_TO = {
   full_name: "שם איש הקשר שאיתו נתאם את ההרצאה",
   org_name: "שם הארגון, החברה או הקבוצה שמזמינה את ההרצאה",
-  requested_topic: "כתבו במילים שלכם",
   requested_date: "אם עוד אין תאריך סגור, אפשר להשאיר ריק ולציין טווח בהערות",
   requested_time: "שעת התחלה משוערת",
   audience_description: "למשל: גילאים, תפקידים, רקע, ומה מעסיק את הקהל כרגע",
@@ -14,3 +13,10 @@ const BY_ID = {
 };
 
 export const hintFor = (field) => BY_MAPS_TO[field.maps_to] || BY_ID[field.id] || "";
+
+// טקסט בתוך השדה — דוגמה קצרה במקום שורת הסבר.
+const PLACEHOLDER_BY_MAPS_TO = {
+  requested_topic: "אם כבר יש לכם כיוון, כתבו אותו כאן",
+};
+
+export const placeholderFor = (field) => PLACEHOLDER_BY_MAPS_TO[field.maps_to] || undefined;
