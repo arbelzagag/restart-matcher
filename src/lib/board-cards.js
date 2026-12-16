@@ -1,7 +1,7 @@
 // תצוגת הלוח הראשי: מיון לכל תת־קטגוריה, חלוקה פנימית לקבוצות ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
-import { responseGroupOf } from "@/lib/response-groups";
+import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
 
 export const RECENT_DAYS = 30;
 export const RECENT_MAX = 5;
@@ -120,7 +120,16 @@ export function matchSignals(o) {
   const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
   const signals = [];
   const alt = live.filter((r) => responseGroupOf(r) === "alt").length;
-  if (alt) signals.push({ key: "alt", tone: "alt", text: alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  // בקשות עם מועד פתוח — ממתינות לקביעת מועד מול הלקוח.
+  const open = live.filter(isOpenDate);
+  if (open.length) {
+    const interested = open.filter((r) => responseGroupOf(r) === "interested").length;
+    signals.push({ key: "open", tone: "open", text: interested ? `מועד פתוח · ${interested === 1 ? "מעוניין/ת אחד/ת" : `${interested} מעוניינים`}` : "מועד פתוח" });
+  }
+  if (alt) {
+    const openAlt = open.some((r) => responseGroupOf(r) === "alt");
+    signals.push({ key: "alt", tone: "alt", text: openAlt ? (alt === 1 ? "הוצע מועד" : `${alt} הציעו מועדים`) : alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  }
   if (o.status === "ממתין לתשובות") {
     const times = pendingSentTimes(o);
     if (times.length) {
@@ -186,7 +195,7 @@ export function cardLines(o, nameOf) {
     case "ממתין לתשובות":
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
+        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
         { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
         { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
         { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },

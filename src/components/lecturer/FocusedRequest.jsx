@@ -10,11 +10,14 @@ export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   if (closed) {
     return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}`} />;
   }
+  // מועד פתוח: התשובה היא עניין, לא זמינות — בלי הבטחה להמשך.
   if (request.status === "approved") {
-    return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" />;
+    return request.openDate
+      ? <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: מעוניין/ת" text="תודה! אפשר לשנות את התשובה בכל עת עד לשיבוץ" />
+      : <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" />;
   }
   if (request.status === "declined") {
-    return <Box icon={XCircle} tone="muted" title="התשובה שלך נשמרה: לא זמין/ה" text="תודה על העדכון" />;
+    return <Box icon={XCircle} tone="muted" title={request.openDate ? (request.altDate ? "התשובה שלך נשמרה: הצעת מועדים" : "התשובה שלך נשמרה: לא מתאים לי") : "התשובה שלך נשמרה: לא זמין/ה"} text="תודה על העדכון" />;
   }
   return (
     <div>

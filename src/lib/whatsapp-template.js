@@ -17,8 +17,9 @@ export function waValuesOf(form, lecturerName, origin) {
     "שם_מרצה": lecturerName || "",
     "ארגון": form.orgName || "",
     "נושא": form.topic || "",
-    "תאריך": fmtDate(form.date),
-    "שעה": form.time || "",
+    // בקשה עם מועד פתוח — בלי תאריך או שעה.
+    "תאריך": form.date && form.time ? fmtDate(form.date) : "מועד פתוח, ייקבע בהמשך",
+    "שעה": form.date && form.time ? form.time : "",
     "קישור": `${origin}/lecturer/requests`,
   };
 }

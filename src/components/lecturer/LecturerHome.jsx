@@ -94,6 +94,13 @@ export function LecturerHome({ focusId }) {
         setResponding(false);
       }
     }
+    // מועד פתוח: ניסוח של עניין, בלי הבטחה להמשך.
+    if (req.openDate) {
+      if (payload.answer === "available") toast.success("תודה! סימנת שאת/ה מעוניין/ת");
+      else if (payload.answer === "unavailable") toast.info("תודה על העדכון 🙏");
+      else toast.success("המועדים שהצעת נשלחו לניר — תודה!");
+      return;
+    }
     if (payload.answer === "available") toast.success("תודה! עדכנת שאתה זמין — ניר יחזור אליך לאישור");
     else if (payload.answer === "unavailable") toast.info("נשמח לשתף אותך בהזדמנויות הבאות 🙏");
     else toast.success("הצעת המועד נשלחה לניר — תודה!");

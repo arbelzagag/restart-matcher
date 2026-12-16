@@ -100,7 +100,9 @@ export const AFTER = {
     const responded = ["available", "unavailable", "cancelled"].includes(record.availability_request_status);
     const preAssign = ["coordinating", "availability_received", "awaiting_assignment"];
     if (changed("availability_request_status") && responded && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
-      const available = await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 5);
+      // ״מעוניין/ת״ בבקשה עם מועד פתוח (בלי מועד שמור) אינו אישור זמינות — לא מקדם לשיבוץ.
+      const available = (await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 50))
+        .filter((c) => !isEmpty(c.proposed_datetime));
       const next = available.length ? "availability_received" : "coordinating";
       if (next !== opp.operational_status) return save({ entity: "Opportunity", id: opp.id, data: { operational_status: next } });
     }

@@ -377,7 +377,7 @@ export default function InquiryWorkspace({ opportunity }) {
       onAltDate={actions.answerAltDate}
       canSend={canSend}
       blockers={sendReasonsShort}
-      override={{ labels: overrideLabels, on: overriding, set: setSendOverride }}
+      override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: softMissing.some((m) => m.key === "date" || m.key === "time") }}
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}

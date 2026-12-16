@@ -5,6 +5,7 @@ import ResponseRow from "./ResponseRow";
 // כותרת כל קבוצה — מצב התשובה מוצג פעם אחת כאן, ולא שוב בכל כרטיס.
 const GROUPS = {
   approved: { title: "אישרו זמינות", text: "text-signal-ok", dot: "bg-signal-ok" },
+  interested: { title: "מעוניינים · מועד פתוח", text: "text-[#4b3db0]", dot: "bg-[#7f72dc]" },
   pending: { title: "ממתינים לתשובה", text: "text-signal-wait", dot: "bg-signal-wait" },
   alt: { title: "הציעו מועד חלופי", text: "text-signal-alt", dot: "bg-signal-alt" },
   declined: { title: "לא זמינים", text: "text-muted-foreground", dot: "bg-muted-foreground/40" },

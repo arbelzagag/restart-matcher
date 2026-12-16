@@ -9,6 +9,7 @@ import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
 import AltDateProposal from "./AltDateProposal";
+import OpenDateBadge from "@/components/OpenDateBadge";
 import ApprovedMatchLine from "./ApprovedMatchLine";
 import { waitingText } from "./ResponseStatus";
 import { slotText } from "@/lib/approval-validity";
@@ -24,14 +25,18 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
   const assignable = group === "approved" && onAssign;
 
   return (
-    <div className={`rounded-lg border bg-card ${group === "approved" ? "border-signal-ok/30" : "border-border/70"}`}>
+    <div className={`rounded-lg border bg-card ${group === "approved" ? "border-signal-ok/30" : invite.openDate ? "border-dashed border-[#9d92e6]" : "border-border/70"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
         <LecturerThumb lecturer={lecturer} size="row" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
             {preferred && <PreferredMark />}
+            {invite.openDate && <OpenDateBadge />}
           </div>
+          {group === "interested" && (
+            <p className="text-[12px] font-semibold text-[#4b3db0]">מעוניין/ת · ממתין/ה לקביעת מועד</p>
+          )}
           {/* לצורך החלטת השיבוץ: התאמת הערכים והרצאות שהתקיימו — רק למי שאישר זמינות. */}
           {group === "approved" && rank && <ApprovedMatchLine rank={rank} />}
           {/* אישור שניתן למועד אחר מהמועד הנוכחי של הפנייה אינו פותח שיבוץ. */}

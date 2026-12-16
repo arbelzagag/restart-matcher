@@ -68,8 +68,12 @@ export const PROCESS = {
 
     // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
-      const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
-      if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
+      const answers = id ? await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 5) : [];
+      // ״מעוניין/ת״ בבקשה עם מועד פתוח אינו אישור זמינות — קודם קובעים מועד והמרצה מאשר אותו.
+      const ok = answers.some((c) => !isEmpty(c.proposed_datetime));
+      if (!ok) err("assigned_lecturer_id", answers.length
+        ? "המרצה סימן עניין במועד פתוח — יש לקבוע מועד ולקבל ממנו אישור זמינות לפני השיבוץ"
+        : "אפשר לשבץ רק מרצה שענה שהוא זמין");
       else if (!(await eligibleLecturer(db, rec.assigned_lecturer_id))) err("assigned_lecturer_id", "המרצה אינו פעיל ולכן אי אפשר לשבץ אותו");
       // התנגשות: אותו מרצה כבר משובץ להרצאה אחרת באותו יום.
       const day = (rec.confirmed_datetime || rec.requested_date || "").slice(0, 10);
