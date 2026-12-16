@@ -7,6 +7,7 @@ import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequir
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
+import { resendTargets } from "@/lib/date-resend";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -264,6 +265,43 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
       alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
     });
     return res.ok ? { ok: true } : res;
+  });
+
+// שליחת המועד הנוכחי של הפנייה לאישור — למרצים שקיבלו בקשה עם מועד פתוח או למועד קודם.
+// כל בקשה חוזרת להיות ״ממתינה לתשובה״ עם המועד הנוכחי (כמו מועד נגדי). רק ניר יוזם — לא אוטומטית.
+export const adminResendDate = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const { opp, checks } = await loadInquiry(service, data.id);
+    if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+    const date = opp.requested_date || "";
+    const time = opp.requested_time || "";
+    if (!date || !time) return fail("יש לקבוע תאריך ושעה בפרטי ההזמנה לפני שליחת המועד לאישור");
+    const STATUS = { available: "approved", unavailable: "declined", pending: "pending", cancelled: "cancelled" };
+    const rows = checks.map((c) => ({
+      check: c,
+      status: STATUS[c.availability_request_status] || "pending",
+      sendStatus: c.delivery_status,
+      proposedDate: (c.proposed_datetime || "").slice(0, 10),
+      proposedTime: (c.proposed_datetime || "").slice(11, 16),
+      altDate: (c.alt_datetime || "").slice(0, 10),
+    }));
+    const targets = resendTargets(rows, date, time);
+    if (!targets.length) return fail("אין מרצים שצריך לשלוח להם את המועד");
+    const sent = [];
+    const failed = [];
+    for (const { check } of targets) {
+      const res = await save("AvailabilityCheck", check.id, {
+        availability_request_status: "pending", proposed_datetime: `${date}T${time}:00`,
+        alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
+      });
+      if (res.ok) sent.push(check.lecturer_id);
+      else failed.push({ lecturerId: check.lecturer_id, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
+    }
+    if (!sent.length) return fail(failed[0]?.message || "המועד לא נשלח");
+    return { ok: true, sent: sent.length, failed };
   });
 
 // ביטול בקשת זמינות למרצה אחד בלבד — ההזדמנות ובקשות שאר המרצים לא משתנות. הבקשה נעלמת מתצוגת המרצה.

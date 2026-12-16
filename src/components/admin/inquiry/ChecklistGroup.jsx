@@ -37,7 +37,7 @@ const display = (field, form) => {
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
-  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null, neededKeys = null,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
@@ -49,7 +49,9 @@ export default function ChecklistGroup({
   const title = label || group.title;
 
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
-  const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
+  // neededKeys — מה שנדרש לצעד הבא בשלב הנוכחי (כוכבית ומונה ״פרטים פתוחים״); בלעדיו — כל פרט שאינו רשות.
+  const items = fields.filter((f) => (neededKeys ? neededKeys.includes(f.key) : !excluded.includes(f.key) && !f.optional));
+  const isNeeded = (f) => items.includes(f) && !(isFilled(form, f.key) && confirmed.includes(f.key));
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
   const complete = items.length > 0 && done === items.length;
   // פרטים פתוחים: חובה שטרם אושרה, או שדה קליטה שהתרוקן — מצב טבעי בבירור, לא חסימה.
@@ -211,7 +213,7 @@ export default function ChecklistGroup({
               has={isFilled(form, f.key)}
               confirmed={confirmed.includes(f.key)}
               error={errors[f.key]}
-              required={!starKeys && !f.optional && !excluded.includes(f.key)}
+              required={!starKeys && (neededKeys ? isNeeded(f) : !f.optional && !excluded.includes(f.key))}
               star={starKeys ? starKeys.includes(f.key) : undefined}
               wide={f.type === "textarea"}
               readOnly={readOnly}

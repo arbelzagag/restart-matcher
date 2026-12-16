@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -175,6 +175,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // שליחת המועד הנוכחי לאישור — למי שקיבל בקשה עם מועד פתוח או ענה על מועד קודם.
+  const resendDate = () => run("resend_date", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminResendDate({ data: { id } });
+    if (res?.ok === false) return failWith("המועד לא נשלח", res.errors);
+    res.failed.forEach((f) => toast.error(f.message));
+    toast.success(res.sent === 1 ? "המועד נשלח לאישור המרצה" : `המועד נשלח לאישור ${res.sent} מרצים`, {
+      description: "הבקשה מופיעה אצלם כבקשת זמינות רגילה עם המועד",
+    });
+    await reload();
+    return true;
+  });
+
   // פונה שמשויך לארגון אחר: העברת איש הקשר לארגון של הפנייה, או השארת השיוך הקיים.
   const resolveContactReview = (action) => run("contact_review", async () => {
     if (dirty && !(await saveNow())) return false;
@@ -194,5 +207,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

@@ -5,7 +5,7 @@ import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf } from "@/lib/inquiry";
+import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
@@ -311,6 +311,13 @@ export default function InquiryWorkspace({ opportunity }) {
     editRef.current += 1;
   };
 
+  // כוכבית = מה שעוד נדרש לצעד הבא בשלב הנוכחי (ולא ״חובה לתמיד״): עד השליחה — פרטי השליחה,
+  // בבדיקת זמינות ובשיבוץ — גם מה שנדרש לשיבוץ, ומהשיבוץ והלאה — בלי כוכביות. פרט שמולא ואושר — בלי כוכבית.
+  const neededKeys = isNew || completed || stageNum >= 5 ? [] : [
+    ...requiredKeys(form, excluded),
+    ...(stageNum >= 3 ? ASSIGN_ONLY_KEYS : []),
+  ];
+
   const groupProps = (group, variant = "card", tone = FAMILIES.sales) => {
     const key = GROUP_KEY[group.title];
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
@@ -325,6 +332,7 @@ export default function InquiryWorkspace({ opportunity }) {
       anchorId: `group-${key}`,
       // פנייה חדשה: כוכבית רק על פרטי הלקוח הנדרשים לפתיחה; יתר הפרטים ללא סימון חובה.
       starKeys: isNew ? manualRequired(form) : null,
+      neededKeys: isNew ? null : neededKeys,
       onSave: actions.save,
       snapshot: snapshotOf,
       restore: restoreOf,
@@ -375,9 +383,10 @@ export default function InquiryWorkspace({ opportunity }) {
       onSend={send}
       onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
       onAltDate={actions.answerAltDate}
+      onResendDate={actions.resendDate}
       canSend={canSend}
       blockers={sendReasonsShort}
-      override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: softMissing.some((m) => m.key === "date" || m.key === "time") }}
+      override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: !isFilled(form, "date") || !isFilled(form, "time") }}
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}

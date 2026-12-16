@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import DateResendBanner from "./DateResendBanner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { candidatesOf } from "@/lib/lecturer-candidates";
 import { rankLecturers, ELIGIBLE_STAGES } from "@/lib/lecturer-ranking";
@@ -15,7 +16,7 @@ import RequestsView from "./RequestsView";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
+  canSend, blockers, override, busy, waDetails, onResendDate, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -54,6 +55,9 @@ export default function LecturerSection({
   return (
     <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <RequestedSlot details={waDetails} />
+      {onResendDate && (
+        <DateResendBanner live={live} date={opportunity?.date} time={opportunity?.time} dirty={!!editor?.scheduleDirty} busy={busy} onResend={onResendDate} />
+      )}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
         preferred={preferred}
