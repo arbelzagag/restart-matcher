@@ -19,8 +19,8 @@ export const BOARD_GROUPS = [
       laneSoft: "bg-board-sales-lane/85",
     },
     lanes: [
-      { status: "חדשה", label: "פנייה חדשה" },
-      { status: "פרטים אושרו", label: "בירור" },
+      { status: "חדשה", label: "ממתינה לשיחה" },
+      { status: "פרטים אושרו", label: "בירור וסגירת פרטים" },
     ],
   },
   {
@@ -40,7 +40,7 @@ export const BOARD_GROUPS = [
       laneSoft: "bg-board-match-lane/85",
     },
     lanes: [
-      { status: "ממתין לתשובות", label: "בדיקת זמינות" },
+      { status: "ממתין לתשובות", label: "ממתינה לתשובות מרצים" },
       { status: "מרצה נבחר", label: "ממתינה לשיבוץ" },
     ],
   },

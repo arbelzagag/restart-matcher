@@ -15,7 +15,7 @@ export function sendBlockers({ assigned, callCompletedAt, salesStatus, operation
 
   const blockers = [];
   if (!callCompletedAt) blockers.push("יש לתעד שהשיחה עם הלקוח התקיימה לפני שליחת בקשות זמינות");
-  if (salesStatus === "new") blockers.push("יש להעביר את הפנייה לבירור ומחיר לפני שליחת בקשות זמינות");
+  if (salesStatus === "new") blockers.push("יש להעביר את הפנייה לבירור וסגירת פרטים לפני שליחת בקשות זמינות");
   if (missingLabels.length) blockers.push(`נדרש להשלמה: ${missingLabels.join(", ")}`);
   return blockers;
 }

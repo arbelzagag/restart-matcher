@@ -36,7 +36,7 @@ export function toOpportunityData(form, { accountId, contactId, complete }) {
     currency: fee != null ? "ILS" : null,
     internal_notes: trimOrNull(form.notes),
     inquiry_source: "phone",
-    // השלמה: הפרטים נסגרו מול הלקוח ← בירור ומחיר. טיוטה: נשארת פנייה חדשה.
+    // השלמה: הפרטים נסגרו מול הלקוח ← בירור וסגירת פרטים. טיוטה: נשארת פנייה חדשה.
     sales_status: complete ? "in_review" : "new",
   };
 }

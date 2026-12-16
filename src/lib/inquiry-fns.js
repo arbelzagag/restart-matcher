@@ -138,7 +138,7 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
-// שלבי הפנייה: 1 חדשה · 2 בירור ומחיר · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת · 6 התקיימה.
+// שלבי הפנייה: 1 ממתינה לשיחה · 2 בירור וסגירת פרטים · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת · 6 התקיימה.
 // חזרה לשלב שלפני השיבוץ משחררת את המרצה המשובץ; בקשות הזמינות ושאר הפרטים נשמרים.
 const STAGE_PATCH = {
   1: { sales_status: "new", operational_status: "not_started" },
@@ -196,9 +196,9 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       return fail("ההתקדמות לשיבוץ נעשית מאזור השיבוץ, לפי תשובות המרצים");
     }
     if (stage <= 4 && opp.assigned_lecturer_id) patch.assigned_lecturer_id = null;
-    // המעבר מפנייה חדשה לבירור ומחיר נפתח רק אחרי שסומן שהשיחה עם הלקוח התקיימה.
+    // המעבר מפנייה חדשה לבירור וסגירת פרטים נפתח רק אחרי שסומן שהשיחה עם הלקוח התקיימה.
     if (stage >= 2 && opp.sales_status === "new" && !opp.call_completed_at && !patch.call_completed_at) {
-      return fail("המעבר לבירור ומחיר נפתח אחרי סימון «השיחה התקיימה»");
+      return fail("המעבר לבירור וסגירת פרטים נפתח אחרי סימון «השיחה התקיימה»");
     }
     // התקדמות לשלב 3 = ממתינה לתשובות מרצים, גם אם חלק מהמרצים כבר השיבו.
     if (stage === 3 && current < 3) {

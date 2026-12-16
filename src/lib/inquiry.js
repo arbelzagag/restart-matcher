@@ -262,7 +262,7 @@ export function nextStepOf(args) {
 
 function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
-  if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור ומחיר, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
+  if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור וסגירת פרטים, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
     // פרטים פתוחים: «מעבר לפרטים הפתוחים» שומר ומראה בדיוק מה חסר. בקשות שכבר נשלחו נשארות פעילות.
     if (!complete) return {
