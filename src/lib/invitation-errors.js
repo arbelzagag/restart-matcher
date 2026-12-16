@@ -23,7 +23,7 @@ export const INVITATION_ERRORS = {
 // "server" = להציג את הודעת השרת כפי שהיא (מדיניות השליחה האחידה).
 const RULES = [
   ["opportunity_id", "השיחה", "server"],
-  ["opportunity_id", "בירור ומחיר", "server"],
+  ["opportunity_id", "בירור וסגירת פרטים", "server"],
   ["opportunity_id", "להשלים", "server"],
   ["opportunity_id", "שיבוץ", "server"],
   ["opportunity_id", "לא יצאה", "server"],

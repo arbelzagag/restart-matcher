@@ -151,13 +151,14 @@ export const PROCESS = {
     const resending = !isCreate && changed("sent_at") && !isEmpty(rec.sent_at) && rec.delivery_status !== "draft";
     if (isSending({ rec, before, changed, isCreate })) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
-      // מדיניות השליחה הסמכותית — זהה לממשק ולפעולת השליחה. אין חריגים לפי תפקיד או מקור פנייה.
+      // מדיניות השליחה הסמכותית — זהה לממשק ולפעולת השליחה. אין חריגים לפי תפקיד או מקור פנייה,
+      // מלבד חריגה מפורשת של מנהל מתאריך, שעה ומחיר (sendOverride — מגיע רק מפעולת השליחה, לא נשמר ברשומה).
       const opp = await db.get("Opportunity", rec.opportunity_id);
       const [account, contact] = await Promise.all([
         opp?.account_id ? db.get("Account", opp.account_id) : null,
         opp?.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
       ]);
-      const blockers = sendBlockersOf(opp, account, contact);
+      const blockers = sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin });
       if (blockers.length) err("opportunity_id", blockers[0]);
     } else if (resending) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");

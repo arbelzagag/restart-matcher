@@ -6,7 +6,7 @@ import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf } from "@/lib/inquiry";
-import { sendBlockers } from "@/lib/availability-rule";
+import { sendBlockers, splitMissing } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
@@ -59,6 +59,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
+  // חריגה מפורשת של ניר: שליחה למרות שחסרים תאריך, שעה או מחיר. לא נשמר — חל רק על השליחה הבאה.
+  const [sendOverride, setSendOverride] = useState(false);
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
@@ -140,11 +142,18 @@ export default function InquiryWorkspace({ opportunity }) {
     salesStatus: opportunity.salesStatus,
     operationalStatus: opportunity.opStatus,
   };
-  const sendReasons = isNew ? [] : sendBlockers({ ...blockArgs, missingLabels: missing.map((m) => m.label) });
+  // תאריך, שעה ומחיר — ניתנים לחריגה מפורשת; כל חסר אחר חוסם תמיד.
+  const { soft: softMissing, hard: hardMissing } = splitMissing(missing);
+  // החריגה מוצעת רק כשאין שום חסימה אחרת מלבד תאריך, שעה או מחיר.
+  const overrideLabels = !isNew && softMissing.length && sendBlockers({ ...blockArgs, missingLabels: hardMissing.map((m) => m.label) }).length === 0
+    ? softMissing.map((m) => m.label) : [];
+  const overriding = sendOverride && overrideLabels.length > 0;
+  const counted = overriding ? hardMissing : missing;
+  const sendReasons = isNew ? [] : sendBlockers({ ...blockArgs, missingLabels: counted.map((m) => m.label) });
   // ליד כפתור השליחה: אותן סיבות בדיוק, אבל רשימת הפרטים עצמה מוצגת פעם אחת — בסרגל הפעולה.
   const sendReasonsShort = isNew ? [] : sendBlockers({
     ...blockArgs,
-    missingLabels: missing.length ? [missing.length === 1 ? "פרט אחד בפרטי ההזמנה" : `${missing.length} פרטים בפרטי ההזמנה`] : [],
+    missingLabels: counted.length ? [counted.length === 1 ? "פרט אחד בפרטי ההזמנה" : `${counted.length} פרטים בפרטי ההזמנה`] : [],
   });
   const canSend = sendReasons.length === 0;
   const stageNum = isNew ? 1 : stageByStatus(opportunity.status).num;
@@ -164,7 +173,7 @@ export default function InquiryWorkspace({ opportunity }) {
     ? { key: "held", title: "תיעוד ביצוע", desc: later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
     : !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum === 4 ? null : "למרצים ולשיבוץ" }
-    : nextStepOf({ isNew, stageNum, complete, sentCount, feeOpen: !isFilled(form, "fee"), selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
+    : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
 
   // מעבר לפרט חסר: פתיחת הקבוצה שלו, גלילה אליו ומיקוד, עם הדגשה רגעית.
@@ -238,8 +247,9 @@ export default function InquiryWorkspace({ opportunity }) {
   const preferredIds = opportunity?.preferred || [];
   const activeSentIds = () => new Set((opportunity?.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled").map((r) => r.lecturerId));
   // אחרי שליחה שנשמרה בפועל — מעבר לבקשות הזמינות כדי לראות את מה שנשלח.
-  const doSend = (ids) => actions.send(ids, null).then((ok) => {
+  const doSend = (ids) => actions.send(ids, null, overriding).then((ok) => {
     if (!ok) return ok;
+    setSendOverride(false);
     setSelected((s) => s.filter((x) => !ids.includes(x)));
     setLecturerView("requests");
     return ok;
@@ -367,6 +377,7 @@ export default function InquiryWorkspace({ opportunity }) {
       onAltDate={actions.answerAltDate}
       canSend={canSend}
       blockers={sendReasonsShort}
+      override={{ labels: overrideLabels, on: overriding, set: setSendOverride }}
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}

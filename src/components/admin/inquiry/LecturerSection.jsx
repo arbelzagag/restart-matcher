@@ -15,7 +15,7 @@ import RequestsView from "./RequestsView";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
+  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -74,6 +74,7 @@ export default function LecturerSection({
           onSend={onSend}
           canSend={canSend}
           blockers={blockers}
+          override={override}
           busy={busy}
         />
       ) : (

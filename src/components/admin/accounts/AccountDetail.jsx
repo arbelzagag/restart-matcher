@@ -78,7 +78,7 @@ export function AccountDetail({ accountId }) {
 
         {/* טבלת הזדמנויות */}
         <div className="mt-6" style={{ animationDelay: "0.35s" }}>
-          <OpportunitiesLedger opportunities={opportunities} contacts={contacts} lecturers={lecturers} />
+          <OpportunitiesLedger opportunities={opportunities} contacts={contacts} lecturers={lecturers} accountName={account.account_name} />
         </div>
       </div>
 

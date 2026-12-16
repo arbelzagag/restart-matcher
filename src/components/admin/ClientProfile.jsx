@@ -43,7 +43,7 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-[28px] font-bold text-foreground">{o.title || o.org}{o.title && o.org ? ` · ${o.org}` : ""}</h1>
+            <h1 className="text-[28px] font-bold text-foreground">{o.org || o.contact || "פנייה"}</h1>
             <StatusBadge status={o.status} />
           </div>
           <p className="mt-1.5 text-[16px] text-muted-foreground">{o.contact} · {o.topic || "נושא לא הוגדר"}</p>
