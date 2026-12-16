@@ -40,7 +40,8 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     firstLoad();
     const later = () => {
       clearTimeout(timer.current);
-      timer.current = setTimeout(reload, 400);
+      // רענון ברקע שנכשל (למשל שרת שמתאתחל) משאיר את הנתונים הקיימים — הרענון הבא ינסה שוב.
+      timer.current = setTimeout(() => reload().catch(() => {}), 400);
     };
     const offs = ["Opportunity", "AvailabilityCheck", "Lecturer", "Account", "Contact"].map((e) => base44.entities[e].subscribe(later));
     return () => { clearTimeout(timer.current); offs.forEach((off) => off()); };
