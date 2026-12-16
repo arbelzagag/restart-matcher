@@ -59,8 +59,9 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     // שדה חובה של מסלול הקליטה אינו מתרוקן בעריכה.
     // (רק שדה שהיה מלא — פנייה ישנה שחסר בה פרט עדיין נשמרת.)
     const before = formFromRecord(opp, account, contact);
+    const links = rowsOf(await service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 50 }));
     const required = Object.fromEntries(Object.entries(intakeErrorsOf(f, intakeRequiredOf(opp)))
-      .filter(([k]) => isFilled(before, k) || (k === "phone" && isFilled(before, "email"))));
+      .filter(([k]) => isFilled(before, k) || (k === "phone" && isFilled(before, "email")) || (k === "valueIds" && links.length > 0)));
     if (Object.keys(required).length) return { ok: false, errors: required };
 
     // לקוח פרטי: שם הלקוח = שם איש הקשר. ארגון: שם הארגון.
@@ -76,7 +77,6 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     }
 
     // הערכים שנבחרו — קישורים לקטלוג המשותף.
-    const links = rowsOf(await service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 50 }));
     for (const l of links.filter((l) => !f.valueIds.includes(l.value_id))) await service.entities.OpportunityValue.delete(l.id);
     for (const value_id of f.valueIds.filter((v) => !links.some((l) => l.value_id === v))) {
       const res = await save("OpportunityValue", undefined, { opportunity_id: opp.id, value_id });
@@ -364,7 +364,8 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
     const { opp, account, contact, checks } = await loadInquiry(service, data.id);
     const override = !!data.override;
     // מדיניות אחת, זהה לשכבת השמירה: שיחה תועדה, שלב לפני שיבוץ, כל הצ׳קליסט אושר (או חריגה מפורשת), מרצה נבחר.
-    const blockers = sendBlockersOf(opp, account, contact, { override });
+    const valueIds = rowsOf(await service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 5 })).map((v) => v.value_id);
+    const blockers = sendBlockersOf(opp, account, contact, { override, valueIds });
     if (blockers.length) return fail(blockers[0]);
 
     const proposed = opp.requested_date && opp.requested_time ? `${opp.requested_date}T${opp.requested_time}:00` : null;

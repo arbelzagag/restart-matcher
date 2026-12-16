@@ -48,7 +48,7 @@ const GROUP_KEY = {
   "פרטי העסקה": "deal",
 };
 // הקבוצה שאליה שייך כל פרט — לפתיחה ולמיקוד כשלוחצים על פרט חסר.
-const GROUP_OF_FIELD = Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]])));
+const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]]))), valueIds: "content" };
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
@@ -87,7 +87,7 @@ export default function InquiryWorkspace({ opportunity }) {
     match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
-      const key = FIELD_KEYS.find((k) => errs[k]);
+      const key = [...FIELD_KEYS, "valueIds"].find((k) => errs[k]);
       if (key) focusField(key);
     },
   });
@@ -295,7 +295,9 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // קבוצה עם שדה חסר או לא מאושר נשארת פתוחה — מידע שמעכב התקדמות אינו מוסתר.
   const groupAttention = (group) =>
-    group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key))));
+    group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key)))) ||
+    // הערכים מוצגים בקבוצת התוכן — חסרים בהם פותחים אותה.
+    (group.title === GROUP_TITLES.content && attentionKeys.has("valueIds"));
   // תצוגה מול עריכה: תמונת מצב בכניסה לעריכה, ושחזור הערכים בביטול — בלי לשנות את מנגנון השמירה.
   const snapshotOf = (keys) => ({
     values: Object.fromEntries(keys.map((k) => [k, form[k]])),
@@ -314,7 +316,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // כוכבית = מה שעוד נדרש לצעד הבא בשלב הנוכחי (ולא ״חובה לתמיד״): עד השליחה — פרטי השליחה,
   // בבדיקת זמינות ובשיבוץ — גם מה שנדרש לשיבוץ, ומהשיבוץ והלאה — בלי כוכביות. פרט שמולא ואושר — בלי כוכבית.
   const neededKeys = isNew || completed || stageNum >= 5 ? [] : [
-    ...requiredKeys(form, excluded),
+    ...requiredKeys(form, excluded), "valueIds",
     ...(stageNum >= 3 ? ASSIGN_ONLY_KEYS : []),
   ];
 
@@ -359,9 +361,16 @@ export default function InquiryWorkspace({ opportunity }) {
           extraKeys={["valueIds", "clientNotes"]}
           footer={({ readOnly }) => (
             <div className="mt-0.5 space-y-2.5">
-              <div>
-                <div className="mb-1 text-[12px] font-semibold text-muted-foreground">ערכים חשובים ללקוח</div>
+              <div id="field-valueIds" tabIndex={-1} className="scroll-mt-24 rounded-md focus:outline-none">
+                <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+                  ערכים חשובים ללקוח
+                  {/* חובה: לפחות ערך אחד — בפתיחה ועד השליחה למרצים. */}
+                  {(isNew || (neededKeys.includes("valueIds") && !(form.valueIds || []).length)) && (
+                    <span aria-hidden="true" className="-ms-0.5 text-[13px] font-bold leading-none text-destructive/80">*</span>
+                  )}
+                </div>
                 <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} readOnly={readOnly} />
+                {errors.valueIds && <p className="mt-1 text-[12px] font-medium text-destructive">{errors.valueIds}</p>}
               </div>
               <InquiryNotesBlock clientNotes={form.clientNotes} set={set} readOnly={readOnly} />
             </div>

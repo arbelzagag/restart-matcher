@@ -1,3 +1,4 @@
+import { topicLine } from "@/lib/topic-label";
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
@@ -32,7 +33,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.org || "ארגון טרם נקבע"}</h3>
-          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{request.topic || "נושא ההרצאה טרם נקבע"}</p>
+          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{topicLine(request.topic)}</p>
           {values.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>

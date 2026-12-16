@@ -162,7 +162,8 @@ export const PROCESS = {
         opp?.account_id ? db.get("Account", opp.account_id) : null,
         opp?.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
       ]);
-      const blockers = sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin });
+      const valueIds = opp ? (await db.find("OpportunityValue", { opportunity_id: opp.id }, 5)).map((v) => v.value_id) : [];
+      const blockers = sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin, valueIds });
       if (blockers.length) err("opportunity_id", blockers[0]);
     } else if (resending) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");

@@ -31,10 +31,11 @@ export function sendBlockers({ assigned, callCompletedAt, salesStatus, operation
 }
 
 // אותו כלל על רשומת ההזדמנות המלאה — משמש את השרת. override = ניר אישר במפורש שליחה בלי תאריך, שעה או מחיר.
-export function sendBlockersOf(opp, account, contact, { override = false } = {}) {
+// valueIds — הערכים המקושרים לפנייה (לפחות אחד נדרש לשליחה).
+export function sendBlockersOf(opp, account, contact, { override = false, valueIds = [] } = {}) {
   if (!opp) return ["הפנייה לא נמצאה"];
   const missing = missingOf(
-    formFromRecord(opp, account, contact),
+    { ...formFromRecord(opp, account, contact), valueIds },
     opp.confirmed_fields || [],
     excludedOf(intakeRequiredOf(opp))
   );

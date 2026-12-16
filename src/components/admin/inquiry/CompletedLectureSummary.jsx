@@ -1,3 +1,4 @@
+import { topicText } from "@/lib/topic-label";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, CalendarCheck, CalendarClock, MapPin, Users, Wallet } from "lucide-react";
 import { FORMATS } from "@/lib/inquiry";
@@ -35,7 +36,7 @@ export default function CompletedLectureSummary({ opportunity: o, form, lecturer
       </div>
 
       <dl className="grid gap-x-6 gap-y-3.5 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-3">
-        <SummaryItem icon={BookOpen} label="נושא ההרצאה" wide>{form.topic || NONE}</SummaryItem>
+        <SummaryItem icon={BookOpen} label="נושא ההרצאה" wide>{topicText(form.topic)}</SummaryItem>
         <SummaryItem icon={CalendarClock} label="תאריך ושעה">
           {form.date ? <span className="tabular-nums">{fmt(form.date)}{form.time && ` · ${form.time}`}</span> : NONE}
         </SummaryItem>

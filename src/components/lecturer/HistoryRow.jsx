@@ -1,3 +1,5 @@
+import { topicLine } from "@/lib/topic-label";
+
 const fmt = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("he-IL", { timeZone: "UTC" }) : "");
 
 // הודעות סגירה מובלטות בתוך כרטיס הפנייה.
@@ -13,8 +15,8 @@ export default function HistoryRow({ request }) {
     <div className={`mb-2 rounded-xl border bg-white px-4 py-3 ${notice ? notice.box : "border-[#d5e2e4]"}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold text-[#25383D]">{request.topic || request.org}</p>
-          <p className="text-[13px] text-[#5d7378]">{fmt(request.oppDate)}</p>
+          <p className="truncate text-[15px] font-semibold text-[#25383D]">{request.org}</p>
+          <p className="truncate text-[13px] text-[#5d7378]">{topicLine(request.topic)} · {fmt(request.oppDate)}</p>
         </div>
         {notice ? (
           <span className={`shrink-0 text-[15px] font-bold ${notice.text}`}>{request.outcome}</span>

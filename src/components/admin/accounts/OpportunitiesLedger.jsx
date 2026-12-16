@@ -1,4 +1,5 @@
 // טבלת היסטוריית הזדמנויות — מסנני סטטוס ושורות צפופות.
+import { topicLine } from "@/lib/topic-label";
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Phone, ChevronLeft } from "lucide-react";
@@ -105,7 +106,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
                   <td className="px-7 py-5">
                     <Link to="/opportunities/$id" params={{ id: r.id }} className="block">
                       <b className="block text-lg font-bold text-[#1c2c31] hover:underline">{r.title}</b>
-                      <small className="block text-sm text-[#4d646b]">{r.topic || "נושא טרם נקבע"}</small>
+                      <small className="block text-sm text-[#4d646b]">{topicLine(r.topic)}</small>
                       {r.location && <small className="block text-sm font-light text-[#4d646b]">{r.location}</small>}
                     </Link>
                   </td>

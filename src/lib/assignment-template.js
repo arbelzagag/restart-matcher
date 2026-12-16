@@ -36,7 +36,7 @@ export function assignmentValuesOf(opp, lecturer, account, contact) {
       "שם_מרצה": lecturer?.full_name || "",
       "ארגון": account?.account_name || "",
       // שם הפנייה הוא שם הארגון — בלי נושא כותבים "טרם נקבע" ולא את שם הארגון פעם נוספת.
-      "נושא": opp.requested_topic || "טרם נקבע",
+      "נושא": opp.requested_topic || "טרם הושלם",
       "תאריך": fmtDate(date),
       "שעה": time,
       "מיקום": opp.lecture_format === "virtual" ? "וירטואלי" : opp.confirmed_location || opp.requested_location || "",
