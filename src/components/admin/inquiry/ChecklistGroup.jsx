@@ -55,7 +55,10 @@ export default function ChecklistGroup({
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
   const complete = items.length > 0 && done === items.length;
   // פרטים פתוחים: חובה שטרם אושרה, או שדה קליטה שהתרוקן — מצב טבעי בבירור, לא חסימה.
-  const openCount = items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
+  // פנייה חדשה (starKeys): רק שדות החובה לפתיחה שעוד ריקים — בדיוק מה שמסומן בכוכבית.
+  const openCount = starKeys
+    ? fields.filter((f) => starKeys.includes(f.key) && !isFilled(form, f.key)).length
+    : items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
   const Icon = ICONS[group.title];
   const preview = (PREVIEW[group.title] || [])
     .map((k) => fields.find((f) => f.key === k))
