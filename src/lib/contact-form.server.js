@@ -172,7 +172,8 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     requester_phone: mapped.phone,
     contact_review_needed: review ? true : undefined,
     contact_review_note: review || undefined,
-    opportunity_title: mapped.requested_topic || (isOrg ? mapped.org_name : "") || name,
+    // שם הפנייה — תמיד שם הארגון (בלקוח פרטי: שם הפונה). הנושא נשמר בנפרד ב-requested_topic.
+    opportunity_title: (isOrg ? mapped.org_name : "") || name,
     requested_topic: mapped.requested_topic,
     requested_date: mapped.requested_date,
     requested_time: mapped.requested_time,

@@ -71,7 +71,7 @@ export const DEFAULT_FORM = {
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
-    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: true, maps_to: "requested_topic" },
+    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
     { id: "values", label: "אילו 3 ערכים חשוב לכם שההרצאה תעביר?", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },

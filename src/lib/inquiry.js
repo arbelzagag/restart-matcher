@@ -208,7 +208,8 @@ export function opportunityPatchOf(form, confirmed = []) {
   const feeRaw = str(form.fee).trim();
   const feeOk = FEE_RE.test(feeRaw);
   return {
-    opportunity_title: str(form.topic).trim() || (isIndividual(form) ? "" : str(form.orgName).trim()) || str(form.contactName).trim() || "פנייה",
+    // שם הפנייה — תמיד שם הארגון (בלקוח פרטי: שם איש הקשר), לא נושא ההרצאה.
+    opportunity_title: (isIndividual(form) ? "" : str(form.orgName).trim()) || str(form.contactName).trim() || "פנייה",
     requested_topic: orNull(form.topic),
     lecture_format: orNull(form.format),
     requested_date: orNull(form.date),
@@ -237,7 +238,7 @@ export const parseFormAnswers = (rows = []) => rows.map((r) => {
 // שגיאות שמירה לפי שדה ברשומה ← שדה בעמוד.
 const ERROR_FIELDS = {
   account_name: "orgName", customer_type: "customerType", full_name: "contactName", phone: "phone", email: "email",
-  opportunity_title: "topic", requested_topic: "topic", lecture_format: "format", requested_date: "date",
+  opportunity_title: "orgName", requested_topic: "topic", lecture_format: "format", requested_date: "date",
   requested_time: "time", requested_location: "location", estimated_attendees: "participants",
   attendees_text: "participants", audience_description: "audience", quoted_amount: "fee",
   client_notes: "clientNotes", internal_notes: "notes",

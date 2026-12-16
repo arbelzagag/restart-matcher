@@ -24,7 +24,8 @@ export function toOpportunityData(form, { accountId, contactId, complete }) {
   return {
     account_id: accountId,
     requester_contact_id: contactId,
-    opportunity_title: form.topic.trim() || form.orgName.trim() || form.contactName.trim(),
+    // שם הפנייה — תמיד שם הארגון (בלקוח פרטי: שם איש הקשר), לא נושא ההרצאה.
+    opportunity_title: form.orgName.trim() || form.contactName.trim() || "פנייה",
     requested_topic: trimOrNull(form.topic),
     requested_date: form.date || null,
     requested_time: form.time || null,
@@ -44,7 +45,7 @@ export function toOpportunityData(form, { accountId, contactId, complete }) {
 const ERROR_FIELDS = {
   account_name: "orgName", phone: "phone", email: "email", full_name: "contactName",
   requester_name: "contactName", requester_phone: "phone", requester_email: "email", account_id: "customerType",
-  opportunity_title: "topic", requested_topic: "topic", requested_date: "date", requested_time: "time",
+  opportunity_title: "orgName", requested_topic: "topic", requested_date: "date", requested_time: "time",
   requested_location: "location", audience_description: "audience", estimated_attendees: "participants",
   quoted_amount: "fee", internal_notes: "notes",
 };

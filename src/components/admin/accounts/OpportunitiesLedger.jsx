@@ -20,7 +20,7 @@ function pillClass(stage) {
   return "bg-[#fdf1d6] text-[#7a5200]";
 }
 
-export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
+export function OpportunitiesLedger({ opportunities, contacts, lecturers, accountName }) {
   const [tab, setTab] = useState("all");
 
   const contactMap = useMemo(() => new Map(contacts.map((c) => [c.id, c])), [contacts]);
@@ -34,7 +34,9 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
     const date = o.confirmed_datetime ? String(o.confirmed_datetime).slice(0, 10) : o.requested_date || "";
     return {
       id: o.id,
-      title: o.opportunity_title,
+      // הכותרת הראשית — תמיד שם הארגון; הנושא מוצג מתחתיו כדי להבדיל בין הפניות של אותו לקוח.
+      title: accountName || o.opportunity_title,
+      topic: o.requested_topic || "",
       location: o.confirmed_location || o.requested_location || "",
       contactName: contact?.full_name || o.requester_name || "",
       contactPhone: contact?.phone || o.requester_phone || "",
@@ -44,7 +46,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
       boardState: board.boardState,
       lecturerName: lecturer?.full_name || "",
     };
-  }), [opportunities, contactMap, lecturerMap]);
+  }), [opportunities, contactMap, lecturerMap, accountName]);
 
   const counts = useMemo(() => ({
     all: rows.length,
@@ -103,6 +105,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers }) {
                   <td className="px-7 py-5">
                     <Link to="/opportunities/$id" params={{ id: r.id }} className="block">
                       <b className="block text-lg font-bold text-[#1c2c31] hover:underline">{r.title}</b>
+                      <small className="block text-sm text-[#4d646b]">{r.topic || "נושא טרם נקבע"}</small>
                       {r.location && <small className="block text-sm font-light text-[#4d646b]">{r.location}</small>}
                     </Link>
                   </td>
