@@ -42,7 +42,7 @@ export function LoginPage() {
   if (mfaChallenge) return <MfaScreen><MfaFlow challenge={mfaChallenge} returnTo={returnTo} /></MfaScreen>;
 
   return (
-    <AuthLayout photo eyebrow="שמחים לראות אותך שוב" title="כניסה לאזור האישי" subtitle="הבמה מחכה לך, בוא נמשיך מאיפה שהפסקנו">
+    <AuthLayout photo eyebrow="שמחים לראות אותך שוב" title="התחברות לאזור האישי" subtitle="הבמה מחכה לך, בוא נמשיך מאיפה שהפסקנו">
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-5">
         <div className="space-y-2">
