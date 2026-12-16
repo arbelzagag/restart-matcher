@@ -1,4 +1,8 @@
+import { useState } from "react";
 import { Check } from "lucide-react";
+import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
+import { stopProps } from "./BoardPopover";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
 import CardCounters from "./CardCounters";
 import CardDate from "./CardDate";
@@ -16,6 +20,9 @@ const metaTone = (m) =>
 // לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
 export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, onOpen, urgentSection = false }) {
   const risk = !history && !!o.assignmentAtRisk;
+  // שיבוץ מתוך הכרטיס — אותו חלון אישור של מסך הפנייה (מחיר, אישור הלקוח, הודעות).
+  const [assignId, setAssignId] = useState(null);
+  const { reload } = useOpportunityStore();
   // סיכון מוצג כמצב אחד מלא בתחתית הכרטיס (מי ביטל ומה עושים) — לא כחיווי נוסף.
   const alert = history || risk ? null : cardAlert(o);
   const signals = history ? [] : matchSignals(o);
@@ -63,14 +70,19 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
           ))}
         </div>
         <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} />
-        {!history && !risk && o.status === "אושרה" && <PlannedMenu onOpen={onOpen} />}
+        {!history && !risk && o.status === "אושרה" && <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />}
       </div>
 
-      {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} />}
+      {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} />}
 
       <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />
 
-      <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} />
+      <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />
+      {assignId && (
+        <span {...stopProps}>
+          <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />
+        </span>
+      )}
     </div>
   );
 }

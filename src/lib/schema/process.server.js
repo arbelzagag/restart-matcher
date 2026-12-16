@@ -102,6 +102,9 @@ export const PROCESS = {
       if (!isEmpty(rec.lecturer_fee)) err("lecturer_fee", "הרצאה בהתנדבות — בלי תשלום למרצה");
     }
 
+    if (anyChanged(changed, ["not_held_reason", "operational_status"]) && !isEmpty(rec.not_held_reason) && rec.operational_status !== "not_held")
+      err("not_held_reason", "סיבה רק כשההרצאה לא התקיימה");
+
     if (anyChanged(changed, ["operational_status", "assigned_lecturer_id", "confirmed_datetime"]) && HELD.includes(rec.operational_status)) {
       if (isEmpty(rec.assigned_lecturer_id)) err("assigned_lecturer_id", "בסטטוס הזה חובה מרצה משובץ");
       if (isEmpty(rec.confirmed_datetime)) err("confirmed_datetime", "בסטטוס הזה חובה מועד מאושר");

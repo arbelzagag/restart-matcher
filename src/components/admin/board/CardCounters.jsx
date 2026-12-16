@@ -2,16 +2,17 @@ import { CalendarClock, Check, Hourglass, Send, Star, X } from "lucide-react";
 import { SIGNAL } from "@/lib/signal-tones";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { ReminderBell, WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
+import LecturerAvatar from "./LecturerAvatar";
 
-// מוני תשובות הזמינות — שפה סמנטית אחת: נשלחו טורקיז, אישרו ירוק, סירבו אדום מעודן,
-// ממתינים ענבר עדין, מועד חלופי כחול (כשהמונה קיים). אפס — אפור ניטרלי.
+// מוני תשובות הזמינות — צבע רק למה שמשמעותי להחלטה: אישרו ירוק, סירבו אדום מעודן.
+// נשלחו (סך הכול) בצבע הטקסט, ממתינים באפור שקט — המתנה אינה בעיה. מועד חלופי כחול. אפס — אפור בהיר.
 // הצבע חל על המספר, התווית והאייקון בלבד; רקע הסרגל נשאר אחיד.
 // מונה שאינו אפס נפתח בלחיצה לחלונית בצבע שלו, עם שמות המרצים — בלי להיכנס לפנייה.
 const TONE = {
-  sent: { cls: SIGNAL.sent, icon: Send, head: "bg-signal-sent/10 text-signal-sent", title: "נשלחה בקשה" },
+  sent: { cls: "text-board-ink", icon: Send, head: "bg-secondary text-board-ink", title: "נשלחה בקשה" },
   positive: { cls: SIGNAL.ok, icon: Check, head: "bg-signal-ok-soft text-signal-ok", title: "אישרו זמינות" },
   negative: { cls: SIGNAL.declined, icon: X, head: "bg-signal-declined/10 text-signal-declined", title: "סירבו" },
-  waiting: { cls: SIGNAL.pending, icon: Hourglass, head: "bg-signal-pending/10 text-signal-pending", title: "ממתינים לתשובה" },
+  waiting: { cls: SIGNAL.wait, icon: Hourglass, head: "bg-signal-wait-soft text-signal-wait", title: "ממתינים לתשובה" },
   alt: { cls: SIGNAL.alt, icon: CalendarClock, head: "bg-signal-alt-soft text-signal-alt", title: "הציעו מועד חלופי" },
 };
 
@@ -25,7 +26,7 @@ const ROWS = {
   waiting: (o) => live(o).filter((r) => r.status === "pending"),
 };
 
-export default function CardCounters({ counters, o, lecturerOf }) {
+export default function CardCounters({ counters, o, lecturerOf, onAssign }) {
   return (
     <div className="mt-2 grid auto-cols-fr grid-flow-col gap-1 rounded-md bg-secondary/50 px-1 py-1" {...stopProps}>
       {counters.map((c) => {
@@ -63,7 +64,7 @@ export default function CardCounters({ counters, o, lecturerOf }) {
               </button>
             }
           >
-            <LecturerRows o={o} kind={c.tone} lecturerOf={lecturerOf} />
+            <LecturerRows o={o} kind={c.tone} lecturerOf={lecturerOf} onAssign={onAssign} />
           </BoardPopover>
         );
       })}
@@ -71,8 +72,8 @@ export default function CardCounters({ counters, o, lecturerOf }) {
   );
 }
 
-// רשימת המרצים בחלונית של מונה. ★ = העדפת הלקוח. בממתינים — וואטסאפ ותזכורת לכל מרצה.
-function LecturerRows({ o, kind, lecturerOf }) {
+// רשימת המרצים בחלונית של מונה. ★ = העדפת הלקוח. באישרו — שיבוץ (חלון האישור הקיים); בממתינים — וואטסאפ ותזכורת.
+function LecturerRows({ o, kind, lecturerOf, onAssign }) {
   const preferred = new Set(o.preferred || []);
   const rows = ROWS[kind](o).sort((a, b) => Number(preferred.has(b.lecturerId)) - Number(preferred.has(a.lecturerId)));
   return rows.map((r) => {
@@ -81,13 +82,23 @@ function LecturerRows({ o, kind, lecturerOf }) {
       <PopoverRow
         key={r.id}
         name={
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1.5">
+            <LecturerAvatar lecturer={lecturer} />
             {lecturer.name}
             {preferred.has(r.lecturerId) && <PrefStar />}
           </span>
         }
         note={kind === "sent" ? STATUS_NOTE[r.status] : r.altDate ? "הציע/ה מועד חלופי" : null}
       >
+        {kind === "positive" && onAssign && (
+          <button
+            type="button"
+            onClick={() => onAssign(r.lecturerId)}
+            className="inline-flex min-h-8 items-center rounded-lg bg-primary px-3 text-[12.5px] font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            שיבוץ
+          </button>
+        )}
         {kind === "waiting" && (
           <span className="flex items-center">
             <WhatsAppIcon lecturer={lecturer} details={waDetailsOf(o)} />

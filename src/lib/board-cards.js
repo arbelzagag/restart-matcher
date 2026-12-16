@@ -162,8 +162,9 @@ export function cardAlert(o) {
     case "מרצה נבחר":
       if (next.action === "שיבוץ מרצה") return READY;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
+    // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
-      return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
+      return null;
     default:
       return null;
   }

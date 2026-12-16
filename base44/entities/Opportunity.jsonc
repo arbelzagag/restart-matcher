@@ -110,6 +110,14 @@
         "internal_gap_restart"
       ]
     },
+    "not_held_reason": {
+      "type": "string",
+      "enum": [
+        "client_cancelled",
+        "lecturer_cancelled",
+        "other"
+      ]
+    },
     "sales_status": {
       "type": "string",
       "enum": [

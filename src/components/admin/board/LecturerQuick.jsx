@@ -35,7 +35,7 @@ export function ReminderBell({ lecturer }) {
       title="איך התזכורת תגיע למרצה?"
       open={["התראה באפליקציה", "מייל", "SMS"]}
       trigger={
-        <button type="button" title="תזכורת במערכת" aria-label={`תזכורת במערכת ל${lecturer?.name || "מרצה"}`} className={`${ICON_BTN} text-signal-pending`}>
+        <button type="button" title="תזכורת במערכת" aria-label={`תזכורת במערכת ל${lecturer?.name || "מרצה"}`} className={`${ICON_BTN} text-signal-wait`}>
           <Bell className="h-[17px] w-[17px]" strokeWidth={2.2} aria-hidden="true" />
         </button>
       }

@@ -231,6 +231,44 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
+// מהלוח, אחרי מועד ההרצאה: ההרצאה לא התקיימה. אותם תנאים כמו ״התקיימה״ (הזמנה מתוכננת שמועדה הגיע),
+// והסיבה נשמרת בשדה משלה — הלקוח ביטל / המרצה ביטל / אחר. הפנייה נסגרת ויוצאת מהלוח.
+export const adminMarkNotHeld = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    reason: z.enum(["client_cancelled", "lecturer_cancelled", "other"]),
+  }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id);
+    const error = heldErrorOf(opp, stageByStatus(stageOf(opp)).num, 0);
+    if (error) return error;
+    const res = await save("Opportunity", opp.id, { operational_status: "not_held", not_held_reason: data.reason });
+    return res.ok ? { ok: true } : res;
+  });
+
+// מהלוח: המרצה המשובץ הודיע לניר (בטלפון, בוואטסאפ) שהוא מבטל. נרשם כאילו המרצה עדכן באפליקציה —
+// תשובת הזמינות שלו הופכת ל״לא זמין״, והשיבוץ מסומן ״בסיכון״ עד שניר מחליף מרצה. המרצה לא מוסר מההרצאה.
+export const adminMarkLecturerCancelled = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id);
+    if (opp.operational_status !== "assigned" || !opp.assigned_lecturer_id) return fail("אפשר לסמן ביטול מרצה רק בהרצאה מתוכננת עם מרצה משובץ");
+    const checks = rowsOf(await service.entities.AvailabilityCheck.filter(
+      { opportunity_id: opp.id, lecturer_id: opp.assigned_lecturer_id }, { limit: 20 },
+    ));
+    const check = checks.find((c) => c.availability_request_status === "available");
+    if (!check) return checks.some((c) => c.availability_request_status === "unavailable") ? { ok: true } : fail("לא נמצאה תשובת הזמינות של המרצה המשובץ");
+    const note = [check.response_note, "ניר סימן מהלוח: המרצה ביטל"].filter(Boolean).join(" · ");
+    const res = await save("AvailabilityCheck", check.id, {
+      availability_request_status: "unavailable", responded_at: new Date().toISOString(), response_note: note.slice(0, 1000),
+    });
+    return res.ok ? { ok: true } : res;
+  });
+
 // תגובת ניר למועד חלופי שהמרצה הציע:
 // accept — המועד של הפנייה מתעדכן למועד שהוצע והמרצה מסומן זמין (ואפשר לשבץ אותו).
 // counter — נשלחת למרצה בקשה חוזרת למועד חדש שניר מציע, והיא ממתינה לתשובתו.
