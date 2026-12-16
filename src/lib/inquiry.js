@@ -107,9 +107,10 @@ export const ASSIGN_ONLY_KEYS = ["participants", "audience"];
 export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFilled(form, k)).map(fieldByKey);
 
 // הפרטים שנדרשים לפני שליחת בקשות זמינות — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
-// המחיר, מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
+// מועד ומחיר סגורים נדרשים לפני פנייה למרצים (החלטת Drop 1); ניר רשאי לחרוג מהם במפורש — ראו SEND_OVERRIDABLE_KEYS.
+// מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
-  return FIELDS.filter((f) => !f.optional && f.key !== "fee" && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
+  return FIELDS.filter((f) => !f.optional && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
     !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
 }
 
@@ -253,14 +254,7 @@ export function inquiryErrorsOf(errors = {}) {
 }
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
-const FEE_OPEN_NOTE = " · המחיר עדיין פתוח, יידרש רק לפני השיבוץ הסופי";
-
-export function nextStepOf(args) {
-  const step = baseNextStep(args);
-  return args.feeOpen && args.stageNum === 2 && ["advance", "send"].includes(step.key) ? { ...step, desc: step.desc + FEE_OPEN_NOTE } : step;
-}
-
-function baseNextStep({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
+export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור וסגירת פרטים, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {

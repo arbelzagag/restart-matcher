@@ -17,7 +17,7 @@ function adminCtx(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
   const service = context.getBase44().asServiceRole;
   const actor = { userId: context.user.id, isAdmin: true };
-  const save = (entity, id, data) => saveRecord({ service, entity, id, data, actor });
+  const save = (entity, id, data, extra = {}) => saveRecord({ service, entity, id, data, actor: { ...actor, ...extra } });
   return { service, save };
 }
 
@@ -315,12 +315,18 @@ export const adminResolveContactReview = createServerFn({ method: "POST" })
 
 export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12) }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12),
+    // ניר סימן במפורש «לשלוח בכל זאת» — חריגה רק מתאריך, שעה ומחיר.
+    override: z.boolean().optional(),
+  }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const { opp, account, contact, checks } = await loadInquiry(service, data.id);
-    // מדיניות אחת, זהה לשכבת השמירה: שיחה תועדה, שלב לפני שיבוץ, כל הצ׳קליסט אושר, מרצה נבחר.
-    const blockers = sendBlockersOf(opp, account, contact);
+    const override = !!data.override;
+    // מדיניות אחת, זהה לשכבת השמירה: שיחה תועדה, שלב לפני שיבוץ, כל הצ׳קליסט אושר (או חריגה מפורשת), מרצה נבחר.
+    const blockers = sendBlockersOf(opp, account, contact, { override });
     if (blockers.length) return fail(blockers[0]);
 
     const proposed = opp.requested_date && opp.requested_time ? `${opp.requested_date}T${opp.requested_time}:00` : null;
@@ -334,11 +340,11 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
       if (existing && existing.delivery_status !== "draft") { alreadySent += 1; continue; } // כבר נשלחה — בלי כפילות.
       const channel = lecturer.user_id ? "app" : "whatsapp";
       const res = existing
-        ? await save("AvailabilityCheck", existing.id, { delivery_status: "sent", delivery_channel: channel })
+        ? await save("AvailabilityCheck", existing.id, { delivery_status: "sent", delivery_channel: channel }, { sendOverride: override })
         : await save("AvailabilityCheck", undefined, {
             opportunity_id: opp.id, lecturer_id: lecturerId, availability_request_status: "pending",
             delivery_status: "sent", delivery_channel: channel, proposed_datetime: proposed,
-          });
+          }, { sendOverride: override });
       const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id };
       if (res.ok) sent.push(who);
       else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });

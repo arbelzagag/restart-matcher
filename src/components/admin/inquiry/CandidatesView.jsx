@@ -11,7 +11,7 @@ const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x
 
 // לשונית בחירת המרצים: המועמדים המרכזיים, חיפוש ושאר המאגר — תחת שורת כותרות אחת — וסרגל השליחה.
 // בחירה אינה שולחת דבר; שליחה רק מהסרגל, ורק למי שאין לו בקשה פעילה.
-export default function CandidatesView({ featured, pool, selected, toggle, byId, liveIds, more, onSend, canSend, blockers, busy }) {
+export default function CandidatesView({ featured, pool, selected, toggle, byId, liveIds, more, onSend, canSend, blockers, override, busy }) {
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
   const t = q.trim();
@@ -80,6 +80,7 @@ export default function CandidatesView({ featured, pool, selected, toggle, byId,
         onSend={onSend}
         canSend={canSend}
         blockers={blockers}
+        override={override}
         busy={busy}
       />
     </>

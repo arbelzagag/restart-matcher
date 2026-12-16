@@ -142,9 +142,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     }
   });
 
-  const send = (lecturerIds, waTemplate) => run("send", async () => {
+  const send = (lecturerIds, waTemplate, override = false) => run("send", async () => {
     if (dirty && !(await saveNow())) return false;
-    const res = await adminSendInquiryRequests({ data: { id, lecturerIds } });
+    const res = await adminSendInquiryRequests({ data: { id, lecturerIds, override } });
     if (res?.ok === false) return failWith("הבקשות לא נשלחו", res.errors);
     res.failed.forEach((f) => toast.error(`${f.name}: ${f.message}`));
     if (res.sent.length) {

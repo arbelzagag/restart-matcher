@@ -2,8 +2,10 @@ import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
 
 // סיכום הבחירה ושליחת בקשות הזמינות. וואטסאפ נפתח מכרטיס המרצה אחרי השליחה.
 // חסימה מוצגת כסיבה אחת ברורה — אותה מדיניות שהשרת אוכף.
-export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], busy }) {
+// override.labels — חסרים רק תאריך, שעה או מחיר: ניר יכול לסמן במפורש «לשלוח בכל זאת».
+export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], override, busy }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
+  const overrideLabels = override?.labels || [];
   return (
     // צמוד מעל סרגל הפעולה הראשי, כך ששניהם נשארים גלויים בגלילה ואינם מסתירים זה את זה.
     <div className="sticky bottom-[4.75rem] z-10 rounded-xl border border-border bg-card px-4 py-3 shadow-[0_6px_20px_rgba(18,54,59,0.08)]">
@@ -24,8 +26,21 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
               </div>
               <p className={`mt-2 flex items-start gap-1.5 text-[12px] font-medium ${canSend ? "text-primary" : "text-muted-foreground"}`}>
                 {canSend ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-                {canSend ? "פרטי ההזמנה הושלמו — אפשר לשלוח" : blockers[0] || "אי אפשר לשלוח בקשות זמינות עדיין"}
+                {canSend
+                  ? override?.on ? `שליחה בלי ${overrideLabels.join(", ")} — באישורך` : "פרטי ההזמנה הושלמו — אפשר לשלוח"
+                  : blockers[0] || "אי אפשר לשלוח בקשות זמינות עדיין"}
               </p>
+              {overrideLabels.length > 0 && (
+                <label className="mt-2 flex cursor-pointer items-start gap-2 text-[12.5px] font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={!!override.on}
+                    onChange={(e) => override.set(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                  />
+                  <span>לשלוח בכל זאת, בלי: {overrideLabels.join(", ")}</span>
+                </label>
+              )}
             </>
           )}
         </div>
