@@ -15,7 +15,7 @@ export default function DateResendBanner({ live = [], date, time, dirty, busy, o
   const who = n === 1 ? "מרצה אחד" : `${n} מרצים`;
   const text = allOpen
     ? `${who} ${n === 1 ? "קיבל" : "קיבלו"} בקשה עם מועד פתוח. נקבע מועד: ${fmt(date)} · ${time}`
-    : `המועד השתנה ל־${fmt(date)} · ${time}. ${who} ${n === 1 ? "ענה" : "ענו"} על מועד קודם או על מועד פתוח`;
+    : `המועד השתנה ל־${fmt(date)} · ${time}. ${who} ${n === 1 ? "קיבל" : "קיבלו"} בקשה ${targets.some(isOpenDate) ? "למועד קודם או בלי מועד" : "למועד קודם"}`;
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-[#9d92e6] bg-[#f6f5fe] px-3.5 py-2.5">
