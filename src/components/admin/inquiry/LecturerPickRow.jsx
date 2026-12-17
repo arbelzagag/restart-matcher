@@ -14,7 +14,7 @@ const STAGE_NOTE = { onboarding: "בתהליך קליטה", inactive: "לא פע
 // בחירה וזהות · התאמת ערכים · הרצאות שהתקיימו. בחירה = סימון טורקיז ומסגרת עדינה, בלי מילוי.
 // source: "customer" (העדפת הלקוח) · "system" (המלצת המערכת) · null (שאר המאגר).
 // menuSpace — מקום בקצה הכרטיס לכפתור ⋯ שמונח מעליו (הכרטיס עצמו הוא כפתור בחירה, ולכן ה־⋯ לידו ולא בתוכו).
-// השם והתמונה — קישור לכרטיס המרצה בכרטיסייה חדשה; לחיצה על שאר הכרטיס מסמנת או מבטלת בחירה.
+// השם והתמונה — קישור לכרטיס המרצה (הבחירה שסומנה נשמרת לחזרה); לחיצה על שאר הכרטיס מסמנת או מבטלת בחירה.
 // הכרטיס הוא div עם role="button" (ולא <button>), כי קישור בתוך כפתור אינו HTML תקין.
 export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank, menuSpace = false }) {
   const note = STAGE_NOTE[lecturer.stageKey];
@@ -47,11 +47,11 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
         >
           {selected && <Check className="h-3 w-3" strokeWidth={3} />}
         </span>
-        <LecturerLink lecturerId={lecturer.id} newTab title={`לכרטיס של ${lecturer.name} (בכרטיסייה חדשה)`} className="shrink-0 rounded-full">
+        <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="shrink-0 rounded-full">
           <LecturerThumb lecturer={lecturer} size="row" />
         </LecturerLink>
         <span className="min-w-0">
-          <LecturerLink lecturerId={lecturer.id} newTab title={`לכרטיס של ${lecturer.name} (בכרטיסייה חדשה)`} className="block break-words text-[15.5px] font-semibold leading-snug text-foreground underline-offset-4 hover:text-primary hover:underline">
+          <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="block break-words text-[15.5px] font-semibold leading-snug text-foreground underline-offset-4 hover:text-primary hover:underline">
             {lecturer.name}
           </LecturerLink>
           {(source || note) && (

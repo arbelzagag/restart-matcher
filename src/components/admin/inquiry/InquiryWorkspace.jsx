@@ -39,6 +39,25 @@ import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
+
+// הבחירה בלשונית המרצים נשמרת לפנייה בזיכרון הכרטיסייה (sessionStorage) — נמחקת כשהכרטיסייה נסגרת.
+const pickKey = (id) => `inquiry-pick:${id}`;
+function readPick(id) {
+  if (!id || typeof window === "undefined") return null;
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(pickKey(id)) || "null");
+    return v && Array.isArray(v.selected) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function writePick(id, value) {
+  try {
+    window.sessionStorage.setItem(pickKey(id), JSON.stringify(value));
+  } catch {
+    /* זיכרון הדפדפן לא זמין — הבחירה פשוט לא תישמר */
+  }
+}
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
 
 const GROUP_KEY = {
@@ -112,12 +131,17 @@ export default function InquiryWorkspace({ opportunity }) {
   }, [opportunity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // בקשת הלקוח מהטופס שעוד לא נשלחה — מסומנת מראש.
+  // חזרה מכרטיס מרצה (באותה כרטיסייה) — הבחירה והלשונית שהיו נשמרות בדפדפן לפנייה הזו, וחוזרות כמו שהיו.
   useEffect(() => {
     const sentIds = new Set((opportunity?.invited || []).map((r) => r.lecturerId));
-    setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
-    setLecturerView(null);
+    const kept = readPick(opportunity?.id);
+    setSelected((kept ? kept.selected : opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
+    setLecturerView(kept?.view || null);
     setCelebration(null);
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (opportunity?.id) writePick(opportunity.id, { selected, view: lecturerView });
+  }, [opportunity?.id, selected, lecturerView]);
 
   // אישור נקבע בשרת בשמירה: ערך שהמנהל הזין או עדכן מאושר אוטומטית. ריקון הערך מבטל את האישור.
   const set = (key, val) => {

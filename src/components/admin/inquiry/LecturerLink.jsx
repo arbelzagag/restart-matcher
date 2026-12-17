@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 // קישור לכרטיס המרצה — על השם ועל התמונה ברשימות המרצים.
-// newTab — נפתח בכרטיסייה חדשה (מתוך בחירת מרצים, כדי לא לאבד את הבחירה שסומנה).
+// newTab — נפתח בכרטיסייה חדשה (לא בשימוש ברשימות הפנייה: בתצוגה המקדימה של Base44 כרטיסייה חדשה מאבדת את החיבור).
 // הלחיצה לא מגיעה לשורה שמסביב (שבבחירת מרצים מסמנת או מבטלת בחירה).
 // בתוך פנייה — מזהה הפנייה עובר לכרטיס (from), כדי ש״חזרה״ שם תחזיר לפנייה ולא למאגר.
 export default function LecturerLink({ lecturerId, newTab = false, title, className, children }) {
