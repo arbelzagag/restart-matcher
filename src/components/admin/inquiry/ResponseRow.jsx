@@ -15,7 +15,8 @@ import { waitingText } from "./ResponseStatus";
 import { slotText } from "@/lib/approval-validity";
 import { answerTagOf, isDirectEntry } from "@/lib/answer-tag";
 
-const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
+// תאריך קצר לשורה המשנית — יום/חודש, בלי שנה.
+const short = (d) => (d ? String(d).slice(0, 10).split("-").slice(1).reverse().join("/") : "");
 
 // שורת בקשת זמינות: מי, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: שיבוץ (למי שאישר זמינות תקפה),
 // וואטסאפ, חיוג, ותפריט משני לביטול. מצב התשובה מוצג בכותרת הקבוצה.
@@ -42,7 +43,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
             {tag && (
               <span title={tag.title} className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-px text-[11.5px] font-semibold text-primary">
                 <Phone className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
-                {tag.text}
+                {direct ? "תואם בשיחה" : tag.text}
               </span>
             )}
           </div>
@@ -60,7 +61,9 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
           {/* מועד שליחת הבקשה תמיד גלוי; הערת המרצה לצידו (בהצעת מועד חלופי ההערה מוצגת בהצעה עצמה). */}
           {(invite.sentAt || (!invite.altDate && invite.note)) && (
             <p className="truncate text-[12px] text-muted-foreground">
-              {invite.sentAt && <>{direct ? "תועד ישירות, בלי בקשה" : "הבקשה נשלחה"} · <span className="tabular-nums">{fmt(String(invite.sentAt).slice(0, 10))}</span></>}
+              {invite.sentAt && (direct
+                ? <span className="tabular-nums">{short(invite.sentAt)}</span>
+                : <>נשלחה <span className="tabular-nums">{short(invite.sentAt)}</span></>)}
               {wait && <> · <span className="font-semibold text-foreground/70">{wait}</span></>}
               {invite.sentAt && !invite.altDate && invite.note && " · "}
               {!invite.altDate && invite.note && `״${invite.note}״`}
@@ -80,7 +83,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
               href={`tel:+${digits}`}
               title={`חיוג ל${lecturer.name}`}
               aria-label={`חיוג ל${lecturer.name}`}
-              className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+              className="contact-icon"
             >
               <Phone className="h-[15px] w-[15px]" strokeWidth={1.9} />
             </a>
