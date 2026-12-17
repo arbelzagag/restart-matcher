@@ -251,6 +251,9 @@ export async function listRequestCards(service, lecturerId) {
   ]);
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+  // פרטי איש הקשר נחשפים למרצה רק בהרצאה שהוא שובץ אליה.
+  const mineContactIds = [...opps.values()].filter((o) => o.assigned_lecturer_id === lecturerId && o.requester_contact_id).map((o) => o.requester_contact_id);
+  const con = byId(mineContactIds.length ? await all(E.Contact, { id: { $in: [...new Set(mineContactIds)] } }) : []);
 
   // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
   const cancelledForMe = (c, o) =>
@@ -266,6 +269,11 @@ export async function listRequestCards(service, lecturerId) {
         id: c.id,
         status: ANSWER[c.availability_request_status] || "pending",
         org: acc.get(o.account_id)?.account_name || "",
+        customerType: acc.get(o.account_id)?.customer_type || "",
+        ...(assigned === lecturerId ? {
+          contact: con.get(o.requester_contact_id)?.full_name || o.requester_name || "",
+          contactPhone: con.get(o.requester_contact_id)?.phone || o.requester_phone || "",
+        } : {}),
         // נושא ההרצאה לבד; הערכים שהלקוח ביקש — רשימה נפרדת (כמו ביומן המרצה).
         topic: o.requested_topic || TOPIC_TBD,
         values: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
@@ -356,7 +364,11 @@ export async function listMyLectureViews(service, lecturerId) {
     time: o.time,
     topic: lecturerTopic(o),
     org: o.org,
+    customerType: o.customerType,
+    format: o.format,
     location: o.location,
+    contact: o.contact,
+    contactPhone: o.contactPhone,
     participants: o.actualAttendees ?? o.participants ?? 0,
   });
   return {

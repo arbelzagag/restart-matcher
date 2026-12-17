@@ -3,7 +3,8 @@ import { AnimatePresence } from "framer-motion";
 import { formatDateLong } from "@/lib/lecturer-format";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
-import RequestWhen from "@/components/lecturer/RequestWhen";
+import LectureCardHead from "@/components/lecturer/LectureCardHead";
+import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
 
 const STATES = {
   available: { title: "אני זמין", pill: "bg-[#e7f5ee] text-[#1a7f5a]" },
@@ -36,8 +37,7 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
     <div className="mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="min-w-0 flex-1">
-          <h4 className="m-0 text-[17px] font-medium text-[#25383D]">{request.topic}</h4>
-          {request.org && <p className="m-0 mt-0.5 text-sm text-[#7b8f93]">{request.org}</p>}
+          <LectureCardHead item={request} />
         </div>
         {(locked || !onChange) && <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>}
         {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
@@ -54,7 +54,7 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
           </div>
         )}
       </div>
-      <RequestWhen date={request.date} time={request.time} location={request.location} className="mt-3" />
+      <LectureCardFacts item={request} status={request.assignedToMe ? "שובצת להרצאה" : locked ? "השיבוץ נסגר" : `ענית: ${s.title} · ממתין להחלטת שיבוץ`} />
       {request.assignedToMe && !locked && (
         <p className="mt-2 text-sm text-[#5d7378]">שובצת להרצאה הזו, אם משהו השתנה — אפשר לעדכן, וניר יקבל הודעה ויחזור אליך</p>
       )}

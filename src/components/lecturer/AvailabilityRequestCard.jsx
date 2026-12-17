@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
-import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
+import LectureCardHead from "@/components/lecturer/LectureCardHead";
+import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
+import { daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 
@@ -25,10 +27,16 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         primary ? "border-t-4 border-t-[#00ACC1]" : ""
       }`}
     >
-      <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="mb-4">
+        <LectureCardHead item={request} size="lg">
+          {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+          {days != null && (
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
+              {relativeLabel(days)}
+            </span>
+          )}
+        </LectureCardHead>
         <div className="min-w-0">
-          <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.org || "ארגון טרם נקבע"}</h3>
-          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{request.topic || "נושא ההרצאה טרם נקבע"}</p>
           {values.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
@@ -38,23 +46,11 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
-          {days != null && (
-            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
-              {relativeLabel(days)}
-            </span>
-          )}
-        </div>
       </div>
 
-      <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
-        <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : TBD} />
-        <Row label="שעה" value={request.time || TBD} />
-        <Row label="מיקום ואופן ההרצאה" value={placeOf(request)} />
-        <Row label="משתתפים" value={participants} />
-        <Row label="קהל יעד" value={request.audience || TBD} />
-      </dl>
+      <div className="mb-4">
+        <LectureCardFacts item={request} status={`ממתין לתשובתך · ${participants}${request.audience ? ` · ${request.audience}` : ""}`} />
+      </div>
 
       {!request.locked && (
         <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
@@ -83,22 +79,6 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
   );
 }
 
-const TBD = "טרם נקבע";
-
-// מיקום ואופן ההרצאה בשורה אחת: וירטואלי · או ״כתובת · פיזי״.
-function placeOf(r) {
-  if (r.format === "virtual") return "וירטואלי";
-  if (r.format === "physical") return `${r.location || "מיקום טרם נקבע"} · פיזי`;
-  return r.location || TBD;
-}
-
-function Row({ label, value }) {
-  return (
-    <div className="py-3 text-[15px] text-[#25383D]">
-      <dt className="mb-0.5 text-xs text-[#7b8f93]">{label}</dt>
-      <dd className="m-0">{value}</dd>
-    </div>
-  );
-}
+const TBD = "מספר משתתפים טרם נקבע";
 
 export default AvailabilityRequestCard;
