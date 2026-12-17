@@ -187,6 +187,13 @@ export function cardAlert(o) {
 // מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
 const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
 
+// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: נשלחו · סירבו · ממתינים.
+const SENT_COUNTERS = (a) => [
+  { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
+  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+  { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+];
+
 // שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
 // received = תאריך קבלה · topic = נושא · date = מועד · counter = מוני זמינות · meta = מידע משני · missing = חסר שחוסם.
 export function cardLines(o, nameOf) {
@@ -210,18 +217,15 @@ export function cardLines(o, nameOf) {
     case "ממתין לתשובות":
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
         // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
-        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
-        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+        ...SENT_COUNTERS(a),
       ];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [
         dateLine(o, "מועד מבוקש"),
-        // מי אישר — בשורת השמות (CardActions). כאן רק מי שעוד לא ענה ומי סירב, כדי שניר יידע אם לחכות לפני שהוא משבץ.
-        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
-        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+        // אותו סרגל בדיוק כמו בממתינה לתשובות (נשלחו · סירבו · ממתינים), כדי שהלוח ייראה אחיד. מי אישר — בשורת השמות (CardActions).
+        ...SENT_COUNTERS(a),
         // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
         ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
       ];
