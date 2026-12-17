@@ -1,16 +1,14 @@
-import { Link, useParams } from "@tanstack/react-router";
 import { Phone, Repeat, UserCheck } from "lucide-react";
 import { answerTagOf, isDirectEntry } from "@/lib/answer-tag";
 import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
 import LecturerThumb from "./LecturerThumb";
+import LecturerLink from "./LecturerLink";
 import { PreferredMark } from "./LecturerMarks";
 
 // המרצה המשובץ בהרצאה מתוכננת: תמונה, שם, חיווי ״מרצה משובץ״, פעולות התקשורת הקיימות והחלפת מרצה.
 // invite — הבקשה של המרצה המשובץ: כשניר תיעד את הזמינות בעצמו מוצגת תגית (״שובץ ישירות · בטלפון״ / ״אושר בטלפון · ניר״).
 export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, invite, onReplace }) {
   const name = lecturer?.name || "מרצה";
-  // מזהה הפנייה — כדי ש״חזרה״ בכרטיס המרצה תחזיר לכאן.
-  const { id: inquiryId } = useParams({ strict: false });
   const tag = answerTagOf(invite);
   const tagText = tag && (isDirectEntry(invite) ? tag.text.replace(/^אושר/, "שובץ ישירות").replace(/ · ניר$/, "") : tag.text);
   return (
@@ -18,9 +16,9 @@ export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, in
       <LecturerThumb lecturer={lecturer} size="row" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Link to="/lecturers/$lecturerId" params={{ lecturerId }} search={inquiryId ? { from: String(inquiryId) } : {}} className="truncate text-[16px] font-bold text-foreground hover:text-primary">
+          <LecturerLink lecturerId={lecturerId} title={`לכרטיס של ${name}`} className="truncate text-[16px] font-bold text-foreground hover:text-primary">
             {name}
-          </Link>
+          </LecturerLink>
           {preferred && <PreferredMark />}
         </div>
         <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-signal-ok-soft px-2 py-0.5 text-[12px] font-bold text-signal-ok">

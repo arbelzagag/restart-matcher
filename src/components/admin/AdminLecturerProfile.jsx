@@ -18,8 +18,11 @@ import { formatIlPhone } from "@/lib/phone-format";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
-// fromInquiry — מזהה הפנייה שממנה נכנסו (מהרשימות בפנייה): כפתור ״חזרה לפנייה״ במקום ״חזרה למאגר״.
-export function AdminLecturerProfile({ lecturerId, fromInquiry }) {
+// from — העמוד שממנו נכנסו (לוח, פנייה, לקוח): כפתור החזרה מחזיר לשם, במקום ״חזרה למאגר״.
+const BACK_LABELS = [["/inquiries", "חזרה לפנייה"], ["/accounts", "חזרה ללקוח"], ["/dashboard", "חזרה ללוח"], ["/opportunities", "חזרה לפנייה"]];
+const backLabel = (from) => (BACK_LABELS.find(([p]) => from.startsWith(p)) || [null, from === "/" ? "חזרה ללוח" : "חזרה"])[1];
+
+export function AdminLecturerProfile({ lecturerId, from }) {
   const router = useRouter();
   // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
@@ -93,11 +96,10 @@ export function AdminLecturerProfile({ lecturerId, fromInquiry }) {
               <Pencil className="h-4 w-4" /> עריכה
             </button>
           )}
-          {fromInquiry ? (
-            // חזרה לפנייה שממנה הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד), ובכרטיסייה חדשה — פתיחת הפנייה.
+          {from ? (
+            // חזרה לעמוד שממנו הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד); בלי היסטוריה — מעבר לעמוד עצמו.
             <Link
-              to="/inquiries/$id"
-              params={{ id: fromInquiry }}
+              to={from}
               onClick={(e) => {
                 if (!router.history.canGoBack()) return;
                 e.preventDefault();
@@ -105,7 +107,7 @@ export function AdminLecturerProfile({ lecturerId, fromInquiry }) {
               }}
               className="btn-ghost"
             >
-              <ArrowRight className="h-4 w-4" /> חזרה לפנייה
+              <ArrowRight className="h-4 w-4" /> {backLabel(from)}
             </Link>
           ) : (
             <Link to="/lecturers" className="btn-ghost">

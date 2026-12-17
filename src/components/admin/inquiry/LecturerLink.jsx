@@ -1,23 +1,21 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
-// קישור לכרטיס המרצה — על השם ועל התמונה ברשימות המרצים.
-// newTab — נפתח בכרטיסייה חדשה (לא בשימוש ברשימות הפנייה: בתצוגה המקדימה של Base44 כרטיסייה חדשה מאבדת את החיבור).
-// הלחיצה לא מגיעה לשורה שמסביב (שבבחירת מרצים מסמנת או מבטלת בחירה).
-// בתוך פנייה — מזהה הפנייה עובר לכרטיס (from), כדי ש״חזרה״ שם תחזיר לפנייה ולא למאגר.
-export default function LecturerLink({ lecturerId, newTab = false, title, className, children }) {
-  const { id: inquiryId } = useParams({ strict: false });
+// קישור לכרטיס המרצה — על שם המרצה (ועל התמונה) בכל מקום לאורך הפייפליין: לוח, פנייה, לקוח.
+// העמוד הנוכחי עובר לכרטיס (from), כדי ש״חזרה״ שם תחזיר לכאן ולא למאגר המרצים.
+// הלחיצה לא מגיעה לאלמנט שמסביב (כרטיס בלוח שפותח פנייה, שורה שמסמנת בחירה).
+export default function LecturerLink({ lecturerId, title, className, children }) {
+  const { pathname } = useLocation();
   if (!lecturerId) return children;
   return (
     <Link
       to="/lecturers/$lecturerId"
       params={{ lecturerId }}
-      search={inquiryId ? { from: String(inquiryId) } : {}}
+      search={pathname && !pathname.startsWith("/lecturers") ? { from: pathname } : {}}
       title={title}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
-      className={cn("rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", className)}
+      className={cn("rounded-sm underline-offset-4 hover:text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", className)}
     >
       {children}
     </Link>

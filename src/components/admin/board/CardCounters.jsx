@@ -3,6 +3,7 @@ import { SIGNAL } from "@/lib/signal-tones";
 import { sentNote } from "@/lib/board-cards";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { ReminderBell, WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
+import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import LecturerAvatar from "./LecturerAvatar";
 
 // מוני תשובות הזמינות — צבע רק למה שמשמעותי להחלטה: אישרו ירוק, סירבו אדום מעודן.
@@ -101,7 +102,7 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
         name={
           <span className="inline-flex items-center gap-1.5">
             <LecturerAvatar lecturer={lecturer} />
-            {lecturer.name}
+            <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`}>{lecturer.name}</LecturerLink>
             {preferred.has(r.lecturerId) && <PrefStar />}
           </span>
         }

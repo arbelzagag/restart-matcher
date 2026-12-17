@@ -7,6 +7,7 @@ import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@
 import CardCounters from "./CardCounters";
 import CardDate from "./CardDate";
 import CardIndicators from "./CardIndicators";
+import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import CardActions, { PlannedMenu } from "./CardActions";
 
 const NONE = "טרם נקבע";
@@ -69,7 +70,14 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
                 <span className="text-[14px] font-bold tabular-nums">{m.value}</span>
               </div>
             ) : (
-              <Line key={m.label} label={m.label} value={m.value} valueClass={metaTone(m)} className="mt-0.5" />
+              <Line
+                key={m.label}
+                label={m.label}
+                // שם המרצה המשובץ — קישור לכרטיס המרצה (בלי לפתוח את הפנייה).
+                value={m.label === "מרצה" && o.lecturer && m.value !== NONE ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${m.value}`}>{m.value}</LecturerLink> : m.value}
+                valueClass={metaTone(m)}
+                className="mt-0.5"
+              />
             )
           ))}
         </div>
@@ -98,7 +106,7 @@ function Line({ label, value, valueClass, className = "" }) {
   return (
     <div className={`flex min-w-0 gap-1.5 text-[13px] leading-snug ${className}`}>
       <span className="shrink-0 text-board-muted">{label}</span>
-      <span className={`min-w-0 truncate font-medium ${valueClass || (value === NONE ? "text-board-muted" : "text-board-ink")}`} title={value}>
+      <span className={`min-w-0 truncate font-medium ${valueClass || (value === NONE ? "text-board-muted" : "text-board-ink")}`} title={typeof value === "string" ? value : undefined}>
         {value}
       </span>
     </div>

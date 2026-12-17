@@ -6,8 +6,9 @@ import { requireAdminRoute } from "@/lib/route-guards";
 
 export const Route = createFileRoute("/_authed/lecturers_/$lecturerId")({
   beforeLoad: requireAdminRoute,
-  // from — מזהה הפנייה שממנה נכנסו לכרטיס (מרשימות המרצים בפנייה), לכפתור ״חזרה לפנייה״.
-  validateSearch: (search) => (typeof search.from === "string" && search.from ? { from: search.from.slice(0, 64) } : {}),
+  // from — העמוד שממנו נכנסו לכרטיס (לוח, פנייה, לקוח), לכפתור החזרה. רק נתיב פנימי באתר.
+  validateSearch: (search) =>
+    typeof search.from === "string" && search.from.startsWith("/") && !search.from.startsWith("//") ? { from: search.from.slice(0, 200) } : {},
   ssr: false,
   head: () => ({ meta: [{ title: "פרופיל מרצה — RESTART" }] }),
   component: LecturerProfileRoute,
@@ -18,7 +19,7 @@ function LecturerProfileRoute() {
   const { from } = Route.useSearch();
   return (
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
-      <AdminLecturerProfile lecturerId={lecturerId} fromInquiry={from} />
+      <AdminLecturerProfile lecturerId={lecturerId} from={from} />
     </AppLayout>
   );
 }
