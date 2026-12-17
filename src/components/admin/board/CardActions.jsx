@@ -24,7 +24,6 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
   if ((o.status === "ממתין לתשובות" || o.status === "מרצה נבחר") && allDeclined) {
     return (
       <Row>
-        <span className="text-[12.5px] font-semibold text-board-muted">כולם סירבו</span>
         <button type="button" onClick={onOpen} className={SECONDARY}>לבחירת מרצים בפנייה ←</button>
       </Row>
     );

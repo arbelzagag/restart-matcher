@@ -1,5 +1,6 @@
 import { CalendarClock, Check, Hourglass, Send, Star, X } from "lucide-react";
 import { SIGNAL } from "@/lib/signal-tones";
+import { sentNote } from "@/lib/board-cards";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { ReminderBell, WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import LecturerAvatar from "./LecturerAvatar";
@@ -88,7 +89,7 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
             {preferred.has(r.lecturerId) && <PrefStar />}
           </span>
         }
-        note={kind === "sent" ? STATUS_NOTE[r.status] : r.altDate ? "הציע/ה מועד חלופי" : null}
+        note={kind === "sent" ? STATUS_NOTE[r.status] : r.altDate ? "הציע/ה מועד חלופי" : kind === "waiting" ? <SentNote sentAt={r.sentAt} /> : null}
       >
         {kind === "positive" && onAssign && (
           <button
@@ -108,6 +109,13 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
       </PopoverRow>
     );
   });
+}
+
+// ממתינים: מתי נשלחה הבקשה. 3 ימים ומעלה — בגוון ההמתנה, כדי שיהיה ברור למי כדאי להזכיר.
+function SentNote({ sentAt }) {
+  const n = sentNote(sentAt);
+  if (!n) return null;
+  return <span className={n.late ? SIGNAL.pending : undefined}>{n.text}</span>;
 }
 
 // העדפת הלקוח — כוכב בלבד; הנוסח המלא בריחוף ולקורא מסך.

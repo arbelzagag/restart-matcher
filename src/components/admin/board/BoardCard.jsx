@@ -26,13 +26,15 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   // סיכון מוצג כמצב אחד מלא בתחתית הכרטיס (מי ביטל ומה עושים) — לא כחיווי נוסף.
   const alert = history || risk ? null : cardAlert(o);
   const signals = history ? [] : matchSignals(o);
-  // דחיפות מוצגת ליד המועד; כשיש התראת סיכון היא כבר מכסה את המצב.
-  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk" ? urgencyText(o) : null;
+  // דחיפות מוצגת ליד המועד.
+  const urgent = !history && isUrgentCard(o) ? urgencyText(o) : null;
+  // מסגרת אדומה: שיבוץ בסיכון, או שאף מרצה לא זמין והפנייה תקועה.
+  const red = risk || alert?.tone === "risk";
   const lines = cardLines(o, nameOf);
   const pick = (kind) => lines.find((l) => l.kind === kind);
   const topic = pick("topic");
   const counters = lines.filter((l) => l.kind === "counter");
-  // ממתינה לשיבוץ: מי אישר והעדפות הלקוח מוצגים בשורת השמות (CardActions), לא כמונה.
+  // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
@@ -47,7 +49,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
       aria-label={`פתיחת הפנייה — ${o.org || o.contact || "פנייה"}`}
       onClick={open}
       onKeyDown={open}
-      className={`w-full shrink-0 cursor-pointer rounded-lg border ${risk ? "border-signal-risk/50" : "border-board-line"} bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1`}
+      className={`w-full shrink-0 cursor-pointer rounded-lg border ${red ? "border-signal-risk/50" : "border-board-line"} bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1`}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">

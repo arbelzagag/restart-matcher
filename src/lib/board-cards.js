@@ -57,6 +57,15 @@ export function maxWaitOf(o) {
 }
 
 const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
+
+// מתי נשלחה בקשת זמינות — לשורה הקטנה בחלונית ״ממתינים״. late = ממתינה 3 ימים ומעלה (אותו סף של ״ממתינות 3 ימים ומעלה״).
+export function sentNote(sentAt) {
+  const t = sentAt ? toTime(String(sentAt)) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const d = daysSince(t);
+  if (d <= 0) return { text: "נשלח היום", late: false };
+  return { text: `נשלח ${fmtDay(t).slice(0, 5)} · לפני ${daysText(d)}`, late: d >= 3 };
+}
 function waitText(waits) {
   const max = Math.max(...waits);
   if (waits.some((d) => d !== max)) return `זמן המתנה מרבי: ${daysText(max)}`;
@@ -146,6 +155,9 @@ export function matchSignals(o) {
 
 // אישור זמינות תקף (אותו כלל של nextActionOf) — חיווי ירוק ועדין.
 const READY = { text: "ניתן לשבץ", tone: "ready" };
+// כל המרצים השיבו ואף אחד לא זמין — הפנייה תקועה עד שניר בוחר מועמדים נוספים. מוצג באדום, כמו שיבוץ בסיכון.
+const NONE_AVAILABLE = { text: "אין מרצים זמינים · לבחור מועמדים נוספים", tone: "risk" };
+const noneAvailable = (next) => next.action === "בחירת מועמדים נוספים";
 
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
@@ -158,10 +170,14 @@ export function cardAlert(o) {
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
     case "ממתין לתשובות":
       if (next.action === "שיבוץ מרצה") return READY;
+      if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
-    case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return READY;
+    case "מרצה נבחר": {
+      const pending = o.answers?.pending || 0;
+      if (next.action === "שיבוץ מרצה") return pending ? { ...READY, text: `${READY.text} · ${pending} עוד לא ענו` } : READY;
+      if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
+    }
     // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
       return null;
@@ -205,7 +221,10 @@ export function cardLines(o, nameOf) {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "meta", label: "אישרו זמינות", value: String(a.approved || 0), tone: "positive" },
+        // אותו סרגל מונים של בדיקת הזמינות — כדי שניר יראה אם עוד מרצים עשויים לענות לפני שהוא משבץ.
+        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
         // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
         ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
       ];
