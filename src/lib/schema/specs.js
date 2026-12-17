@@ -155,6 +155,8 @@ export const SPECS = {
     responded_at: dt,
     proposed_datetime: dt,
     response_note: s,
+    answered_by: en("answered_by"),
+    answer_channel: en("answer_channel"),
     alt_datetime: dt,
   },
   LecturerContent: {

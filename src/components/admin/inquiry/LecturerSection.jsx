@@ -9,17 +9,26 @@ import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
+import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
 // בחירה ידנית של לשונית נשמרת אצל ההורה ואינה מתאפסת ברענון נתונים. מרצה עם בקשה פעילה אינו מופיע שוב כמועמד.
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
-  opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
+  opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onRecordAnswer, onClearAnswer,
   canSend, blockers, override, busy, waDetails, onResendDate, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
+  // תיעוד תשובה בשם מרצה: { lecturerId, direct } — direct = שיבוץ ישיר למרצה שלא קיבל בקשה.
+  const [record, setRecord] = useState(null);
+  const saveRecord = async ({ outcome, channel, assign }) => {
+    const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel });
+    // ״שמירה ושיבוץ״ — אחרי השמירה נפתח חלון השיבוץ הרגיל (מחיר, אישור הלקוח, הודעות).
+    if (ok && assign) setPick(record.lecturerId);
+    return !!ok;
+  };
   const byId = useMemo(() => new Map(lecturers.map((l) => [l.id, l])), [lecturers]);
   const preferred = useMemo(() => opportunity?.preferred || [], [opportunity]);
   // בקשות פעילות בלבד — טיוטה או בקשה שבוטלה אינן בקשה פתוחה.
@@ -80,6 +89,7 @@ export default function LecturerSection({
           blockers={blockers}
           override={override}
           busy={busy}
+          onDirect={onRecordAnswer ? (lecturerId) => setRecord({ lecturerId, direct: true }) : undefined}
         />
       ) : (
         <RequestsView
@@ -92,10 +102,23 @@ export default function LecturerSection({
           ranks={ranks}
           onCancelInvite={onCancelInvite}
           onAltDate={onAltDate}
+          onRecord={onRecordAnswer ? (lecturerId) => setRecord({ lecturerId, direct: false }) : undefined}
+          onClearAnswer={onClearAnswer}
           busy={busy}
           waDetails={waDetails}
         />
       )}
+
+      <RecordAnswerDialog
+        open={!!record}
+        onOpenChange={(v) => !v && setRecord(null)}
+        lecturerName={record ? byId.get(record.lecturerId)?.name : ""}
+        org={opportunity?.org || opportunity?.contact}
+        date={opportunity?.date}
+        time={opportunity?.time}
+        direct={!!record?.direct}
+        onSave={saveRecord}
+      />
 
       <ConfirmationSendDialog opportunity={opportunity} lecturerId={pick} open={!!pick} editor={editor} onClose={() => setPick(null)} onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }} />
     </section>

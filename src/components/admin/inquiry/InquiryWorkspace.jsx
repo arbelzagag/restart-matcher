@@ -397,6 +397,8 @@ export default function InquiryWorkspace({ opportunity }) {
       onSend={send}
       onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
       onAltDate={actions.answerAltDate}
+      onRecordAnswer={(payload) => actions.recordAnswer({ ...payload, override: overriding })}
+      onClearAnswer={actions.clearRecordedAnswer}
       onResendDate={actions.resendDate}
       canSend={canSend}
       blockers={sendReasonsShort}

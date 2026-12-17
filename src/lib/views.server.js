@@ -154,6 +154,9 @@ export async function listOpportunityViews(service, query = {}) {
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
+        // ניר תיעד את התשובה בשם המרצה (טלפון, וואטסאפ, פגישה) — לתגית ״אושר בשיחה״.
+        answeredBy: c.answered_by || "lecturer",
+        answerChannel: c.answer_channel || null,
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״.
         openDate: !c.proposed_datetime,
       }));

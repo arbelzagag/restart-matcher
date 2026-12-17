@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MoreVertical, Phone } from "lucide-react";
+import { MessageSquareText, MoreVertical, Phone, Undo2 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -13,16 +13,22 @@ import OpenDateBadge from "@/components/OpenDateBadge";
 import ApprovedMatchLine from "./ApprovedMatchLine";
 import { waitingText } from "./ResponseStatus";
 import { slotText } from "@/lib/approval-validity";
+import { answerTagOf, isDirectEntry } from "@/lib/answer-tag";
 
 const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
 // שורת בקשת זמינות: מי, מתי נשלחה וכמה זמן ממתינים — ופעולות קומפקטיות: שיבוץ (למי שאישר זמינות תקפה),
 // וואטסאפ, חיוג, ותפריט משני לביטול. מצב התשובה מוצג בכותרת הקבוצה.
-export default function ResponseRow({ lecturer, invite, group, valid, rank, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
+export default function ResponseRow({ lecturer, invite, group, valid, rank, preferred, onAssign, onCancelInvite, onAltDate, onRecord, onClearAnswer, busy, waDetails }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const digits = normalizePhone(lecturer.phone);
   const wait = group === "pending" ? waitingText(invite.sentAt) : "";
   const assignable = group === "approved" && onAssign;
+  // תשובה שניר תיעד בשם המרצה — תגית קבועה ליד השם, ואפשרות לבטל את הסימון (לפני שיבוץ).
+  const tag = answerTagOf(invite);
+  const canRecord = onRecord && group !== "approved";
+  const canClear = onClearAnswer && invite.answeredBy === "admin" && invite.status !== "pending";
+  const direct = isDirectEntry(invite);
 
   return (
     <div className={`rounded-lg border bg-card ${group === "approved" ? "border-signal-ok/30" : invite.openDate ? "border-dashed border-[#9d92e6]" : "border-border/70"}`}>
@@ -33,6 +39,12 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
             <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
             {preferred && <PreferredMark />}
             {invite.openDate && <OpenDateBadge />}
+            {tag && (
+              <span title={tag.title} className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-px text-[11.5px] font-semibold text-primary">
+                <Phone className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+                {tag.text}
+              </span>
+            )}
           </div>
           {group === "interested" && (
             <p className="text-[12px] font-semibold text-[#4b3db0]">מעוניין/ת · ממתין/ה לקביעת מועד</p>
@@ -48,7 +60,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
           {/* מועד שליחת הבקשה תמיד גלוי; הערת המרצה לצידו (בהצעת מועד חלופי ההערה מוצגת בהצעה עצמה). */}
           {(invite.sentAt || (!invite.altDate && invite.note)) && (
             <p className="truncate text-[12px] text-muted-foreground">
-              {invite.sentAt && <>הבקשה נשלחה · <span className="tabular-nums">{fmt(String(invite.sentAt).slice(0, 10))}</span></>}
+              {invite.sentAt && <>{direct ? "תועד ישירות, בלי בקשה" : "הבקשה נשלחה"} · <span className="tabular-nums">{fmt(String(invite.sentAt).slice(0, 10))}</span></>}
               {wait && <> · <span className="font-semibold text-foreground/70">{wait}</span></>}
               {invite.sentAt && !invite.altDate && invite.note && " · "}
               {!invite.altDate && invite.note && `״${invite.note}״`}
@@ -73,7 +85,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
               <Phone className="h-[15px] w-[15px]" strokeWidth={1.9} />
             </a>
           )}
-          {onCancelInvite && (
+          {(onCancelInvite || canRecord || canClear) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -86,13 +98,25 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
                   <MoreVertical className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" dir="rtl" className="w-52">
+              <DropdownMenuContent align="start" dir="rtl" className="w-56">
+                {canRecord && (
+                  <DropdownMenuItem onSelect={() => onRecord(lecturer.id)} className="gap-2 text-[13px] font-semibold">
+                    <MessageSquareText className="h-4 w-4" /> תיעוד תשובה מהמרצה…
+                  </DropdownMenuItem>
+                )}
+                {canClear && (
+                  <DropdownMenuItem onSelect={() => onClearAnswer(invite.id)} className="gap-2 text-[13px] font-semibold">
+                    <Undo2 className="h-4 w-4" /> ביטול הסימון שתיעדתי
+                  </DropdownMenuItem>
+                )}
+                {onCancelInvite && (
                 <DropdownMenuItem
                   onSelect={() => setConfirmCancel(true)}
                   className="text-[13px] font-semibold text-destructive focus:text-destructive"
                 >
                   ביטול בקשת זמינות
                 </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate } from "@/lib/inquiry-fns";
 import { adminReleaseAssignment } from "@/lib/release-fns";
+import { adminRecordAnswer, adminClearRecordedAnswer } from "@/lib/answer-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -167,6 +168,25 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // תיעוד תשובה בשם מרצה (שיחה, וואטסאפ, פגישה) — גם ״שיבוץ ישיר״ למרצה שלא קיבל בקשה.
+  const recordAnswer = ({ lecturerId, outcome, channel, override }) => run("record_answer", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, override: !!override } });
+    if (res?.ok === false) return failWith("התשובה לא נשמרה", res.errors);
+    toast.success(outcome === "available" ? "נרשם שהמרצה זמין/ה" : "נרשם שהמרצה לא זמין/ה");
+    await reload();
+    return true;
+  });
+
+  // ביטול סימון שניר תיעד בטעות — לפני שיבוץ.
+  const clearRecordedAnswer = (checkId) => run("record_answer", async () => {
+    const res = await adminClearRecordedAnswer({ data: { checkId } });
+    if (res?.ok === false) return failWith("הסימון לא בוטל", res.errors);
+    toast.success("הסימון בוטל");
+    await reload();
+    return true;
+  });
+
   // מועד חלופי שהמרצה הציע: אישור (המועד מתעדכן והמרצה זמין) או מועד נגדי (בקשה חוזרת למרצה).
   const answerAltDate = (checkId, decision, date, time) => run("alt_date", async () => {
     const res = await adminAnswerAltDate({ data: { checkId, decision, date, time } });
@@ -221,5 +241,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

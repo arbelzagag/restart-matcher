@@ -13,7 +13,7 @@ const GROUPS = {
 
 // בקשות הזמינות בקבוצות לפי מצב התשובה: אישרו · ממתינים · הציעו מועד חלופי · לא זמינים.
 // כל בקשה פעילה מופיעה פעם אחת, בקבוצה של מצבה. הצעת מועד חלופי אינה אישור למועד המקורי.
-export default function LecturerResponses({ rows, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
+export default function LecturerResponses({ rows, preferred, onAssign, onCancelInvite, onAltDate, onRecord, onClearAnswer, busy, waDetails }) {
   const groups = RESPONSE_ORDER.map((key) => ({ key, items: rows.filter((r) => r.group === key) })).filter((g) => g.items.length);
   return (
     <div className="space-y-3">
@@ -35,6 +35,8 @@ export default function LecturerResponses({ rows, preferred, onAssign, onCancelI
               onAssign={onAssign}
               onCancelInvite={onCancelInvite}
               onAltDate={onAltDate}
+              onRecord={onRecord}
+              onClearAnswer={onClearAnswer}
               busy={busy}
               waDetails={waDetails}
             />

@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+
+// ערוצים שבהם ניר מתעד תשובה בשם המרצה (״אפליקציה״ שמור לתשובה של המרצה עצמו).
+export const RECORD_CHANNEL_OPTIONS = [
+  { value: "phone", label: "טלפון" },
+  { value: "whatsapp", label: "וואטסאפ" },
+  { value: "meeting", label: "פגישה" },
+  { value: "other", label: "אחר" },
+];
+
+const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
+
+function Chip({ on, tone = "ok", onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={cn(
+        "min-h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors",
+        !on && "border-border bg-card text-foreground hover:border-primary/40",
+        on && tone === "ok" && "border-primary bg-accent text-primary",
+        on && tone === "no" && "border-signal-declined bg-signal-declined/10 text-signal-declined"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+// חלון ״תיעוד תשובה מהמרצה״ — שכבת הבטיחות השנייה והשלישית (הראשונה: הפעולה נמצאת בתפריט ⋯).
+// מציג על מה מאשרים (פנייה, מועד, מרצה), ובלי סימון תיבת האישור אין שמירה.
+// direct — שיבוץ ישיר: למרצה לא נשלחה בקשה, ולכן התשובה היא תמיד ״זמין״ והשמירה ממשיכה לשיבוץ.
+// onSave({ outcome, channel, assign }) → true כשנשמר (החלון נסגר), false כשנכשל (החלון נשאר פתוח).
+export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, org, date, time, direct = false, allowDecline = true, onSave }) {
+  const [channel, setChannel] = useState("phone");
+  const [outcome, setOutcome] = useState("available");
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(null);
+
+  // כל פתיחה מתחילה נקייה — האישור לא נשאר מסומן מפעם קודמת.
+  useEffect(() => {
+    if (!open) return;
+    setChannel("phone");
+    setOutcome("available");
+    setChecked(false);
+    setError("");
+    setSaving(null);
+  }, [open]);
+
+  const save = async (assign) => {
+    if (!checked) {
+      setError("יש לסמן את האישור לפני השמירה");
+      return;
+    }
+    setSaving(assign ? "assign" : "save");
+    const ok = await onSave({ outcome: direct ? "available" : outcome, channel, assign });
+    setSaving(null);
+    if (ok) onOpenChange(false);
+  };
+
+  const available = direct || outcome === "available";
+  const name = lecturerName || "המרצה";
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
+      <DialogContent dir="rtl" className="max-w-md text-right">
+        <DialogHeader className="text-right sm:text-right">
+          <DialogTitle>{direct ? `שיבוץ ישיר: ${name}` : `תיעוד תשובה מ${name}`}</DialogTitle>
+          <DialogDescription>
+            {direct
+              ? `${name} לא קיבל/ה בקשת זמינות. התשובה נרשמת כאילו ${name} אישר/ה בעצמו/ה, בלי לשלוח הודעה.`
+              : `התשובה נרשמת כאילו ${name} ענה/תה בעצמו/ה. לא נשלחת הודעה על הסימון.`}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="space-y-1 rounded-lg bg-muted/60 px-3 py-2 text-[13px]">
+            <div className="flex justify-between gap-3"><span className="text-muted-foreground">פנייה</span><span className="truncate font-semibold">{org || "פנייה"}</span></div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">מועד</span>
+              <span className="font-semibold tabular-nums">{date ? `${fmt(date)}${time ? ` · ${time}` : ""}` : "טרם נקבע"}</span>
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">איך {name} ענה/תה?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {RECORD_CHANNEL_OPTIONS.map((c) => (
+                <Chip key={c.value} on={channel === c.value} onClick={() => setChannel(c.value)}>{c.label}</Chip>
+              ))}
+            </div>
+          </div>
+
+          {!direct && (
+            <div>
+              <p className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">מה {name} ענה/תה?</p>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip on={outcome === "available"} onClick={() => setOutcome("available")}>זמין/ה במועד</Chip>
+                {allowDecline && <Chip tone="no" on={outcome === "unavailable"} onClick={() => setOutcome("unavailable")}>לא זמין/ה</Chip>}
+              </div>
+            </div>
+          )}
+
+          <label className="flex cursor-pointer items-start gap-2 text-[13px] font-medium leading-snug">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => { setChecked(e.target.checked); if (e.target.checked) setError(""); }}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            />
+            <span>אני מאשר/ת ש{name} ענה/תה לי את זה בעצמו/ה</span>
+          </label>
+          {error && <p role="alert" className="-mt-1 text-[12px] font-semibold text-destructive">{error}</p>}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            {available && (
+              <button type="button" onClick={() => save(true)} disabled={!!saving} className="btn-primary h-10 px-4 text-[14px]">
+                {saving === "assign" && <Loader2 className="h-4 w-4 animate-spin" />}
+                שמירה ושיבוץ
+              </button>
+            )}
+            {!direct && (
+              <button type="button" onClick={() => save(false)} disabled={!!saving} className={cn(available ? "btn-secondary" : "btn-primary", "h-10 px-4 text-[14px]")}>
+                {saving === "save" && <Loader2 className="h-4 w-4 animate-spin" />}
+                שמירה בלבד
+              </button>
+            )}
+            <button type="button" onClick={() => onOpenChange(false)} disabled={!!saving} className="h-10 rounded-lg px-3 text-[14px] font-semibold text-muted-foreground hover:bg-muted">
+              ביטול
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

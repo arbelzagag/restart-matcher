@@ -1,10 +1,12 @@
-import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, Send, X, CheckCircle2, AlertCircle, MoreVertical, UserCheck } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import OpenDateBadge from "@/components/OpenDateBadge";
 
 // סיכום הבחירה ושליחת בקשות הזמינות. וואטסאפ נפתח מכרטיס המרצה אחרי השליחה.
 // חסימה מוצגת כסיבה אחת ברורה — אותה מדיניות שהשרת אוכף.
 // override.labels — חסרים רק תאריך, שעה או מחיר: ניר יכול לסמן במפורש «לשלוח בכל זאת».
-export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], override, busy }) {
+// onDirect(lecturerId) — ״שיבוץ ישיר״ מתפריט ⋯: ניר כבר דיבר עם המרצה, בלי לשלוח בקשה. רק כשנבחר מרצה אחד.
+export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], override, busy, onDirect }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
   const overrideLabels = override?.labels || [];
   return (
@@ -54,6 +56,31 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
           {busy === "send" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {chosenNew.length > 1 ? `שליחת בקשת זמינות ל־${chosenNew.length} מרצים` : "שליחת בקשת זמינות"}
         </button>
+        {onDirect && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                disabled={!!busy}
+                title="פעולות נוספות"
+                aria-label="פעולות נוספות"
+                className="grid h-10 w-10 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" dir="rtl" className="w-64">
+              <DropdownMenuItem
+                disabled={chosenNew.length !== 1}
+                onSelect={() => chosenNew.length === 1 && onDirect(chosenNew[0].id)}
+                className="gap-2 text-[13px] font-semibold"
+              >
+                <UserCheck className="h-4 w-4" />
+                {chosenNew.length === 1 ? `שיבוץ ישיר: ${chosenNew[0].name}…` : "שיבוץ ישיר (בוחרים מרצה אחד)"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
   );
