@@ -30,12 +30,15 @@ export async function listCalendarEvents(service, lecturerId) {
   const accountIds = [...new Set([...assigned, ...openOpps.values()].map((o) => o.account_id).filter(Boolean))];
   const accounts = accountIds.length ? rowsOf(await E.Account.filter({ id: { $in: accountIds } }, { limit: 300 })) : [];
   const orgOf = new Map(accounts.map((a) => [a.id, a.account_name]));
+  const typeOf = new Map(accounts.map((a) => [a.id, a.customer_type || ""]));
 
   const base = (o) => ({
     opportunityId: o.id,
     // שם הפנייה הוא שם הארגון (מוצג בנפרד) — בלי נושא, היומן מציג רק את הארגון.
     topic: o.requested_topic || "",
     org: orgOf.get(o.account_id) || "",
+    customerType: typeOf.get(o.account_id) || "",
+    format: o.lecture_format || "",
     location: o.confirmed_location || o.requested_location || "",
   });
 

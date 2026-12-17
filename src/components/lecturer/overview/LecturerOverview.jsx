@@ -40,7 +40,7 @@ export default function LecturerOverview() {
         <OverviewCard icon={Inbox} title="פניות אליי" count={pending.length} countLabel="ממתינות לתשובה" to="/lecturer/requests" linkLabel="לכל הפניות" delay={0.05}
           empty={!pending.length && (awaiting.length ? `${awaiting.length} פניות ממתינות להחלטת שיבוץ` : "אין פניות שממתינות לתשובה")}>
           {pending.slice(0, SHOWN).map((r) => (
-            <OverviewItem key={r.id} to="/lecturer/requests" search={{ request: r.id }} topic={r.topic} org={r.org} date={r.date} time={r.time} tag="לתשובה" />
+            <OverviewItem key={r.id} to="/lecturer/requests" search={{ request: r.id }} item={r} status="ממתינה לתשובתך" tag="לתשובה" />
           ))}
           {pending.length > 0 && awaiting.length > 0 && <p className="px-3 pt-1 text-[13px] text-muted-foreground">ועוד {awaiting.length} ממתינות להחלטת שיבוץ</p>}
         </OverviewCard>
@@ -48,14 +48,14 @@ export default function LecturerOverview() {
         <OverviewCard icon={CalendarDays} title="הרצאות קרובות" count={upcoming.length} countLabel="משובצות" to="/lecturer/calendar" linkLabel="ללוח ההרצאות" delay={0.12}
           empty={!upcoming.length && "אין הרצאות משובצות כרגע"}>
           {upcoming.slice(0, SHOWN).map((l) => (
-            <OverviewItem key={l.id} to="/lecturer/lectures" topic={l.topic} org={l.org} date={l.date} time={l.time} />
+            <OverviewItem key={l.id} to="/lecturer/lectures" item={l} status="שובצת" />
           ))}
         </OverviewCard>
 
         <OverviewCard icon={CheckCircle2} title="הרצאות שהתקיימו" count={performed.length} countLabel="סה״כ" to="/lecturer/lectures" linkLabel="לכל ההרצאות" delay={0.19}
           empty={!performed.length && "עוד לא התקיימו הרצאות"}>
           {performed.slice(0, SHOWN).map((l) => (
-            <OverviewItem key={l.id} to="/lecturer/lectures" topic={l.topic} org={l.org} date={l.date} />
+            <OverviewItem key={l.id} to="/lecturer/lectures" item={{ ...l, contact: "", contactPhone: "" }} status="התקיימה" />
           ))}
         </OverviewCard>
       </div>

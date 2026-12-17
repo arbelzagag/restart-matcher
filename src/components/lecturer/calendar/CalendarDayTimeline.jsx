@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MapPin, Clock } from "lucide-react";
+import LectureCardCompact from "@/components/lecturer/LectureCardCompact";
 import { KINDS } from "@/lib/calendar-kinds";
 import { cn } from "@/lib/utils";
 
@@ -65,15 +65,7 @@ function EventBlock({ e, highlight, full }) {
         highlight && "ring-2 ring-[#d99a1e]"
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="m-0 truncate text-[14px] font-bold">{e.org || e.topic || "הרצאה"}</p>
-        <span className="shrink-0 text-[11px] font-semibold opacity-80">{k.label}</span>
-      </div>
-      {e.org && e.topic && <p className="m-0 truncate text-[13px] opacity-90">{e.topic}</p>}
-      <div className="flex flex-wrap gap-x-3 text-[12px] opacity-80">
-        {e.time && <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{e.time}</span>}
-        {e.location && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-3 w-3" /><span className="truncate">{e.location}</span></span>}
-      </div>
+      <LectureCardCompact item={e} status={k.label} showDate={false} inherit />
     </div>
   );
 }
