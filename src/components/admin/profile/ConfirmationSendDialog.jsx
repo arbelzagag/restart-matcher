@@ -3,13 +3,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
+import { adminDirectAssign } from "@/lib/direct-assign-fns";
 import { AssignmentOutcome } from "./AssignmentOutcome";
 import AssignmentForm from "./AssignmentForm";
 
 // חלון אישור השיבוץ — ניר מאשר את המרצה הנבחר; השרת משבץ, סוגר בקשות מקבילות ומחזיר את מצב ההודעות.
 // editor (ממסך הפנייה): הטופס ושמירת הפנייה הקיימים — להשלמת מחיר ופרטים חסרים מתוך החלון.
-export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose, onConfirm, editor }) {
-  const assign = useServerFn(adminAssignLecturer);
+// direct — שיבוץ ישיר ({ channel, date?, time? }): הזמינות נרשמת רק עכשיו, יחד עם השיבוץ, בצעד אחד בשרת.
+export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose, onConfirm, editor, direct }) {
+  const assignOne = useServerFn(adminAssignLecturer);
+  const assignDirect = useServerFn(adminDirectAssign);
+  const assign = ({ data }) => (direct ? assignDirect({ data: { ...data, ...direct, confirmed: true } }) : assignOne({ data }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(null);
@@ -54,7 +58,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
 
         {outcome ? (
           <>
-            <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} />
+            <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} direct={!!direct} />
             <button type="button" onClick={close} className="btn-primary w-full">סיום</button>
           </>
         ) : (

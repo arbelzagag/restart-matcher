@@ -2,6 +2,7 @@
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { isDirectCheck } from "@/lib/answer-tag";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
 // מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
@@ -156,6 +157,7 @@ export async function listOpportunityViews(service, query = {}) {
         note: c.response_note || "",
         // ניר תיעד את התשובה בשם המרצה (טלפון, וואטסאפ, פגישה) — לתגית ״אושר בשיחה״.
         answeredBy: c.answered_by || "lecturer",
+        directEntry: isDirectCheck(c),
         answerChannel: c.answer_channel || null,
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״.
         openDate: !c.proposed_datetime,

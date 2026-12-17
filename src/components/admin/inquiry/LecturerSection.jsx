@@ -24,7 +24,14 @@ export default function LecturerSection({
   // תיעוד תשובה בשם מרצה: { lecturerId, direct, assign } — direct = שיבוץ ישיר למרצה שלא קיבל בקשה;
   // assign = שיבוץ ישיר למרצה שכבר קיבל בקשה (התשובה ״זמין״ קבועה והחלון ממשיך לשיבוץ).
   const [record, setRecord] = useState(null);
+  // שיבוץ ישיר: עד האישור בחלון השיבוץ לא נשמר כלום — הפרטים מחכים כאן ונשלחים יחד עם השיבוץ.
+  const [direct, setDirect] = useState(null);
   const saveRecord = async ({ outcome, channel, assign, date, time }) => {
+    if (record.direct || record.assign) {
+      setDirect({ channel, ...(date && time ? { date, time } : {}) });
+      setPick(record.lecturerId);
+      return true;
+    }
     const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel, date, time });
     // ״שמירה ושיבוץ״ — אחרי השמירה נפתח חלון השיבוץ הרגיל (מחיר, אישור הלקוח, הודעות).
     if (ok && assign) setPick(record.lecturerId);
@@ -122,7 +129,15 @@ export default function LecturerSection({
         onSave={saveRecord}
       />
 
-      <ConfirmationSendDialog opportunity={opportunity} lecturerId={pick} open={!!pick} editor={editor} onClose={() => setPick(null)} onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }} />
+      <ConfirmationSendDialog
+        opportunity={direct?.date ? { ...opportunity, date: direct.date, time: direct.time } : opportunity}
+        lecturerId={pick}
+        open={!!pick}
+        editor={editor}
+        direct={direct}
+        onClose={() => { setPick(null); setDirect(null); }}
+        onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }}
+      />
     </section>
   );
 }

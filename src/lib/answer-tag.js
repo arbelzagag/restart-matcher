@@ -3,7 +3,10 @@
 const CHANNEL_TEXT = { phone: "בטלפון", whatsapp: "בוואטסאפ", meeting: "בפגישה", other: "בערוץ אחר" };
 
 // ״שיבוץ ישיר״ — הבקשה לא נשלחה מהמערכת, היא נרשמה מתוך שיחה עם המרצה.
-export const isDirectEntry = (invite) => !!CHANNEL_TEXT[invite?.channel];
+// הסימן: ניר תיעד את התשובה באותה שמירה שבה הבקשה ״נשלחה״ (מועד השליחה = מועד התשובה).
+// לא לפי ערוץ השליחה — בקשה רגילה שנשלחה בוואטסאפ נושאת גם היא את הערוץ ״whatsapp״.
+export const isDirectCheck = (c) => c?.answered_by === "admin" && !!c.sent_at && c.sent_at === c.responded_at;
+export const isDirectEntry = (invite) => !!invite?.directEntry;
 
 // null כשהמרצה ענה בעצמו (או עוד לא ענה).
 export function answerTagOf(invite) {
