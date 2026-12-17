@@ -140,7 +140,7 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
   });
 
 // שלבי הפנייה: 1 ממתינה לשיחה · 2 בירור וסגירת פרטים · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת · 6 התקיימה.
-// חזרה לשלב שלפני השיבוץ משחררת את המרצה המשובץ; בקשות הזמינות ושאר הפרטים נשמרים.
+// חזרה אחורה שומרת את בקשות הזמינות ושאר הפרטים. שיבוץ קיים משתחרר רק דרך adminReleaseAssignment (release-fns.js).
 const STAGE_PATCH = {
   1: { sales_status: "new", operational_status: "not_started" },
   2: { sales_status: "in_review", operational_status: "not_started" },
@@ -196,7 +196,8 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
     } else if (stage > current && stage > 3) {
       return fail("ההתקדמות לשיבוץ נעשית מאזור השיבוץ, לפי תשובות המרצים");
     }
-    if (stage <= 4 && opp.assigned_lecturer_id) patch.assigned_lecturer_id = null;
+    // שיבוץ קיים לא משתחרר במעבר שלב: ביטול שיבוץ הוא פעולה מפורשת (״החלפת מרצה״) עם סיבה והודעה למרצה.
+    if (stage <= 4 && opp.assigned_lecturer_id) return fail("יש מרצה משובץ. כדי לחזור אחורה, בטלו קודם את השיבוץ (״החלפת מרצה״)");
     // המעבר מפנייה חדשה לבירור וסגירת פרטים נפתח רק אחרי שסומן שהשיחה עם הלקוח התקיימה.
     if (stage >= 2 && opp.sales_status === "new" && !opp.call_completed_at && !patch.call_completed_at) {
       return fail("המעבר לבירור וסגירת פרטים נפתח אחרי סימון «השיחה התקיימה»");

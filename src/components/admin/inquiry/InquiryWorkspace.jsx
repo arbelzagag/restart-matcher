@@ -5,6 +5,7 @@ import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
+import ReleaseAssignmentDialog from "./ReleaseAssignmentDialog";
 import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
@@ -64,6 +65,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
+  // חלון ביטול השיבוץ (החלפת מרצה) — גם כשמנסים לחזור אחורה בזמן שיש מרצה משובץ.
+  const [releasing, setReleasing] = useState(false);
   // חיווי עדין מתחת למחוון השלבים כשמעבר שלב חסום — במקום הודעה קופצת.
   const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
@@ -198,6 +201,8 @@ export default function InquiryWorkspace({ opportunity }) {
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
       return setNotice("המעבר לשלב הבא נפתח אחרי סימון «השיחה התקיימה»");
     }
+    // חזרה אחורה עם מרצה משובץ: קודם ביטול שיבוץ מפורש (סיבה והודעה למרצה), ומשם אפשר להמשיך אחורה.
+    if (n < stageNum && opportunity.lecturer && n <= 4) return setReleasing(true);
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
@@ -417,8 +422,14 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
-  // החלפת מרצה — דרך אישור החזרה לבדיקת זמינות (המנגנון הקיים). פתיחה או ביטול של האישור אינם משנים את השיבוץ.
-  const replaceLecturer = () => setBackTo(3);
+  // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
+  const replaceLecturer = () => setReleasing(true);
+  // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
+  const pickAgain = (ids) => {
+    setCelebration(null);
+    setSelected((s) => [...new Set([...s, ...ids])]);
+    setLecturerView("candidates");
+  };
   // שלב 5: המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, בירוק של תפעול וביצוע.
   const assignArea = showAssign && !completed && (stageNum === 5 && celebration
     ? {
@@ -565,7 +576,18 @@ export default function InquiryWorkspace({ opportunity }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
-      <BackStageDialog current={stageNum} target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      {!isNew && (
+        <ReleaseAssignmentDialog
+          open={releasing}
+          onClose={() => setReleasing(false)}
+          lecturer={lecturerOf(opportunity.lecturer)}
+          org={opportunity.org}
+          date={form.date}
+          onRelease={(payload) => actions.releaseAssignment(payload).then((res) => { if (res?.ok) setCelebration(null); return res; })}
+          onPick={pickAgain}
+        />
+      )}
     </div>
   );
 }

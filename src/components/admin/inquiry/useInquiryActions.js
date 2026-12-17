@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate } from "@/lib/inquiry-fns";
+import { adminReleaseAssignment } from "@/lib/release-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -188,6 +189,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // ביטול שיבוץ / החלפת מרצה — עם סיבה והודעה למרצה. מחזיר { ok, closed } לחלון.
+  const releaseAssignment = (payload) => run("release", async () => {
+    const res = await adminReleaseAssignment({ data: { id, ...payload } });
+    if (res?.ok === false) {
+      toast.error("השיבוץ לא בוטל", { description: firstError(res.errors) });
+      return { ok: false };
+    }
+    toast.success(`השיבוץ בוטל, הפנייה ב״${stageByNum(res.stage).label}״`, { description: "המרצה קיבל הודעה במערכת" });
+    res.warnings.forEach((w) => toast.warning(w));
+    await reload();
+    return res;
+  });
+
   // פונה שמשויך לארגון אחר: העברת איש הקשר לארגון של הפנייה, או השארת השיוך הקיים.
   const resolveContactReview = (action) => run("contact_review", async () => {
     if (dirty && !(await saveNow())) return false;
@@ -207,5 +221,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }
