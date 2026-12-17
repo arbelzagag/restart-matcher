@@ -35,12 +35,16 @@ function Chip({ on, tone = "ok", onClick, children }) {
 // מציג על מה מאשרים (פנייה, מועד, מרצה), ובלי סימון תיבת האישור אין שמירה.
 // direct — שיבוץ ישיר: למרצה לא נשלחה בקשה, ולכן התשובה היא תמיד ״זמין״ והשמירה ממשיכה לשיבוץ.
 // onSave({ outcome, channel, assign }) → true כשנשמר (החלון נסגר), false כשנכשל (החלון נשאר פתוח).
+// onSave({ outcome, channel, assign, date, time }) — date/time רק כשבפנייה עוד אין מועד (נשמרים בפנייה).
 export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, org, date, time, direct = false, allowDecline = true, onSave }) {
   const [channel, setChannel] = useState("phone");
   const [outcome, setOutcome] = useState("available");
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(null);
+  const [slot, setSlot] = useState({ date: "", time: "" });
+  // בלי מועד בפנייה — ממלאים אותו כאן (ניר בדיוק סגר אותו בשיחה). חובה רק לאישור ״זמין״.
+  const needSlot = !date || !time;
 
   // כל פתיחה מתחילה נקייה — האישור לא נשאר מסומן מפעם קודמת.
   useEffect(() => {
@@ -50,6 +54,7 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
     setChecked(false);
     setError("");
     setSaving(null);
+    setSlot({ date: "", time: "" });
   }, [open]);
 
   const save = async (assign) => {
@@ -57,8 +62,13 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
       setError("יש לסמן את האישור לפני השמירה");
       return;
     }
+    const yes = direct || outcome === "available";
+    if (yes && needSlot && (!slot.date || !slot.time)) {
+      setError("יש למלא תאריך ושעה להרצאה");
+      return;
+    }
     setSaving(assign ? "assign" : "save");
-    const ok = await onSave({ outcome: direct ? "available" : outcome, channel, assign });
+    const ok = await onSave({ outcome: yes ? "available" : outcome, channel, assign, ...(yes && needSlot ? slot : {}) });
     setSaving(null);
     if (ok) onOpenChange(false);
   };
@@ -86,6 +96,28 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
               <span className="font-semibold tabular-nums">{date ? `${fmt(date)}${time ? ` · ${time}` : ""}` : "טרם נקבע"}</span>
             </div>
           </div>
+
+          {needSlot && (direct || outcome === "available") && (
+            <div>
+              <p className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">מתי ההרצאה? (יישמר בפרטי ההזמנה)</p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="date"
+                  aria-label="תאריך ההרצאה"
+                  value={slot.date}
+                  onChange={(e) => setSlot((v) => ({ ...v, date: e.target.value }))}
+                  className="h-10 rounded-lg border border-border bg-card px-3 text-[16px] tabular-nums"
+                />
+                <input
+                  type="time"
+                  aria-label="שעת ההרצאה"
+                  value={slot.time}
+                  onChange={(e) => setSlot((v) => ({ ...v, time: e.target.value }))}
+                  className="h-10 rounded-lg border border-border bg-card px-3 text-[16px] tabular-nums"
+                />
+              </div>
+            </div>
+          )}
 
           <div>
             <p className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">איך {name} ענה/תה?</p>
@@ -121,7 +153,7 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
             {available && (
               <button type="button" onClick={() => save(true)} disabled={!!saving} className="btn-primary h-10 px-4 text-[14px]">
                 {saving === "assign" && <Loader2 className="h-4 w-4 animate-spin" />}
-                שמירה ושיבוץ
+                {direct ? "המשך לשיבוץ" : "שמירה ושיבוץ"}
               </button>
             )}
             {!direct && (

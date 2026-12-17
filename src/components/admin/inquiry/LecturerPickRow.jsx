@@ -12,7 +12,8 @@ const STAGE_NOTE = { onboarding: "בתהליך קליטה", inactive: "לא פע
 // כרטיס מועמד אופקי, זהה למועמדים ולשאר המאגר — אותו גריד עמודות לכל המרצים:
 // בחירה וזהות · התאמת ערכים · הרצאות שהתקיימו. בחירה = סימון טורקיז ומסגרת עדינה, בלי מילוי.
 // source: "customer" (העדפת הלקוח) · "system" (המלצת המערכת) · null (שאר המאגר).
-export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank }) {
+// menuSpace — מקום בקצה הכרטיס לכפתור ⋯ שמונח מעליו (הכרטיס עצמו הוא כפתור בחירה, ולכן ה־⋯ לידו ולא בתוכו).
+export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank, menuSpace = false }) {
   const note = STAGE_NOTE[lecturer.stageKey];
   return (
     <button
@@ -22,6 +23,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
       className={cn(
         "grid w-full items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3.5 py-2.5 text-right transition-colors",
         PICK_GRID,
+        menuSpace && "pe-11",
         selected ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]" : "border-border/80 hover:border-board-match/45"
       )}
     >

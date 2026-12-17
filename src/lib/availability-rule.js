@@ -1,7 +1,7 @@
 // מדיניות סמכותית אחת: מתי מותר ליזום בקשת זמינות למרצה.
 // אותה לוגיקה משמשת את שכבת השמירה (process.server.js), את פעולת השליחה (inquiry-fns.js)
 // ואת ממשק הפנייה — כדי שלא יהיה פער בין מה שהממשק מתיר למה שהשרת אוכף.
-import { formFromRecord, missingOf, excludedOf, intakeRequiredOf } from "@/lib/inquiry";
+import { formFromRecord, missingOf, excludedOf, intakeRequiredOf, requiredKeys, isFilled, fieldByKey } from "@/lib/inquiry";
 
 const CLOSED_SALES = ["did_not_happen", "future_opportunity"];
 const LOCKED_OP = ["assigned", "completed", "cancelled", "not_held"];
@@ -47,4 +47,19 @@ export function sendBlockersOf(opp, account, contact, { override = false, valueI
     operationalStatus: opp.operational_status,
     missingLabels: counted.map((f) => f.label),
   });
+}
+
+// ״שיבוץ ישיר״ — ניר כבר דיבר עם המרצה ועם הלקוח, ולכן אין צורך בערכים (הם להתאמה), בסימוני V
+// ובסימון ״השיחה התקיימה״ (תיבת ״הלקוח אישר את הפרטים״ בחלון השיבוץ מחליפה אותם).
+// נשאר חובה רק מה שבלעדיו ההרצאה לא יכולה לקרות: איש קשר וטלפון, ארגון, אופן, מיקום, תאריך ושעה.
+// המחיר (או ״ללא חיוב״) נבדק בשיבוץ עצמו.
+const DIRECT_SKIP = ["fee"];
+export function directEntryBlockers(opp, account, contact) {
+  if (!opp) return ["הפנייה לא נמצאה"];
+  if (opp.assigned_lecturer_id) return ["כבר שובץ מרצה לפנייה"];
+  if (CLOSED_SALES.includes(opp.sales_status)) return ["ההזמנה לא יצאה לפועל — אי אפשר לשבץ"];
+  if (LOCKED_OP.includes(opp.operational_status)) return ["הפנייה כבר בשלב שיבוץ או אחריו"];
+  const form = formFromRecord(opp, account, contact);
+  const missing = requiredKeys(form).filter((k) => !DIRECT_SKIP.includes(k) && !isFilled(form, k)).map(fieldByKey);
+  return missing.length ? [`לפני שיבוץ ישיר נדרש להשלים בפרטי ההזמנה: ${missing.map((f) => f.label).join(", ")}`] : [];
 }

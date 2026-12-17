@@ -23,8 +23,8 @@ export default function LecturerSection({
   const [pick, setPick] = useState(null);
   // תיעוד תשובה בשם מרצה: { lecturerId, direct } — direct = שיבוץ ישיר למרצה שלא קיבל בקשה.
   const [record, setRecord] = useState(null);
-  const saveRecord = async ({ outcome, channel, assign }) => {
-    const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel });
+  const saveRecord = async ({ outcome, channel, assign, date, time }) => {
+    const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel, date, time });
     // ״שמירה ושיבוץ״ — אחרי השמירה נפתח חלון השיבוץ הרגיל (מחיר, אישור הלקוח, הודעות).
     if (ok && assign) setPick(record.lecturerId);
     return !!ok;

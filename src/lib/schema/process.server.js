@@ -2,7 +2,7 @@
 import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
 import { isEmpty, emailError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
-import { sendBlockersOf } from "@/lib/availability-rule";
+import { sendBlockersOf, directEntryBlockers } from "@/lib/availability-rule";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
@@ -166,7 +166,10 @@ export const PROCESS = {
         opp?.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
       ]);
       const valueIds = opp ? (await db.find("OpportunityValue", { opportunity_id: opp.id }, 5)).map((v) => v.value_id) : [];
-      const blockers = sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin, valueIds });
+      // שיבוץ ישיר (ניר כבר דיבר עם המרצה) — כלל מקל משלו, רק מפעולת התיעוד של מנהל.
+      const blockers = actor.directEntry && actor.isAdmin
+        ? directEntryBlockers(opp, account, contact)
+        : sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin, valueIds });
       if (blockers.length) err("opportunity_id", blockers[0]);
     } else if (resending) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
