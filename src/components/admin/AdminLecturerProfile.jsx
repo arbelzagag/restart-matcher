@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,7 +18,9 @@ import { formatIlPhone } from "@/lib/phone-format";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
-export function AdminLecturerProfile({ lecturerId }) {
+// fromInquiry — מזהה הפנייה שממנה נכנסו (מהרשימות בפנייה): כפתור ״חזרה לפנייה״ במקום ״חזרה למאגר״.
+export function AdminLecturerProfile({ lecturerId, fromInquiry }) {
+  const router = useRouter();
   // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
@@ -91,9 +93,25 @@ export function AdminLecturerProfile({ lecturerId }) {
               <Pencil className="h-4 w-4" /> עריכה
             </button>
           )}
-          <Link to="/lecturers" className="btn-ghost">
-            <ArrowRight className="h-4 w-4" /> חזרה למאגר
-          </Link>
+          {fromInquiry ? (
+            // חזרה לפנייה שממנה הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד), ובכרטיסייה חדשה — פתיחת הפנייה.
+            <Link
+              to="/inquiries/$id"
+              params={{ id: fromInquiry }}
+              onClick={(e) => {
+                if (!router.history.canGoBack()) return;
+                e.preventDefault();
+                router.history.back();
+              }}
+              className="btn-ghost"
+            >
+              <ArrowRight className="h-4 w-4" /> חזרה לפנייה
+            </Link>
+          ) : (
+            <Link to="/lecturers" className="btn-ghost">
+              <ArrowRight className="h-4 w-4" /> חזרה למאגר
+            </Link>
+          )}
         </div>
       </div>
 

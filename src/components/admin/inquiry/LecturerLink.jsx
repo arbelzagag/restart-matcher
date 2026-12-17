@@ -1,15 +1,18 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 // קישור לכרטיס המרצה — על השם ועל התמונה ברשימות המרצים.
 // newTab — נפתח בכרטיסייה חדשה (מתוך בחירת מרצים, כדי לא לאבד את הבחירה שסומנה).
 // הלחיצה לא מגיעה לשורה שמסביב (שבבחירת מרצים מסמנת או מבטלת בחירה).
+// בתוך פנייה — מזהה הפנייה עובר לכרטיס (from), כדי ש״חזרה״ שם תחזיר לפנייה ולא למאגר.
 export default function LecturerLink({ lecturerId, newTab = false, title, className, children }) {
+  const { id: inquiryId } = useParams({ strict: false });
   if (!lecturerId) return children;
   return (
     <Link
       to="/lecturers/$lecturerId"
       params={{ lecturerId }}
+      search={inquiryId ? { from: String(inquiryId) } : {}}
       title={title}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
