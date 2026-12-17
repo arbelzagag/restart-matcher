@@ -20,9 +20,9 @@ const TONE = {
 
 // חיווי מצב שקט בשורה אחת עם השם: נקודה קטנה + מילה קצרה בצבע הסיווג.
 const STATUS_MARK = {
-  approved: { text: "אישר/ה", cls: "text-signal-ok", dot: "bg-signal-ok" },
-  declined: { text: "סירב/ה", cls: "text-signal-declined", dot: "bg-signal-declined" },
-  pending: { text: "ממתין/ה", cls: "text-signal-wait", dot: "bg-signal-wait/60" },
+  approved: { text: "אישור", cls: "text-signal-ok", dot: "bg-signal-ok" },
+  declined: { text: "אין זמינות", cls: "text-signal-declined", dot: "bg-signal-declined" },
+  pending: { text: "בהמתנה", cls: "text-signal-wait", dot: "bg-signal-wait/60" },
 };
 
 function StatusMark({ status }) {
@@ -106,7 +106,7 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
             {preferred.has(r.lecturerId) && <PrefStar />}
           </span>
         }
-        note={kind === "sent" ? null : r.altDate ? "הציע/ה מועד חלופי" : kind === "waiting" ? <SentNote sentAt={r.sentAt} /> : null}
+        note={kind === "sent" ? null : r.altDate ? "הצעת מועד חלופי" : kind === "waiting" ? <SentNote sentAt={r.sentAt} /> : null}
       >
         {kind === "sent" && <StatusMark status={r.status} />}
         {kind === "positive" && onAssign && (

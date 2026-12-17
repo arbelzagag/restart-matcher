@@ -173,7 +173,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     if (dirty && !(await saveNow())) return false;
     const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, ...(date && time ? { date, time } : {}) } });
     if (res?.ok === false) return failWith("התשובה לא נשמרה", res.errors);
-    toast.success(outcome === "available" ? "נרשם שהמרצה זמין/ה" : "נרשם שהמרצה לא זמין/ה");
+    toast.success(outcome === "available" ? "נרשם: יש זמינות במועד" : "נרשם: אין זמינות במועד");
     await reload();
     return true;
   });

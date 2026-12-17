@@ -69,7 +69,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
 
       {!request.locked && (open ? (
         <p className="mb-3 rounded-[10px] bg-[#f6f5fe] px-3 py-2 text-[14px] leading-relaxed text-[#3d3394]">
-          ההרצאה עוד בשלבי תכנון והמועד פתוח. אם היא מתאימה לך, אפשר לסמן שאת/ה מעוניין/ת או להציע מועדים שנוחים לך.
+          ההרצאה עוד בשלבי תכנון והמועד פתוח. אם היא מתאימה לך, אפשר לסמן שיש לך עניין או להציע מועדים שנוחים לך.
         </p>
       ) : (
         <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
@@ -83,13 +83,13 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         ) : (
           <div key="actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_YES}`}>
-              <Check className="h-[18px] w-[18px]" /> {open ? "מעוניין/ת" : "אני זמין"}
+              <Check className="h-[18px] w-[18px]" /> {open ? "יש לי עניין" : "המועד מתאים לי"}
             </button>
             <button onClick={() => onRespond({ answer: "unavailable" })} className={`${BTN} ${BTN_NO}`}>
-              <X className="h-[18px] w-[18px]" /> {open ? "לא מתאים לי" : "לא זמין"}
+              <X className="h-[18px] w-[18px]" /> {open ? "לא מתאים לי" : "המועד לא מתאים לי"}
             </button>
             <button onClick={() => setShowAlt(true)} className={`${BTN} ${BTN_ALT}`}>
-              <CalendarClock className="h-[18px] w-[18px]" /> {open ? "מועדים שנוחים לי" : "הצע מועד אחר"}
+              <CalendarClock className="h-[18px] w-[18px]" /> {open ? "מועדים שנוחים לי" : "להציע מועד אחר"}
             </button>
           </div>
         )}

@@ -89,7 +89,7 @@ function ApprovedLine({ o, lecturerOf, onAssign }) {
       {prefOpen.map((r) => (
         <div key={r.id} className="flex items-center gap-1 text-[12.5px] font-semibold text-board-muted">
           <PrefStar />
-          {name(r.lecturerId)} · {r.status === "declined" ? "סירב/ה" : "אין תשובה עדיין"}
+          {name(r.lecturerId)} · {r.status === "declined" ? "אין זמינות" : "אין תשובה עדיין"}
         </div>
       ))}
     </div>
@@ -223,7 +223,7 @@ export function PlannedMenu({ o, lecturerOf, onOpen }) {
       <AlertDialog open={confirm} onOpenChange={(v) => !busy && setConfirm(v)}>
         <AlertDialogContent dir="rtl" {...stopProps}>
           <AlertDialogHeader className="text-right sm:text-right">
-            <AlertDialogTitle>לסמן ש{name} ביטל/ה?</AlertDialogTitle>
+            <AlertDialogTitle>לסמן ביטול של {name}?</AlertDialogTitle>
             <AlertDialogDescription>
               ההרצאה תסומן ״בסיכון״, כאילו המרצה עדכן באפליקציה. המרצה לא יוסר מההרצאה — את ההחלפה עושים בתוך הפנייה.
             </AlertDialogDescription>

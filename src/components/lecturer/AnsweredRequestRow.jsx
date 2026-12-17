@@ -7,21 +7,21 @@ import RequestWhen from "@/components/lecturer/RequestWhen";
 import OpenDateBadge from "@/components/OpenDateBadge";
 
 const STATES = {
-  available: { title: "אני זמין", pill: "bg-[#e7f5ee] text-[#1a7f5a]" },
+  available: { title: "המועד מתאים לי", pill: "bg-[#e7f5ee] text-[#1a7f5a]" },
   alternative: { title: "מועד אחר", pill: "bg-[#fff3de] text-[#8a5a00]" },
-  unavailable: { title: "לא זמין", pill: "bg-[#fdf1f0] text-[#a8322a]" },
+  unavailable: { title: "המועד לא מתאים לי", pill: "bg-[#fdf1f0] text-[#a8322a]" },
   closed: { title: "השיבוץ נסגר", pill: "bg-[#EEF4F4] text-[#5d7378]" },
 };
 
 const OPTIONS = [
-  ["available", "אני זמין", "disabled:bg-[#e7f5ee] disabled:text-[#1a7f5a]"],
-  ["unavailable", "לא זמין", "disabled:bg-[#fdf1f0] disabled:text-[#a8322a]"],
+  ["available", "המועד מתאים לי", "disabled:bg-[#e7f5ee] disabled:text-[#1a7f5a]"],
+  ["unavailable", "המועד לא מתאים לי", "disabled:bg-[#fdf1f0] disabled:text-[#a8322a]"],
 ];
 
 // מועד פתוח: אותן תשובות, בניסוח של עניין ולא של זמינות.
-const OPEN_TITLES = { available: "מעוניין/ת", alternative: "הצעת מועדים", unavailable: "לא מתאים לי" };
+const OPEN_TITLES = { available: "יש לי עניין", alternative: "הצעת מועדים", unavailable: "לא מתאים לי" };
 const OPEN_DONE = {
-  available: "ענית: מעוניין/ת. תודה! אפשר לשנות את התשובה בכל עת עד לשיבוץ.",
+  available: "ענית שיש לך עניין. תודה! אפשר לשנות את התשובה בכל עת עד לשיבוץ.",
   unavailable: "ענית: לא מתאים לי. אפשר לשנות את התשובה בכל עת עד לשיבוץ.",
 };
 

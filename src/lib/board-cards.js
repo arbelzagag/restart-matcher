@@ -133,7 +133,7 @@ export function matchSignals(o) {
   const open = live.filter(isOpenDate);
   if (open.length) {
     const interested = open.filter((r) => responseGroupOf(r) === "interested").length;
-    signals.push({ key: "open", tone: "open", text: interested ? `מועד פתוח · ${interested === 1 ? "מעוניין/ת אחד/ת" : `${interested} מעוניינים`}` : "מועד פתוח" });
+    signals.push({ key: "open", tone: "open", text: interested ? `מועד פתוח · ${interested} עם עניין` : "מועד פתוח" });
   }
   if (alt) {
     const openAlt = open.some((r) => responseGroupOf(r) === "alt");

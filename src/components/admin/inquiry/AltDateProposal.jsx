@@ -49,7 +49,7 @@ export default function AltDateProposal({ invite, original, busy, onAnswer }) {
         </div>
       </div>
       {invite.note && (
-        <p className="mt-1.5 text-[12px] text-muted-foreground">{open ? "מועדים נוספים שנוחים לו/ה: " : ""}״{invite.note}״</p>
+        <p className="mt-1.5 text-[12px] text-muted-foreground">{open ? "מועדים נוספים שהוצעו: " : ""}״{invite.note}״</p>
       )}
       {open && <p className="mt-1 text-[12px] text-muted-foreground">קביעת המועד מעדכנת את מועד הפנייה, והמרצה הזה נחשב זמין למועד</p>}
       {counter && (
