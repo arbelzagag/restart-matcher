@@ -50,8 +50,8 @@ export default function CandidatesView({ featured, pool, selected, toggle, byId,
           <DropdownMenuItem onSelect={() => onDirect(r.lecturer.id)} className="gap-2 text-[13px] font-semibold">
             <UserCheck className="h-4 w-4" />
             <span>
-              שיבוץ ישיר…
-              <span className="block text-[11.5px] font-normal text-muted-foreground">כבר דיברתי עם {r.lecturer.name} והוא/היא זמין/ה</span>
+              שיבוץ ישיר
+              <span className="block text-[11.5px] font-normal text-muted-foreground">הזמינות כבר תואמה בשיחה, בלי בקשה</span>
             </span>
           </DropdownMenuItem>
         </DropdownMenuContent>
