@@ -21,7 +21,8 @@ export default function LecturerSection({
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
-  // תיעוד תשובה בשם מרצה: { lecturerId, direct } — direct = שיבוץ ישיר למרצה שלא קיבל בקשה.
+  // תיעוד תשובה בשם מרצה: { lecturerId, direct, assign } — direct = שיבוץ ישיר למרצה שלא קיבל בקשה;
+  // assign = שיבוץ ישיר למרצה שכבר קיבל בקשה (התשובה ״זמין״ קבועה והחלון ממשיך לשיבוץ).
   const [record, setRecord] = useState(null);
   const saveRecord = async ({ outcome, channel, assign, date, time }) => {
     const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel, date, time });
@@ -102,7 +103,7 @@ export default function LecturerSection({
           ranks={ranks}
           onCancelInvite={onCancelInvite}
           onAltDate={onAltDate}
-          onRecord={onRecordAnswer ? (lecturerId) => setRecord({ lecturerId, direct: false }) : undefined}
+          onRecord={onRecordAnswer ? (lecturerId, opts) => setRecord({ lecturerId, direct: false, assign: !!opts?.assign }) : undefined}
           onClearAnswer={onClearAnswer}
           busy={busy}
           waDetails={waDetails}
@@ -117,6 +118,7 @@ export default function LecturerSection({
         date={opportunity?.date}
         time={opportunity?.time}
         direct={!!record?.direct}
+        assignOnly={!!record?.assign}
         onSave={saveRecord}
       />
 

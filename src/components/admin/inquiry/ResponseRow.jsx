@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageSquareText, MoreVertical, Phone, Undo2 } from "lucide-react";
+import { MessageSquareText, MoreVertical, Phone, Undo2, UserCheck } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -98,10 +98,20 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
                   <MoreVertical className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" dir="rtl" className="w-56">
+              <DropdownMenuContent align="start" dir="rtl" className="w-60">
+                {/* שיבוץ ישיר — כמו בלשונית ״בחירת מרצים נוספים״: הזמינות תואמה בשיחה, ממשיכים ישר לשיבוץ. */}
+                {canRecord && (
+                  <DropdownMenuItem onSelect={() => onRecord(lecturer.id, { assign: true })} className="gap-2 text-[13px] font-semibold">
+                    <UserCheck className="h-4 w-4" />
+                    <span>
+                      שיבוץ ישיר
+                      <span className="block text-[11.5px] font-normal text-muted-foreground">הזמינות כבר תואמה בשיחה</span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
                 {canRecord && (
                   <DropdownMenuItem onSelect={() => onRecord(lecturer.id)} className="gap-2 text-[13px] font-semibold">
-                    <MessageSquareText className="h-4 w-4" /> תיעוד תשובה מהמרצה…
+                    <MessageSquareText className="h-4 w-4" /> תיעוד תשובה מהמרצה
                   </DropdownMenuItem>
                 )}
                 {canClear && (
