@@ -5,6 +5,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { normalizePhone } from "@/lib/summons";
 import LecturerThumb from "./LecturerThumb";
+import LecturerLink from "./LecturerLink";
 import { PreferredMark } from "./LecturerMarks";
 import CancelInviteButton from "./CancelInviteButton";
 import InviteWhatsAppButton from "./InviteWhatsAppButton";
@@ -34,10 +35,14 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
   return (
     <div className={`rounded-lg border bg-card ${group === "approved" ? "border-signal-ok/30" : invite.openDate ? "border-dashed border-[#9d92e6]" : "border-border/70"}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
-        <LecturerThumb lecturer={lecturer} size="row" />
+        <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="shrink-0 rounded-full">
+          <LecturerThumb lecturer={lecturer} size="row" />
+        </LecturerLink>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-[15px] font-semibold text-foreground">{lecturer.name}</span>
+            <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="min-w-0 truncate text-[15px] font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline">
+              {lecturer.name}
+            </LecturerLink>
             {preferred && <PreferredMark />}
             {invite.openDate && <OpenDateBadge />}
             {tag && (
@@ -48,7 +53,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
             )}
           </div>
           {group === "interested" && (
-            <p className="text-[12px] font-semibold text-[#4b3db0]">מעוניין/ת · ממתין/ה לקביעת מועד</p>
+            <p className="text-[12px] font-semibold text-[#4b3db0]">יש עניין · המועד עוד לא נקבע</p>
           )}
           {/* לצורך החלטת השיבוץ: התאמת הערכים והרצאות שהתקיימו — רק למי שאישר זמינות. */}
           {group === "approved" && rank && <ApprovedMatchLine rank={rank} />}
