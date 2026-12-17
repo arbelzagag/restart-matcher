@@ -17,7 +17,23 @@ const TONE = {
   alt: { cls: SIGNAL.alt, icon: CalendarClock, head: "bg-signal-alt-soft text-signal-alt", title: "הציעו מועד חלופי" },
 };
 
-const STATUS_NOTE = { approved: "אישר/ה", declined: "סירב/ה", pending: "ממתין/ה" };
+// חיווי מצב שקט בשורה אחת עם השם: נקודה קטנה + מילה קצרה בצבע הסיווג.
+const STATUS_MARK = {
+  approved: { text: "אישר/ה", cls: "text-signal-ok", dot: "bg-signal-ok" },
+  declined: { text: "סירב/ה", cls: "text-signal-declined", dot: "bg-signal-declined" },
+  pending: { text: "ממתין/ה", cls: "text-signal-wait", dot: "bg-signal-wait/60" },
+};
+
+function StatusMark({ status }) {
+  const m = STATUS_MARK[status];
+  if (!m) return null;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium ${m.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} aria-hidden="true" />
+      {m.text}
+    </span>
+  );
+}
 const live = (o) => (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
 // אותה חלוקה כמו מוני הכרטיס: ״מעוניין/ת״ במועד פתוח נספר בנשלחו בלבד.
 const ROWS = {
@@ -89,8 +105,9 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
             {preferred.has(r.lecturerId) && <PrefStar />}
           </span>
         }
-        note={kind === "sent" ? STATUS_NOTE[r.status] : r.altDate ? "הציע/ה מועד חלופי" : kind === "waiting" ? <SentNote sentAt={r.sentAt} /> : null}
+        note={kind === "sent" ? null : r.altDate ? "הציע/ה מועד חלופי" : kind === "waiting" ? <SentNote sentAt={r.sentAt} /> : null}
       >
+        {kind === "sent" && <StatusMark status={r.status} />}
         {kind === "positive" && onAssign && (
           <button
             type="button"
