@@ -34,6 +34,8 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   const pick = (kind) => lines.find((l) => l.kind === kind);
   const topic = pick("topic");
   const counters = lines.filter((l) => l.kind === "counter");
+  const actions = <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />;
+  const namesFirst = !history && o.status === "מרצה נבחר" && alert?.tone === "ready";
   // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
   const open = (e) => {
@@ -75,11 +77,14 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
         {!history && !risk && o.status === "אושרה" && <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />}
       </div>
 
+      {/* ממתינה לשיבוץ עם מי לשבץ: שורת המאשרים (הפעולה העיקרית) לפני המונים. */}
+      {namesFirst && actions}
+
       {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} />}
 
       <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />
 
-      <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />
+      {!namesFirst && actions}
       {assignId && (
         <span {...stopProps}>
           <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />

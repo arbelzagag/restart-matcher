@@ -172,12 +172,10 @@ export function cardAlert(o) {
       if (next.action === "שיבוץ מרצה") return READY;
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
-    case "מרצה נבחר": {
-      const pending = o.answers?.pending || 0;
-      if (next.action === "שיבוץ מרצה") return pending ? { ...READY, text: `${READY.text} · ${pending} עוד לא ענו` } : READY;
+    case "מרצה נבחר":
+      if (next.action === "שיבוץ מרצה") return READY;
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
-    }
     // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
       return null;
@@ -213,7 +211,7 @@ export function cardLines(o, nameOf) {
       return [
         dateLine(o, "מועד מבוקש"),
         { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
-        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+        // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
         { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
         { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
       ];
@@ -221,8 +219,7 @@ export function cardLines(o, nameOf) {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [
         dateLine(o, "מועד מבוקש"),
-        // אותו סרגל מונים של בדיקת הזמינות — כדי שניר יראה אם עוד מרצים עשויים לענות לפני שהוא משבץ.
-        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+        // מי אישר — בשורת השמות (CardActions). כאן רק מי שעוד לא ענה ומי סירב, כדי שניר יידע אם לחכות לפני שהוא משבץ.
         { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
         { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
         // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
