@@ -17,6 +17,15 @@ base44 link    # one-time per clone
 base44 dev     # local backend + app together
 ```
 
+## Tests
+
+```bash
+npm test             # run all tests once (Vitest)
+npm run test:watch   # re-run on every change
+```
+
+The tests live in `tests/` and cover the critical flows: the public booking form, moving an inquiry between stages, assigning a lecturer and the Monday lecturer sync. They never touch Base44 or Monday: `tests/support/` holds an in-memory Base44 client and a fake Monday API, so they run offline with no login and no secrets. `vitest.config.js` is separate from `vite.config.js` so the Base44 and Cloudflare plugins are not loaded during tests.
+
 ## Build and publish
 
 ```bash
