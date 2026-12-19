@@ -1,18 +1,24 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Clock, Loader2, X } from "lucide-react";
+import { Check, Clock, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { adminDecideLecturerRequest, adminLoadLecturerRequest } from "@/lib/lecturer-request-fns";
 import { notifyLecturerRequestsChanged } from "@/lib/lecturer-requests-pending";
 
-const Tags = ({ names, tone }) =>
-  names.length ? (
-    names.map((n) => (
-      <span key={n} className={`rounded-md border px-2 py-0.5 text-[13px] font-medium ${tone}`}>{n}</span>
-    ))
-  ) : (
-    <span className="text-[13px] text-muted-foreground">ללא ערכים</span>
-  );
+// רשימה אחת של תגיות: נוסף (+, ירוק), הוסר (X, אדום ומחוק), ללא שינוי (אפור).
+const KIND = {
+  added: { Icon: Plus, cls: "border-green-300 bg-green-50 text-green-800", label: "נוסף" },
+  removed: { Icon: X, cls: "border-red-200 bg-red-50 text-red-700 line-through decoration-red-400", label: "הוסר" },
+  same: { Icon: null, cls: "border-border bg-card text-muted-foreground", label: "ללא שינוי" },
+};
+
+function diffValues(current, proposed) {
+  return [
+    ...proposed.filter((n) => !current.includes(n)).map((name) => ({ name, kind: "added" })),
+    ...current.filter((n) => !proposed.includes(n)).map((name) => ({ name, kind: "removed" })),
+    ...current.filter((n) => proposed.includes(n)).map((name) => ({ name, kind: "same" })),
+  ];
+}
 
 // הצעת שינוי ערכים שהמרצה שלח — מוצגת בעמוד המרצה עם אישור/דחייה. onApproved מקבל את שמות הערכים החדשים.
 export default function LecturerValuesRequest({ lecturerId, onApproved }) {
@@ -46,12 +52,19 @@ export default function LecturerValuesRequest({ lecturerId, onApproved }) {
         <Clock className="h-4 w-4 text-amber-600" /> המרצה הציע שינוי בערכים
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-[12px] text-muted-foreground">נוכחי:</span>
-        <Tags names={request.current} tone="border-border bg-card text-muted-foreground" />
-        <ArrowLeft className="mx-1 h-4 w-4 text-amber-600" />
-        <span className="text-[12px] text-muted-foreground">מוצע:</span>
-        <Tags names={request.proposed} tone="border-amber-300 bg-white text-amber-900" />
+        {diffValues(request.current, request.proposed).map(({ name, kind }) => {
+          const { Icon, cls, label } = KIND[kind];
+          return (
+            <span key={name} title={label} className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium ${cls}`}>
+              {name}
+              {Icon && <Icon aria-label={label} className="h-3.5 w-3.5 shrink-0 no-underline" />}
+            </span>
+          );
+        })}
       </div>
+      <p className="mt-2 text-[12px] text-muted-foreground">
+        <Plus className="inline h-3 w-3" /> נוסף על ידי המרצה · <X className="inline h-3 w-3" /> המרצה ביקש להסיר · ללא סימן: ללא שינוי
+      </p>
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => onDecide("approved")} disabled={!!busy} className="btn-primary">
           {busy === "approved" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור
