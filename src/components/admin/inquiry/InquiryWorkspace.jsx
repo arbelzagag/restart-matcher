@@ -60,7 +60,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
-  // חריגה מפורשת של ניר: שליחה למרות שחסרים תאריך, שעה או מחיר. לא נשמר — חל רק על השליחה הבאה.
+  // חריגה מפורשת של ניר: שליחה בלי מחיר. לא נשמר — חל רק על השליחה הבאה.
   const [sendOverride, setSendOverride] = useState(false);
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
@@ -143,9 +143,9 @@ export default function InquiryWorkspace({ opportunity }) {
     salesStatus: opportunity.salesStatus,
     operationalStatus: opportunity.opStatus,
   };
-  // תאריך, שעה ומחיר — ניתנים לחריגה מפורשת; כל חסר אחר חוסם תמיד.
+  // רק המחיר ניתן לחריגה מפורשת; כל חסר אחר חוסם תמיד.
   const { soft: softMissing, hard: hardMissing } = splitMissing(missing);
-  // החריגה מוצעת רק כשאין שום חסימה אחרת מלבד תאריך, שעה או מחיר.
+  // החריגה מוצעת רק כשהחסר היחיד הוא המחיר.
   const overrideLabels = !isNew && softMissing.length && sendBlockers({ ...blockArgs, missingLabels: hardMissing.map((m) => m.label) }).length === 0
     ? softMissing.map((m) => m.label) : [];
   const overriding = sendOverride && overrideLabels.length > 0;

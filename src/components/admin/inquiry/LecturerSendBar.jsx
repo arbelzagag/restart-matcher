@@ -2,7 +2,7 @@ import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
 
 // סיכום הבחירה ושליחת בקשות הזמינות. וואטסאפ נפתח מכרטיס המרצה אחרי השליחה.
 // חסימה מוצגת כסיבה אחת ברורה — אותה מדיניות שהשרת אוכף.
-// override.labels — חסרים רק תאריך, שעה או מחיר: ניר יכול לסמן במפורש «לשלוח בכל זאת».
+// override.labels — חסר רק המחיר: ניר יכול לסמן במפורש «לשלוח בלי מחיר».
 export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, canSend, blockers = [], override, busy }) {
   const chosenNew = chosen.filter((l) => !sentIds.has(l.id));
   const overrideLabels = override?.labels || [];
@@ -38,7 +38,7 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
                     onChange={(e) => override.set(e.target.checked)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
                   />
-                  <span>לשלוח בכל זאת, בלי: {overrideLabels.join(", ")}</span>
+                  <span>לשלוח בלי מחיר. את המחיר סוגרים עם הלקוח בהמשך, ובלי מחיר אי אפשר לשבץ את המרצה</span>
                 </label>
               )}
             </>

@@ -324,7 +324,7 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .validator(z.object({
     id: z.string().min(1).max(64),
     lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12),
-    // ניר סימן במפורש «לשלוח בכל זאת» — חריגה רק מתאריך, שעה ומחיר.
+    // ניר סימן במפורש «לשלוח בלי מחיר». תאריך, שעה ומיקום תמיד נדרשים.
     override: z.boolean().optional(),
   }))
   .handler(async ({ data, context }) => {

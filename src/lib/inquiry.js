@@ -107,7 +107,7 @@ export const ASSIGN_ONLY_KEYS = ["participants", "audience"];
 export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFilled(form, k)).map(fieldByKey);
 
 // הפרטים שנדרשים לפני שליחת בקשות זמינות — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
-// מועד ומחיר סגורים נדרשים לפני פנייה למרצים (החלטת Drop 1); ניר רשאי לחרוג מהם במפורש — ראו SEND_OVERRIDABLE_KEYS.
+// מועד, מיקום ומחיר נדרשים לפני פנייה למרצים; ניר רשאי לשלוח במפורש בלי מחיר בלבד (SEND_OVERRIDABLE_KEYS).
 // מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
   return FIELDS.filter((f) => !f.optional && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
