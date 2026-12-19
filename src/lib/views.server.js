@@ -66,10 +66,15 @@ export async function lecturerStats(service) {
   const E = service.entities;
   const since = new Date();
   since.setMonth(since.getMonth() - MEASUREMENT_MONTHS);
+  // ספירת ההרצאות היא תוספת: אם הספירה נכשלת (למשל בתצוגה עם נתוני בדיקה), הלוח נטען בלי המספרים.
+  const count = (args) => E.Opportunity.aggregate(args).catch((error) => {
+    console.error("lecturerStats: aggregate failed", error?.message || error);
+    return { rows: [] };
+  });
   const [done, recent, topics, values] = await Promise.all([
-    E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
+    count({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
     // הרצאות שהתקיימו בתקופת המדידה (לפי מועד ההרצאה, ואם אין — מועד הסימון ״התקיימה״).
-    E.Opportunity.aggregate({
+    count({
       query: {
         operational_status: "completed",
         $or: [{ confirmed_datetime: { $gte: since.toISOString() } }, { confirmed_datetime: { $exists: false }, completed_at: { $gte: since.toISOString() } }],
