@@ -116,8 +116,9 @@ export async function logChange({ db, entity, isCreate, before = {}, record, pat
       actor_kind: actorKindOf(actor),
       ...(actor.userId ? { actor_id: actor.userId } : {}),
     });
-  } catch {
-    // היומן אינו חלק מהשמירה — כשל ברישום לא משנה את התוצאה.
+  } catch (error) {
+    // היומן אינו חלק מהשמירה — כשל ברישום לא משנה את התוצאה, אבל נרשם ביומן השרת כדי שלא ייעלם בשקט.
+    console.error("[activity-log] write failed", entity, String(error?.message || error));
   }
 }
 
@@ -134,7 +135,7 @@ export async function logDelete({ db, entity, record, actor = {} }) {
       actor_kind: actorKindOf(actor),
       ...(actor.userId ? { actor_id: actor.userId } : {}),
     });
-  } catch {
-    // כמו למעלה.
+  } catch (error) {
+    console.error("[activity-log] write failed", entity, String(error?.message || error));
   }
 }

@@ -16,10 +16,16 @@ export const adminListActivity = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
     const E = context.getBase44().asServiceRole.entities;
-    const query = {
-      ...(data.opportunityId ? { opportunity_id: data.opportunityId } : {}),
-      ...(data.kind ? { actor_kind: data.kind } : {}),
-    };
+    // יומן של פנייה: גם שינויים בפרטי הלקוח ואיש הקשר שלה, שנשמרים ברשומות נפרדות.
+    let scope = {};
+    if (data.opportunityId) {
+      const [opp] = rows(await E.Opportunity.filter({ id: data.opportunityId }, { limit: 1 }));
+      const related = [opp?.account_id, opp?.requester_contact_id].filter(Boolean);
+      scope = related.length
+        ? { $or: [{ opportunity_id: data.opportunityId }, { record_id: { $in: related } }] }
+        : { opportunity_id: data.opportunityId };
+    }
+    const query = { ...scope, ...(data.kind ? { actor_kind: data.kind } : {}) };
     const log = rows(await E.ActivityLog.filter(query, { sort: "-created_date", limit: data.limit || 200 }));
     const ids = (key) => [...new Set(log.map((r) => r[key]).filter(Boolean))];
     const [users, lecturers, opps] = await Promise.all([

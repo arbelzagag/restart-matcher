@@ -19,10 +19,12 @@ export function ActivityLogPage() {
   const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setRows(null);
-    list({ data: { ...(kind ? { kind } : {}), limit: 200 } }).then(setRows).catch(() => setRows([]));
+    setFailed(false);
+    list({ data: { ...(kind ? { kind } : {}), limit: 200 } }).then(setRows).catch(() => { setFailed(true); setRows([]); });
   }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => {
@@ -54,7 +56,9 @@ export function ActivityLogPage() {
       </div>
 
       <section className="mt-4 rounded-xl border border-border bg-card px-4 py-1">
-        {shown === null ? (
+        {failed ? (
+          <p role="alert" className="py-8 text-center text-[14px] font-medium text-destructive">לא הצלחנו לטעון את היומן. נסו לרענן את העמוד</p>
+        ) : shown === null ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span></div>
         ) : (
           <ActivityFeed rows={shown} showInquiry empty={query ? "לא נמצאו פעולות שמתאימות לחיפוש" : "עוד אין פעולות ביומן"} />

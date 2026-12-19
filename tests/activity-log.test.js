@@ -1,5 +1,5 @@
 // יומן פעילות: כל שמירה רגילה נרשמת — מי, מתי, מה השתנה. ייבוא/סנכרון אינו נרשם, וכשל ביומן לא מכשיל שמירה.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { ADMIN, STAFF } from "./support/fake-base44.js";
 import { inquiryScenario, sentCheck, awaitingAssignment } from "./support/scenario.js";
 import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
@@ -51,12 +51,26 @@ describe("activity log", () => {
     expect(row.changes[0]).toContain("עודכן");
   });
 
-  it("a failing log never fails the save", async () => {
+  it("a failing log never fails the save, but the failure is written to the server log", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
     const fake = inquiryScenario();
     fake.failOn("ActivityLog", "create");
     const res = await saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data: { quoted_amount: 4500 }, actor: admin });
     expect(res.ok).toBe(true);
     expect(fake.row("Opportunity", "opp_1").quoted_amount).toBe(4500);
+    expect(errorLog).toHaveBeenCalledWith("[activity-log] write failed", "Opportunity", expect.any(String));
+  });
+
+  it("the inquiry's log includes changes to its client and contact details", async () => {
+    const fake = inquiryScenario();
+    await saveRecord({ service: fake.service, entity: "Contact", id: "con_1", data: { phone: "+972509999999" }, actor: admin });
+    await saveRecord({ service: fake.service, entity: "Account", id: "acc_1", data: { account_name: "חברת בדיקה החדשה" }, actor: admin });
+    await saveRecord({ service: fake.service, entity: "Contact", id: "con_other", data: { full_name: "אחר", phone: "+972508888888" }, actor: admin }).catch(() => {});
+    const rows = await adminListActivity({ data: { opportunityId: "opp_1" }, context: fake.contextFor(ADMIN) });
+    const entities = rows.map((r) => r.summary).join(" | ");
+    expect(rows).toHaveLength(2);
+    expect(entities).toContain("טלפון");
+    expect(entities).toContain("שם הלקוח");
   });
 
   it("records deletes", async () => {
