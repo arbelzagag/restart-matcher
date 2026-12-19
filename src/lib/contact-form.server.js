@@ -1,7 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, isPrivateChoice, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
 import { KEY_BY_TARGET } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
@@ -121,7 +121,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
 
   // הבחירה ״לקוח פרטי״ / ״ארגון / חברה״ קובעת את סוג הלקוח. טופס ישן בלי הבחירה — לפי שם הארגון.
-  const isOrg = mapped.customer_type ? mapped.customer_type !== PRIVATE_CUSTOMER && !!mapped.org_name : !!mapped.org_name;
+  const isOrg = mapped.customer_type ? !isPrivateChoice(mapped.customer_type) && !!mapped.org_name : !!mapped.org_name;
   const customerType = isOrg ? "organization" : "individual";
   const intakeRequired = [...new Set(fields.filter(isFieldRequired)
     .map((f) => KEY_BY_TARGET[f.maps_to || MAPS_TO_BY_ID[f.id]]).filter(Boolean)
