@@ -1,0 +1,35 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronDown, History, Loader2 } from "lucide-react";
+import { adminListActivity } from "@/lib/activity-log-fns";
+import { cn } from "@/lib/utils";
+import ActivityFeed from "./ActivityFeed";
+
+// יומן הפעילות של פנייה אחת — מקופל כברירת מחדל, נטען בפתיחה ומתרענן כשהפנייה משתנה.
+export default function InquiryActivityLog({ opportunityId, version }) {
+  const list = useServerFn(adminListActivity);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    list({ data: { opportunityId: String(opportunityId), limit: 100 } }).then(setRows).catch(() => setRows([]));
+  }, [open, opportunityId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <section className="rounded-xl border border-border bg-card">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-right">
+        <History className="h-4 w-4 text-primary" aria-hidden="true" />
+        <span className="flex-1 text-[15px] font-bold text-foreground">יומן פעילות של הפנייה</span>
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="border-t border-border px-4 py-1">
+          {rows === null
+            ? <div className="flex items-center justify-center py-6 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /></div>
+            : <ActivityFeed rows={rows} empty="עוד אין פעולות ביומן לפנייה הזו" />}
+        </div>
+      )}
+    </section>
+  );
+}

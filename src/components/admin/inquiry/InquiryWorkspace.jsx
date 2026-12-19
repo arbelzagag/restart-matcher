@@ -37,6 +37,7 @@ import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import ParallelActivity from "./ParallelActivity";
+import InquiryActivityLog from "@/components/admin/activity/InquiryActivityLog";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
 
@@ -503,6 +504,8 @@ export default function InquiryWorkspace({ opportunity }) {
 
           {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
           {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
+
+          {!isNew && <InquiryActivityLog opportunityId={opportunity.id} version={opportunity} />}
 
           {!completed && (
             <ActionBar
