@@ -1,0 +1,41 @@
+// נתוני מסך הדוחות — לאדמין בלבד. מחזיר את הרשומות כמו שהן במערכת ברגע הקריאה (בלי מטמון),
+// רק עם השדות שהדוח צריך. כל החישובים נעשים ב-reports.js.
+import { createServerFn } from "@tanstack/react-start";
+import { requireUser } from "@/lib/auth-middleware";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const LIMIT = 5000;
+const all = async (E, query = {}) => rowsOf(await E.filter(query, { limit: LIMIT }));
+const pick = (row, fields) => Object.fromEntries(fields.map((f) => [f, row[f] ?? null]));
+
+const OPP_FIELDS = [
+  "id", "created_date", "updated_date", "account_id", "opportunity_title", "requested_topic",
+  "sales_status", "operational_status", "approved_at", "confirmed_datetime", "requested_date", "completed_at",
+  "assigned_lecturer_id", "quoted_amount", "is_volunteer", "no_client_charge", "client_payment_status",
+  "loss_reason", "lead_source", "lecture_format", "client_rating",
+];
+const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date"];
+
+export const adminLoadReportData = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
+    const E = context.getBase44().asServiceRole.entities;
+    const [opportunities, accounts, checks, feedback, lecturers] = await Promise.all([
+      all(E.Opportunity),
+      all(E.Account),
+      all(E.AvailabilityCheck),
+      all(E.LectureFeedback, { submitted_at: { $exists: true } }),
+      all(E.Lecturer),
+    ]);
+    return {
+      loadedAt: new Date().toISOString(),
+      opportunities: opportunities.map((o) => pick(o, OPP_FIELDS)),
+      accounts: accounts.map((a) => pick(a, ["id", "account_name", "account_category"])),
+      checks: checks.map((c) => pick(c, CHECK_FIELDS)),
+      feedback: feedback.map((f) => pick(f, ["opportunity_id", "rating", "submitted_at"])),
+      lecturers: lecturers.map((l) => pick(l, ["id", "full_name"])),
+      // אם הגענו לתקרה — המסך מציין שהנתונים חלקיים.
+      truncated: [opportunities, checks].some((r) => r.length >= LIMIT),
+    };
+  });
