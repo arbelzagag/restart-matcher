@@ -1,0 +1,25 @@
+import { CheckCircle2, Clock } from "lucide-react";
+
+// ממתינה לשיבוץ: לפחות מרצה אחד אישר זמינות. מסביר שאין חובה לשבץ מיד, ומראה כמה עוד לא השיבו.
+export default function ReadyToAssignNote({ live }) {
+  const approved = live.filter((r) => r.status === "approved").length;
+  const pending = live.filter((r) => r.status === "pending").length;
+  if (!approved) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-start gap-x-4 gap-y-1.5 rounded-lg border border-signal-ok/25 bg-signal-ok-soft px-3.5 py-2.5">
+      <p className="flex min-w-0 flex-1 items-start gap-2 text-[13.5px] text-foreground">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-signal-ok" aria-hidden="true" />
+        <span>
+          <span className="font-bold">{approved === 1 ? "מרצה אחד אישר זמינות" : `${approved} מרצים אישרו זמינות`}</span>
+          {" · "}אפשר לשבץ עכשיו, או להמתין לתשובות נוספות. הפנייה נשארת בממתינה לשיבוץ עד ההחלטה.
+        </span>
+      </p>
+      {pending > 0 && (
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          {pending === 1 ? "מרצה אחד עוד לא השיב" : `${pending} מרצים עוד לא השיבו`}
+        </span>
+      )}
+    </div>
+  );
+}

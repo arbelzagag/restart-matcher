@@ -254,7 +254,7 @@ export function inquiryErrorsOf(errors = {}) {
 }
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
-export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
+export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [], availableCount = 0 }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור וסגירת פרטים, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
@@ -264,6 +264,12 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
       title: sentCount ? "נשארו פרטים להשלמה" : "השלמת פרטי ההזמנה",
       desc: `נדרש להשלמה: ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
       label: "מעבר לפרטים הפתוחים",
+    };
+    if (sentCount && availableCount) return {
+      key: "advance",
+      title: "הכל סוכם, ויש מרצה זמין",
+      desc: `פרטי ההזמנה הושלמו ו${availableCount === 1 ? "מרצה אחד אישר" : `${availableCount} מרצים אישרו`} זמינות. אין חובה לשבץ מיד`,
+      label: "העברה לממתינה לשיבוץ",
     };
     if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "פרטי ההזמנה הושלמו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
     return {

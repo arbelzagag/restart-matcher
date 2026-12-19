@@ -146,8 +146,13 @@ export function cardAlert(o) {
   const next = nextActionOf(o);
   if (!next) return null;
   switch (o.status) {
-    case "פרטים אושרו":
+    case "פרטים אושרו": {
+      const approved = o.answers?.approved || 0;
+      const who = approved === 1 ? "מרצה אחד אישר זמינות" : `${approved} מרצים אישרו זמינות`;
+      // מרצה כבר זמין, אבל הפנייה עוד בבירור: מה נדרש כדי לעבור לממתינה לשיבוץ.
+      if (approved) return { text: missingText(o) ? `${who} · להשלים פרטים ולעבור לשיבוץ` : `${who} · לעבור לממתינה לשיבוץ`, tone: "action" };
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
+    }
     case "ממתין לתשובות":
       if (next.action === "שיבוץ מרצה") return READY;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
