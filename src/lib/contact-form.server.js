@@ -36,6 +36,14 @@ export async function loadFormValues(service) {
 
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
+// הפונה רואה הודעה כללית, אבל הסיבה האמיתית נרשמת ביומן השרת (שם הישות והשדות שנכשלו, בלי תוכן אישי)
+// כדי שאפשר יהיה לדעת למה שמירה נכשלה.
+export function formFailure(entity, res) {
+  const fields = res?.errors ? Object.entries(res.errors).map(([k, v]) => `${k}: ${v}`) : [];
+  console.error(`[contact-form] save failed: ${entity}`, fields.join(" | ") || res?.error || "");
+  return { ok: false, errors: { _form: FRIENDLY } };
+}
+
 // אם שלב כלשהו נכשל — כל מה שנוצר בשליחה הזו נמחק (כולל לקוח חדש), ומוחזרת שגיאת השליחה.
 export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
   const { track, rollback } = createRollback(service);
@@ -127,7 +135,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     if (existingAcc) accountId = existingAcc.id;
     else {
       const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
-      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
     const existingCon = await findContact(service, mapped);
@@ -141,7 +149,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       let id = existingCon?.id;
       if (!id) {
         const con = await save("Contact", contactData);
-        if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
+        if (!con.ok) return formFailure("Contact", con);
         id = con.record.id;
       }
       const old = existingCon && (await linkOf(service, id, accountId));
@@ -157,7 +165,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     if (existingAcc) accountId = existingAcc.id;
     else {
       const acc = await save("Account", { account_name: name, customer_type: "individual", email: mapped.email, phone: mapped.phone });
-      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
     contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
@@ -195,14 +203,14 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   // הטופס הציבורי אינו מאשר פרטים בשם מנהל התפעול — כל אישור (V) נעשה בידי המנהל בתיק הפנייה.
   oppData.confirmed_fields = [];
   const opp = await save("Opportunity", oppData);
-  if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
+  if (!opp.ok) return formFailure("Opportunity", opp);
   // בקשות זמינות אינן נשלחות מהטופס הציבורי. המרצים שהלקוח ביקש נשמרים כהעדפה בלבד,
   // והמנהל שולח בקשות בפעולה מפורשת אחרי שיחה, השלמת הצ׳קליסט ובחירת מרצים.
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (!values.some((v) => v.id === value_id)) continue;
     const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
-    if (!link.ok) return { ok: false, errors: { _form: FRIENDLY } };
+    if (!link.ok) return formFailure("OpportunityValue", link);
   }
   return { ok: true };
 }
