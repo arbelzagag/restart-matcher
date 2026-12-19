@@ -149,6 +149,7 @@ const ROWS = [
   ["bank_request_status", "pending", "ממתין לאישור", "final", ""],
   ["bank_request_status", "approved", "אושר", "final", ""],
   ["bank_request_status", "rejected", "נדחה", "final", ""],
+  ["legal_document_type", "privacy_policy", "מדיניות פרטיות", "final", ""],
 ];
 
 // הבדלי תצוגה בלבד לפי הקשר (המפתחות זהים). payment_status משמש גם ל-lecturer_payment_status.

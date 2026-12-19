@@ -165,6 +165,26 @@ export const SPECS = {
     duration_minutes: { t: "int", min: 1 },
     is_active: { t: "bool", required: true, default: true },
   },
+  // מסמכים משפטיים בגרסאות (כרגע: מדיניות פרטיות). לכל סוג — לכל היותר גרסה אחת is_current, נאכף בקוד
+  // (src/lib/legal-documents.server.js). גרסה שכבר אושרה לא עורכים — יוצרים גרסה חדשה ומסמנים אותה כנוכחית.
+  LegalDocument: {
+    document_type: en("legal_document_type", true),
+    title: { t: "string", required: true },
+    url: { t: "string", url: true, required: true },
+    version_label: s,
+    effective_date: { t: "date" },
+    is_current: { t: "bool", required: true, default: false },
+  },
+  // אישור של מרצה לגרסה מסוימת של מסמך. רשומה לכל אישור (היסטוריה משפטית); document_url נשמר כצילום של מה שאושר.
+  // ישות עצמאית: מזהים בלבד, אין קשרים אוטומטיים במסד, ואין מחיקה מדורגת — תיעוד האישור נשמר גם אם המרצה נמחק.
+  LecturerConsent: {
+    lecturer_id: ref("Lecturer", true),
+    document_id: ref("LegalDocument", true),
+    document_type: en("legal_document_type", true),
+    document_url: { t: "string", required: true },
+    accepted_at: { ...dt, required: true },
+    user_id: s,
+  },
   BankUpdateRequest: {
     lecturer_id: ref("Lecturer", true),
     account_holder: s,
@@ -230,6 +250,8 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
+  LegalDocument: "מסמך משפטי",
+  LecturerConsent: "אישור מרצה למסמך",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
 };

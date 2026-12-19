@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
+import { pendingOnboardingSteps } from "@/lib/lecturer-onboarding.server";
 
 const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
 
@@ -18,7 +19,9 @@ export const getLecturerAccess = createServerFn({ method: "GET" })
     if (!me) return { status: "denied", email: context.user.email || "" };
     // הערות פנימיות של הצוות אינן נחשפות למרצה.
     const { internal_notes, ...safe } = me;
-    return { status: "lecturer", record: safe };
+    // שלבי פתיחה שעוד לא הושלמו (למשל אישור מדיניות פרטיות) — מסך הכניסה חוסם את אזור המרצה עד שהרשימה ריקה.
+    const onboarding = await pendingOnboardingSteps(context.getBase44().asServiceRole, me);
+    return { status: "lecturer", record: safe, onboarding };
   });
 
 // בקשות הזמינות של המרצה המחובר בלבד.
