@@ -5,10 +5,9 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
 import { assignGate } from "@/lib/assign-gate";
+import { clientConfirmationOf } from "@/lib/client-confirmation";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
-const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
-const fmtTime = (d) => (d && d.length > 15 ? d.slice(11, 16) : "");
 
 export const adminAssignLecturer = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -59,12 +58,6 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       E.LecturerNotification.filter({ lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "lecture_assigned" }, { limit: 1 }),
     ]);
     const noticeSaved = (Array.isArray(notices) ? notices : notices?.items || []).length > 0;
-    const when = record.confirmed_datetime || record.requested_date;
-    const date = fmtDate(when);
-    const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";
-    const location = record.confirmed_location || record.requested_location || "";
-    const greet = contact?.full_name ? `שלום ${contact.full_name},` : "שלום,";
-
     return {
       ok: true,
       channels: {
@@ -72,20 +65,7 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
         whatsapp: { status: "not_connected", phone: lecturer?.phone || "" },
         lecturer: { name: lecturer?.full_name || "", email: lecturer?.email || "", phone: lecturer?.phone || "" },
         values: assignmentValuesOf(record, lecturer, account, contact).values,
-        clientEmail: {
-          status: "demo",
-          to: contact?.email || account?.email || "",
-          subject: `ההרצאה שלכם שובצה ותואמה${date ? ` · ${date}` : ""}`,
-          body: [
-            greet,
-            `שמחים לעדכן שההרצאה${account?.account_name ? ` עבור ${account.account_name}` : ""} שובצה ותואמה`,
-            `המרצה: ${lecturer?.full_name || ""}`,
-            date && `מועד: ${date}${time ? ` בשעה ${time}` : ""}`,
-            location && `מיקום: ${location}`,
-            "נשמח לעמוד לשירותכם בכל שאלה",
-            "צוות RESTART",
-          ].filter(Boolean).join("\n"),
-        },
+        clientEmail: clientConfirmationOf(record, lecturer, account, contact),
       },
     };
   });

@@ -57,7 +57,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
               שיבוץ להרצאה
             </button>
           )}
-          {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={waDetails} />}
+          {invite.status === "pending" && !invite.altDate && <InviteWhatsAppButton lecturer={lecturer} details={{ ...waDetails, checkId: invite.id }} />}
           {digits && (
             <a
               href={`tel:+${digits}`}

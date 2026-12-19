@@ -361,7 +361,8 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
             opportunity_id: opp.id, lecturer_id: lecturerId, availability_request_status: "pending",
             delivery_status: "sent", delivery_channel: channel, proposed_datetime: proposed,
           }, { sendOverride: override });
-      const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id };
+      // checkId — לקישור ישיר לבקשה באזור המרצה.
+      const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id, checkId: res.record?.id || existing?.id || null };
       if (res.ok) sent.push(who);
       else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
     }

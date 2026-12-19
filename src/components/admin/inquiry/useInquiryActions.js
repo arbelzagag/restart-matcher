@@ -187,8 +187,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   // תור וואטסאפ — שם המרצה מוחלף לכל מרצה בנפרד; שאר המשתנים מפרטי הפנייה.
   const openWhatsApp = (lecturers, waTemplate) => {
-    const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", window.location.origin));
-    setWaQueue({ lecturers, message });
+    // הקישור נשאר כמשתנה ומתמלא לכל מרצה בנפרד — קישור ישיר לבקשה שלו.
+    const message = fillWaTemplate(waTemplate, waValuesOf(form, "{{שם_מרצה}}", null));
+    setWaQueue({ lecturers, message, origin: window.location.origin });
   };
 
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
