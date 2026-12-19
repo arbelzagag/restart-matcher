@@ -167,8 +167,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   // מועד חלופי שהמרצה הציע: אישור (המועד מתעדכן והמרצה זמין) או מועד נגדי (בקשה חוזרת למרצה).
-  const answerAltDate = (checkId, decision, date, time) => run("alt_date", async () => {
-    const res = await adminAnswerAltDate({ data: { checkId, decision, date, time } });
+  const answerAltDate = (checkId, decision, date, time, clientConfirmed) => run("alt_date", async () => {
+    const res = await adminAnswerAltDate({ data: { checkId, decision, date, time, clientConfirmed } });
     if (res?.ok === false) return failWith("המועד לא עודכן", res.errors);
     toast.success(decision === "accept" ? "המועד אושר ועודכן בפנייה, אפשר לשבץ את המרצה" : "המועד הנגדי נשלח למרצה");
     await reload();

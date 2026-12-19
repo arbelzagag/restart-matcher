@@ -99,7 +99,7 @@ export default function ResponseRow({ lecturer, invite, group, valid, rank, pref
           invite={invite}
           original={waDetails}
           busy={busy}
-          onAnswer={(decision, date, time) => onAltDate(invite.id, decision, date, time)}
+          onAnswer={(decision, date, time, clientConfirmed) => onAltDate(invite.id, decision, date, time, clientConfirmed)}
         />
       )}
 
