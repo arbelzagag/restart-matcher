@@ -55,7 +55,7 @@ export default function LecturerSection({
   return (
     <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <RequestedSlot details={waDetails} />
-      {stageNum === 4 && <ReadyToAssignNote live={live} />}
+      {stageNum === 4 && <ReadyToAssignNote live={live} opportunity={opportunity} />}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
         preferred={preferred}

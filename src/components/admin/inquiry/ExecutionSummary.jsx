@@ -36,8 +36,8 @@ export default function ExecutionSummary({ form, noCharge, volunteer, onEdit }) 
             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-board-ops" aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="block text-[12px] text-muted-foreground">{label}</span>
-              <span className={`line-clamp-2 text-[14px] font-semibold leading-snug ${value ? "text-foreground tabular-nums" : key === "fee" ? "text-amber-700" : "text-muted-foreground"}`}>
-                {value || (key === "fee" ? "חסר מחיר · להשלמה" : "טרם נקבע")}
+              <span className={`line-clamp-2 text-[14px] font-semibold leading-snug ${value ? "text-foreground tabular-nums" : "text-muted-foreground"}`}>
+                {value || "טרם נקבע"}
               </span>
               {sub && <span className="block text-[12px] font-semibold text-board-ops">{sub}</span>}
             </span>
