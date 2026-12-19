@@ -36,7 +36,11 @@ const dmy = (v) => String(v).slice(0, 10).split("-").reverse().join("/");
 const MAX = 80;
 const same = (v) => JSON.stringify(isEmpty(v) ? null : v);
 
-async function valueText(db, spec, field, v) {
+// בידוד כיווניות: מספרי טלפון, סכומים ושעות נשארים בסדר הנכון בתוך משפט בעברית.
+const iso = (t) => `\u2068${t}\u2069`;
+const valueText = async (...args) => iso(await rawValueText(...args));
+
+async function rawValueText(db, spec, field, v) {
   if (isEmpty(v)) return "ריק";
   const fs = spec[field] || {};
   if (MASKED.has(field)) return "עודכן";
@@ -90,6 +94,15 @@ async function summaryOf({ db, entity, isCreate, before, record, fields }) {
   if (entity === "CustomerActivity" && isCreate) return `תיעוד קשר עם הלקוח: ${ACTIVITY_TYPES[record.activity_type] || "פעילות"}`;
   const what = WHAT[entity] || ENTITY_LABELS[entity] || entity;
   if (isCreate) return `נוצר/ה ${what}`;
+  // שדה אחד שהשתנה: מה היה ומה נהיה, במשפט אחד.
+  if (fields.length === 1) {
+    const [f] = fields;
+    const spec = SPECS[entity] || {};
+    const label = FIELD_LABELS[f] || f;
+    const prefix = entity === "Opportunity" ? "" : `${what} · `;
+    if (MASKED.has(f)) return `${prefix}${label} עודכן`;
+    return `${prefix}${label}: ${await valueText(db, spec, f, before[f])} ← ${await valueText(db, spec, f, record[f])}`;
+  }
   const names = fields.map((f) => FIELD_LABELS[f] || f).slice(0, 4).join(", ");
   return `עודכנו פרטי ${what}: ${names}${fields.length > 4 ? "…" : ""}`;
 }
@@ -115,6 +128,9 @@ export async function logChange({ db, entity, isCreate, before = {}, record, pat
       changes,
       actor_kind: actorKindOf(actor),
       ...(actor.userId ? { actor_id: actor.userId } : {}),
+      fields: isCreate ? [] : fields,
+      ...(!isCreate && entity === "Opportunity" && !isEmpty(before.assigned_lecturer_id) && !isEmpty(record.assigned_lecturer_id)
+        ? { after_assignment: true } : {}),
     });
   } catch (error) {
     // היומן אינו חלק מהשמירה — כשל ברישום לא משנה את התוצאה, אבל נרשם ביומן השרת כדי שלא ייעלם בשקט.

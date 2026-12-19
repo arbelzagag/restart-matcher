@@ -37,6 +37,15 @@
       "type": "string",
       "description": "המשתמש שביצע (ריק בפעולה אוטומטית)"
     },
+    "fields": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "השדות שהשתנו (שמות טכניים) — לסיווג השורה: שלב, מרצה, מחיר, מועד"
+    },
+    "after_assignment": {
+      "type": "boolean",
+      "description": "שינוי בפנייה שכבר שובץ לה מרצה (למשל מחיר או מועד ששונו אחרי השיבוץ)"
+    },
     "lecturer_id": {
       "type": "string",
       "description": "קישור → Lecturer (כשמרצה ביצע או כשהשינוי נוגע למרצה)"

@@ -17,7 +17,7 @@ describe("activity log", () => {
     const [row] = log(fake);
     expect(row).toMatchObject({ entity: "Opportunity", record_id: "opp_1", opportunity_id: "opp_1", action: "update", actor_kind: "admin", actor_id: ADMIN.id });
     expect(row.summary).toContain("מחיר ללקוח");
-    expect(row.changes).toEqual(["מחיר ללקוח: 3000 ← 4500"]);
+    expect(row.changes).toEqual(["מחיר ללקוח: \u20683000\u2069 ← \u20684500\u2069"]);
   });
 
   it("records a lecturer's answer in plain words", async () => {
