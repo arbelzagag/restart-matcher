@@ -22,6 +22,9 @@ describe("טופס פנייה: לקוח פרטי", () => {
     expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
     const [opp] = fake.rows("Opportunity");
     expect(opp.requester_contact_id).toBe(fake.rows("Contact")[0].id);
+    // שם הלקוח (השדה ״שם לקוח / גוף מזמין״ שחובה בכל לקוח) הוא שם הפונה, וגם שם הפנייה.
+    expect(fake.rows("Account")[0]).toMatchObject({ account_name: "רונית ישראלי", customer_type: "individual" });
+    expect(opp.opportunity_title).toBe("רונית ישראלי");
   });
 
   it("לקוח פרטי קיים שאיש הקשר הראשי שלו נמחק: הפנייה נשמרת ומסומנת לבדיקה", async () => {
