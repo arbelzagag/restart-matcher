@@ -80,13 +80,17 @@
     "token"
   ],
   "rls": {
-    "read": true,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "create": {
       "user_condition": {
         "role": "admin"
       }
     },
-    "update": true,
+    "update": false,
     "delete": {
       "user_condition": {
         "role": "admin"

@@ -28,6 +28,7 @@ import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
+import FeedbackSection from "./FeedbackSection";
 import AssignmentCelebration from "./AssignmentCelebration";
 import EditDetailsButton from "./EditDetailsButton";
 import LecturerSection from "./LecturerSection";
@@ -422,6 +423,11 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
     body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
   };
+  // משוב הלקוח — רק בהרצאה שהתקיימה בפועל.
+  const feedbackArea = completed && !closed && opportunity.opStatus === "completed" && {
+    key: "feedback", title: "משוב הלקוח", tone: "ops",
+    body: <FeedbackSection opportunityId={opportunity.id} />,
+  };
   const historyArea = completed && (opportunity.invited || []).some((r) => r.sendStatus !== "draft") && {
     key: "assign-history",
     body: <AssignmentHistory invited={opportunity.invited} assignedId={opportunity.lecturer} lecturerOf={lecturerOf} />,
@@ -430,7 +436,7 @@ export default function InquiryWorkspace({ opportunity }) {
     isNew || stageNum <= 2
       ? [orderArea, lecturersArea]
       : completed
-      ? [heldArea, orderArea, historyArea]
+      ? [heldArea, feedbackArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 

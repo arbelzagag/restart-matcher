@@ -65,7 +65,9 @@ export const adminListActivity = createServerFn({ method: "GET" })
 // withdrawn — מרצה משובץ עדכן שאינו יכול. no_price — מרצה זמין, אבל אין מחיר ואי אפשר לשבץ.
 // changed_after_assign — מחיר או מועד שהשתנו אחרי השיבוץ (14 הימים האחרונים): לוודא שהמרצה והלקוח מעודכנים.
 const RECENT_DAYS = 14;
-const ATTENTION_ORDER = { withdrawn: 0, followup_due: 1, no_price: 2, changed_after_assign: 3 };
+const ATTENTION_ORDER = { withdrawn: 0, followup_due: 1, no_price: 2, changed_after_assign: 3, feedback_new: 4, feedback_missing: 5 };
+const FEEDBACK_DAYS = 30;
+const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // פנייה שנסגרה (לא יצאה לפועל / בוטלה / התקיימה) כבר לא דורשת מעקב.
 const CLOSED = (o) => ["did_not_happen", "future_opportunity"].includes(o.salesStatus) || ["cancelled", "not_held", "completed"].includes(o.opStatus);
 
@@ -76,10 +78,11 @@ export const adminAttention = createServerFn({ method: "GET" })
     const service = context.getBase44().asServiceRole;
     const E = service.entities;
     const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString();
-    const [opps, lecturers, log] = await Promise.all([
+    const [opps, lecturers, log, feedback] = await Promise.all([
       listOpportunityViews(service),
       E.Lecturer.list().then(rows),
       E.ActivityLog.filter({ entity: "Opportunity", after_assignment: true }, { sort: "-created_date", limit: 200 }).then(rows).catch(() => []),
+      E.LectureFeedback.list("-created_date", 500).then(rows).catch(() => []),
     ]);
     const lecName = new Map(lecturers.map((l) => [l.id, l.full_name]));
     const items = [];
@@ -110,6 +113,18 @@ export const adminAttention = createServerFn({ method: "GET" })
       const what = price && schedule ? "המחיר והמועד" : price ? "המחיר" : "המועד או המקום";
       items.push({ ...base(o), kind: "changed_after_assign", at: r.created_date,
         text: `${what} השתנו אחרי שיבוץ ${lecName.get(o.lecturer) || "המרצה"}. לוודא שהמרצה והלקוח מעודכנים`, note: (r.changes || []).join(" · ") });
+    }
+    // משוב: תשובה חדשה מהלקוח שניר עוד לא ראה, והרצאה שהתקיימה בחודש האחרון בלי שנשלח טופס משוב.
+    const feedbackOf = new Map();
+    for (const f of feedback) if (!feedbackOf.has(f.opportunity_id)) feedbackOf.set(f.opportunity_id, f);
+    const feedbackSince = new Date(Date.now() - FEEDBACK_DAYS * 86400000).toISOString().slice(0, 10);
+    for (const o of opps.filter((x) => x.opStatus === "completed")) {
+      const f = feedbackOf.get(o.id);
+      if (f?.submitted_at && !f.read_at) {
+        items.push({ ...base(o), kind: "feedback_new", at: f.submitted_at, text: `התקבל משוב מהלקוח: ${stars(f.rating || 0)}`, note: f.comment || "" });
+      } else if (!f && (o.executionDate || o.date || "") >= feedbackSince) {
+        items.push({ ...base(o), kind: "feedback_missing", at: null, text: "ההרצאה התקיימה, ועוד לא נשלח ללקוח טופס משוב", note: "" });
+      }
     }
     return items.sort((a, b) => ATTENTION_ORDER[a.kind] - ATTENTION_ORDER[b.kind] || String(a.date).localeCompare(String(b.date)));
   });
