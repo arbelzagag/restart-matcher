@@ -6,6 +6,7 @@ import AssignLecturerBlock from "./AssignLecturerBlock";
 import AssignLectureDetails from "./AssignLectureDetails";
 import AssignCompletion from "./AssignCompletion";
 import AssignmentTerms from "./AssignmentTerms";
+import WhatWillBeSent from "./WhatWillBeSent";
 
 const str = (v) => String(v ?? "").trim();
 
@@ -57,11 +58,12 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
         feeError={feeError}
         editable={!!editor}
       />
+      <WhatWillBeSent opportunity={o} lecturer={lecturer} fee={values.fee} free={free} />
       <AssignmentTerms clientApproved={clientApproved} setClientApproved={setClientApproved} />
 
       <p className="text-[12.5px] leading-relaxed text-muted-foreground">
         עם האישור המרצה ישובץ להרצאה, שאר בקשות הזמינות ייסגרו (התשובות נשמרות) והמרצה יקבל הודעה במערכת.
-        הודעת WhatsApp ודוא״ל זימון למרצה נשלחים ידנית מהמסך הבא, וללקוח לא נשלחת הודעה אוטומטית.
+        הודעת WhatsApp ודוא״ל זימון למרצה, ואישור השיבוץ ללקוח, נשלחים בלחיצה מהמסך הבא. שום דבר לא נשלח ללקוח אוטומטית.
       </p>
 
       {(error || blocks[0]) && (
