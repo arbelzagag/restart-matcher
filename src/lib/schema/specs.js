@@ -180,6 +180,8 @@ export const SPECS = {
     decided_at: dt,
   },
   // פנייה של מרצה לצוות (כרגע: הצעת שינוי ערכים) — נכנסת לתוקף רק באישור מנהל.
+  // ישות עצמאית: lecturer_id ו-value_ids הם מזהים בלבד, אין קשרים אוטומטיים במסד. הקשר היחיד בקוד: CASCADE ממרצה (למטה).
+  // הלוגיקה: src/lib/lecturer-request-fns.js · RLS בקובץ הישות: קריאה למנהל בלבד, אין כתיבה ישירה.
   LecturerRequest: {
     lecturer_id: ref("Lecturer", true),
     request_type: en("lecturer_request_type", true),
@@ -218,6 +220,9 @@ export const UNIQUE = {
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
+// LecturerRequest: הבקשות של מרצה נמחקות איתו, כדי שבקשה ממתינה של מרצה שנמחק לא תישאר במונה בתפריט.
+// שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerRequest — אם הקוד פעיל והטבלה עוד לא נוצרה במסד
+// (base44/entities/LecturerRequest.jsonc נוצר בפרסום), מחיקת מרצה תיכשל. בפרסום רגיל שניהם עולים יחד.
 export const CASCADE = {
   Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
   Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerRequest", "lecturer_id"]],
