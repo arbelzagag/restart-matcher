@@ -168,7 +168,10 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
-    contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
+    // איש הקשר הראשי של לקוח קיים עלול להימחק מהנתונים. אז הפנייה נשמרת בלי איש קשר ומסומנת לבדיקה.
+    const primaryId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
+    const [primary] = primaryId ? rowsOf(await service.entities.Contact.filter({ id: primaryId }, { limit: 1 })) : [];
+    contactId = primary ? primaryId : null;
     if (!contactId) review = "ללקוח אין איש קשר מקושר — יש לבדוק את פרטי הפונה";
   }
 
