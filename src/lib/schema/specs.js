@@ -179,6 +179,15 @@ export const SPECS = {
     requested_by_id: s,
     decided_at: dt,
   },
+  // פנייה של מרצה לצוות (כרגע: הצעת שינוי ערכים) — נכנסת לתוקף רק באישור מנהל.
+  LecturerRequest: {
+    lecturer_id: ref("Lecturer", true),
+    request_type: en("lecturer_request_type", true),
+    value_ids: { t: "strings" },
+    request_status: { ...en("lecturer_request_status", true), default: "pending" },
+    decided_at: dt,
+    decided_by_id: s,
+  },
   LecturerNotification: {
     lecturer_id: ref("Lecturer", true),
     opportunity_id: ref("Opportunity", true),
@@ -211,7 +220,7 @@ export const UNIQUE = {
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
 export const CASCADE = {
   Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
-  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
+  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerRequest", "lecturer_id"]],
 };
 
 // מחיקה חסומה: כל הצבעה אחרת על הרשומה.
@@ -230,6 +239,7 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
+  LecturerRequest: "פניית מרצה",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
 };

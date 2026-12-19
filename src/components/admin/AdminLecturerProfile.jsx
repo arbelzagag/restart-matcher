@@ -13,6 +13,7 @@ import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
+import LecturerValuesRequest from "@/components/admin/LecturerValuesRequest";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
 import { formatIlPhone } from "@/lib/phone-format";
 
@@ -120,6 +121,13 @@ export function AdminLecturerProfile({ lecturerId }) {
             email={record.email}
             photoUrl={photoUrl}
           >
+            <LecturerValuesRequest
+              lecturerId={record.id}
+              onApproved={(names) => {
+                setTopics(names);
+                if (sample) sample.topics = names;
+              }}
+            />
             <LecturerValuesEditor
               lecturerId={record.id}
               topics={topics}

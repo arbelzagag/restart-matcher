@@ -3,7 +3,8 @@ import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Buildi
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
-  { to: "/lecturers", label: "מאגר מרצים", icon: Users },
+  // badgeKey: מונה הצעות מרצים שממתינות לאישור (AppLayout ממלא אותו).
+  { to: "/lecturers", label: "מאגר מרצים", icon: Users, badgeKey: "lecturerRequests" },
   // כפתור בולט בתחתית התפריט — פותח את הטופס הציבורי בלשונית חדשה.
   { to: "/form", label: "טופס הזמנה", icon: ClipboardList, cta: true },
   // מסך עריכת טופס הפנייה מוסתר כרגע — אפשר להחזיר בהוספת השורה: { to: "/contact-form", label: "טופס פנייה", icon: FileText }

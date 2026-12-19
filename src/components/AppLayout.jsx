@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import BrandMark from "@/components/BrandMark";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import { usePendingLecturerRequests } from "@/lib/lecturer-requests-pending";
 import {
   Sheet,
   SheetContent,
@@ -142,8 +143,11 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
   );
 }
 
-export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo, children }) {
+export function AppLayout({ navItems: baseNavItems, role, userName, area, avatarUrl, profileTo, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // מונה הצעות מרצים ממתינות — רק כשהתפריט כולל את מאגר המרצים (אזור הניהול).
+  const pendingRequests = usePendingLecturerRequests(baseNavItems.some((i) => i.badgeKey === "lecturerRequests"));
+  const navItems = baseNavItems.map((i) => (i.badgeKey === "lecturerRequests" && pendingRequests.size ? { ...i, badge: pendingRequests.size } : i));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
