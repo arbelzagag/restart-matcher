@@ -34,7 +34,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   ].filter(Boolean);
   const open = [
     feeError,
-    !hasFee && !free && "יש להזין את המחיר שסוכם, או לסמן ״ללא חיוב ללקוח״",
+    !hasFee && !free && "אי אפשר לשבץ בלי מחיר. יש להזין את המחיר שסוכם, או לסמן ״ללא חיוב ללקוח״",
     missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
     !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
   ].filter(Boolean);

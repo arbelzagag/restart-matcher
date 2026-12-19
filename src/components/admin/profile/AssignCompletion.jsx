@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import FieldInput from "@/components/admin/inquiry/FieldInput";
 
 // השלמת הפרטים לסגירת ההזמנה: המחיר שסוכם, ורק הפרטים שחסרים לפי הוולידציה הקיימת.
-// מחיר וסימון ״ללא חיוב״ אינם דרים יחד — מחיר שהוזן משבית את הסימון, וסימון משבית את שדה המחיר.
+// מחיר הוא שדה חובה לשיבוץ, בלי עקיפה. החלופה היחידה — החלטה מפורשת ״ללא חיוב ללקוח״.
+// מחיר שהוזן משבית את הסימון, וסימון משבית את שדה המחיר.
 export default function AssignCompletion({ values, setValue, keys, noCharge, setNoCharge, volunteer, feeError, editable }) {
   const hasFee = String(values.fee ?? "").trim() !== "";
   const charged = noCharge && !hasFee;
@@ -13,7 +14,10 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
       <h3 className="text-[13px] font-bold text-foreground">פרטים לסגירת ההזמנה</h3>
 
       <div>
-        <label htmlFor="assign-fee" className="text-[12px] font-semibold text-muted-foreground">המחיר שסוכם עם הלקוח</label>
+        <label htmlFor="assign-fee" className="text-[12px] font-semibold text-muted-foreground">
+          המחיר שסוכם עם הלקוח <span className="text-destructive" aria-hidden="true">*</span>
+          <span className="sr-only">(שדה חובה)</span>
+        </label>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <div className={cn("flex w-44 items-center gap-1.5 border-b border-border focus-within:border-primary", feeError && "border-destructive")}>
             <span className="text-[15px] text-muted-foreground" aria-hidden="true">₪</span>
@@ -40,6 +44,11 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
           )}
         </div>
         {feeError && <p className="mt-1 text-[12px] font-medium text-destructive">{feeError}</p>}
+        {!volunteer && !hasFee && !charged && (
+          <p className="mt-2 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-[12.5px] font-semibold text-destructive">
+            בלי מחיר אי אפשר לשבץ את המרצה ולהתקדם לשלב הבא
+          </p>
+        )}
       </div>
 
       {keys.map((k) => {

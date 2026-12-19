@@ -36,10 +36,14 @@ export const MAPS_TO = [
 ];
 
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
-export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
+export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes", customer_type: "customer_type", org_name: "org_name" };
 
 // עבור מי ההרצאה — לקוח פרטי לא נדרש לשם ארגון.
 export const PRIVATE_CUSTOMER = "לקוח פרטי";
+// לקוח פרטי — גם כשהאפשרות נכתבה אחרת בעורך הטופס (״פרטי״, ״לקוח פרטי / משפחה״).
+export const isPrivateChoice = (v) => typeof v === "string" && (v.trim() === PRIVATE_CUSTOMER || v.includes("פרטי"));
+// השדה לפי השיוך שלו, ואם אין שיוך — לפי המזהה (טופס שנערך בעורך).
+const targetOf = (f) => f.maps_to || MAPS_TO_BY_ID[f.id] || "";
 export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
 
 // השדות הפעילים לפי התשובות: שדה שם הארגון נפתח רק אחרי בחירת "ארגון / חברה", מיד מתחת לבחירה.
@@ -50,12 +54,12 @@ const isFormatField = (f) => f.maps_to === "lecture_format" || (!f.maps_to && MA
 export function activeFields(fields, answers) {
   const formatField = fields.find(isFormatField);
   if (formatField && answers[formatField.id] === VIRTUAL_FORMAT) fields = fields.filter((f) => !isAddressField(f));
-  const typeField = fields.find((f) => f.maps_to === "customer_type");
+  const typeField = fields.find((f) => targetOf(f) === "customer_type");
   if (!typeField) return fields;
-  const org = fields.filter((f) => f.maps_to === "org_name");
-  const rest = fields.filter((f) => f.maps_to !== "org_name");
+  const org = fields.filter((f) => targetOf(f) === "org_name");
+  const rest = fields.filter((f) => targetOf(f) !== "org_name");
   const choice = answers[typeField.id];
-  if (!choice || choice === PRIVATE_CUSTOMER) return rest;
+  if (!choice || isPrivateChoice(choice)) return rest;
   const at = rest.indexOf(typeField) + 1;
   return [...rest.slice(0, at), ...org, ...rest.slice(at)];
 }

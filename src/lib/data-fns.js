@@ -33,7 +33,7 @@ export const adminSaveRecord = createServerFn({ method: "POST" })
 export const adminDeleteRecord = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ entity: Entity, id: z.string().min(1).max(64) }))
-  .handler(({ data, context }) => deleteRecord({ service: requireAdmin(context), entity: data.entity, id: data.id }));
+  .handler(({ data, context }) => deleteRecord({ service: requireAdmin(context), entity: data.entity, id: data.id, actor: { userId: context.user.id, isAdmin: true } }));
 
 // בקשת עדכון פרטי בנק — האדמין מציע, המרצה מאשר. לא נשמר ישירות על רשומת המרצה.
 export const adminRequestBankUpdate = createServerFn({ method: "POST" })

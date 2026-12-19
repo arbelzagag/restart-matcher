@@ -205,7 +205,13 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש להשלים את פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
     }
-    Object.assign(patch, STAGE_PATCH[stage]);
+    // מרצה אחד לפחות כבר אישר זמינות — ההתקדמות ל״ממתינה לתשובות״ ממשיכה ישר ל״ממתינה לשיבוץ״, בלי לחייב שיבוץ מיידי.
+    if (stage === 3 && current < 3 && sent.some((c) => c.availability_request_status === "available")) {
+      Object.assign(patch, STAGE_PATCH[3], STAGE_PATCH[4]);
+      stage = 4;
+    } else {
+      Object.assign(patch, STAGE_PATCH[stage]);
+    }
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true, stage } : res;
   });
@@ -318,7 +324,7 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .validator(z.object({
     id: z.string().min(1).max(64),
     lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12),
-    // ניר סימן במפורש «לשלוח בכל זאת» — חריגה רק מתאריך, שעה ומחיר.
+    // ניר סימן במפורש «לשלוח בלי מחיר». תאריך, שעה ומיקום תמיד נדרשים.
     override: z.boolean().optional(),
   }))
   .handler(async ({ data, context }) => {

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { CalendarDays, ChevronDown, MapPin, Users } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
 import { LectureDetail } from "@/components/lecturer/LectureDetail";
+import { WithdrawControl } from "@/components/lecturer/WithdrawControl";
 
 // הרצאה נוספת — שורה קומפקטית שנפתחת לפרטים המלאים.
-export function UpcomingLectureRow({ lecture }) {
+export function UpcomingLectureRow({ lecture, onChanged }) {
   const [open, setOpen] = useState(false);
   const days = daysFromToday(lecture.date);
 
@@ -28,6 +29,9 @@ export function UpcomingLectureRow({ lecture }) {
           </span>
         </span>
 
+        {lecture.withdrawn && (
+          <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">עדכנת שאינך יכול/ה</span>
+        )}
         <span className="hidden shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline">
           {relativeLabel(days)}
         </span>
@@ -42,6 +46,7 @@ export function UpcomingLectureRow({ lecture }) {
           <LectureDetail icon={CalendarDays} label="מועד" value={`${formatDateLong(lecture.date)} · ${lecture.time}`} />
           <LectureDetail icon={MapPin} label="מיקום" value={lecture.location} />
           <LectureDetail icon={Users} label="משתתפים" value={`${lecture.participants} משתתפים`} />
+          <div className="sm:col-span-2"><WithdrawControl lecture={lecture} onChanged={onChanged} /></div>
         </div>
       )}
     </div>

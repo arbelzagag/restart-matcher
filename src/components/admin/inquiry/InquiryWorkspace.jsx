@@ -37,6 +37,7 @@ import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import ParallelActivity from "./ParallelActivity";
+import InquiryActivityLog from "@/components/admin/activity/InquiryActivityLog";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
 
@@ -59,7 +60,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
-  // חריגה מפורשת של ניר: שליחה למרות שחסרים תאריך, שעה או מחיר. לא נשמר — חל רק על השליחה הבאה.
+  // חריגה מפורשת של ניר: שליחה בלי מחיר. לא נשמר — חל רק על השליחה הבאה.
   const [sendOverride, setSendOverride] = useState(false);
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
@@ -142,9 +143,9 @@ export default function InquiryWorkspace({ opportunity }) {
     salesStatus: opportunity.salesStatus,
     operationalStatus: opportunity.opStatus,
   };
-  // תאריך, שעה ומחיר — ניתנים לחריגה מפורשת; כל חסר אחר חוסם תמיד.
+  // רק המחיר ניתן לחריגה מפורשת; כל חסר אחר חוסם תמיד.
   const { soft: softMissing, hard: hardMissing } = splitMissing(missing);
-  // החריגה מוצעת רק כשאין שום חסימה אחרת מלבד תאריך, שעה או מחיר.
+  // החריגה מוצעת רק כשהחסר היחיד הוא המחיר.
   const overrideLabels = !isNew && softMissing.length && sendBlockers({ ...blockArgs, missingLabels: hardMissing.map((m) => m.label) }).length === 0
     ? softMissing.map((m) => m.label) : [];
   const overriding = sendOverride && overrideLabels.length > 0;
@@ -173,7 +174,7 @@ export default function InquiryWorkspace({ opportunity }) {
     ? { key: "held", title: "תיעוד ביצוע", desc: later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
     : !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum === 4 ? null : "למרצים ולשיבוץ" }
-    : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
+    : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label), availableCount: opportunity?.answers?.approved || 0 });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
 
   // מעבר לפרט חסר: פתיחת הקבוצה שלו, גלילה אליו ומיקוד, עם הדגשה רגעית.
@@ -503,6 +504,8 @@ export default function InquiryWorkspace({ opportunity }) {
 
           {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
           {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
+
+          {!isNew && <InquiryActivityLog opportunityId={opportunity.id} version={opportunity} />}
 
           {!completed && (
             <ActionBar

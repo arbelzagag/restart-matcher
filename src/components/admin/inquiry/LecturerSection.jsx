@@ -8,6 +8,7 @@ import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
+import ReadyToAssignNote from "./ReadyToAssignNote";
 
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
@@ -54,6 +55,7 @@ export default function LecturerSection({
   return (
     <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <RequestedSlot details={waDetails} />
+      {stageNum === 4 && <ReadyToAssignNote live={live} opportunity={opportunity} />}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
         preferred={preferred}

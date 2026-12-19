@@ -2,6 +2,7 @@
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf } from "@/lib/response-groups";
+import { hasPriceDecision } from "@/lib/assign-gate";
 
 export const RECENT_DAYS = 30;
 export const RECENT_MAX = 5;
@@ -137,6 +138,9 @@ export function matchSignals(o) {
 
 // אישור זמינות תקף (אותו כלל של nextActionOf) — חיווי ירוק ועדין.
 const READY = { text: "ניתן לשבץ", tone: "ready" };
+// מרצה זמין אבל עוד אין מחיר — השיבוץ חסום עד שיוזן מחיר (או ״ללא חיוב״).
+const NO_PRICE = { text: "מרצה זמין · חסר מחיר כדי לשבץ", tone: "action" };
+const readyOf = (o) => (hasPriceDecision(o) ? READY : NO_PRICE);
 
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
@@ -145,13 +149,18 @@ export function cardAlert(o) {
   const next = nextActionOf(o);
   if (!next) return null;
   switch (o.status) {
-    case "פרטים אושרו":
+    case "פרטים אושרו": {
+      const approved = o.answers?.approved || 0;
+      const who = approved === 1 ? "מרצה אחד אישר זמינות" : `${approved} מרצים אישרו זמינות`;
+      // מרצה כבר זמין, אבל הפנייה עוד בבירור: מה נדרש כדי לעבור לממתינה לשיבוץ.
+      if (approved) return { text: missingText(o) ? `${who} · להשלים פרטים ולעבור לשיבוץ` : `${who} · לעבור לממתינה לשיבוץ`, tone: "action" };
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
+    }
     case "ממתין לתשובות":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
     case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     case "אושרה":
       return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;

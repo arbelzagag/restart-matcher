@@ -152,7 +152,7 @@ export const PROCESS = {
     if (isSending({ rec, before, changed, isCreate })) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");
       // מדיניות השליחה הסמכותית — זהה לממשק ולפעולת השליחה. אין חריגים לפי תפקיד או מקור פנייה,
-      // מלבד חריגה מפורשת של מנהל מתאריך, שעה ומחיר (sendOverride — מגיע רק מפעולת השליחה, לא נשמר ברשומה).
+      // מלבד חריגה מפורשת של מנהל מהמחיר בלבד (sendOverride — מגיע רק מפעולת השליחה, לא נשמר ברשומה).
       const opp = await db.get("Opportunity", rec.opportunity_id);
       const [account, contact] = await Promise.all([
         opp?.account_id ? db.get("Account", opp.account_id) : null,

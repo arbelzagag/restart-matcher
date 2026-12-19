@@ -107,7 +107,7 @@ export const ASSIGN_ONLY_KEYS = ["participants", "audience"];
 export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFilled(form, k)).map(fieldByKey);
 
 // הפרטים שנדרשים לפני שליחת בקשות זמינות — מיקום לא נדרש בהרצאה וירטואלית, שם ארגון לא בלקוח פרטי, אימייל אינו חובה.
-// מועד ומחיר סגורים נדרשים לפני פנייה למרצים (החלטת Drop 1); ניר רשאי לחרוג מהם במפורש — ראו SEND_OVERRIDABLE_KEYS.
+// מועד, מיקום ומחיר נדרשים לפני פנייה למרצים; ניר רשאי לשלוח במפורש בלי מחיר בלבד (SEND_OVERRIDABLE_KEYS).
 // מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
   return FIELDS.filter((f) => !f.optional && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
@@ -254,7 +254,7 @@ export function inquiryErrorsOf(errors = {}) {
 }
 
 // הצעד הבא לפי השלב — רק פעולה אחת מודגשת.
-export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [] }) {
+export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount, missingLabels = [], availableCount = 0 }) {
   if (isNew) return { key: "create", title: "פתיחת הפנייה", desc: "שומרים את מה שידוע עכשיו, אפשר להשלים פרטים בהמשך", label: "פתיחת הפנייה" };
   if (stageNum === 1) return { key: "call_done", title: "שיחה עם הלקוח", desc: "אחרי השיחה מסמנים שהתקיימה, המערכת תעביר לבירור וסגירת פרטים, או הלאה אם הכל סוכם", label: "השיחה התקיימה" };
   if (stageNum === 2) {
@@ -264,6 +264,12 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
       title: sentCount ? "נשארו פרטים להשלמה" : "השלמת פרטי ההזמנה",
       desc: `נדרש להשלמה: ${missingLabels.join(", ")}.${sentCount ? " הבקשות שנשלחו למרצים נשארות פעילות" : ""}`,
       label: "מעבר לפרטים הפתוחים",
+    };
+    if (sentCount && availableCount) return {
+      key: "advance",
+      title: "הכל סוכם, ויש מרצה זמין",
+      desc: `פרטי ההזמנה הושלמו ו${availableCount === 1 ? "מרצה אחד אישר" : `${availableCount} מרצים אישרו`} זמינות. אין חובה לשבץ מיד`,
+      label: "העברה לממתינה לשיבוץ",
     };
     if (sentCount) return { key: "advance", title: "הכל סוכם", desc: "פרטי ההזמנה הושלמו ובקשות הזמינות כבר נשלחו", label: "העברה לממתינה לתשובות" };
     return {
