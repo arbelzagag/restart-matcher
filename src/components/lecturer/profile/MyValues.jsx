@@ -6,8 +6,8 @@ import MultiSelectDropdown from "@/components/contact-form/MultiSelectDropdown";
 import { getMyValuesRequest, proposeMyValues } from "@/lib/lecturer-request-fns";
 import { MAX_LECTURER_VALUES } from "@/lib/lecturer-values-fns";
 
-// כמה זמן אחרי ההחלטה עוד מראים למרצה שההצעה אושרה / נדחתה.
-const RECENT_MS = 14 * 24 * 60 * 60 * 1000;
+// כמה זמן אחרי ההחלטה עוד מראים למרצה שההצעה אושרה / נדחתה (7 ימים; אחר כך ההודעה נעלמת).
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 const Tag = ({ children }) => (
   <span className="rounded-md border border-primary/25 bg-accent px-2.5 py-1 text-[13px] font-medium text-accent-foreground">{children}</span>
