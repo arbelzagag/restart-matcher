@@ -445,3 +445,12 @@
 @media (prefers-reduced-motion: reduce) {
   .match-pop, .match-confetti { animation: none; }
 }
+/* מסך הדוחות — הדפסה / שמירה כ-PDF: רק הדוח, בלי תפריטים וכפתורים */
+@media print {
+  body:has(.reports-print) aside,
+  body:has(.reports-print) header.sticky,
+  .reports-print .no-print { display: none !important; }
+  .reports-print { max-width: none; padding: 0; }
+  .reports-print .surface-card { break-inside: avoid; box-shadow: none; }
+  .reports-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
