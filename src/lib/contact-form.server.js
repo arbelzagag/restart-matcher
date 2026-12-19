@@ -57,6 +57,26 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   }
 }
 
+const contactExists = async (service, id) => !!id && rowsOf(await service.entities.Contact.filter({ id }, { limit: 1 })).length > 0;
+
+async function ensureIndividualContact(service, save, accountId, contactData, actor) {
+  const account = await service.entities.Account.get(accountId);
+  if (await contactExists(service, account.primary_contact_id)) return account.primary_contact_id;
+  const links = rowsOf(await service.entities.ContactAccount.filter({ account_id: accountId, contact_account_status: "current" }, { limit: 20 }));
+  let id = null;
+  for (const l of links) if (await contactExists(service, l.contact_id)) { id = l.contact_id; break; }
+  if (!id) {
+    const con = await save("Contact", contactData);
+    if (!con.ok) return null;
+    const link = await save("ContactAccount", { contact_id: con.record.id, account_id: accountId, contact_account_status: "current" });
+    if (!link.ok) return null;
+    id = con.record.id;
+  }
+  const fixed = await saveRecord({ service, entity: "Account", id: accountId, data: { primary_contact_id: id }, mode: "app", actor });
+  if (!fixed.ok) console.error("[contact-form] could not set primary contact", Object.keys(fixed.errors || {}).join(","));
+  return id;
+}
+
 async function buildInquiry(service, track, allFields, answers, lecturers, values) {
   const fields = activeFields(allFields, answers);
   const mapped = {};
@@ -168,10 +188,10 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
-    // איש הקשר הראשי של לקוח קיים עלול להימחק מהנתונים. אז הפנייה נשמרת בלי איש קשר ומסומנת לבדיקה.
-    const primaryId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
-    const [primary] = primaryId ? rowsOf(await service.entities.Contact.filter({ id: primaryId }, { limit: 1 })) : [];
-    contactId = primary ? primaryId : null;
+    // לקוח פרטי קיים: איש הקשר הראשי שלו. אם הוא נמחק או חסר — איש קשר עכשווי אחר של הלקוח,
+    // ואם אין — נוצר איש קשר מפרטי הטופס, משויך ללקוח ונקבע כראשי. כך פנייה חוזרת תמיד נשמרת.
+    if (existingAcc) contactId = await ensureIndividualContact(service, save, accountId, contactData, actor);
+    else contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
     if (!contactId) review = "ללקוח אין איש קשר מקושר — יש לבדוק את פרטי הפונה";
   }
 
