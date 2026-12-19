@@ -388,6 +388,7 @@ export default function InquiryWorkspace({ opportunity }) {
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
       editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
       onAssigned={setCelebration}
+      onFixPrice={() => focusField("fee")}
     />
   ) : null;
   // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
