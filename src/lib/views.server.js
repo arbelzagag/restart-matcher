@@ -201,6 +201,7 @@ export async function listOpportunityViews(service, query = {}) {
       invited,
       answers,
       assignmentAtRisk,
+      riskNote: assignmentAtRisk ? invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.note || "" : "",
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,
@@ -352,6 +353,9 @@ export async function listMyLectureViews(service, lecturerId) {
   const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
   const toLecture = (o) => ({
     id: o.id,
+    // המרצה עדכן שאינו יכול — ממתין להחלטת ניר. רק המצב וההערה שלו עצמו.
+    withdrawn: o.assignmentAtRisk === true,
+    withdrawNote: o.assignmentAtRisk ? o.invited.find((r) => r.lecturerId === lecturerId)?.note || "" : "",
     date: o.date,
     time: o.time,
     topic: lecturerTopic(o),

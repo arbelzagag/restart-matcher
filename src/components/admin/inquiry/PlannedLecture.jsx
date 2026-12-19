@@ -1,12 +1,14 @@
 import { Info } from "lucide-react";
 import PlannedLecturerRow from "./PlannedLecturerRow";
 import ExecutionSummary from "./ExecutionSummary";
+import AssignmentRiskBanner from "./AssignmentRiskBanner";
 
 // ההרצאה המתוכננת (שלב 5): המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, במשפחת הצבע של תפעול וביצוע.
 // העריכה נעשית בקבוצות פרטי ההזמנה הקיימות (onEdit). מחיר ללקוח — מסך המנהל בלבד.
 export default function PlannedLecture({ opportunity: o, form, lecturer, onEdit, onReplace, scheduleDirty }) {
   return (
     <section id="assign" className="scroll-mt-6 space-y-2 rounded-2xl border border-board-ops/30 bg-board-ops-soft/60 p-2.5 md:p-3">
+      <AssignmentRiskBanner opportunity={o} lecturerName={lecturer?.name} onReplace={onReplace} />
       <PlannedLecturerRow
         lecturerId={o.lecturer}
         lecturer={lecturer}
