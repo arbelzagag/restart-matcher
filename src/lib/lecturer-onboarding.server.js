@@ -2,14 +2,15 @@
 //
 // להוספת שלב:
 // 1. כאן: רשומה ב-STEPS עם key ו-pending(service, lecturer) שמחזירה null כשהשלב הושלם,
-//    או אובייקט עם הנתונים שהמסך צריך כשהשלב עוד פתוח.
+//    או אובייקט עם הנתונים שהמסך צריך כשהשלב עוד פתוח. returning: true = שלב שהמרצה כבר עבר בעבר ועכשיו
+//    נדרש שוב (למשל גרסה חדשה) — משנה את הנוסח במסך.
 // 2. בצד הלקוח: רכיב ב-src/components/lecturer/onboarding/steps/ ורישום שלו לפי אותו key
 //    ב-src/components/lecturer/onboarding/LecturerOnboarding.jsx.
 // 3. פעולת השמירה של השלב: פונקציית שרת ב-src/lib/lecturer-onboarding-fns.js (שבודקת requireUser + findMyLecturer).
 //
 // הסדר ב-STEPS הוא סדר ההצגה. getLecturerAccess מחזיר את השלבים הפתוחים, ומסך הכניסה חוסם את אזור המרצה עד שאין כאלה.
 // אכיפה בשרת לכל פעולות המרצה — שלב נפרד, עדיין לא מומש (היום החסימה היא במסך).
-import { currentLegalDocument, hasConsent } from "@/lib/legal-documents.server";
+import { currentLegalDocument, hasAnyConsent, hasConsent } from "@/lib/legal-documents.server";
 
 const STEPS = [
   {
@@ -21,7 +22,9 @@ const STEPS = [
         return null;
       }
       if (await hasConsent(service, lecturer.id, doc.id)) return null;
-      return { document: { id: doc.id, title: doc.title, url: doc.url, version_label: doc.version_label || "" } };
+      // returning: המרצה כבר אישר גרסה קודמת — המסך מציג "עדכנו את מדיניות הפרטיות" במקום ברוכים הבאים.
+      const returning = await hasAnyConsent(service, lecturer.id, "privacy_policy");
+      return { returning, document: { id: doc.id, title: doc.title, url: doc.url } };
     },
   },
 ];

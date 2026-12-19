@@ -28,6 +28,12 @@ export async function hasConsent(service, lecturerId, documentId) {
   return rows.length > 0;
 }
 
+// האם המרצה אישר בעבר גרסה כלשהי של סוג המסמך — כדי להבחין בין "מרצה חדש" ל"המסמך עודכן".
+export async function hasAnyConsent(service, lecturerId, documentType) {
+  const rows = items(await service.entities.LecturerConsent.filter({ lecturer_id: lecturerId, document_type: documentType }, { limit: 1 }));
+  return rows.length > 0;
+}
+
 // רישום אישור של המרצה לגרסה הנוכחית. לא יוצר כפילות אם כבר אישר.
 export async function recordConsent({ service, lecturer, userId, documentId }) {
   const doc = await service.entities.LegalDocument.get(documentId).catch(() => null);
