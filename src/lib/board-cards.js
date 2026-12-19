@@ -2,6 +2,7 @@
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf } from "@/lib/response-groups";
+import { priceMissing } from "@/lib/assign-gate";
 
 export const RECENT_DAYS = 30;
 export const RECENT_MAX = 5;
@@ -154,7 +155,9 @@ export function cardAlert(o) {
       if (next.action === "שיבוץ מרצה") return READY;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     case "אושרה":
-      return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
+      if (next.needsNir) return { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" };
+      // שובצה בעקיפה של ניר, בלי מחיר — תזכורת עד שיוזן.
+      return priceMissing(o) ? { text: "חסר מחיר ללקוח · להשלמה", tone: "action" } : null;
     default:
       return null;
   }

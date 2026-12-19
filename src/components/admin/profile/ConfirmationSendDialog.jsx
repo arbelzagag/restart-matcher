@@ -27,14 +27,14 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   };
 
   // פרטים שהושלמו בחלון נשמרים קודם בשמירת הפנייה הרגילה; השיבוץ מתבצע רק אחרי שמירה מוצלחת.
-  const confirm = async ({ patch, noCharge, clientApproved }) => {
+  const confirm = async ({ patch, noCharge, priceLater, clientApproved }) => {
     setBusy(true);
     setError("");
     if (Object.keys(patch).length && !(await editor?.saveDetails(patch))) {
       setBusy(false);
       return setError("הפרטים לא נשמרו, ולכן השיבוץ לא בוצע");
     }
-    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved } })
+    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, priceLater, clientApproved } })
       .catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
     if (res?.ok) setOutcome(res.channels);

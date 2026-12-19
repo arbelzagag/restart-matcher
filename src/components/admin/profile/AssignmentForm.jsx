@@ -18,12 +18,14 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const [keys] = useState(() => assignMissingOf(current).map((f) => f.key));
   const [values, setValues] = useState(() => Object.fromEntries(["fee", ...keys].map((k) => [k, current[k] ?? ""])));
   const [noCharge, setNoCharge] = useState(false);
+  const [priceLater, setPriceLater] = useState(false);
   const [clientApproved, setClientApproved] = useState(false);
 
   const approval = approvalOf(o, lecturer.id);
   const valid = approvalValid(approval, o);
   const hasFee = str(values.fee) !== "";
   const free = (noCharge && !hasFee) || o.isVolunteer;
+  const later = priceLater && !hasFee && !free;
   const feeError = formatErrorsOf({ ...saved, fee: values.fee }).fee;
   const missing = assignMissingOf({ ...current, ...values });
   // חסימות ממשיות — מוצגות בבולטות. פרטים פתוחים — רמז שקט ליד הפעולה.
@@ -34,14 +36,14 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   ].filter(Boolean);
   const open = [
     feeError,
-    !hasFee && !free && "יש להזין את המחיר שסוכם, או לסמן ״ללא חיוב ללקוח״",
+    !hasFee && !free && !later && "יש להזין את המחיר שסוכם, לסמן ״ללא חיוב ללקוח״, או לאשר שהמחיר יושלם בהמשך",
     missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
     !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
   ].filter(Boolean);
   const ready = !blocks.length && !open.length;
   // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה.
   const patch = editor ? Object.fromEntries(Object.entries(values).filter(([k, v]) => str(v) !== str(saved[k]))) : {};
-  const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, clientApproved });
+  const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, priceLater: later, clientApproved });
 
   return (
     <div className="space-y-3">
@@ -53,6 +55,8 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
         keys={keys}
         noCharge={noCharge}
         setNoCharge={setNoCharge}
+        priceLater={priceLater}
+        setPriceLater={setPriceLater}
         volunteer={o.isVolunteer}
         feeError={feeError}
         editable={!!editor}
