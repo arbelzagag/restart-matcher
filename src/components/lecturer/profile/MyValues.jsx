@@ -102,9 +102,7 @@ export function MyValues({ values = [] }) {
           {request.status === "approved" ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
           {request.status === "approved" ? "הצעת השינוי שלך אושרה" : "הצעת השינוי האחרונה שלך לא אושרה"}
         </p>
-      ) : (
-        <p className="mt-2 text-xs text-muted-foreground">לפי הערכים האלה ניר מתאים לך הרצאות</p>
-      )}
+      ) : null}
     </div>
   );
 }

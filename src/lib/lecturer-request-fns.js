@@ -40,7 +40,12 @@ export const getMyValuesRequest = createServerFn({ method: "GET" })
     const me = await findMyLecturer(context);
     if (!me) return null;
     const service = context.getBase44().asServiceRole;
-    const [values, selected, request] = await Promise.all([valueCatalog(service), activeValueIds(service, me.id), latestValuesRequest(service, me.id)]);
+    // ההצעה האחרונה לא חוסמת את התצוגה: אם הקריאה שלה נכשלת, המרצה עדיין רואה את הערכים ואת העיפרון.
+    const [values, selected, request] = await Promise.all([
+      valueCatalog(service),
+      activeValueIds(service, me.id),
+      latestValuesRequest(service, me.id).catch((e) => { console.error("LecturerRequest lookup failed", e?.message); return null; }),
+    ]);
     return {
       values,
       selected,
