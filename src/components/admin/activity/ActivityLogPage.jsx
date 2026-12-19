@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Banknote, CalendarClock, CheckCircle2, History, Loader2, Search, UserX } from "lucide-react";
+import { AlertTriangle, Banknote, CalendarClock, CheckCircle2, History, Loader2, PhoneCall, Search, UserX } from "lucide-react";
 import { adminAttention, adminListActivity } from "@/lib/activity-log-fns";
 import { FILTERS, matchesFilter } from "@/lib/activity-category";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ const dmy = (d) => (d ? d.split("-").reverse().join("/") : "");
 // סוגי ״דורש תשומת לב״: אייקון, צבע ומה עושים.
 const ATTENTION = {
   withdrawn: { icon: UserX, tone: "border-destructive/30 bg-destructive/5", iconTone: "bg-destructive/10 text-destructive", action: "לדבר עם המרצה או להחליף" },
+  followup_due: { icon: PhoneCall, tone: "border-board-ops/30 bg-board-ops-soft/40", iconTone: "bg-board-ops-soft text-board-ops", action: "לחזור ללקוח" },
   no_price: { icon: Banknote, tone: "border-amber-200 bg-amber-50/60", iconTone: "bg-amber-100 text-amber-800", action: "לסגור מחיר עם הלקוח" },
   changed_after_assign: { icon: CalendarClock, tone: "border-border bg-card", iconTone: "bg-board-sales-soft text-board-sales", action: "לעדכן את המרצה" },
 };

@@ -1,4 +1,5 @@
 // תצוגת הלוח הראשי: מיון לכל תת־קטגוריה, חלוקה פנימית לקבוצות ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
+import { followupDue } from "@/lib/customer-activity";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf } from "@/lib/response-groups";
@@ -146,6 +147,9 @@ const readyOf = (o) => (hasPriceDecision(o) ? READY : NO_PRICE);
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
 export function cardAlert(o) {
   if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
+  // מעקב מול הלקוח שהגיע זמנו — לפני כל חיווי אחר, כי זו פעולה שניר קבע לעצמו.
+  const due = followupDue(o.followupAt);
+  if (due) return { text: `${due === "overdue" ? "מעקב באיחור" : "מעקב להיום"}: ${o.followupAction || "לחזור ללקוח"}`, tone: "action" };
   const next = nextActionOf(o);
   if (!next) return null;
   switch (o.status) {

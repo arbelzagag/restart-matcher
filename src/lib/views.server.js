@@ -208,6 +208,9 @@ export async function listOpportunityViews(service, query = {}) {
       assignmentAtRisk,
       riskNote: assignmentAtRisk ? invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.note || "" : "",
       callNotes: o.internal_notes || "",
+      // מעקב מול הלקוח (מועד בשעון ישראל + הפעולה) — להצגה בלוח וב״דורש תשומת לב״.
+      followupAt: o.next_followup_at || null,
+      followupAction: o.next_action || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,
       executionDate: datePart(o.completed_at),

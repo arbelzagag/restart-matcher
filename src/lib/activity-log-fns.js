@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { categoryOf, PRICE_FIELDS, SCHEDULE_FIELDS } from "@/lib/activity-category";
 import { listOpportunityViews } from "@/lib/views.server";
 import { hasPriceDecision } from "@/lib/assign-gate";
+import { followupDue, fmtNaive } from "@/lib/customer-activity";
 
 const rows = (r) => (Array.isArray(r) ? r : r?.items || []);
 const KIND = { admin: "מנהל", lecturer: "מרצה", system: "אוטומטי", public_form: "טופס האתר" };
@@ -64,7 +65,9 @@ export const adminListActivity = createServerFn({ method: "GET" })
 // withdrawn — מרצה משובץ עדכן שאינו יכול. no_price — מרצה זמין, אבל אין מחיר ואי אפשר לשבץ.
 // changed_after_assign — מחיר או מועד שהשתנו אחרי השיבוץ (14 הימים האחרונים): לוודא שהמרצה והלקוח מעודכנים.
 const RECENT_DAYS = 14;
-const ATTENTION_ORDER = { withdrawn: 0, no_price: 1, changed_after_assign: 2 };
+const ATTENTION_ORDER = { withdrawn: 0, followup_due: 1, no_price: 2, changed_after_assign: 3 };
+// פנייה שנסגרה (לא יצאה לפועל / בוטלה / התקיימה) כבר לא דורשת מעקב.
+const CLOSED = (o) => ["did_not_happen", "future_opportunity"].includes(o.salesStatus) || ["cancelled", "not_held", "completed"].includes(o.opStatus);
 
 export const adminAttention = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -82,6 +85,12 @@ export const adminAttention = createServerFn({ method: "GET" })
     const items = [];
     const base = (o) => ({ opportunityId: o.id, title: o.title || o.org || "פנייה", date: o.date, time: o.time });
     for (const o of opps) {
+      const due = !CLOSED(o) && followupDue(o.followupAt);
+      if (due) {
+        items.push({ ...base(o), kind: "followup_due", at: null, due,
+          text: `${due === "overdue" ? "מעקב מול הלקוח באיחור" : "מעקב מול הלקוח להיום"}: ${o.followupAction || "לחזור ללקוח"}`,
+          note: `נקבע ל־${fmtNaive(o.followupAt)}` });
+      }
       if (o.assignmentAtRisk) {
         items.push({ ...base(o), kind: "withdrawn", at: null,
           text: `${lecName.get(o.lecturer) || "המרצה המשובץ/ת"} עדכן/ה שאינו/ה יכול/ה להגיע`, note: o.riskNote || "" });

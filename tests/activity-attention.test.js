@@ -93,3 +93,35 @@ describe("דורש תשומת לב", () => {
     await expect(adminAttention({ context: fake.contextFor({ id: "u_x", role: "user" }) })).rejects.toThrow();
   });
 });
+
+describe("מעקב שוטף מול הלקוח", () => {
+  afterEach(() => vi.useRealTimers());
+  const at = (now) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(now)); };
+
+  it("מעקב שהגיע זמנו מופיע ב״דורש תשומת לב״ ובכרטיס בלוח", async () => {
+    at("2026-12-20T09:00:00+02:00");
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", next_followup_at: "2026-12-20T08:30:00", next_action: "לבדוק אם אישרו תקציב" } });
+    const [item] = await adminAttention({ context: fake.contextFor(ADMIN) });
+    expect(item).toMatchObject({ kind: "followup_due", due: "today", opportunityId: "opp_1" });
+    expect(item.text).toBe("מעקב מול הלקוח להיום: לבדוק אם אישרו תקציב");
+    const { cardAlert } = await import("@/lib/board-cards");
+    const { listOpportunityViews } = await import("@/lib/views.server");
+    const [view] = await listOpportunityViews(fake.service);
+    expect(cardAlert(view)).toEqual({ text: "מעקב להיום: לבדוק אם אישרו תקציב", tone: "action" });
+  });
+
+  it("מעקב מאתמול: באיחור. מעקב עתידי: לא מוצג", async () => {
+    const { followupDue } = await import("@/lib/customer-activity");
+    const now = new Date("2026-12-20T09:00:00+02:00");
+    expect(followupDue("2026-12-19T17:00:00", now)).toBe("overdue");
+    expect(followupDue("2026-12-21T09:00:00", now)).toBe(null);
+    // 23:30 שעון ישראל הוא כבר ״מחר״ ב-UTC — היום נקבע לפי שעון ישראל.
+    expect(followupDue("2026-12-20T10:00:00", new Date("2026-12-19T22:30:00Z"))).toBe("today");
+  });
+
+  it("פנייה שבוטלה לא דורשת מעקב", async () => {
+    at("2026-12-20T09:00:00+02:00");
+    const fake = inquiryScenario({ opportunity: { sales_status: "did_not_happen", loss_reason: "other", next_followup_at: "2026-12-19T08:30:00", next_action: "לחזור" } });
+    expect((await adminAttention({ context: fake.contextFor(ADMIN) })).filter((i) => i.kind === "followup_due")).toEqual([]);
+  });
+});
