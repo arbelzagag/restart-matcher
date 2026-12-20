@@ -5,7 +5,9 @@ const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const key = (d) => format(d, "yyyy-MM-dd");
 
 // רשת חודשית, שבוע שמתחיל ביום ראשון (בכיוון ימין-לשמאל).
-export default function CalendarGrid({ month, byDate, today, selectedDate, highlightDate, onSelect }) {
+// Cell — רכיב תא היום. ברירת המחדל היא תא יומן המרצה; מסך ״לוח הרצאות״ בניהול מעביר תא משלו (LectureDayCell)
+// עם אותם props. כך הרשת משותפת לשני היומנים, ויומן המרצה לא משתנה.
+export default function CalendarGrid({ month, byDate, today, selectedDate, highlightDate, onSelect, Cell = CalendarDayCell }) {
   const start = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });
   const end = endOfWeek(endOfMonth(month), { weekStartsOn: 0 });
   const days = [];
@@ -22,7 +24,7 @@ export default function CalendarGrid({ month, byDate, today, selectedDate, highl
         {days.map((d) => {
           const k = key(d);
           return (
-            <CalendarDayCell
+            <Cell
               key={k}
               day={d}
               inMonth={isSameMonth(d, month)}

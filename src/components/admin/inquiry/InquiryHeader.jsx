@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import { cn } from "@/lib/utils";
@@ -14,16 +14,18 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
   const place = virtual ? "הרצאה מקוונת" : String(location || "").trim();
+  // נכנסו מ״לוח הרצאות״ (?from=lectures) — החזרה היא לשם, והמסך משחזר את התצוגה, המסננים, החודש והגלילה.
+  const fromLectures = useSearch({ strict: false })?.from === "lectures";
   return (
     <>
       <header className="rise-anim overflow-hidden rounded-2xl border border-border bg-card">
         <div className="px-5 pb-3 pt-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
-              to="/dashboard"
+              to={fromLectures ? "/lectures" : "/dashboard"}
               className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-primary"
             >
-              <ArrowRight className="h-3.5 w-3.5" /> ללוח הראשי
+              <ArrowRight className="h-3.5 w-3.5" /> {fromLectures ? "ללוח ההרצאות" : "ללוח הראשי"}
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               {source && (

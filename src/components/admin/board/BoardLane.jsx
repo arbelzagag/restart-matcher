@@ -1,4 +1,6 @@
 import { Fragment, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import { sectionsOf } from "@/lib/board-cards";
 import BoardCard from "./BoardCard";
 import CompletedRangeToggle from "./CompletedRangeToggle";
@@ -36,6 +38,17 @@ export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, on
         </div>
       ) : (
         <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>
+      )}
+      {/* הלוח מציג רק את ההרצאות שהתקיימו לאחרונה; המאגר המלא — ב״לוח הרצאות״, מסונן ל״התקיימו״. */}
+      {lane.history && (
+        <Link
+          to="/lectures"
+          search={{ status: "held" }}
+          className="mt-2 inline-flex items-center justify-center gap-1 self-center rounded-md px-2 py-1 text-[12.5px] font-semibold text-primary transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          לכל ההרצאות שהתקיימו
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       )}
     </div>
   );
