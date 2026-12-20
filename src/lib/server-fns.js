@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { recordLecturerChange } from "@/lib/lecturer-change.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
@@ -100,13 +101,21 @@ async function upsertMyLecturer(context, patch) {
   const existing = await findMyLecturer(context);
   // רק מרצה מקושר מעדכן פרטים — אין יצירת רשומות מכאן.
   if (!existing) throw Object.assign(new Error("Forbidden"), { status: 403 });
-  return saveRecord({
+  const actor = actorFor(context, existing);
+  const res = await saveRecord({
     service,
     entity: "Lecturer",
     id: existing.id,
     data: patch,
-    actor: actorFor(context, existing),
+    actor,
   });
+  // השינוי נכנס לתוקף מיד; כאן רק נרשם מה השתנה, כדי שהצוות יקבל התראה (בלי אישור). כשל ברישום לא מבטל את השמירה.
+  // הערכים אחרי השמירה נלקחים מהרשומה השמורה (למשל טלפון אחרי נרמול), רק של השדות שנשלחו.
+  if (res.ok) {
+    const after = Object.fromEntries(Object.keys(patch).map((field) => [field, res.record?.[field]]));
+    await recordLecturerChange({ service, lecturerId: existing.id, before: existing, after, actor });
+  }
+  return res;
 }
 
 // תמונת פרופיל — file_uri פרטי נשמר בכרטיס המרצה (לא קישור חתום, ולא כתובת חיצונית).
@@ -192,7 +201,8 @@ export const saveMyLecturerProfessional = createServerFn({ method: "POST" })
     };
   });
 
-// פרטי תשלום אינם נשמרים ישירות על ידי המרצה — רק דרך בקשת עדכון מהצוות שהמרצה מאשר (decideMyBankUpdate).
+// פרטי תשלום נשמרים ישירות על ידי המרצה (saveMyLecturerPayment, למעלה), והצוות מקבל על כך התראה.
+// decideMyBankUpdate (למטה) שייך למנגנון ישן של בקשת עדכון מהצוות שהמרצה מאשר — הממשק שלו לא מוצג כרגע באף מסך.
 
 // רשימת סניפי הבנקים הרשמית — מאגר המידע הממשלתי של בנק ישראל (data.gov.il).
 const BRANCHES_RESOURCE = "2202bada-4baf-45f5-aa61-8c5bad9646d3";

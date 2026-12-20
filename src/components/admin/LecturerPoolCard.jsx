@@ -1,6 +1,6 @@
 // כרטיס מרצה אופקי למאגר המרצים — זהות (תמונה + סטטוס מתחתיה) ונושאים מימין, פנייה ומספר הרצאות משמאל.
 import { useState } from "react";
-import { Clock } from "lucide-react";
+import { UserPen } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@/components/ui/image";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
@@ -17,7 +17,7 @@ const DOT = {
   inactive: { bg: "#94a3a5", ring: "#e9eeee" },
 };
 
-export function LecturerPoolCard({ lecturer, rank, index, pendingRequest }) {
+export function LecturerPoolCard({ lecturer, rank, index, hasChanges }) {
   const [lecturesOpen, setLecturesOpen] = useState(false);
   const tags = lecturer.topics || [];
   const shown = tags.slice(0, MAX_TAGS);
@@ -48,12 +48,13 @@ export function LecturerPoolCard({ lecturer, rank, index, pendingRequest }) {
           >
             {lecturer.name}
           </Link>
-          {pendingRequest && (
+          {/* המרצה עדכן פרטים בפרופיל ועוד לא נצפו — הכניסה לעמוד המרצה מציגה מה השתנה ומורידה את התווית. */}
+          {hasChanges && (
             <Link
               to={`/lecturers/${lecturer.id}`}
               className="inline-flex w-fit items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[12px] font-semibold text-amber-800 transition-colors hover:bg-amber-100"
             >
-              <Clock className="h-3.5 w-3.5" /> הצעת שינוי ערכים ממתינה
+              <UserPen className="h-3.5 w-3.5" /> פרטים עודכנו
             </Link>
           )}
           {lecturer.bio && (

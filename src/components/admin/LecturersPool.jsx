@@ -13,7 +13,7 @@ import { EMPTY_FILTERS, poolFilterDefs, matchesGroups, sortPool, activeGroupCoun
 import { useLecturersPool } from "@/lib/lecturers-pool";
 import { textMatch } from "@/lib/text-match";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { usePendingLecturerRequests } from "@/lib/lecturer-requests-pending";
+import { useChangedLecturers } from "@/lib/lecturer-changes-pending";
 
 const HERO_IMG = "https://media.base44.com/images/public/6b087298172b0231dc9c3b19/cdc91d7380e1aa97a7f8daeef4d1df98_generated_4ac5a4b3.jpg";
 const PAGE_SIZES = [9, 16, 24];
@@ -28,7 +28,7 @@ export function LecturersPool() {
   const [addOpen, setAddOpen] = useState(false);
   const lecturers = useLecturersPool();
   const { reload } = useOpportunityStore();
-  const pendingRequests = usePendingLecturerRequests();
+  const changedLecturers = useChangedLecturers();
 
   // מפת אימיילים → מזהה מרצה, למניעת כפילות בטרם שמירה.
   const existingEmails = useMemo(
@@ -57,12 +57,12 @@ export function LecturersPool() {
 
   const staged = useMemo(() => searched.filter(({ l }) => !filters.stage || l.stageKey === filters.stage), [searched, filters.stage]);
 
-  // מרצים עם הצעת שינוי שממתינה לאישור — בראש הרשימה, ובתוך כל קבוצה לפי המיון שנבחר.
+  // מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו — בראש הרשימה, ובתוך כל קבוצה לפי המיון שנבחר.
   const filtered = useMemo(() => {
     const sorted = sortPool(staged.filter(({ l }) => matchesGroups(l, filterDefs, filters)), sort);
-    if (!pendingRequests.size) return sorted;
-    return [...sorted.filter(({ l }) => pendingRequests.has(l.id)), ...sorted.filter(({ l }) => !pendingRequests.has(l.id))];
-  }, [staged, filterDefs, filters, sort, pendingRequests]);
+    if (!changedLecturers.size) return sorted;
+    return [...sorted.filter(({ l }) => changedLecturers.has(l.id)), ...sorted.filter(({ l }) => !changedLecturers.has(l.id))];
+  }, [staged, filterDefs, filters, sort, changedLecturers]);
 
   // איפוס לעמוד 1 כשהחיפוש/המסננים/המיון משתנים
   useEffect(() => setPage(1), [query, filters, sort]);
@@ -158,7 +158,7 @@ export function LecturersPool() {
         ) : (
           <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:gap-4">
             {paged.map(({ l, rank }, i) => (
-              <LecturerPoolCard key={l.id} lecturer={l} rank={rank} index={i} pendingRequest={pendingRequests.has(l.id)} />
+              <LecturerPoolCard key={l.id} lecturer={l} rank={rank} index={i} hasChanges={changedLecturers.has(l.id)} />
             ))}
           </div>
         )}

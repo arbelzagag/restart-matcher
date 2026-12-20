@@ -2,7 +2,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 
 const items = (rows) => (Array.isArray(rows) ? rows : rows?.items || []);
 
-// מחיל סט ערכים על מרצה: מכבה את מה שהוסר, מפעיל/יוצר את מה שנבחר. משותף לעריכה ישירה ולאישור הצעת מרצה.
+// מחיל סט ערכים על מרצה: מכבה את מה שהוסר, מפעיל/יוצר את מה שנבחר. משותף לעריכת המנהל ולעריכת המרצה עצמו.
 export async function applyLecturerValues({ service, lecturerId, valueIds, actor }) {
   const links = items(await service.entities.LecturerTopic.filter({ lecturer_id: lecturerId }, { limit: 200 }));
   const wanted = new Set(valueIds);

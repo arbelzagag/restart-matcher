@@ -179,16 +179,17 @@ export const SPECS = {
     requested_by_id: s,
     decided_at: dt,
   },
-  // פנייה של מרצה לצוות (כרגע: הצעת שינוי ערכים) — נכנסת לתוקף רק באישור מנהל.
-  // ישות עצמאית: lecturer_id ו-value_ids הם מזהים בלבד, אין קשרים אוטומטיים במסד. הקשר היחיד בקוד: CASCADE ממרצה (למטה).
-  // הלוגיקה: src/lib/lecturer-request-fns.js · RLS בקובץ הישות: קריאה למנהל בלבד, אין כתיבה ישירה.
-  LecturerRequest: {
+  // שינויים שמרצה עשה בעצמו בפרופיל ועוד לא נצפו (או נצפו לאחרונה) — להתראה לצוות, בלי אישור.
+  // רשומה פתוחה אחת לכל מרצה (בלי seen_at). previous_values: JSON של הערכים שלפני השינוי (בלי פרטי בנק).
+  // ישות עצמאית: lecturer_id ו-seen_by_id הם מזהים בלבד, אין קשרים אוטומטיים במסד. הקשר היחיד בקוד: CASCADE ממרצה (למטה).
+  // הלוגיקה: src/lib/lecturer-change.server.js + src/lib/lecturer-change-fns.js · RLS: קריאה למנהל בלבד, אין כתיבה ישירה.
+  LecturerChange: {
     lecturer_id: ref("Lecturer", true),
-    request_type: en("lecturer_request_type", true),
-    value_ids: { t: "strings" },
-    request_status: { ...en("lecturer_request_status", true), default: "pending" },
-    decided_at: dt,
-    decided_by_id: s,
+    changed_fields: { t: "strings" },
+    previous_values: s,
+    last_changed_at: dt,
+    seen_at: dt,
+    seen_by_id: s,
   },
   LecturerNotification: {
     lecturer_id: ref("Lecturer", true),
@@ -220,12 +221,12 @@ export const UNIQUE = {
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
-// LecturerRequest: הבקשות של מרצה נמחקות איתו, כדי שבקשה ממתינה של מרצה שנמחק לא תישאר במונה בתפריט.
-// שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerRequest — אם הקוד פעיל והטבלה עוד לא נוצרה במסד
-// (base44/entities/LecturerRequest.jsonc נוצר בפרסום), מחיקת מרצה תיכשל. בפרסום רגיל שניהם עולים יחד.
+// LecturerChange: השינויים של מרצה נמחקים איתו, כדי שמרצה שנמחק לא יישאר במונה בתפריט.
+// שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerChange — הטבלה חייבת להיות קיימת במסד
+// (base44/entities/LecturerChange.jsonc, נוצרה דרך ה-builder), אחרת מחיקת מרצה תיכשל.
 export const CASCADE = {
   Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
-  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerRequest", "lecturer_id"]],
+  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerChange", "lecturer_id"]],
 };
 
 // מחיקה חסומה: כל הצבעה אחרת על הרשומה.
@@ -244,7 +245,7 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
-  LecturerRequest: "פניית מרצה",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
+  LecturerChange: "שינוי בפרופיל מרצה",
 };

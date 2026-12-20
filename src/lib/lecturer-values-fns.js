@@ -1,4 +1,5 @@
-// תגיות הערכים של מרצה — עריכה ישירה למנהל (ניר) בלבד. המרצה מציע שינוי דרך lecturer-request-fns.
+// תגיות הערכים של מרצה — עריכה ישירה של המנהל (ניר). המרצה משנה את הערכים שלו בעצמו דרך setMyValues
+// (src/lib/lecturer-change-fns.js) — בלי אישור, והצוות מקבל על כך התראה.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
