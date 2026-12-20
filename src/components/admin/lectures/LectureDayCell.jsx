@@ -49,7 +49,7 @@ export default function LectureDayCell({ day, inMonth, isToday, isPast, selected
           return (
             <span key={e.id} className={cn("flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px] font-semibold leading-tight", kind.fill)}>
               <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 truncate">{e.org || e.requestedTopic || "הרצאה"}</span>
+              <span className="min-w-0 truncate">{e.org || e.topic || "הרצאה"}</span>
             </span>
           );
         })}

@@ -10,6 +10,9 @@ export function Pagination({ page, pageCount, pageSize, total, onPageChange, onP
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-[14px] text-muted-foreground">
+        {/* בלי onPageSizeChange — גודל עמוד קבוע (למשל בארכיון ההרצאות): מוצג רק הסה״כ. */}
+        {onPageSizeChange && (
+        <>
         <span>תוצאות בעמוד:</span>
         <div className="flex gap-1">
           {PAGE_SIZES.map((s) => (
@@ -26,7 +29,9 @@ export function Pagination({ page, pageCount, pageSize, total, onPageChange, onP
             </button>
           ))}
         </div>
-        <span className="mr-2">· {total} סה״כ</span>
+        </>
+        )}
+        <span className={onPageSizeChange ? "mr-2" : ""}>{onPageSizeChange ? "· " : ""}{total} סה״כ</span>
       </div>
 
       <div className="flex items-center gap-1">
@@ -40,6 +45,8 @@ export function Pagination({ page, pageCount, pageSize, total, onPageChange, onP
             <button
               key={p}
               onClick={() => onPageChange(p)}
+              aria-label={`עמוד ${p}`}
+              aria-current={p === page ? "page" : undefined}
               className={`h-9 min-w-[36px] rounded-lg px-2 text-[14px] font-semibold transition-colors ${
                 p === page
                   ? "bg-primary text-primary-foreground"

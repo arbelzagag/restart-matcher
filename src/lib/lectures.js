@@ -1,71 +1,62 @@
-// מסך ״לוח הרצאות״ — מאגר אחד לכל ההרצאות במערכת: רשימה ויומן חודשי מעל אותם נתונים ואותם מסננים.
-// תצוגה בלבד: הכל נגזר מנתוני הלוח הקיימים (Opportunity דרך listOpportunityViews), בלי שדות או ישויות חדשים.
+// מסך ״לוח הרצאות״ — שתי תצוגות על אותם נתונים: יומן חודשי (ברירת המחדל) וארכיון.
+// הנתונים נטענים מהשרת לפי מה שמוצג — חודש ביומן, עמוד בארכיון (lectures-fns.js / lectures.server.js) —
+// ולא מנתוני הלוח הראשי, כך שאין מגבלת 500 והמסך לא מכביד כשהמאגר גדל. אין שדות או ישויות חדשים.
 //
-// מהי הרצאה: פנייה בשלב ״מתוכננת״ (שובץ מרצה ואושרה) או בשלב ״התקיימה״ (ניר תיעד ביצוע).
-// ארכיון אינו סטטוס: כל הרצאה שסומנה ״התקיימה״ נשארת כאן לצמיתות, בלי תלות בקריאת משוב או בטווח זמן.
-// הלוח הראשי ממשיך להציג רק את ההרצאות שהתקיימו לאחרונה — הוא כלי עבודה, וזה המאגר.
-// הרצאות שבוטלו או לא התקיימו אינן מוצגות כאן (הן נשארות בעמוד הלקוח, בלשונית ״בוטלה״).
-import { CalendarCheck, CircleCheck, LayoutList } from "lucide-react";
+// יומן: הרצאות מתוכננות ושהתקיימו. ארכיון: הרצאות שהתקיימו ושבוטלו, ובבחירה — גם מתוכננות.
+// ארכיון אינו סטטוס: כל הרצאה שסומנה ״התקיימה״ נשארת בו לצמיתות, בלי תלות בקריאת משוב או בטווח זמן.
+import { CalendarCheck, CalendarX, CircleCheck, LayoutList } from "lucide-react";
 
-// שני מצבי ההרצאה — צבע, אייקון ותווית קבועים, כך שהמצב לעולם אינו מועבר בצבע בלבד.
-// הגוונים תואמים לשלבים בלוח: ״מתוכננת״ בירוק, ״התקיימה״ באפור־כחלחל.
+// שלושת מצבי ההרצאה — צבע, אייקון ותווית קבועים, כך שהמצב לעולם אינו מועבר בצבע בלבד.
+// ״מתוכננת״ בירוק ו״התקיימה״ באפור־כחלחל, כמו השלבים בלוח; ״בוטלה״ בגוון שקט — מידע היסטורי, לא התראה.
 export const LECTURE_KINDS = {
   planned: {
     label: "מתוכננת",
+    plural: "מתוכננות",
     icon: CalendarCheck,
     chip: "border-[#bfe3d1] bg-[#e7f5ee] text-[#166a4b]",
     fill: "bg-[#dff1e8] text-[#14583f]",
     dot: "bg-[#1a7f5a]",
+    bar: "border-s-[#1a7f5a]",
   },
   held: {
     label: "התקיימה",
+    plural: "התקיימו",
     icon: CircleCheck,
     chip: "border-[#d5dde0] bg-[#eef2f3] text-[#41545b]",
     fill: "bg-[#e6ecee] text-[#36474d]",
     dot: "bg-[#6f8389]",
+    bar: "border-s-[#6f8389]",
+  },
+  cancelled: {
+    label: "בוטלה",
+    plural: "בוטלו",
+    icon: CalendarX,
+    chip: "border-[#ecd3d3] bg-[#fbf1f1] text-[#8a3b3b]",
+    fill: "bg-[#f8e9e9] text-[#7a3434]",
+    dot: "bg-[#b25c5c]",
+    bar: "border-s-[#b25c5c]",
   },
 };
-export const KIND_ORDER = ["planned", "held"];
 
-// מסנן המצב — משותף לרשימה וליומן.
-export const STATUS_FILTERS = [
+// התווית של הרצאה מסוימת — ״לא התקיימה״ (not_held) שייכת לקבוצת ״בוטלו״ אבל מוצגת בשמה.
+export const lectureLabel = (l) => (l.statusKey === "not_held" ? "לא התקיימה" : LECTURE_KINDS[l.kind].label);
+
+// מסנן המצב ביומן (סינון בדפדפן על החודש שנטען).
+export const CALENDAR_STATUS = [
   { key: "all", label: "הכל", icon: LayoutList },
   { key: "planned", label: "מתוכננות", icon: CalendarCheck },
   { key: "held", label: "התקיימו", icon: CircleCheck },
 ];
-export const STATUS_KEYS = STATUS_FILTERS.map((f) => f.key);
-
-// מצב ההרצאה לפי השלב המחושב בלוח, או null כשהפנייה אינה הרצאה (עדיין בטיפול, בוטלה או לא התקיימה).
-export function lectureKindOf(o) {
-  if (o.boardState === "done") return "held";
-  if (o.boardState === "open" && o.status === "אושרה") return "planned";
-  return null;
-}
-
-// הפניות → הרצאות. day = מועד ההרצאה; בהרצאה שהתקיימה בלי מועד — מועד תיעוד הביצוע.
-export function toLectures(opportunities) {
-  return opportunities
-    .map((o) => {
-      const kind = lectureKindOf(o);
-      if (!kind) return null;
-      return { ...o, kind, day: o.date || (kind === "held" ? o.executionDate || "" : "") };
-    })
-    .filter(Boolean);
-}
-
-// חיפוש חופשי (לקוח, נושא, מרצה, מיקום) וסינון לפי מרצה.
-export function matchesLecture(l, { query, lecturer }, nameOf) {
-  if (lecturer && l.lecturer !== lecturer) return false;
-  const q = String(query || "").trim().toLowerCase();
-  if (!q) return true;
-  return [l.org, l.contact, l.requestedTopic, l.topic, nameOf(l.lecturer), l.location].some((v) => String(v || "").toLowerCase().includes(q));
-}
-
-const stamp = (l) => `${l.day || "9999-99-99"}T${l.time || "99:99"}`;
-// מתוכננות — הקרובה קודם; התקיימו — האחרונה קודם. הרצאה בלי מועד תמיד בסוף.
-export const sortPlanned = (items) => [...items].sort((a, b) => stamp(a).localeCompare(stamp(b)));
-export const sortHeld = (items) =>
-  [...items].sort((a, b) => (!a.day || !b.day ? Number(!a.day) - Number(!b.day) : stamp(b).localeCompare(stamp(a))));
+// מסנן המצב בארכיון. ״הצג גם מתוכננות״ הוא מתג נפרד שמוסיף אותן לכל בחירה.
+export const ARCHIVE_STATUS = [
+  { key: "all", label: "הכל", icon: LayoutList },
+  { key: "held", label: "התקיימו", icon: CircleCheck },
+  { key: "cancelled", label: "בוטלו", icon: CalendarX },
+];
+export const kindsForArchive = (status, includePlanned) => [
+  ...(status === "all" ? ["held", "cancelled"] : [status]),
+  ...(includePlanned ? ["planned"] : []),
+];
 
 // שם החודש בעברית — כמו בכותרת היומן (״דצמבר 2026״).
 export const monthLabel = (key) => {
@@ -73,7 +64,7 @@ export const monthLabel = (key) => {
   return new Date(y, m - 1, 1).toLocaleDateString("he-IL", { month: "long", year: "numeric" });
 };
 
-// קיבוץ רשימה ממוינת לפי חודש, בסדר שבו החודשים מופיעים. בלי מועד — קבוצה אחרונה ״ללא מועד״.
+// קיבוץ רשימה ממוינת לפי חודש, בסדר שבו החודשים מופיעים. בלי מועד — קבוצה ״ללא מועד״.
 export function groupByMonth(items) {
   const groups = [];
   for (const l of items) {
@@ -85,18 +76,14 @@ export function groupByMonth(items) {
   return groups;
 }
 
-// מונים לפי מצב — לכותרת ולמסנן המצב.
-export function countByKind(items) {
-  const out = { all: items.length, planned: 0, held: 0 };
-  items.forEach((l) => (out[l.kind] += 1));
-  return out;
-}
+export const byTime = (a, b) => `${a.time || "99:99"}`.localeCompare(`${b.time || "99:99"}`);
 
-// תיאור מילולי של יום ביומן, לקורא מסך: ״2 הרצאות: 1 מתוכננת, 1 התקיימה״.
+// תיאור מילולי של יום, לקורא מסך ולכותרת החלונית: ״3 הרצאות: 2 מתוכננות, 1 התקיימה״.
 export function dayCountText(events) {
   if (!events.length) return "אין הרצאות";
-  const parts = KIND_ORDER.map((k) => [k, events.filter((e) => e.kind === k).length])
+  const parts = Object.entries(LECTURE_KINDS)
+    .map(([k, kind]) => [kind, events.filter((e) => e.kind === k).length])
     .filter(([, n]) => n)
-    .map(([k, n]) => `${n} ${n === 1 ? LECTURE_KINDS[k].label : k === "planned" ? "מתוכננות" : "התקיימו"}`);
+    .map(([kind, n]) => `${n} ${n === 1 ? kind.label : kind.plural}`);
   return `${events.length === 1 ? "הרצאה אחת" : `${events.length} הרצאות`}: ${parts.join(", ")}`;
 }

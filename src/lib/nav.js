@@ -2,7 +2,7 @@ import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Calend
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
-  // כל ההרצאות — מתוכננות ושהתקיימו — ברשימה או ביומן חודשי. הלוח הראשי נשאר לפניות שבטיפול.
+  // יומן חודשי של ההרצאות וארכיון (התקיימו ובוטלו). הלוח הראשי נשאר לפניות שבטיפול.
   { to: "/lectures", label: "לוח הרצאות", icon: CalendarRange },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },

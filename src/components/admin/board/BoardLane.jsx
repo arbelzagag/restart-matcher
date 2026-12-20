@@ -39,7 +39,7 @@ export default function BoardLane({ lane, items, tone, nameOf, onOpen, range, on
       ) : (
         <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>
       )}
-      {/* הלוח מציג רק את ההרצאות שהתקיימו לאחרונה; המאגר המלא — ב״לוח הרצאות״, מסונן ל״התקיימו״. */}
+      {/* הלוח מציג רק את ההרצאות שהתקיימו לאחרונה; המאגר המלא — בארכיון של ״לוח הרצאות״, מסונן ל״התקיימו״. */}
       {lane.history && (
         <Link
           to="/lectures"

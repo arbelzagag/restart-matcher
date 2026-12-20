@@ -1,41 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Presentation, SearchX, X } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { inDisplayScope } from "@/lib/display-scope";
-import { countByKind, matchesLecture, sortHeld, sortPlanned, toLectures } from "@/lib/lectures";
-import { readLecturesPrefs, writeLecturesPrefs } from "@/lib/lectures-prefs";
+import { DEFAULT_ARCHIVE, readLecturesPrefs, writeLecturesPrefs } from "@/lib/lectures-prefs";
 import LecturesToolbar from "./LecturesToolbar";
-import LecturesList from "./LecturesList";
 import LecturesCalendar from "./LecturesCalendar";
+import LecturesArchive from "./LecturesArchive";
 
-// מסך ״לוח הרצאות״ — מאגר אחד לכל ההרצאות (מתוכננות ושהתקיימו), ברשימה או ביומן חודשי.
-// הנתונים: אותם נתונים שהלוח הראשי כבר טוען (useOpportunityStore), באותו היקף תצוגה — בלי קריאות שרת נוספות.
-// מגבלה ידועה: listOpportunityViews טוען עד 500 פניות. כשהמאגר יתקרב לכך, יש לעבור לשאילתת שרת ייעודית
-// להרצאות לפי טווח תאריכים — אחרת הרצאות ישנות ייעלמו מהמסך בשקט.
-// initialStatus — כניסה מהלוח הראשי (״לכל ההרצאות שהתקיימו״): פותח רשימה מסוננת, בלי חיפוש ומרצה שנשארו מקודם.
+// מסך ״לוח הרצאות״ — יומן חודשי (ברירת המחדל) וארכיון, עם סינון מרצים משותף.
+// ההרצאות נטענות מהשרת לפי מה שמוצג (חודש / עמוד) — ראו lectures.server.js. מנתוני הלוח הראשי נלקחת
+// רק רשימת המרצים (לשמות ולבחירת המרצים), ולכן מגבלת 500 הפניות של הלוח לא חלה על המסך הזה.
+// initialStatus — כניסה מהלוח הראשי (״לכל ההרצאות שהתקיימו״): פותח את הארכיון מסונן, בלי מסננים שנשארו מקודם.
 export default function LecturesPage({ initialStatus }) {
-  const { opportunities, lecturers } = useOpportunityStore();
-  return <LecturesView opportunities={opportunities} lecturers={lecturers} initialStatus={initialStatus} />;
+  const { lecturers } = useOpportunityStore();
+  return <LecturesView lecturers={lecturers} initialStatus={initialStatus} />;
 }
 
-// המסך עצמו — מקבל את הנתונים כ-props (מופרד מהמאגר, כדי שאפשר יהיה להציג אותו גם עם נתוני דוגמה).
-export function LecturesView({ opportunities, lecturers, initialStatus }) {
+// המסך עצמו — רשימת המרצים מגיעה כ-props (מופרד מהמאגר, כדי שאפשר יהיה להציג אותו גם עם נתוני דוגמה).
+export function LecturesView({ lecturers, initialStatus }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const today = format(new Date(), "yyyy-MM-dd");
 
   // המסך מוצג בצד הלקוח בלבד (ssr: false), ולכן אפשר לשחזר את המצב השמור כבר ברינדור הראשון.
   const [prefs, setPrefs] = useState(() => {
     const saved = readLecturesPrefs();
     const base = { ...saved, month: saved.month || today.slice(0, 7) };
-    return initialStatus ? { ...base, view: "list", status: initialStatus, query: "", lecturer: "" } : base;
+    return initialStatus ? { ...base, view: "archive", lecturers: [], archive: { ...DEFAULT_ARCHIVE, status: initialStatus } } : base;
   });
   const set = (patch) => setPrefs((p) => ({ ...p, ...patch }));
+  const setArchive = (patch) => setPrefs((p) => ({ ...p, archive: { ...p.archive, ...patch } }));
 
   useEffect(() => {
-    const { view, status, lecturer, query, month } = prefs;
-    writeLecturesPrefs({ view, status, lecturer, query, month });
+    const { view, lecturers: ids, month, calStatus, archive } = prefs;
+    writeLecturesPrefs({ view, lecturers: ids, month, calStatus, archive });
   }, [prefs]);
 
   // חזרה מעמוד פנייה — לאותו מיקום גלילה; פעם אחת בלבד, כדי שכניסה רגילה למסך תתחיל מלמעלה.
@@ -48,85 +48,59 @@ export function LecturesView({ opportunities, lecturers, initialStatus }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rememberScroll = () => writeLecturesPrefs({ scroll: window.scrollY });
 
+  // עדכון חי: כל שינוי בפנייה (שיבוץ, תיעוד ביצוע, ביטול) מרענן את החודש / העמוד שמוצגים.
+  useEffect(() => {
+    let timer;
+    let off = () => {};
+    try {
+      off = base44.entities.Opportunity.subscribe(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => queryClient.invalidateQueries({ queryKey: ["lectures"] }), 400);
+      });
+    } catch {
+      // אין חיבור לעדכונים חיים — הנתונים מתרעננים בכל כניסה למסך.
+    }
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, [queryClient]);
+
   const nameOf = useMemo(() => {
     const names = new Map(lecturers.map((l) => [l.id, l.name]));
     return (id) => names.get(id) || "";
   }, [lecturers]);
-
-  const all = useMemo(() => toLectures(opportunities.filter(inDisplayScope)), [opportunities]);
-  const filtered = useMemo(
-    () => all.filter((l) => matchesLecture(l, prefs, nameOf)),
-    [all, prefs, nameOf]
-  );
-  const totals = useMemo(() => countByKind(all), [all]);
-  const counts = useMemo(() => countByKind(filtered), [filtered]);
-  const visible = prefs.status === "all" ? filtered : filtered.filter((l) => l.kind === prefs.status);
-  const planned = useMemo(() => sortPlanned(visible.filter((l) => l.kind === "planned")), [visible]);
-  const held = useMemo(() => sortHeld(visible.filter((l) => l.kind === "held")), [visible]);
-
-  // רק מרצים שיש להם הרצאות, לפי א״ב.
-  const lecturerOptions = useMemo(() => {
-    const ids = new Set(all.map((l) => l.lecturer).filter(Boolean));
-    return lecturers.filter((l) => ids.has(l.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), "he"));
-  }, [all, lecturers]);
-
-  const filtering = prefs.status !== "all" || !!prefs.lecturer || prefs.query.trim() !== "";
-  const clear = () => set({ status: "all", lecturer: "", query: "" });
+  // סדר קבוע — כדי שאותה בחירה תשתמש באותו מטמון של חודש / עמוד.
+  const lecturerIds = useMemo(() => [...prefs.lecturers].sort(), [prefs.lecturers]);
 
   return (
     <div className="min-h-screen bg-board-page pb-10">
       <div className="mx-auto max-w-[1100px] px-4 pt-4 lg:px-6 lg:pt-5">
         <LecturesToolbar
-          totals={totals}
-          counts={counts}
-          status={prefs.status}
-          setStatus={(status) => set({ status })}
-          lecturers={lecturerOptions}
-          lecturer={prefs.lecturer}
-          setLecturer={(lecturer) => set({ lecturer })}
-          query={prefs.query}
-          setQuery={(query) => set({ query })}
           view={prefs.view}
           setView={(view) => set({ view })}
-          onClear={filtering ? clear : null}
+          lecturers={lecturers}
+          lecturerIds={prefs.lecturers}
+          setLecturerIds={(ids) => setPrefs((p) => ({ ...p, lecturers: ids, archive: { ...p.archive, page: 1 } }))}
+          calStatus={prefs.calStatus}
+          setCalStatus={(calStatus) => set({ calStatus })}
         />
         <div className="mt-4">
-          {all.length === 0 ? (
-            <EmptyState title="עדיין אין הרצאות" hint="הרצאה מופיעה כאן מרגע ששובץ לה מרצה, ונשארת גם אחרי שהתקיימה" />
-          ) : prefs.view === "calendar" ? (
+          {prefs.view === "calendar" ? (
             <LecturesCalendar
-              lectures={visible}
               month={prefs.month}
               onMonthChange={(month) => set({ month })}
+              status={prefs.calStatus}
+              lecturerIds={lecturerIds}
               nameOf={nameOf}
               today={today}
               onOpen={rememberScroll}
             />
-          ) : visible.length === 0 ? (
-            <EmptyState title="לא נמצאו הרצאות שמתאימות לסינון" onClear={clear} />
           ) : (
-            <LecturesList planned={planned} held={held} status={prefs.status} nameOf={nameOf} today={today} onOpen={rememberScroll} />
+            <LecturesArchive f={prefs.archive} onChange={setArchive} lecturerIds={lecturerIds} nameOf={nameOf} today={today} onOpen={rememberScroll} />
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function EmptyState({ title, hint, onClear }) {
-  const Icon = onClear ? SearchX : Presentation;
-  return (
-    <div role="status" className="mx-auto mt-6 flex max-w-md flex-col items-center rounded-xl border border-board-line bg-card px-6 py-8 text-center">
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-board-muted">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <p className="mt-3 text-[16px] font-semibold text-board-ink">{title}</p>
-      {hint && <p className="mt-1 text-[13px] leading-relaxed text-board-muted">{hint}</p>}
-      {onClear && (
-        <button type="button" onClick={onClear} className="btn-secondary mt-4 h-9 text-[13.5px]">
-          <X className="h-4 w-4" aria-hidden="true" /> ניקוי סינון
-        </button>
-      )}
     </div>
   );
 }

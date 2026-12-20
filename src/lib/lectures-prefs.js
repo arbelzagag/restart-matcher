@@ -1,24 +1,38 @@
-import { STATUS_KEYS } from "@/lib/lectures";
+import { ARCHIVE_STATUS, CALENDAR_STATUS } from "@/lib/lectures";
 
-// מצב מסך ״לוח הרצאות״ (תצוגה, מסננים, חודש ומיקום גלילה) — נשמר בדפדפן בלבד, ללא שדות במסד הנתונים.
+// מצב מסך ״לוח הרצאות״ (תצוגה, מרצים, חודש, מסנני הארכיון ומיקום גלילה) — נשמר בדפדפן בלבד, ללא שדות במסד הנתונים.
 // sessionStorage ולא localStorage: חזרה מעמוד פנייה מחזירה בדיוק לאותו מקום, אבל כניסה חדשה
-// מתחילה מהחודש הנוכחי ובלי מסננים ישנים שנשכחו.
-const KEY = "restart:lectures:v1";
-const VIEWS = ["list", "calendar"];
+// מתחילה מהיומן, בחודש הנוכחי ובלי מסננים ישנים שנשכחו.
+const KEY = "restart:lectures:v2";
+const VIEWS = ["calendar", "archive"];
+const FORMATS = ["all", "physical", "virtual"];
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 200) : []);
 
-export const DEFAULT_LECTURES_PREFS = { view: "list", status: "all", lecturer: "", query: "", month: "", scroll: 0 };
+export const DEFAULT_ARCHIVE = { q: "", status: "all", includePlanned: false, from: "", to: "", format: "all", reasons: [], sort: "desc", page: 1 };
+export const DEFAULT_LECTURES_PREFS = { view: "calendar", lecturers: [], month: "", calStatus: "all", archive: DEFAULT_ARCHIVE, scroll: 0 };
 
 export function readLecturesPrefs() {
   if (typeof window === "undefined") return DEFAULT_LECTURES_PREFS;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(KEY) || "{}");
+    const a = saved.archive || {};
     return {
-      ...DEFAULT_LECTURES_PREFS,
-      view: VIEWS.includes(saved.view) ? saved.view : "list",
-      status: STATUS_KEYS.includes(saved.status) ? saved.status : "all",
-      lecturer: typeof saved.lecturer === "string" ? saved.lecturer : "",
-      query: typeof saved.query === "string" ? saved.query : "",
+      view: VIEWS.includes(saved.view) ? saved.view : "calendar",
+      lecturers: strings(saved.lecturers),
       month: /^\d{4}-\d{2}$/.test(saved.month || "") ? saved.month : "",
+      calStatus: CALENDAR_STATUS.some((s) => s.key === saved.calStatus) ? saved.calStatus : "all",
+      archive: {
+        q: typeof a.q === "string" ? a.q.slice(0, 100) : "",
+        status: ARCHIVE_STATUS.some((s) => s.key === a.status) ? a.status : "all",
+        includePlanned: a.includePlanned === true,
+        from: isDay(a.from) ? a.from : "",
+        to: isDay(a.to) ? a.to : "",
+        format: FORMATS.includes(a.format) ? a.format : "all",
+        reasons: strings(a.reasons),
+        sort: a.sort === "asc" ? "asc" : "desc",
+        page: Number.isInteger(a.page) && a.page > 0 ? a.page : 1,
+      },
       scroll: Number(saved.scroll) || 0,
     };
   } catch {
