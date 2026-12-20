@@ -30,8 +30,8 @@
     },
     "actor_kind": {
       "type": "string",
-      "enum": ["admin", "lecturer", "system", "public_form"],
-      "description": "מי ביצע: מנהל, מרצה, פעולה אוטומטית של המערכת, טופס האתר"
+      "enum": ["admin", "lecturer", "system", "public_form", "monday"],
+      "description": "מי ביצע: מנהל, מרצה, פעולה אוטומטית של המערכת, טופס האתר, שינוי שהגיע ממאנדי"
     },
     "actor_id": {
       "type": "string",

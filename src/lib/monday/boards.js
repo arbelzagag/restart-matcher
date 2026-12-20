@@ -14,3 +14,6 @@ export const LECTURERS_BOARD_ID = "18441120103";
 export const LECTURERS_BOARD_URL = `https://restart-ensemble.monday.com/boards/${LECTURERS_BOARD_ID}`;
 
 export const isAllowedBoard = (boardId) => ALLOWED_BOARD_IDS.includes(String(boardId ?? ""));
+// בורד «מכירת הרצאות» — מסונכרן עם הפניות במערכת.
+export const SALES_BOARD_ID = "18441119562";
+export const SALES_BOARD_URL = `https://restart-ensemble.monday.com/boards/${SALES_BOARD_ID}`;

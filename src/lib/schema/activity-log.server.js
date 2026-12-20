@@ -56,6 +56,7 @@ async function rawValueText(db, spec, field, v) {
 }
 
 export function actorKindOf(actor = {}) {
+  if (actor.monday) return "monday";
   if (actor.system) return actor.userId ? "system" : "public_form";
   if (actor.lecturerId && !actor.isAdmin) return "lecturer";
   return "admin";

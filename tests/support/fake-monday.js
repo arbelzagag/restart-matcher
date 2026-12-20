@@ -2,9 +2,19 @@
 // כל בקשה נרשמת ב-calls, כך שהבדיקה רואה בדיוק מה היה נשלח ל-Monday — בלי לצאת לרשת.
 import { vi } from "vitest";
 
-export function installFakeMonday({ boards = {}, failWith } = {}) {
+// meta: מבנה בורד (עמודות וקבוצות) לפי מזהה בורד · webhooks: רשימת webhooks קיימים.
+export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failWith } = {}) {
   const calls = [];
+  const updates = [];
   let nextItem = 9000;
+  const hooks = webhooks.map((w) => ({ ...w }));
+  const findItem = (id) => {
+    for (const [board, items] of Object.entries(state)) {
+      const item = items.find((i) => i.id === String(id));
+      if (item) return { board, item };
+    }
+    return null;
+  };
   const state = Object.fromEntries(Object.entries(boards).map(([id, items]) => [id, items.map((i) => ({ ...i }))]));
 
   const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -15,25 +25,52 @@ export function installFakeMonday({ boards = {}, failWith } = {}) {
     calls.push({ query, variables, headers: init.headers });
     if (failWith) return reply({ errors: [{ message: failWith }] });
 
+    if (query.includes("columns {") && query.includes("groups {")) {
+      const m = meta[variables.board];
+      return reply({ data: { boards: m ? [m] : [] } });
+    }
+    if (query.includes("move_item_to_group")) {
+      const found = findItem(variables.item);
+      if (!found) return reply({ errors: [{ message: "Item not found" }] });
+      const group = (meta[found.board]?.groups || []).find((g) => g.id === variables.group);
+      found.item.group = { id: variables.group, title: group?.title || "" };
+      return reply({ data: { move_item_to_group: { id: variables.item } } });
+    }
+    if (query.includes("create_update")) {
+      updates.push({ item: variables.item, body: variables.body });
+      return reply({ data: { create_update: { id: "u1" } } });
+    }
+    if (query.includes("create_webhook")) {
+      hooks.push({ id: String(hooks.length + 1), event: variables.event, url: variables.url });
+      return reply({ data: { create_webhook: { id: String(hooks.length) } } });
+    }
+    if (query.includes("webhooks(")) return reply({ data: { webhooks: hooks.map(({ id, event }) => ({ id, event })) } });
+    if (query.includes("items(ids")) {
+      const found = findItem(variables.item);
+      return reply({ data: { items: found ? [{ ...found.item, board: { id: found.board } }] : [] } });
+    }
     if (query.includes("items_page")) {
       const items = state[variables.board] || [];
       return reply({ data: { boards: [{ items_page: { cursor: null, items } }] } });
     }
     if (query.includes("create_item")) {
       const id = String(nextItem++);
-      (state[variables.board] ||= []).push({ id, name: variables.name, column_values: [] });
+      const values = JSON.parse(variables.values || "{}");
+      const group = (meta[variables.board]?.groups || []).find((g) => g.id === variables.group) || null;
+      (state[variables.board] ||= []).push({ id, name: variables.name, group, column_values: [], written: values });
       return reply({ data: { create_item: { id } } });
     }
     if (query.includes("change_multiple_column_values")) {
-      const exists = (state[variables.board] || []).some((i) => i.id === variables.item);
-      if (!exists) return reply({ errors: [{ message: "Item not found in board" }] });
+      const item = (state[variables.board] || []).find((i) => i.id === variables.item);
+      if (!item) return reply({ errors: [{ message: "Item not found in board" }] });
+      item.written = JSON.parse(variables.values || "{}");
       return reply({ data: { change_multiple_column_values: { id: variables.item } } });
     }
     throw new Error(`unexpected Monday query: ${query}`);
   });
 
   vi.stubGlobal("fetch", fetchMock);
-  return { calls, fetchMock, state };
+  return { calls, fetchMock, state, updates, hooks };
 }
 
 // פריט בבורד המרצים, עם העמודות שהמערכת קוראת.

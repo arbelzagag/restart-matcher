@@ -1,6 +1,7 @@
 import { Search, Plus, X } from "lucide-react";
 import BoardFilterChips from "./BoardFilterChips";
 import CategorySelect from "./CategorySelect";
+import MondayInquiriesSync from "./MondayInquiriesSync";
 
 // שורת הכותרת: מימין הכותרת והסיכום; משמאל המסננים, הקטגוריה, החיפוש, ניקוי הסינון ו״פנייה חדשה״ — בקצה השמאלי.
 // החיפוש, הניקוי ו״פנייה חדשה״ נשארים יחד גם כשהשורה נשברת ברוחב מצומצם.
@@ -34,6 +35,7 @@ export default function BoardToolbar({ counts, totals, filter, setFilter, catego
               <X className="h-3.5 w-3.5" /> ניקוי סינון
             </button>
           )}
+          <MondayInquiriesSync />
           <button type="button" onClick={onNew} className="btn-primary h-9 shrink-0 rounded-lg px-3 text-[13.5px]">
             <Plus className="h-4 w-4" /> פנייה חדשה
           </button>

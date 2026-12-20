@@ -8,13 +8,13 @@ import { hasPriceDecision } from "@/lib/assign-gate";
 import { followupDue, fmtNaive } from "@/lib/customer-activity";
 
 const rows = (r) => (Array.isArray(r) ? r : r?.items || []);
-const KIND = { admin: "מנהל", lecturer: "מרצה", system: "אוטומטי", public_form: "טופס האתר" };
+const KIND = { admin: "מנהל", lecturer: "מרצה", system: "אוטומטי", public_form: "טופס האתר", monday: "מאנדיי" };
 
 export const adminListActivity = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({
     opportunityId: z.string().min(1).max(64).optional(),
-    kind: z.enum(["admin", "lecturer", "system", "public_form"]).optional(),
+    kind: z.enum(["admin", "lecturer", "system", "public_form", "monday"]).optional(),
     limit: z.number().int().min(1).max(500).optional(),
   }))
   .handler(async ({ data, context }) => {
@@ -54,7 +54,8 @@ export const adminListActivity = createServerFn({ method: "GET" })
       // מי ביצע: מנהל — לפי שם המשתמש; מרצה — שם המרצה; אוטומטי — ״המערכת״.
       who: r.actor_kind === "lecturer" ? lecName.get(r.lecturer_id) || "מרצה"
         : r.actor_kind === "admin" ? userName.get(r.actor_id) || "מנהל"
-        : r.actor_kind === "public_form" ? "טופס האתר" : "המערכת",
+        : r.actor_kind === "public_form" ? "טופס האתר"
+        : r.actor_kind === "monday" ? "מאנדיי" : "המערכת",
       opportunityId: r.opportunity_id || null,
       opportunityTitle: oppName.get(r.opportunity_id) || "",
     }));
