@@ -8,7 +8,7 @@ import { syncInquiriesWithMonday, SALES_WEBHOOK_EVENTS } from "@/lib/monday-fns"
 import { saveRecord } from "@/lib/schema/writer.server";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
 import { clearSalesMetaCache, handleSalesEvent } from "@/lib/monday/sales-sync.server";
-import { stagePatchFor, stageLabelOf, localToIso, isoToLocal, STAGE } from "@/lib/monday/sales-map";
+import { stagePatchFor, stageLabelOf, importStageFor, localToIso, isoToLocal, STAGE } from "@/lib/monday/sales-map";
 import { handleMondayWebhook } from "@/routes/api/monday-webhook";
 import { webhookKey } from "@/lib/monday/client.server";
 
@@ -49,39 +49,53 @@ beforeEach(() => {
 });
 
 describe("stage mapping (Base44 ↔ Monday groups)", () => {
-  it("maps every sales status to one Monday stage, and any cancellation to «נסגר הפסד»", () => {
-    expect(stageLabelOf({ sales_status: "new" })).toBe(STAGE.review);
-    expect(stageLabelOf({ sales_status: "in_review" })).toBe(STAGE.review);
+  const CALLED = "2026-12-01T08:00:00.000Z";
+
+  it("follows the Base44 flow: new → review, call done → client decision, requests sent → closing, assigned → won", () => {
+    expect(stageLabelOf({ sales_status: "new", operational_status: "not_started" })).toBe(STAGE.review);
+    // «השיחה התקיימה» מעבירה את הפנייה ל-in_review → החלטת לקוח.
+    expect(stageLabelOf({ sales_status: "in_review", operational_status: "not_started", call_completed_at: CALLED })).toBe(STAGE.decision);
     expect(stageLabelOf({ sales_status: "proposal" })).toBe(STAGE.decision);
     expect(stageLabelOf({ sales_status: "closing" })).toBe(STAGE.closing);
+    // שליחת בקשות זמינות = אישור ההזמנה ב-Base44, אבל העסקה עוד לא נסגרה.
+    expect(stageLabelOf({ sales_status: "approved", operational_status: "coordinating" })).toBe(STAGE.closing);
+    expect(stageLabelOf({ sales_status: "approved", operational_status: "availability_received" })).toBe(STAGE.closing);
     expect(stageLabelOf({ sales_status: "approved", operational_status: "assigned" })).toBe(STAGE.won);
+    expect(stageLabelOf({ sales_status: "approved", operational_status: "completed" })).toBe(STAGE.won);
     expect(stageLabelOf({ sales_status: "approved", operational_status: "cancelled" })).toBe(STAGE.lost);
     expect(stageLabelOf({ sales_status: "did_not_happen" })).toBe(STAGE.lost);
     expect(stageLabelOf({ sales_status: "future_opportunity" })).toBe(STAGE.future);
   });
 
-  it("turns a Monday stage into the same change the admin would make", () => {
-    const open = { sales_status: "in_review", operational_status: "not_started" };
-    expect(stagePatchFor(open, "החלטת לקוח")).toEqual({ patch: { sales_status: "proposal" } });
-    expect(stagePatchFor(open, "נסגר ניצחון")).toEqual({ patch: { sales_status: "approved" } });
-    expect(stagePatchFor(open, "נסגר הפסד")).toEqual({ patch: { sales_status: "did_not_happen", operational_status: "not_started" } });
-    expect(stagePatchFor(open, "קשרים והזדמנויות בעתיד")).toEqual({ patch: { sales_status: "future_opportunity" } });
-    expect(stagePatchFor(open, "בירור והתאמה")).toBeNull();
-    expect(stagePatchFor(open, "לידים בהשהייה")).toBeNull();
-    // ביטול אחרי אישור — ההרצאה מבוטלת (כמו «ביטול הפנייה» באדמין).
+  it("lets Monday manage the sales stages after the call", () => {
+    const afterCall = { sales_status: "in_review", operational_status: "not_started", call_completed_at: CALLED };
+    expect(stagePatchFor(afterCall, "החלטת לקוח")).toBeNull();
+    expect(stagePatchFor(afterCall, "תיאומים וסגירה")).toEqual({ patch: { sales_status: "closing" } });
+    expect(stagePatchFor({ ...afterCall, sales_status: "closing" }, "החלטת לקוח")).toEqual({ patch: { sales_status: "proposal" } });
+    expect(stagePatchFor(afterCall, "בירור והתאמה")).toEqual({ patch: { sales_status: "new" } });
+    expect(stagePatchFor(afterCall, "קשרים והזדמנויות בעתיד")).toEqual({ patch: { sales_status: "future_opportunity" } });
+    expect(stagePatchFor(afterCall, "נסגר הפסד")).toEqual({ patch: { sales_status: "did_not_happen", operational_status: "not_started" } });
+    expect(stagePatchFor(afterCall, "לידים בהשהייה")).toBeNull();
+    // ביטול אחרי שליחת בקשות — ההרצאה מבוטלת (כמו «ביטול הפנייה» באדמין).
     expect(stagePatchFor({ sales_status: "approved", operational_status: "assigned" }, "נסגר הפסד")).toEqual({ patch: { operational_status: "cancelled" } });
+    // נשלחו בקשות, ובמאנדי הפריט ב«תיאומים וסגירה» — אין סתירה.
+    expect(stagePatchFor({ sales_status: "approved", operational_status: "coordinating" }, "תיאומים וסגירה")).toBeNull();
   });
 
-  it("refuses moves the system does not allow", () => {
-    const assigned = { sales_status: "approved", operational_status: "assigned" };
-    expect(stagePatchFor(assigned, "תיאומים וסגירה").error).toMatch(/כבר אושרה/);
+  it("refuses moves that belong to Base44", () => {
+    expect(stagePatchFor({ sales_status: "new", operational_status: "not_started" }, "החלטת לקוח").error).toMatch(/השיחה/);
+    expect(stagePatchFor({ sales_status: "in_review", call_completed_at: CALLED }, "נסגר ניצחון").error).toMatch(/משבצים מרצה/);
+    expect(stagePatchFor({ sales_status: "approved", operational_status: "coordinating" }, "נסגר ניצחון").error).toMatch(/משבצים מרצה/);
+    expect(stagePatchFor({ sales_status: "approved", operational_status: "assigned" }, "תיאומים וסגירה").error).toMatch(/כבר נשלחו/);
     expect(stagePatchFor({ sales_status: "approved", operational_status: "completed" }, "נסגר הפסד").error).toMatch(/התקיימה/);
-    expect(stagePatchFor({ sales_status: "did_not_happen", operational_status: "not_started" }, "נסגר ניצחון").error).toMatch(/בוטלה/);
+    expect(stagePatchFor({ sales_status: "did_not_happen", operational_status: "not_started" }, "תיאומים וסגירה").error).toMatch(/בוטלה/);
   });
 
-  it("reopens a cancelled (not yet approved) inquiry and clears the loss reason", () => {
-    expect(stagePatchFor({ sales_status: "did_not_happen", operational_status: "not_started", loss_reason: "budget" }, "תיאומים וסגירה"))
-      .toEqual({ patch: { sales_status: "closing", loss_reason: null } });
+  it("opens a new Monday item at the matching stage; won deals are not opened", () => {
+    const now = "2026-12-20T10:00:00.000Z";
+    expect(importStageFor("בירור והתאמה", now)).toEqual({ patch: { sales_status: "new", operational_status: "not_started" } });
+    expect(importStageFor("החלטת לקוח", now).patch).toMatchObject({ sales_status: "proposal", call_completed_at: now });
+    expect(importStageFor("נסגר ניצחון", now).skip).toBeTruthy();
   });
 
   it("converts Israel local time to Monday's UTC and back (summer and winter)", () => {
@@ -128,6 +142,23 @@ describe("Base44 → Monday (every save of an inquiry)", () => {
     expect(m.state[SALES_BOARD_ID][0].group.id).toBe("g_closing");
   });
 
+  it("«השיחה התקיימה» moves the item to «החלטת לקוח»", async () => {
+    const m = monday([item(501, "חברת בדיקה", "g_review")]);
+    const fake = inquiryScenario({ opportunity: { sales_status: "new", monday_item_id: "501" } });
+    await saveOpp(fake, { sales_status: "in_review", call_completed_at: "2026-12-20T09:00:00.000Z" });
+    expect(m.state[SALES_BOARD_ID][0].written.status).toEqual({ label: "החלטת לקוח" });
+    expect(m.state[SALES_BOARD_ID][0].group.id).toBe("g_decision");
+  });
+
+  it("sending availability requests moves the item to «תיאומים וסגירה», not to «נסגר ניצחון»", async () => {
+    const m = monday([item(501, "חברת בדיקה", "g_decision")]);
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", monday_item_id: "501" } });
+    await saveOpp(fake, { sales_status: "approved", operational_status: "coordinating" });
+    expect(m.state[SALES_BOARD_ID][0].written.status).toEqual({ label: "תיאומים וסגירה" });
+    expect(m.state[SALES_BOARD_ID][0].written.close_date).toBeUndefined();
+    expect(m.state[SALES_BOARD_ID][0].group.id).toBe("g_closing");
+  });
+
   it("marks a cancelled inquiry as lost, with the reason", async () => {
     const m = monday([item(501, "חברת בדיקה", "g_review")]);
     const fake = inquiryScenario({ opportunity: { sales_status: "in_review", monday_item_id: "501" } });
@@ -164,8 +195,8 @@ describe("Base44 → Monday (every save of an inquiry)", () => {
 
 describe("Monday → Base44 (webhook events)", () => {
   it("a stage move in Monday moves the inquiry, and is logged as coming from Monday", async () => {
-    monday([item(501, "חברת בדיקה", "g_closing", { status: "בירור והתאמה" })]);
-    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", monday_item_id: "501" } });
+    monday([item(501, "חברת בדיקה", "g_closing", { status: "החלטת לקוח" })]);
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", monday_item_id: "501" } });
     const res = await handleSalesEvent(fake.service, { type: "move_pulse_into_group", boardId: Number(SALES_BOARD_ID), pulseId: 501 });
     expect(res.status).toBe("updated");
     expect(fake.row("Opportunity", "opp_1").sales_status).toBe("closing");
@@ -175,12 +206,12 @@ describe("Monday → Base44 (webhook events)", () => {
 
   it("a status change in Monday updates the inquiry; empty cells never erase data", async () => {
     monday([item(501, "חברת בדיקה", "g_review", {
-      status: "החלטת לקוח", price: "4500", notes: "", purpose: "יום גיבוש", req_date: dateCell("2027-03-11", "07:30:00"),
+      status: "תיאומים וסגירה", price: "4500", notes: "", purpose: "יום גיבוש", req_date: dateCell("2027-03-11", "07:30:00"),
     })]);
-    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", monday_item_id: "501", internal_notes: "סיכום שיחה" } });
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", monday_item_id: "501", internal_notes: "סיכום שיחה" } });
     await handleSalesEvent(fake.service, { type: "update_column_value", boardId: SALES_BOARD_ID, pulseId: "501" });
     expect(fake.row("Opportunity", "opp_1")).toMatchObject({
-      sales_status: "proposal", quoted_amount: 4500, event_purpose: "יום גיבוש", internal_notes: "סיכום שיחה",
+      sales_status: "closing", quoted_amount: 4500, event_purpose: "יום גיבוש", internal_notes: "סיכום שיחה",
       requested_date: "2027-03-11", requested_time: "09:30",
     });
   });
@@ -192,7 +223,7 @@ describe("Monday → Base44 (webhook events)", () => {
     expect(res.status).toBe("rejected");
     expect(fake.row("Opportunity", "opp_1").sales_status).toBe("approved");
     expect(m.state[SALES_BOARD_ID][0].group.id).toBe("g_won");
-    expect(m.updates[0].body).toContain("כבר אושרה");
+    expect(m.updates[0].body).toContain("כבר נשלחו");
   });
 
   it("«נסגר הפסד» in Monday cancels the inquiry with the reason from «סיבת הדחייה»", async () => {
@@ -240,13 +271,13 @@ describe("webhook endpoint", () => {
   });
 
   it("answers Monday's challenge, then handles events", async () => {
-    monday([item(501, "חברת בדיקה", "g_decision", { status: "החלטת לקוח" })]);
-    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", monday_item_id: "501" } });
+    monday([item(501, "חברת בדיקה", "g_closing", { status: "תיאומים וסגירה" })]);
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", monday_item_id: "501" } });
     const key = await webhookKey();
     expect((await call(fake, { challenge: "abc" }, key)).body).toEqual({ challenge: "abc" });
     const res = await call(fake, { event: { type: "update_column_value", boardId: SALES_BOARD_ID, pulseId: 501 } }, key);
     expect(res.body).toEqual({ ok: true, status: "updated" });
-    expect(fake.row("Opportunity", "opp_1").sales_status).toBe("proposal");
+    expect(fake.row("Opportunity", "opp_1").sales_status).toBe("closing");
   });
 });
 

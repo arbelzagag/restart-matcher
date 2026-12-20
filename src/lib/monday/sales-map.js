@@ -32,7 +32,7 @@ export const SYNCED_FIELDS = [
   "opportunity_title", "sales_status", "operational_status", "loss_reason", "next_followup_at", "internal_notes", "event_purpose",
   "audience_description", "attendees_range", "requested_date", "requested_time", "quoted_amount", "requested_location",
   "requester_name", "requester_phone", "requester_email", "requester_contact_id", "lead_source", "approved_at",
-  "assigned_lecturer_id", "requested_lecturer_id", "account_id",
+  "assigned_lecturer_id", "requested_lecturer_id", "account_id", "call_completed_at",
 ];
 
 // ── שלבים ─────────────────────────────────────────────────────────────
@@ -45,19 +45,33 @@ export const STAGE = {
   lost: "נסגר הפסד",
   future: "קשרים והזדמנות בעתיד",
 };
-const STAGE_OF_SALES = { new: STAGE.review, in_review: STAGE.review, proposal: STAGE.decision, closing: STAGE.closing, approved: STAGE.won, did_not_happen: STAGE.lost, future_opportunity: STAGE.future };
-const SALES_OF_STAGE = { [STAGE.decision]: "proposal", [STAGE.closing]: "closing", [STAGE.future]: "future_opportunity" };
+const WON_OPS = ["assigned", "completed", "not_held"];
+const BEFORE_CALL = "לפני שהשיחה עם הלקוח מסומנת כ״התקיימה״ ב-Base44";
 
 const norm = (v) => String(v ?? "").replace(/[״"׳']/g, "").replace(/\s+/g, " ").trim();
 // «קשרים והזדמנות בעתיד» / «קשרים והזדמנויות בעתיד» — אותו שלב.
 const stageKey = (v) => norm(v).replace("הזדמנויות", "הזדמנות");
 const isCancelled = (o) => o.sales_status === "did_not_happen" || o.operational_status === "cancelled";
 
-export const stageLabelOf = (o) => (isCancelled(o) ? STAGE.lost : STAGE_OF_SALES[o.sales_status] || STAGE.review);
+// השלב במאנדי לפי מצב הפנייה ב-Base44:
+// פנייה חדשה → בירור והתאמה · השיחה התקיימה → החלטת לקוח · נשלחו בקשות למרצים / מרצה זמין → תיאומים וסגירה ·
+// מרצה שובץ / ההרצאה התקיימה → נסגר ניצחון · ביטול → נסגר הפסד · הזדמנות עתידית → קשרים והזדמנות בעתיד.
+export function stageLabelOf(o) {
+  if (isCancelled(o)) return STAGE.lost;
+  switch (o.sales_status) {
+    case "approved": return WON_OPS.includes(o.operational_status) ? STAGE.won : STAGE.closing;
+    case "future_opportunity": return STAGE.future;
+    case "closing": return STAGE.closing;
+    case "in_review":
+    case "proposal": return STAGE.decision;
+    default: return STAGE.review;
+  }
+}
 export const stageOfLabel = (label) => Object.values(STAGE).find((s) => stageKey(s) === stageKey(label)) || null;
 export const groupFor = (meta, label) => (meta.groups || []).find((g) => stageKey(g.title) === stageKey(label)) || null;
 
 // מעבר שלב שהגיע ממאנדי → שינוי בפנייה, או סירוב מנומק. null = אין מה לשנות.
+// ניר מנהל את הפנייה ב-Base44: שיבוץ ובקשות למרצים נעשים שם. במאנדי מנהלים את שלבי המכירה שלפני כן.
 export function stagePatchFor(opp, label) {
   const target = stageOfLabel(label);
   if (!target || target === stageLabelOf(opp)) return null;
@@ -66,14 +80,32 @@ export function stagePatchFor(opp, label) {
     if (opp.operational_status === "completed") return { error: "ההרצאה כבר התקיימה — אי אפשר לסמן אותה כהפסד" };
     return approved ? { patch: { operational_status: "cancelled" } } : { patch: { sales_status: "did_not_happen", operational_status: "not_started" } };
   }
-  if (target === STAGE.won) {
-    if (isCancelled(opp)) return { error: "הפנייה בוטלה במערכת — כדי לסגור אותה בהצלחה צריך קודם לפתוח אותה מחדש באדמין" };
-    return { patch: { sales_status: "approved" } };
+  if (target === STAGE.won) return { error: "סגירה בניצחון קורית כשמשבצים מרצה — שיבוץ המרצה נעשה ב-Base44" };
+  if (isCancelled(opp)) {
+    return approved
+      ? { error: "ההרצאה בוטלה אחרי שאושרה — אי אפשר לפתוח אותה מחדש ממאנדי" }
+      : { error: "הפנייה בוטלה במערכת — כדי לפתוח אותה מחדש צריך לעשות זאת ב-Base44" };
   }
-  if (approved && !isCancelled(opp)) return { error: "ההזמנה כבר אושרה במערכת ועברה לשיבוץ מרצה — אי אפשר להחזיר אותה לשלב מכירה ממאנדי" };
-  if (approved) return { error: "ההרצאה בוטלה אחרי שאושרה — אי אפשר לפתוח אותה מחדש ממאנדי" };
-  const sales = target === STAGE.review ? (opp.sales_status === "new" ? "new" : "in_review") : SALES_OF_STAGE[target];
-  return { patch: { sales_status: sales, ...(isCancelled(opp) ? { loss_reason: null } : {}) } };
+  // (נשלחו בקשות ועדיין אין שיבוץ = «תיאומים וסגירה», שכבר נבדק למעלה כשלב זהה.)
+  if (approved) return { error: "כבר נשלחו בקשות זמינות למרצים — אי אפשר להחזיר את הפנייה לשלב מכירה קודם ממאנדי" };
+  if (target === STAGE.review) return { patch: { sales_status: "new" } };
+  if (target === STAGE.future) return { patch: { sales_status: "future_opportunity" } };
+  if (!opp.call_completed_at) return { error: `אי אפשר להעביר ל״${target}״ ${BEFORE_CALL}` };
+  return { patch: { sales_status: target === STAGE.decision ? "proposal" : "closing" } };
+}
+
+// פריט חדש שנפתח במאנדי → השלב שבו הפנייה נפתחת ב-Base44.
+// פריט ב«החלטת לקוח» / «תיאומים וסגירה» — השיחה עם הלקוח כבר התקיימה. «נסגר ניצחון» לא נפתח כפנייה:
+// עסקה שנסגרה בלי שיבוץ ב-Base44 (למשל היסטוריה מהבורד) לא נכנסת ללוח.
+export function importStageFor(label, now = new Date().toISOString()) {
+  switch (stageOfLabel(label)) {
+    case STAGE.won: return { skip: "עסקה שכבר נסגרה בניצחון במאנדי לא נפתחת כפנייה חדשה" };
+    case STAGE.lost: return { patch: { sales_status: "did_not_happen", operational_status: "not_started" } };
+    case STAGE.future: return { patch: { sales_status: "future_opportunity", operational_status: "not_started" } };
+    case STAGE.decision: return { patch: { sales_status: "proposal", operational_status: "not_started", call_completed_at: now } };
+    case STAGE.closing: return { patch: { sales_status: "closing", operational_status: "not_started", call_completed_at: now } };
+    default: return { patch: { sales_status: "new", operational_status: "not_started" } };
+  }
 }
 
 // ── רשימות ────────────────────────────────────────────────────────────
@@ -197,7 +229,8 @@ export function columnsFromOpportunity(opp, rel, meta) {
     [COL.email]: rel.contact?.email,
     [COL.leadSource]: LEAD_SOURCE[opp.lead_source] || null,
     [COL.leadDate]: opp.created_date ? { kind: "date", date: isoToLocal(opp.created_date).date } : null,
-    [COL.closeDate]: opp.approved_at ? { kind: "date", date: isoToLocal(opp.approved_at).date } : null,
+    // תאריך סגירה — רק כשהעסקה נסגרה בניצחון (מרצה שובץ).
+    [COL.closeDate]: stageLabelOf(opp) === STAGE.won && opp.approved_at ? { kind: "date", date: isoToLocal(opp.approved_at).date } : null,
     [COL.lossReason]: isCancelled(opp) ? LOSS_REASON[opp.loss_reason] || null : null,
   };
   const values = {};

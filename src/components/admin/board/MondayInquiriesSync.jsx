@@ -13,6 +13,7 @@ function linesOf(r, done) {
   if (r.created) lines.push(`${r.created} פניות חדשות ${done ? "נוצרו" : "ייווצרו"} במערכת מפריטים במאנדי`);
   if (r.linked) lines.push(`${r.linked} פניות קיימות ${done ? "קושרו" : "יקושרו"} לפריט התואם במאנדי`);
   if (r.updated) lines.push(`${r.updated} פניות ${done ? "עודכנו" : "יתעדכנו"} לפי שינויים במאנדי`);
+  if (r.skipped) lines.push(`${r.skipped} עסקאות שכבר נסגרו בניצחון במאנדי לא ${done ? "נפתחו" : "ייפתחו"} כפניות (אין להן שיבוץ במערכת)`);
   if (r.pushed) lines.push(`${r.pushed} פניות ${done ? "נוספו" : "יתווספו"} לבורד במאנדי`);
   return lines;
 }

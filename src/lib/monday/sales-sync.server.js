@@ -11,7 +11,7 @@ import {
 } from "@/lib/monday/client.server";
 import {
   columnsFromOpportunity, stagePatchFor, itemStageLabel, fieldPatchFromItem, newInquiryFromItem, lossReasonFromItem,
-  normName,
+  normName, importStageFor,
 } from "@/lib/monday/sales-map";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -106,6 +106,8 @@ async function applyItem(service, opp, item, meta, { prefer = "status", dryRun =
 
 // פריט חדש במאנדי → פנייה חדשה: לקוח (ארגון) קיים לפי שם, או לקוח חדש.
 async function createFromItem(service, item, meta, prefer) {
+  const start = importStageFor(itemStageLabel(item, meta, prefer));
+  if (start.skip) return { ok: false, skipped: true, message: start.skip };
   const fresh = newInquiryFromItem(item, meta);
   let account = await findOrgAccount(service, fresh.name);
   if (!account) {
@@ -113,9 +115,7 @@ async function createFromItem(service, item, meta, prefer) {
     if (!acc.ok) return { ok: false, message: failText(acc.errors) };
     account = acc.record;
   }
-  const base = { sales_status: "new", operational_status: "not_started" };
-  const stage = stagePatchFor(base, itemStageLabel(item, meta, prefer));
-  const startAt = { ...base, ...(stage?.patch || {}) };
+  const startAt = start.patch;
   const data = {
     account_id: account.id,
     opportunity_title: fresh.name,
@@ -154,7 +154,7 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
   const { opps, accounts } = await loadState(service);
   const byItem = new Map(opps.filter((o) => o.monday_item_id).map((o) => [String(o.monday_item_id), o]));
   const unlinked = opps.filter((o) => !o.monday_item_id);
-  const stats = { created: 0, linked: 0, updated: 0, rejected: [], failed: [], pushed: 0 };
+  const stats = { created: 0, linked: 0, updated: 0, skipped: 0, rejected: [], failed: [], pushed: 0 };
 
   for (const item of items) {
     if (!String(item.name || "").trim()) continue;
@@ -172,6 +172,7 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
           await pushOpportunity(service, match.id, { item });
           continue;
         }
+        if (importStageFor(itemStageLabel(item, meta)).skip) { stats.skipped += 1; continue; }
         stats.created += 1;
         if (dryRun) continue;
         const res = await createFromItem(service, item, meta, "status");
@@ -221,5 +222,6 @@ export async function handleSalesEvent(service, event) {
     return { status: "linked" };
   }
   const res = await createFromItem(service, item, meta, prefer);
+  if (res.skipped) return { status: "ignored" };
   return res.ok ? { status: "created" } : { status: "failed", message: res.message };
 }
