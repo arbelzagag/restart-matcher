@@ -2,7 +2,9 @@ import { Building2, User } from "lucide-react";
 import { formatDateLong } from "@/lib/lecturer-format";
 
 // כותרת אחידה לכל כרטיס הרצאה/פנייה במסכי המרצה: סוג הלקוח ושמו, ולצדם המועד.
-export default function LectureCardHead({ item, size = "md", children }) {
+// onOpen — בכרטיסים שיש בהם כפתורי תשובה: שם הלקוח הופך לכפתור שפותח את ״פרטי ההרצאה״,
+// כדי שגם במקלדת אפשר להגיע לחלון (בעכבר — לחיצה בכל מקום בכרטיס, ראו LectureOpenable).
+export default function LectureCardHead({ item, size = "md", onOpen, children }) {
   const Icon = item.customerType === "individual" ? User : Building2;
   const when = [item.date ? formatDateLong(item.date) : "מועד יימסר בהמשך", item.time].filter(Boolean).join(" · ");
   const big = size === "lg";
@@ -17,7 +19,18 @@ export default function LectureCardHead({ item, size = "md", children }) {
             <Icon className={big ? "h-[18px] w-[18px]" : "h-4 w-4"} />
           </span>
           <h3 className={`m-0 min-w-0 truncate font-bold leading-tight text-[#25383D] ${big ? "text-[20px] md:text-[22px]" : "text-[16px]"}`}>
-            {item.org || "לקוח טרם נקבע"}
+            {onOpen ? (
+              <button
+                type="button"
+                onClick={onOpen}
+                aria-haspopup="dialog"
+                className="max-w-full truncate rounded text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00ACC1]"
+              >
+                {item.org || "לקוח טרם נקבע"}
+              </button>
+            ) : (
+              item.org || "לקוח טרם נקבע"
+            )}
           </h3>
         </span>
         <span className={`whitespace-nowrap font-semibold text-[#00808f] ${big ? "text-[15px]" : "text-[13.5px]"}`}>{when}</span>

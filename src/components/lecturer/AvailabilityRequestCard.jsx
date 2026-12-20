@@ -6,7 +6,8 @@ import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
 import { daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
-import LectureDetailsButton from "@/components/lecturer/LectureDetailsButton";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { ChevronLeft } from "lucide-react";
 import { useLectureDetails } from "@/lib/lecture-details-context";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
@@ -23,22 +24,27 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
   const days = request.date ? daysFromToday(request.date) : null;
   const participants = request.participants == null || request.participants === "" ? TBD : `${request.participants} משתתפים`;
   const values = request.values || [];
+  // לחיצה על הכרטיס פותחת את פרטי ההרצאה המלאים — חוץ מכפתורי התשובה, ״הצג בלוח״ וטופס המועד החלופי.
+  const onOpen = openLecture && request.opportunityId ? () => openLecture(request.opportunityId, request) : null;
 
   return (
-    <article
+    <LectureOpenable
+      as="article"
+      onOpen={onOpen}
+      hasActions
       className={`mb-5 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
         primary ? "border-t-4 border-t-[#00ACC1]" : ""
       }`}
     >
       <div className="mb-4">
-        <LectureCardHead item={request} size="lg">
-          {openLecture && request.opportunityId && <LectureDetailsButton onClick={() => openLecture(request.opportunityId, request)} />}
+        <LectureCardHead item={request} size="lg" onOpen={onOpen}>
           {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
           {days != null && (
             <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
               {relativeLabel(days)}
             </span>
           )}
+          {onOpen && <ChevronLeft className="h-4 w-4 shrink-0 text-[#7b8f93]" aria-hidden />}
         </LectureCardHead>
         <div className="min-w-0">
           {values.length > 0 && (
@@ -60,6 +66,8 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
       )}
 
+      {/* אזור הפעולות — לחיצה בו (גם ברווח בין הכפתורים) לא פותחת את פרטי ההרצאה. */}
+      <div data-no-open>
       <AnimatePresence initial={false}>
         {request.locked ? (
           <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות</p>
@@ -79,7 +87,8 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
           </div>
         )}
       </AnimatePresence>
-    </article>
+      </div>
+    </LectureOpenable>
   );
 }
 

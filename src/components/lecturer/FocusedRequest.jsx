@@ -1,12 +1,13 @@
 import { Lock, SearchX, CheckCircle2, XCircle } from "lucide-react";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
-import LectureDetailsButton from "@/components/lecturer/LectureDetailsButton";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { ChevronLeft } from "lucide-react";
 import { useLectureDetails } from "@/lib/lecture-details-context";
 
 // הבקשה שהמרצה הגיע אליה מהקישור: פתוחה → כרטיס מענה; נענתה → התשובה; נסגרה / לא שייכת → הודעה ברורה.
 export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   const openLecture = useLectureDetails();
-  // גם כשהבקשה כבר נענתה או נסגרה — אפשר לפתוח את פרטי ההרצאה המלאים.
+  // גם כשהבקשה כבר נענתה או נסגרה — לחיצה על ההודעה פותחת את פרטי ההרצאה המלאים.
   const onDetails = openLecture && request?.opportunityId ? () => openLecture(request.opportunityId, request) : null;
   if (!request) {
     return <Box icon={SearchX} tone="muted" title="הבקשה לא נמצאה" text="הבקשה מהקישור אינה שייכת לחשבון שלך או שכבר אינה קיימת" />;
@@ -30,21 +31,18 @@ export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
 }
 
 function Box({ icon: Icon, tone, title, text, onDetails }) {
+  // onDetails — ההודעה כולה לחיצה (עם חץ), כמו שאר כרטיסי ההרצאה.
   const color = tone === "ok" ? "bg-[#e6f4ee] text-[#1a7f5a]" : "bg-muted text-muted-foreground";
   return (
-    <div className="flex items-start gap-4 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-5">
+    <LectureOpenable onOpen={onDetails} className="flex items-start gap-4 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-5">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}>
         <Icon className="h-5 w-5" />
       </span>
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="text-[17px] font-bold text-[#25383D]">{title}</p>
         <p className="mt-1 text-[15px] text-[#5d7378]">{text}</p>
-        {onDetails && (
-          <div className="mt-3">
-            <LectureDetailsButton onClick={onDetails} />
-          </div>
-        )}
       </div>
-    </div>
+      {onDetails && <ChevronLeft className="mt-1 h-4 w-4 shrink-0 text-[#7b8f93]" aria-hidden />}
+    </LectureOpenable>
   );
 }
