@@ -29,18 +29,28 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
   const firstLoad = useCallback(() => {
     setLoadError(false);
     setLoading(true);
-    reload().catch(() => {
+    // עומס רגעי (מגבלת קריאות) — מנסים שוב אחרי 2 ו-5 שניות לפני שמציגים שגיאה.
+    const attempt = (left) => reload().catch(() => {
+      if (left.length) return new Promise((r) => setTimeout(r, left[0])).then(() => attempt(left.slice(1)));
       setLoadError(true);
       setLoading(false);
     });
+    attempt([2000, 5000]);
   }, [reload]);
 
   useEffect(() => {
     if (!isAdmin) return;
     firstLoad();
+    // עדכון בזמן אמת: הרבה שינויים ברצף (למשל סנכרון עם מאנדי) מתקבצים לטעינה אחת לכל היותר כל 3 שניות,
+    // כדי לא לחרוג ממגבלת הקריאות של Base44. טעינה שנכשלה (למשל עומס רגעי) לא מפילה את הדף — מנסים שוב.
+    let lastAt = 0;
+    const run = () => {
+      lastAt = Date.now();
+      reload().catch(() => { timer.current = setTimeout(run, 5000); });
+    };
     const later = () => {
       clearTimeout(timer.current);
-      timer.current = setTimeout(reload, 400);
+      timer.current = setTimeout(run, Math.max(400, lastAt + 3000 - Date.now()));
     };
     const offs = ["Opportunity", "AvailabilityCheck", "Lecturer", "Account", "Contact"].map((e) => base44.entities[e].subscribe(later));
     return () => { clearTimeout(timer.current); offs.forEach((off) => off()); };

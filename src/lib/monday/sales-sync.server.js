@@ -16,6 +16,9 @@ import {
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const failText = (errors) => Object.values(errors || {})[0] || "השמירה נכשלה";
+// מרווח בין כתיבות בסנכרון מלא — פיזור הקריאות ל-Base44 ול-Monday (מגבלת קריאות לדקה).
+export const timing = { gapMs: 600 };
+const pause = () => (timing.gapMs ? new Promise((r) => setTimeout(r, timing.gapMs)) : null);
 const isMissingItem = (error) => /not found|does not exist|invalid item|item.*missing/i.test(error?.message || "");
 export const MONDAY_ACTOR = { system: true, isAdmin: true, monday: true };
 
@@ -29,13 +32,36 @@ async function boardMeta() {
   return meta;
 }
 
-async function relatedOf(service, opp) {
-  const get = (entity, id) => (id ? service.entities[entity].get(id).catch(() => null) : null);
+// שליפות עם זיכרון: בסנכרון מלא כל לקוח, איש קשר, מרצה וערך נשלפים פעם אחת בלבד,
+// וקישורי הערכים של כל הפניות נשלפים בבת אחת — כדי לא לחרוג ממגבלת הקריאות של Base44.
+export function makeLookup(service, { valueLinks = null } = {}) {
+  const memo = new Map();
+  const get = (entity, id) => {
+    if (!id) return null;
+    const key = `${entity}:${id}`;
+    if (!memo.has(key)) memo.set(key, service.entities[entity].get(id).catch(() => null));
+    return memo.get(key);
+  };
+  const linksOf = (oppId) => valueLinks
+    ? valueLinks.get(oppId) || []
+    : service.entities.OpportunityValue.filter({ opportunity_id: oppId }, { limit: 50 }).then(rowsOf).catch(() => []);
+  return { get, linksOf };
+}
+
+async function preloadLookup(service) {
+  const links = rowsOf(await service.entities.OpportunityValue.filter({}, { limit: 5000 }).catch(() => []));
+  const valueLinks = new Map();
+  for (const l of links) (valueLinks.get(l.opportunity_id) || valueLinks.set(l.opportunity_id, []).get(l.opportunity_id)).push(l);
+  return makeLookup(service, { valueLinks });
+}
+
+async function relatedOf(lookup, opp) {
+  const { get } = lookup;
   const [account, contact, lecturer, links] = await Promise.all([
     get("Account", opp.account_id),
     get("Contact", opp.requester_contact_id),
     get("Lecturer", opp.assigned_lecturer_id || opp.requested_lecturer_id),
-    service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 50 }).then(rowsOf).catch(() => []),
+    lookup.linksOf(opp.id),
   ]);
   const values = await Promise.all(links.map((l) => get("Value", l.value_id)));
   return {
@@ -52,11 +78,12 @@ async function relatedOf(service, opp) {
 
 // פנייה אחת → פריט בבורד. בלי פריט מקושר (או שהפריט נמחק) נוצר פריט חדש והמזהה נשמר בפנייה.
 // checkGroup: false — השלב לא השתנה, אין צורך לבדוק באיזו קבוצה הפריט נמצא.
-export async function pushOpportunity(service, opportunityId, { item, checkGroup = true } = {}) {
-  const opp = await service.entities.Opportunity.get(opportunityId).catch(() => null);
+// opp / lookup: כבר בידי הסנכרון המלא — לא נשלפים שוב.
+export async function pushOpportunity(service, opportunityId, { item, checkGroup = true, opp: given, lookup = makeLookup(service) } = {}) {
+  const opp = given || (await service.entities.Opportunity.get(opportunityId).catch(() => null));
   if (!opp) return { ok: false, message: "הפנייה לא נמצאה" };
   const meta = await boardMeta();
-  const { name, values, groupId } = columnsFromOpportunity(opp, await relatedOf(service, opp), meta);
+  const { name, values, groupId } = columnsFromOpportunity(opp, await relatedOf(lookup, opp), meta);
   if (opp.monday_item_id) {
     try {
       await updateBoardItem(SALES_BOARD_ID, opp.monday_item_id, { name, ...values }, { createLabels: true });
@@ -154,6 +181,7 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
   const { opps, accounts } = await loadState(service);
   const byItem = new Map(opps.filter((o) => o.monday_item_id).map((o) => [String(o.monday_item_id), o]));
   const unlinked = opps.filter((o) => !o.monday_item_id);
+  const lookup = dryRun ? null : await preloadLookup(service);
   const stats = { created: 0, linked: 0, updated: 0, skipped: 0, rejected: [], failed: [], pushed: 0 };
 
   for (const item of items) {
@@ -169,12 +197,13 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
           const res = await saveRecord({ service, entity: "Opportunity", id: match.id, mode: "import", data: { monday_item_id: String(item.id) } });
           if (!res.ok) { stats.failed.push({ name: item.name, message: failText(res.errors) }); continue; }
           // פנייה קיימת שקושרה — המערכת קובעת; הפריט מתעדכן לפיה.
-          await pushOpportunity(service, match.id, { item });
+          await pushOpportunity(service, match.id, { item, lookup, opp: { ...match, monday_item_id: String(item.id) } });
           continue;
         }
         if (importStageFor(itemStageLabel(item, meta)).skip) { stats.skipped += 1; continue; }
         stats.created += 1;
         if (dryRun) continue;
+        await pause();
         const res = await createFromItem(service, item, meta, "status");
         if (!res.ok) { stats.created -= 1; stats.failed.push({ name: item.name, message: res.message }); }
         continue;
@@ -191,8 +220,9 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
   for (const opp of unlinked) {
     stats.pushed += 1;
     if (dryRun) continue;
+    await pause();
     try {
-      const res = await pushOpportunity(service, opp.id);
+      const res = await pushOpportunity(service, opp.id, { opp, lookup });
       if (!res.ok) { stats.pushed -= 1; stats.failed.push({ name: opp.opportunity_title, message: res.message }); }
     } catch (error) {
       stats.pushed -= 1;
@@ -214,9 +244,11 @@ export async function handleSalesEvent(service, event) {
   const [opp] = rowsOf(await service.entities.Opportunity.filter({ monday_item_id: itemId }, { limit: 1 }));
   if (opp) return applyItem(service, opp, item, meta, { prefer });
 
-  // פריט חדש: ייתכן שהמערכת עצמה יצרה אותו הרגע ועדיין לא שמרה את המזהה — מנסים קודם התאמה לפנייה קיימת.
-  const { opps, accounts } = await loadState(service);
-  const match = matchUnlinked(item, meta, opps.filter((o) => !o.monday_item_id), accounts);
+  // פריט חדש: ייתכן שהמערכת עצמה יצרה אותו הרגע ועדיין לא שמרה את המזהה — מנסים קודם התאמה לפנייה קיימת
+  // של אותו לקוח (שליפה ממוקדת, לא כל הטבלאות).
+  const account = await findOrgAccount(service, String(item.name || "").trim());
+  const candidates = account ? rowsOf(await service.entities.Opportunity.filter({ account_id: account.id }, { limit: 200 })) : [];
+  const match = matchUnlinked(item, meta, candidates.filter((o) => !o.monday_item_id), new Map(account ? [[account.id, account]] : []));
   if (match) {
     await saveRecord({ service, entity: "Opportunity", id: match.id, mode: "import", data: { monday_item_id: itemId } });
     return { status: "linked" };

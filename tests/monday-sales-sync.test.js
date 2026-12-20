@@ -7,7 +7,7 @@ import { setSecret, clearSecrets } from "./support/base44-runtime.js";
 import { syncInquiriesWithMonday, SALES_WEBHOOK_EVENTS } from "@/lib/monday-fns";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
-import { clearSalesMetaCache, handleSalesEvent } from "@/lib/monday/sales-sync.server";
+import { clearSalesMetaCache, handleSalesEvent, timing } from "@/lib/monday/sales-sync.server";
 import { stagePatchFor, stageLabelOf, importStageFor, localToIso, isoToLocal, STAGE } from "@/lib/monday/sales-map";
 import { handleMondayWebhook } from "@/routes/api/monday-webhook";
 import { webhookKey } from "@/lib/monday/client.server";
@@ -43,6 +43,7 @@ const saveOpp = (fake, data, actor = { userId: "user_admin", isAdmin: true }) =>
   saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data, actor });
 
 beforeEach(() => {
+  timing.gapMs = 0;
   clearSecrets();
   clearSalesMetaCache();
   setSecret("MondayApi", "test-monday-token");
