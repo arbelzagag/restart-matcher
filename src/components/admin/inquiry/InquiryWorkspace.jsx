@@ -20,6 +20,7 @@ import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
+import CallDoneButton from "./CallDoneButton";
 import CustomerTreatment from "./CustomerTreatment";
 import CustomerContactActions from "./CustomerContactActions";
 import WorkspaceHeading from "./WorkspaceHeading";
@@ -228,6 +229,8 @@ export default function InquiryWorkspace({ opportunity }) {
     return null;
   }, [isNew, closed, form.date, stageNum]);
 
+  // ממתינה לשיחה: הכפתור «השיחה התקיימה» בעמודת ניהול הטיפול, ובחירת המרצים נעולה עד אז.
+  const callPending = !isNew && !completed && step.key === "call_done";
   const onStep = () => {
     if (step.key === "create") return actions.create();
     if (step.key === "call_done") return actions.callDone();
@@ -389,6 +392,7 @@ export default function InquiryWorkspace({ opportunity }) {
       editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
       onAssigned={setCelebration}
       onFixPrice={() => focusField("fee")}
+      callPending={callPending}
     />
   ) : null;
   // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
@@ -516,7 +520,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
           {!completed && (
             <ActionBar
-              label={step.label}
+              label={callPending ? null : step.label}
               stepAction={step.key === "held" && (
                 <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
               )}
@@ -544,6 +548,7 @@ export default function InquiryWorkspace({ opportunity }) {
           }
           deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
           saveState={isNew ? null : actions.saveState}
+          callAction={callPending ? <CallDoneButton onClick={actions.callDone} busy={actions.busy} /> : null}
           cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
         />
       </div>

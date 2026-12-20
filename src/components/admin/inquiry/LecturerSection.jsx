@@ -9,6 +9,7 @@ import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
 import ReadyToAssignNote from "./ReadyToAssignNote";
+import CallFirstNotice from "./CallFirstNotice";
 
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
@@ -16,7 +17,7 @@ import ReadyToAssignNote from "./ReadyToAssignNote";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned, onFixPrice,
+  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned, onFixPrice, callPending,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -55,6 +56,7 @@ export default function LecturerSection({
   return (
     <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <RequestedSlot details={waDetails} />
+      {callPending && <CallFirstNotice />}
       {stageNum === 4 && <ReadyToAssignNote live={live} opportunity={opportunity} onFixPrice={onFixPrice} />}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
@@ -65,6 +67,7 @@ export default function LecturerSection({
       />
 
       {view === "candidates" ? (
+        <div inert={callPending || undefined} aria-disabled={callPending || undefined} className={callPending ? "pointer-events-none select-none opacity-50" : undefined}>
         <CandidatesView
           featured={featured}
           pool={pool}
@@ -79,6 +82,7 @@ export default function LecturerSection({
           override={override}
           busy={busy}
         />
+        </div>
       ) : (
         <RequestsView
           live={live}
