@@ -219,14 +219,21 @@ describe("Monday → Base44 (webhook events)", () => {
     });
   });
 
-  it("a forbidden move is not applied: the item goes back and gets a note explaining why", async () => {
+  it("a forbidden move is not applied, and the item gets a note — without being pushed back (no loop with board automations)", async () => {
     const m = monday([item(501, "חברת בדיקה", "g_closing", { status: "תיאומים וסגירה" })]);
     const fake = inquiryScenario({ opportunity: { sales_status: "approved", approved_at: "2026-11-01T07:00:00.000Z", operational_status: "assigned", assigned_lecturer_id: "lec_a", confirmed_datetime: "2027-03-10T08:00:00.000Z", monday_item_id: "501" } });
-    const res = await handleSalesEvent(fake.service, { type: "update_column_value", boardId: SALES_BOARD_ID, pulseId: "501" });
+    const res = await handleSalesEvent(fake.service, { type: "update_column_value", boardId: SALES_BOARD_ID, pulseId: "501", columnId: "status" });
     expect(res.status).toBe("rejected");
     expect(fake.row("Opportunity", "opp_1").sales_status).toBe("approved");
-    expect(m.state[SALES_BOARD_ID][0].group.id).toBe("g_won");
+    expect(m.calls.some((c) => /change_multiple_column_values|move_item_to_group/.test(c.query))).toBe(false);
     expect(m.updates[0].body).toContain("כבר נשלחו");
+  });
+
+  it("no note when the event was a change in another column", async () => {
+    const m = monday([item(501, "חברת בדיקה", "g_closing", { status: "תיאומים וסגירה" })]);
+    const fake = inquiryScenario({ opportunity: { sales_status: "approved", approved_at: "2026-11-01T07:00:00.000Z", operational_status: "assigned", assigned_lecturer_id: "lec_a", confirmed_datetime: "2027-03-10T08:00:00.000Z", monday_item_id: "501" } });
+    await handleSalesEvent(fake.service, { type: "update_column_value", boardId: SALES_BOARD_ID, pulseId: "501", columnId: "price" });
+    expect(m.updates).toEqual([]);
   });
 
   it("«נסגר הפסד» in Monday cancels the inquiry with the reason from «סיבת הדחייה»", async () => {

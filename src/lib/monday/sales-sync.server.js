@@ -100,17 +100,18 @@ export async function pushOpportunity(service, opportunityId, { item, checkGroup
   return { ok: true, action: "created", itemId };
 }
 
-// הפריט חוזר למצב שבמערכת, ועל הפריט נכתב למה השינוי לא נקלט.
-async function revertItem(service, opp, item, message) {
-  await pushOpportunity(service, opp.id, { item }).catch(() => null);
-  await postItemUpdate(SALES_BOARD_ID, item.id, `⚠️ השינוי לא עודכן במערכת: ${message}`).catch(() => null);
+// שינוי שלא נקלט: על הפריט נכתב למה (רק כשהשינוי עצמו הוא מעבר שלב, כדי לא להציף).
+// הפריט לא מוחזר אוטומטית — החזרה גרמה למעגל עם האוטומציות בבורד (החזרה ← אוטומציה ← החזרה…) ששרף את מכסת הקריאות.
+// הוא יתיישר בשמירה הבאה של הפנייה ב-Base44.
+async function noteRejected(item, message, notify) {
+  if (notify) await postItemUpdate(SALES_BOARD_ID, item.id, `⚠️ השינוי לא עודכן במערכת: ${message}`).catch(() => null);
 }
 
 // פריט אחד ממאנדי → הפנייה המקושרת. prefer "group" כשהפריט נגרר לקבוצה אחרת.
-async function applyItem(service, opp, item, meta, { prefer = "status", dryRun = false } = {}) {
+async function applyItem(service, opp, item, meta, { prefer = "status", dryRun = false, notify = false } = {}) {
   const stage = stagePatchFor(opp, itemStageLabel(item, meta, prefer));
   if (stage?.error) {
-    if (!dryRun) await revertItem(service, opp, item, stage.error);
+    if (!dryRun) await noteRejected(item, stage.error, notify);
     return { status: "rejected", message: stage.error };
   }
   const merged = { ...opp, ...(stage?.patch || {}) };
@@ -123,7 +124,7 @@ async function applyItem(service, opp, item, meta, { prefer = "status", dryRun =
   if (dryRun) return { status: "updated" };
   const res = await saveRecord({ service, entity: "Opportunity", id: opp.id, data: patch, actor: MONDAY_ACTOR });
   if (!res.ok) {
-    await revertItem(service, opp, item, failText(res.errors));
+    await noteRejected(item, failText(res.errors), notify);
     return { status: "rejected", message: failText(res.errors) };
   }
   // שלב שהשתנה ממאנדי: «סטטוס ליד» והקבוצה מיושרים זה לזה (למשל אחרי גרירה לקבוצה).
@@ -242,7 +243,10 @@ export async function handleSalesEvent(service, event) {
   const meta = await boardMeta();
   const prefer = /move/i.test(event.type || "") ? "group" : "status";
   const [opp] = rowsOf(await service.entities.Opportunity.filter({ monday_item_id: itemId }, { limit: 1 }));
-  if (opp) return applyItem(service, opp, item, meta, { prefer });
+  // הערה על הפריט רק כשהאירוע עצמו הוא מעבר שלב (גרירה לקבוצה או שינוי «סטטוס ליד»).
+  const statusColumn = meta.columns.find((c) => normName(c.title) === normName("סטטוס ליד"));
+  const notify = prefer === "group" || (!!statusColumn && String(event.columnId || "") === statusColumn.id);
+  if (opp) return applyItem(service, opp, item, meta, { prefer, notify });
 
   // פריט חדש: ייתכן שהמערכת עצמה יצרה אותו הרגע ועדיין לא שמרה את המזהה — מנסים קודם התאמה לפנייה קיימת
   // של אותו לקוח (שליפה ממוקדת, לא כל הטבלאות).
