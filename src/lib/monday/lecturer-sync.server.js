@@ -1,4 +1,5 @@
-// סנכרון דו־כיווני של מאגר המרצים עם בורד המרצים במאנדי.
+// סנכרון דו־כיווני של מאגר המרצים עם בורד המרצים במאנדי. מאנדי הוא המקור של הרשימה (כל הארגון עובד שם):
+// בשם, מייל, טלפון ושלב — הערך בבורד גובר; כל מרצה שנוסף במערכת נכתב גם לבורד. שאר פרטי המרצה נשארים במערכת בלבד.
 // הקישור בין הרשומות הוא monday_item_id; אין כפילויות לפריט שכבר מקושר.
 // כל הכתיבות במערכת עוברות ב-saveRecord במצב ייבוא, ולכן אינן מפעילות דחיפה חוזרת (אין לולאה).
 import { saveRecord } from "@/lib/schema/writer.server";
@@ -25,13 +26,13 @@ export async function pushLecturer(service, lecturerId) {
   const values = columnsFromLecturer(lecturer);
   if (lecturer.monday_item_id) {
     try {
-      await updateBoardItem(LECTURERS_BOARD_ID, lecturer.monday_item_id, values);
+      await updateBoardItem(LECTURERS_BOARD_ID, lecturer.monday_item_id, values, { createLabels: true });
       return { ok: true, action: "updated" };
     } catch (error) {
       if (!isMissingItem(error)) throw error;
     }
   }
-  const itemId = await createBoardItem(LECTURERS_BOARD_ID, lecturer.full_name || "מרצה", values);
+  const itemId = await createBoardItem(LECTURERS_BOARD_ID, lecturer.full_name || "מרצה", values, { createLabels: true });
   if (String(lecturer.monday_item_id) === itemId) return { ok: true, action: "updated" };
   const res = await saveRecord({
     service,

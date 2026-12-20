@@ -88,3 +88,21 @@ describe("daily catch-up", () => {
     await expect(syncInquiriesWithMonday({ data: {}, context: createFakeBase44().contextFor({ id: "u", role: "user" }) })).rejects.toMatchObject({ status: 403 });
   });
 });
+
+describe("lecturer stages", () => {
+  it("reads a stage label whatever its spacing, and «לא פעיל» both ways", async () => {
+    const { patchFromItem, columnsFromLecturer } = await import("@/lib/monday/lecturer-map");
+    expect(patchFromItem(boardItem(1, "איתי מזרחי", { stage: "עובדים על מצגת +הרחבת הרצאה" })).lecturer_stage).toBe("onboarding");
+    expect(patchFromItem(boardItem(1, "איתי מזרחי", { stage: " מחכה  לקליטת מרצים " })).lecturer_stage).toBe("onboarding");
+    expect(patchFromItem(boardItem(1, "איתי מזרחי", { stage: "לא פעיל" })).lecturer_stage).toBe("inactive");
+    expect(columnsFromLecturer({ full_name: "א", lecturer_stage: "inactive" }).color_mm1ag645).toEqual({ label: "לא פעיל" });
+  });
+
+  it("writes to the lecturers board allowing a new label (so «לא פעיל» is added on first use)", async () => {
+    const m = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [] } });
+    const { pushLecturer } = await import("@/lib/monday/lecturer-sync.server");
+    const fake = createFakeBase44({ Lecturer: [{ id: "lec_x", full_name: "רון", lecturer_stage: "inactive" }] });
+    await pushLecturer(fake.service, "lec_x");
+    expect(m.calls.find((c) => c.query.includes("create_item")).query).toContain("create_labels_if_missing: true");
+  });
+});
