@@ -6,6 +6,8 @@ import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
 import { daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
+import LectureDetailsButton from "@/components/lecturer/LectureDetailsButton";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
 const BTN =
@@ -17,6 +19,7 @@ const BTN_ALT = "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00] hover:bg-[#fdeecd]
 // כרטיס פנייה שממתינה לתשובה. primary = הפנייה הקרובה ביותר (מסומנת בפס טורקיז).
 export function AvailabilityRequestCard({ request, primary, onRespond, onShowCalendar }) {
   const [showAlt, setShowAlt] = useState(false);
+  const openLecture = useLectureDetails();
   const days = request.date ? daysFromToday(request.date) : null;
   const participants = request.participants == null || request.participants === "" ? TBD : `${request.participants} משתתפים`;
   const values = request.values || [];
@@ -29,6 +32,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
     >
       <div className="mb-4">
         <LectureCardHead item={request} size="lg">
+          {openLecture && request.opportunityId && <LectureDetailsButton onClick={() => openLecture(request.opportunityId, request)} />}
           {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
           {days != null && (
             <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">

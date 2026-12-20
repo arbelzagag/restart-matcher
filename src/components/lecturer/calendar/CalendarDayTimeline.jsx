@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import LectureCardCompact from "@/components/lecturer/LectureCardCompact";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 import { KINDS } from "@/lib/calendar-kinds";
 import { cn } from "@/lib/utils";
 
@@ -53,10 +55,13 @@ export default function CalendarDayTimeline({ events, highlightId }) {
   );
 }
 
+// לחיצה על אירוע פותחת את פרטי ההרצאה המלאים — מתוך הלוח, ולכן בלי ״הצג בלוח״ בחלון.
 function EventBlock({ e, highlight, full }) {
   const k = KINDS[e.kind];
+  const openLecture = useLectureDetails();
   return (
-    <div
+    <LectureOpenable
+      onOpen={openLecture && e.opportunityId ? () => openLecture(e.opportunityId, e, { fromCalendar: true }) : null}
       className={cn(
         "flex flex-col gap-1 overflow-hidden rounded-xl border-r-4 px-3 py-2 shadow-sm",
         k.fill,
@@ -66,6 +71,6 @@ function EventBlock({ e, highlight, full }) {
       )}
     >
       <LectureCardCompact item={e} status={k.label} showDate={false} inherit />
-    </div>
+    </LectureOpenable>
   );
 }

@@ -21,19 +21,6 @@ export const getLecturerAccess = createServerFn({ method: "GET" })
     return { status: "lecturer", record: safe };
   });
 
-// בקשות הזמינות של המרצה המחובר בלבד.
-export const listMyAvailabilityChecks = createServerFn({ method: "GET" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => {
-    const me = await findMyLecturer(context);
-    if (!me) return [];
-    const rows = await context.getBase44().asServiceRole.entities.AvailabilityCheck.filter(
-      { lecturer_id: me.id },
-      { sort: "-created_date", limit: 100 }
-    );
-    return Array.isArray(rows) ? rows : rows?.items || [];
-  });
-
 // תשובת המרצה לבקשת זמינות — רק לבקשה ששייכת לו.
 export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
   .middleware([requireUser])

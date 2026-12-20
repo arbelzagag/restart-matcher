@@ -18,14 +18,21 @@ export default function LectureCardFacts({ item, status }) {
   return (
     <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 border-t border-[#e3ecee] pt-3 sm:grid-cols-3">
       {rows.map(([Icon, label, value]) => (
-        <div key={label} className="flex min-w-0 items-start gap-2 text-[14.5px] text-[#25383D]">
-          <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#00808f]" />
-          <div className="min-w-0">
-            <dt className="text-xs text-[#7b8f93]">{label}</dt>
-            <dd className="m-0 break-words">{value}</dd>
-          </div>
-        </div>
+        <FactRow key={label} icon={Icon} label={label}>{value}</FactRow>
       ))}
     </dl>
+  );
+}
+
+// שורת פרט אחת (אייקון, תווית וערך) — משותפת לכרטיסים ולחלון ״פרטי ההרצאה״ (LectureDetailsView), כדי שייראו אותו דבר.
+export function FactRow({ icon: Icon, label, children }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2 text-[14.5px] text-[#25383D]">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#00808f]" />
+      <div className="min-w-0 flex-1">
+        <dt className="text-xs text-[#7b8f93]">{label}</dt>
+        <dd className="m-0 break-words">{children}</dd>
+      </div>
+    </div>
   );
 }

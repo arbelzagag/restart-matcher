@@ -2,6 +2,8 @@ import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { formatDateLong } from "@/lib/lecturer-format";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
+import LectureDetailsButton from "@/components/lecturer/LectureDetailsButton";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import LectureCardHead from "@/components/lecturer/LectureCardHead";
 import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
@@ -24,6 +26,7 @@ const BTN =
 // פנייה שכבר נענתה — פרטי הזימון ואפשרות לשנות תשובה או להציע מועד אחר עד סגירת השיבוץ.
 export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }) {
   const [showAlt, setShowAlt] = useState(false);
+  const openLecture = useLectureDetails();
   const locked = request.locked || answer.answer === "closed";
   const s = STATES[locked ? "closed" : answer.answer] || STATES.available;
   const isAlt = answer.answer === "alternative";
@@ -40,7 +43,13 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
           <LectureCardHead item={request} />
         </div>
         {(locked || !onChange) && <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>}
-        {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+        {/* ״פרטים מלאים״ ו״הצג בלוח״ בשורה אחת — במובייל הם לא נמתחים לכל הרוחב. */}
+        {((openLecture && request.opportunityId) || (request.date && onShowCalendar)) && (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {openLecture && request.opportunityId && <LectureDetailsButton onClick={() => openLecture(request.opportunityId, request)} />}
+            {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+          </div>
+        )}
         {!locked && onChange && (
           <div className="flex shrink-0 flex-wrap gap-2">
             {OPTIONS.map(([key, label, on]) => (

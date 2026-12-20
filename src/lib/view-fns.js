@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 import { listCalendarEvents } from "@/lib/calendar.server";
+import { lectureDetailsFor } from "@/lib/lecture-details.server";
 import { listLecturerViews, listOpportunityViews, listRequestCards, listMyLectureViews, listLecturerHistoryViews, listPerformedLecturesLean, lecturerStats, lecturerView } from "@/lib/views.server";
 
 function requireAdmin(context) {
@@ -121,6 +122,17 @@ export const listMyCalendar = createServerFn({ method: "GET" })
     const me = await findMyLecturer(context);
     if (!me) return [];
     return listCalendarEvents(context.getBase44().asServiceRole, me.id);
+  });
+
+// פרטי הרצאה מלאים לחלון ״פרטי ההרצאה״ של המרצה המחובר — רק הרצאה שהוא משובץ אליה או שקיבל עליה בקשה.
+// הבדיקה ורשימת השדות המותרים — ב-lecture-details.server.js.
+export const getMyLectureDetails = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ opportunityId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const me = await findMyLecturer(context);
+    if (!me) return null;
+    return lectureDetailsFor(context.getBase44().asServiceRole, me.id, data.opportunityId);
   });
 
 // הדירוג, מספר ההרצאות והנושאים של המרצה המחובר.

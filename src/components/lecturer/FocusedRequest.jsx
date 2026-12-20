@@ -1,20 +1,25 @@
 import { Lock, SearchX, CheckCircle2, XCircle } from "lucide-react";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
+import LectureDetailsButton from "@/components/lecturer/LectureDetailsButton";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 
 // הבקשה שהמרצה הגיע אליה מהקישור: פתוחה → כרטיס מענה; נענתה → התשובה; נסגרה / לא שייכת → הודעה ברורה.
 export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
+  const openLecture = useLectureDetails();
+  // גם כשהבקשה כבר נענתה או נסגרה — אפשר לפתוח את פרטי ההרצאה המלאים.
+  const onDetails = openLecture && request?.opportunityId ? () => openLecture(request.opportunityId, request) : null;
   if (!request) {
     return <Box icon={SearchX} tone="muted" title="הבקשה לא נמצאה" text="הבקשה מהקישור אינה שייכת לחשבון שלך או שכבר אינה קיימת" />;
   }
   const closed = request.locked || request.outcome || request.status === "cancelled";
   if (closed) {
-    return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}`} />;
+    return <Box icon={Lock} tone="muted" title="הבקשה נסגרה" text={`אי אפשר לענות עליה עוד${request.outcome ? ` — ${request.outcome}` : ""}`} onDetails={onDetails} />;
   }
   if (request.status === "approved") {
-    return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" />;
+    return <Box icon={CheckCircle2} tone="ok" title="התשובה שלך נשמרה: זמין/ה" text="ניר יחזור אליך לגבי השיבוץ" onDetails={onDetails} />;
   }
   if (request.status === "declined") {
-    return <Box icon={XCircle} tone="muted" title="התשובה שלך נשמרה: לא זמין/ה" text="תודה על העדכון" />;
+    return <Box icon={XCircle} tone="muted" title="התשובה שלך נשמרה: לא זמין/ה" text="תודה על העדכון" onDetails={onDetails} />;
   }
   return (
     <div>
@@ -24,7 +29,7 @@ export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   );
 }
 
-function Box({ icon: Icon, tone, title, text }) {
+function Box({ icon: Icon, tone, title, text, onDetails }) {
   const color = tone === "ok" ? "bg-[#e6f4ee] text-[#1a7f5a]" : "bg-muted text-muted-foreground";
   return (
     <div className="flex items-start gap-4 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-5">
@@ -34,6 +39,11 @@ function Box({ icon: Icon, tone, title, text }) {
       <div>
         <p className="text-[17px] font-bold text-[#25383D]">{title}</p>
         <p className="mt-1 text-[15px] text-[#5d7378]">{text}</p>
+        {onDetails && (
+          <div className="mt-3">
+            <LectureDetailsButton onClick={onDetails} />
+          </div>
+        )}
       </div>
     </div>
   );
