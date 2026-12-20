@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { formatDateLong } from "@/lib/lecturer-format";
 import CalendarDayTimeline from "@/components/lecturer/calendar/CalendarDayTimeline";
+import { useBackToClose } from "@/lib/back-closes-overlay";
 
 // תצוגת השעות של היום שנבחר בלוח.
 // מחשב: חלונית צד עם X (נוחה לציר שעות בגובה מלא ליד הלוח).
@@ -18,6 +19,8 @@ export default function CalendarDaySheet({ date, events, highlightId, onClose })
 
   const open = !!date;
   const onOpenChange = (o) => !o && onClose();
+  // ״חזור״ בטלפון סוגר את חלונית היום (ולא יוצא מהעמוד).
+  useBackToClose(open, onClose);
   const title = shown.date ? formatDateLong(shown.date) : "";
   const description = shown.events.length ? `${shown.events.length} אירועים ביום הזה` : "אין הרצאות או פניות ביום הזה";
   const timeline = shown.date && <CalendarDayTimeline key={shown.date} events={shown.events} highlightId={highlightId} />;

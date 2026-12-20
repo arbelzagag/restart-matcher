@@ -4,12 +4,15 @@ import { useMyCalendar } from "@/lib/use-my-calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import LectureCalendar from "@/components/lecturer/calendar/LectureCalendar";
+import { useBackToClose } from "@/lib/back-closes-overlay";
 
 // הלוח מעל מסך הפניות: חלון במסך רחב, מגירה תחתונה במובייל.
 export default function CalendarOverlay({ focus, onClose }) {
   const isMobile = useIsMobile();
   const open = !!focus;
   const events = useMyCalendar(open);
+  // ״חזור״ בטלפון סוגר את הלוח (ולא יוצא מהעמוד).
+  useBackToClose(open, onClose);
 
   const body =
     events === null ? (

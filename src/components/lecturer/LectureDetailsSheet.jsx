@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { getMyLectureDetails } from "@/lib/view-fns";
 import LectureDetailsView from "@/components/lecturer/LectureDetailsView";
+import { useBackToClose } from "@/lib/back-closes-overlay";
 
 // חלון ״פרטי ההרצאה״: חלון במסך רחב, מגירה תחתונה (bottom sheet) במובייל — כמו הלוח בשכבה (CalendarOverlay).
 // הפרטים נטענים מהשרת בכל פתיחה (getMyLectureDetails), כך שהם תמיד עדכניים; הכותרת מוצגת מיד מנתוני הכרטיס.
@@ -24,6 +25,8 @@ export default function LectureDetailsSheet({ target, onClose, onShowCalendar })
 
   const open = !!target;
   const onOpenChange = (v) => !v && onClose();
+  // ״חזור״ בטלפון סוגר את החלון (ולא יוצא מהעמוד).
+  useBackToClose(open, onClose);
   const body = (
     <LectureDetailsView
       preview={shown?.preview}
