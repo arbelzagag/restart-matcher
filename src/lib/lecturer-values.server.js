@@ -2,6 +2,18 @@ import { saveRecord } from "@/lib/schema/writer.server";
 
 const items = (rows) => (Array.isArray(rows) ? rows : rows?.items || []);
 
+// כל הערכים לבחירה (מזהה + שם).
+export async function valueCatalog(service) {
+  const rows = items(await service.entities.Value.filter({}, { sort: "value_name", limit: 500 }));
+  return rows.map((v) => ({ id: v.id, name: v.value_name }));
+}
+
+// מזהי הערכים הפעילים של מרצה.
+export async function activeValueIds(service, lecturerId) {
+  const links = items(await service.entities.LecturerTopic.filter({ lecturer_id: lecturerId, is_active: true }, { limit: 50 }));
+  return links.map((l) => l.value_id);
+}
+
 // מחיל סט ערכים על מרצה: מכבה את מה שהוסר, מפעיל/יוצר את מה שנבחר. משותף לעריכת המנהל ולעריכת המרצה עצמו.
 export async function applyLecturerValues({ service, lecturerId, valueIds, actor }) {
   const links = items(await service.entities.LecturerTopic.filter({ lecturer_id: lecturerId }, { limit: 200 }));

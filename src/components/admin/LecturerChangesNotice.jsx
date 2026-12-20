@@ -10,6 +10,7 @@ import { LECTURE_MODES, REGIONS, LANGUAGES, toLabels } from "@/lib/lecturer-enum
 import { formatIlPhone } from "@/lib/phone-format";
 
 // "עדכונים מהמרצה" — מה המרצה שינה בעצמו בפרופיל, לידיעת הצוות. אין אישור: השינויים כבר בתוקף, ואם צריך מתקנים בעריכה.
+// כל השמירות של המרצה מאז הצפייה האחרונה מוצגות כשינוי אחד מאוחד: לכל שדה הערך המקורי ← הערך הנוכחי.
 // הכניסה לעמוד המרצה מסמנת את השינויים כנצפו → ההתראה בתפריט ובמאגר יורדת. התיבה נשארת עוד 7 ימים (השרת קובע).
 // מקור הנתונים והחוקים: src/lib/lecturer-change-fns.js.
 
@@ -98,8 +99,6 @@ export function LecturerChangesView({ change }) {
         <span className="text-[13px] text-amber-800/80">{whenText(change.last_changed_at)}</span>
         {hasLists && <Legend />}
       </div>
-      <p className="mt-1 text-[13px] text-amber-900/80">השינויים כבר בתוקף ואין צורך לאשר אותם. אם משהו לא מתאים, אפשר לתקן בעריכה.</p>
-
       <ul className="mt-4 space-y-3">
         {others.map((item) => (
           <Row key={item.field} label={CHANGE_FIELD_LABELS[item.field]}>
