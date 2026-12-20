@@ -5,7 +5,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { isEmpty } from "@/lib/schema/fields";
 import { LECTURERS_BOARD_ID } from "@/lib/monday/boards";
 import { columnsFromLecturer, patchFromItem } from "@/lib/monday/lecturer-map";
-import { listBoardItems, createBoardItem, updateBoardItem } from "@/lib/monday/client.server";
+import { listBoardItems, createBoardItem, updateBoardItem, getBoardItem } from "@/lib/monday/client.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -46,8 +46,9 @@ export async function pushLecturer(service, lecturerId) {
 }
 
 // בורד → מערכת: פריטים חדשים נוצרים, פריטים מקושרים מתעדכנים רק בשדות שהשתנו.
-async function pullLecturers(service) {
-  const items = await listBoardItems(LECTURERS_BOARD_ID);
+// only: פריטים מסוימים (מ-webhook); בלי — כל הבורד.
+async function pullLecturers(service, only = null) {
+  const items = only || (await listBoardItems(LECTURERS_BOARD_ID));
   const lecturers = rowsOf(await service.entities.Lecturer.filter({}, { limit: 500 }));
   const byMondayId = new Map(lecturers.filter((l) => l.monday_item_id).map((l) => [String(l.monday_item_id), l]));
   const byEmail = new Map(lecturers.filter((l) => l.email).map((l) => [l.email.trim().toLowerCase(), l]));
@@ -111,4 +112,15 @@ export async function syncLecturerPool(service) {
     }
   }
   return { pulled, pushed };
+}
+
+// אירוע webhook מבורד המרצים: הפריט נקרא מחדש מהבורד (לא סומכים על תוכן האירוע) ונמשך למאגר.
+export async function handleLecturerEvent(service, event) {
+  const itemId = String(event?.pulseId || event?.itemId || "");
+  if (!itemId || String(event?.boardId || "") !== LECTURERS_BOARD_ID) return { status: "ignored" };
+  const item = await getBoardItem(LECTURERS_BOARD_ID, itemId);
+  if (!item) return { status: "ignored" };
+  const stats = await pullLecturers(service, [item]);
+  if (stats.failed.length) return { status: "failed", message: stats.failed[0].message };
+  return { status: stats.created ? "created" : stats.linked ? "linked" : stats.updated ? "updated" : "unchanged" };
 }

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { RefreshCw, ExternalLink, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { syncInquiriesWithMonday } from "@/lib/monday-fns";
 import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import { markMondaySynced, runDailyCatchUp } from "@/lib/monday-catch-up";
 
 // שורות הסיכום — מה יקרה (תצוגה מקדימה) או מה קרה (אחרי הסנכרון).
 function linesOf(r, done) {
@@ -23,6 +24,15 @@ export default function MondayInquiriesSync() {
   const [preview, setPreview] = useState(null);
   const { reload } = useOpportunityStore();
 
+  // השלמה יומית ברקע (רק אחרי שכבר הורץ כאן סנכרון ידני). הלוח מתעדכן לבד מהשינויים.
+  useEffect(() => {
+    runDailyCatchUp(window.location.origin)
+      .then((problems) => {
+        if (problems?.length) toast.warning("ההשלמה היומית מול מאנדי הושלמה חלקית", { description: `${problems[0].name}: ${problems[0].message}` });
+      })
+      .catch(() => null);
+  }, []);
+
   const openPreview = async () => {
     setBusy(true);
     try {
@@ -38,6 +48,7 @@ export default function MondayInquiriesSync() {
     setBusy(true);
     try {
       const r = await syncInquiriesWithMonday({ data: { origin: window.location.origin } });
+      markMondaySynced("inquiries");
       await reload();
       setPreview(null);
       const problems = [...r.rejected, ...r.failed];

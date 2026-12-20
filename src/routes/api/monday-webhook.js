@@ -1,9 +1,11 @@
-// כתובת שמאנדי קורא אליה בכל שינוי בבורד «מכירת הרצאות» (webhook).
+// כתובת שמאנדי קורא אליה בכל שינוי בבורד «מכירת הרצאות» או בבורד המרצים (webhook).
 // הבקשה מאומתת במפתח שבכתובת (נגזר מהמפתח של Monday). תוכן האירוע לא נלקח כמו שהוא:
 // רק מזהה הפריט, והפריט עצמו נקרא מחדש ממאנדי לפני שמשהו משתנה במערכת.
 import { createFileRoute } from "@tanstack/react-router";
 import { webhookKey } from "@/lib/monday/client.server";
 import { handleSalesEvent } from "@/lib/monday/sales-sync.server";
+import { handleLecturerEvent } from "@/lib/monday/lecturer-sync.server";
+import { LECTURERS_BOARD_ID } from "@/lib/monday/boards";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -25,7 +27,9 @@ export async function handleMondayWebhook({ request, context }) {
   // אימות הכתובת כשה-webhook נוצר: מאנדי מצפה לקבל את ה-challenge בחזרה.
   if (body.challenge) return json({ challenge: String(body.challenge).slice(0, 500) });
   try {
-    const result = await handleSalesEvent(context.getBase44().asServiceRole, body.event || {});
+    const event = body.event || {};
+    const handle = String(event.boardId || "") === LECTURERS_BOARD_ID ? handleLecturerEvent : handleSalesEvent;
+    const result = await handle(context.getBase44().asServiceRole, event);
     return json({ ok: true, status: result.status });
   } catch (error) {
     console.error("[monday-webhook] failed", String(error?.message || error));

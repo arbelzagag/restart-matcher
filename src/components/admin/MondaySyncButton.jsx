@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { syncLecturersWithMonday } from "@/lib/monday-fns";
 import { LECTURERS_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import { markMondaySynced } from "@/lib/monday-catch-up";
 
 function summaryOf({ pulled, pushed }) {
   const parts = [];
@@ -24,7 +25,9 @@ export default function MondaySyncButton() {
   const sync = async () => {
     setBusy(true);
     try {
-      const result = await syncLecturersWithMonday();
+      // הסנכרון הידני מחבר גם את העדכונים המיידיים מבורד המרצים.
+      const result = await syncLecturersWithMonday({ data: { origin: window.location.origin } });
+      markMondaySynced("lecturers");
       await reload();
       const failed = [...result.pulled.failed, ...result.pushed.failed];
       if (failed.length) {
