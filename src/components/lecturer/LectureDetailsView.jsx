@@ -63,7 +63,7 @@ function Body({ d, onShowCalendar }) {
     <>
       <section className="mt-4 rounded-xl bg-[#f4f9f9] px-4 py-3">
         <p className="m-0 text-xs text-[#7b8f93]">נושא ההרצאה</p>
-        <p className="m-0 mt-0.5 text-[16px] font-semibold leading-snug text-[#3d5458]">{d.topic || `נושא ההרצאה ${LATER}`}</p>
+        <p className="m-0 mt-0.5 text-[16px] font-semibold leading-snug text-[#3d5458]">{d.topic || LATER}</p>
         {values.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
