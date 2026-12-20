@@ -2,6 +2,7 @@
 // רצה ברקע כשמנהל פותח את הלוח, לכל היותר פעם ביממה, ורק בדפדפן שכבר הריץ סנכרון ידני ואישר אותו —
 // כך שהסנכרון הראשון (שיוצר פניות מהבורד) תמיד עובר דרך התצוגה המקדימה.
 import { syncInquiriesWithMonday, syncLecturersWithMonday } from "@/lib/monday-fns";
+import { liveSync } from "@/lib/monday/live";
 
 // kind: "inquiries" (בורד מכירת הרצאות) או "lecturers" (בורד המרצים) — כל אחד נספר בנפרד.
 const keyOf = (kind) => `restart:monday-synced-at:${kind}`;
@@ -30,6 +31,7 @@ const RUN = {
 
 // מחזיר את הבעיות שנמצאו (אם היו), או null כשלא היה צורך לרוץ.
 export async function runDailyCatchUp(origin, now = Date.now()) {
+  if (!liveSync.inbound) return null; // כבוי זמנית יחד עם העדכונים הנכנסים (ראו monday/live.js).
   const due = Object.keys(RUN).filter((kind) => catchUpDue(kind, now));
   if (!due.length) return null;
   due.forEach((kind) => markMondaySynced(kind, now)); // גם אם נכשל — לא מנסים שוב בכל טעינה של הלוח.

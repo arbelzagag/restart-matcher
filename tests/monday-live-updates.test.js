@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ADMIN, createFakeBase44 } from "./support/fake-base44.js";
 import { installFakeMonday, boardItem } from "./support/fake-monday.js";
 import { setSecret, clearSecrets } from "./support/base44-runtime.js";
+import { liveSync } from "@/lib/monday/live";
 import { syncLecturersWithMonday, syncInquiriesWithMonday, LECTURER_WEBHOOK_EVENTS } from "@/lib/monday-fns";
 import { LECTURERS_BOARD_ID, SALES_BOARD_ID } from "@/lib/monday/boards";
 import { handleLecturerEvent } from "@/lib/monday/lecturer-sync.server";
@@ -14,6 +15,7 @@ import { markMondaySynced, catchUpDue, runDailyCatchUp, DAY_MS } from "@/lib/mon
 const META = { [SALES_BOARD_ID]: { columns: [{ id: "status", title: "סטטוס ליד", type: "status" }], groups: [] } };
 
 beforeEach(() => {
+  liveSync.inbound = true;
   clearSecrets();
   clearSalesMetaCache();
   setSecret("MondayApi", "test-monday-token");
@@ -104,5 +106,28 @@ describe("lecturer stages", () => {
     const fake = createFakeBase44({ Lecturer: [{ id: "lec_x", full_name: "רון", lecturer_stage: "inactive" }] });
     await pushLecturer(fake.service, "lec_x");
     expect(m.calls.find((c) => c.query.includes("create_item")).query).toContain("create_labels_if_missing: true");
+  });
+});
+
+describe("inbound switch", () => {
+  it("while paused, the webhook answers at once and touches nothing", async () => {
+    liveSync.inbound = false;
+    const m = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [boardItem(303, "יוסי לוי")] } });
+    const fake = createFakeBase44();
+    const request = new Request(`https://app.example.test/api/monday-webhook?key=${await webhookKey()}`, {
+      method: "POST", body: JSON.stringify({ event: { boardId: Number(LECTURERS_BOARD_ID), pulseId: 303 } }),
+    });
+    const res = await handleMondayWebhook({ request, context: fake.contextFor(null) });
+    expect(await res.json()).toEqual({ ok: true, status: "paused" });
+    expect(fake.rows("Lecturer")).toEqual([]);
+    expect(m.calls).toEqual([]);
+  });
+
+  it("while paused, the buttons do not connect new webhooks", async () => {
+    liveSync.inbound = false;
+    const m = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [] } });
+    const res = await syncLecturersWithMonday({ data: { origin: "https://app.example.test" }, context: createFakeBase44().contextFor(ADMIN) });
+    expect(res.live).toBeNull();
+    expect(m.calls.some((c) => c.query.includes("webhook"))).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { syncLecturerPool } from "@/lib/monday/lecturer-sync.server";
 import { syncSalesBoard } from "@/lib/monday/sales-sync.server";
 import { listWebhooks, createWebhook, webhookKey } from "@/lib/monday/client.server";
+import { liveSync } from "@/lib/monday/live";
 import { LECTURERS_BOARD_ID, LECTURERS_BOARD_URL, SALES_BOARD_ID, SALES_BOARD_URL } from "@/lib/monday/boards";
 
 const adminOnly = (context) => {
@@ -27,7 +28,7 @@ async function ensureMondayWebhooks(origin, board) {
   for (const event of missing) await createWebhook(board, url, event);
   return { connected: true, added: missing.length };
 }
-const connectLive = (origin, board) => (origin ? ensureMondayWebhooks(origin, board).catch((error) => ({ connected: false, message: error?.message })) : null);
+const connectLive = (origin, board) => (origin && liveSync.inbound ? ensureMondayWebhooks(origin, board).catch((error) => ({ connected: false, message: error?.message })) : null);
 
 export const syncLecturersWithMonday = createServerFn({ method: "POST" })
   .middleware([requireUser])

@@ -6,6 +6,7 @@ import { webhookKey } from "@/lib/monday/client.server";
 import { handleSalesEvent } from "@/lib/monday/sales-sync.server";
 import { handleLecturerEvent } from "@/lib/monday/lecturer-sync.server";
 import { LECTURERS_BOARD_ID } from "@/lib/monday/boards";
+import { liveSync } from "@/lib/monday/live";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -26,6 +27,8 @@ export async function handleMondayWebhook({ request, context }) {
   if (!body) return json({ error: "bad request" }, 400);
   // אימות הכתובת כשה-webhook נוצר: מאנדי מצפה לקבל את ה-challenge בחזרה.
   if (body.challenge) return json({ challenge: String(body.challenge).slice(0, 500) });
+  // עדכונים נכנסים כבויים זמנית — עונים מיד, בלי שום קריאה ל-Base44 (מאנדי לא ישלח שוב).
+  if (!liveSync.inbound) return json({ ok: true, status: "paused" });
   try {
     const event = body.event || {};
     const handle = String(event.boardId || "") === LECTURERS_BOARD_ID ? handleLecturerEvent : handleSalesEvent;

@@ -4,6 +4,7 @@ import { ADMIN, STAFF } from "./support/fake-base44.js";
 import { inquiryScenario } from "./support/scenario.js";
 import { installFakeMonday } from "./support/fake-monday.js";
 import { setSecret, clearSecrets } from "./support/base44-runtime.js";
+import { liveSync } from "@/lib/monday/live";
 import { syncInquiriesWithMonday, SALES_WEBHOOK_EVENTS } from "@/lib/monday-fns";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
@@ -43,6 +44,7 @@ const saveOpp = (fake, data, actor = { userId: "user_admin", isAdmin: true }) =>
   saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data, actor });
 
 beforeEach(() => {
+  liveSync.inbound = true;
   timing.gapMs = 0;
   clearSecrets();
   clearSalesMetaCache();
