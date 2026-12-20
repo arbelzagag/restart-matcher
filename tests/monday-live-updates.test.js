@@ -123,11 +123,21 @@ describe("inbound switch", () => {
     expect(m.calls).toEqual([]);
   });
 
-  it("while paused, the buttons do not connect new webhooks", async () => {
+  it("while paused, the buttons remove the webhooks already on the board and create none", async () => {
     liveSync.inbound = false;
-    const m = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [] } });
+    const m = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [] }, webhooks: [{ id: "11", event: "create_item" }, { id: "12", event: "change_name" }] });
     const res = await syncLecturersWithMonday({ data: { origin: "https://app.example.test" }, context: createFakeBase44().contextFor(ADMIN) });
-    expect(res.live).toBeNull();
-    expect(m.calls.some((c) => c.query.includes("webhook"))).toBe(false);
+    expect(res.live).toEqual({ connected: false, removed: 2 });
+    expect(m.hooks).toEqual([]);
+    expect(m.calls.some((c) => c.query.includes("create_webhook"))).toBe(false);
+  });
+
+  it("while paused, even the inquiries preview removes the webhooks (it writes nothing else)", async () => {
+    liveSync.inbound = false;
+    const m = installFakeMonday({ boards: { [SALES_BOARD_ID]: [] }, meta: META, webhooks: [{ id: "21", event: "create_item" }] });
+    const fake = createFakeBase44();
+    const res = await syncInquiriesWithMonday({ data: { preview: true }, context: fake.contextFor(ADMIN) });
+    expect(res.live).toEqual({ connected: false, removed: 1 });
+    expect(m.hooks).toEqual([]);
   });
 });

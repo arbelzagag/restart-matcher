@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { syncLecturerPool } from "@/lib/monday/lecturer-sync.server";
 import { syncSalesBoard } from "@/lib/monday/sales-sync.server";
-import { listWebhooks, createWebhook, webhookKey } from "@/lib/monday/client.server";
+import { listWebhooks, createWebhook, deleteWebhook, webhookKey } from "@/lib/monday/client.server";
 import { liveSync } from "@/lib/monday/live";
 import { LECTURERS_BOARD_ID, LECTURERS_BOARD_URL, SALES_BOARD_ID, SALES_BOARD_URL } from "@/lib/monday/boards";
 
@@ -28,7 +28,16 @@ async function ensureMondayWebhooks(origin, board) {
   for (const event of missing) await createWebhook(board, url, event);
   return { connected: true, added: missing.length };
 }
-const connectLive = (origin, board) => (origin && liveSync.inbound ? ensureMondayWebhooks(origin, board).catch((error) => ({ connected: false, message: error?.message })) : null);
+// כשהעדכונים הנכנסים כבויים — ה-webhooks שכבר נוצרו בבורד נמחקים דרך ה-API (גם מי שאינו מנהל בבורד במאנדי לא יכול למחוק אותם ידנית).
+async function removeMondayWebhooks(board) {
+  const hooks = await listWebhooks(board);
+  for (const hook of hooks) await deleteWebhook(hook.id);
+  return { connected: false, removed: hooks.length };
+}
+const connectLive = (origin, board) => {
+  if (!liveSync.inbound) return removeMondayWebhooks(board).catch((error) => ({ connected: false, message: error?.message }));
+  return origin ? ensureMondayWebhooks(origin, board).catch((error) => ({ connected: false, message: error?.message })) : null;
+};
 
 export const syncLecturersWithMonday = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -51,6 +60,6 @@ export const syncInquiriesWithMonday = createServerFn({ method: "POST" })
     const service = context.getBase44().asServiceRole;
     const result = await syncSalesBoard(service, { dryRun: !!data.preview });
     // עדכונים מיידיים ממאנדי: מחוברים בסנכרון הראשון (לא בתצוגה מקדימה, ולא בלי כתובת האתר).
-    const live = data.preview ? null : await connectLive(data.origin, SALES_BOARD_ID);
+    const live = data.preview && liveSync.inbound ? null : await connectLive(data.origin, SALES_BOARD_ID);
     return { ...result, live, boardUrl: SALES_BOARD_URL };
   });

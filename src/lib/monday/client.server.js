@@ -173,6 +173,10 @@ export async function createWebhook(boardId, url, event) {
   return String(data?.create_webhook?.id || "");
 }
 
+export async function deleteWebhook(id) {
+  await request(`mutation ($id: ID!) { delete_webhook(id: $id) { id } }`, { id: String(id) });
+}
+
 // מפתח קבוע לכתובת ה-webhook, נגזר מהמפתח של Monday (HMAC) — אין צורך בסוד נוסף.
 export async function webhookKey() {
   const enc = new TextEncoder();

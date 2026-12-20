@@ -44,6 +44,11 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
       hooks.push({ id: String(hooks.length + 1), event: variables.event, url: variables.url });
       return reply({ data: { create_webhook: { id: String(hooks.length) } } });
     }
+    if (query.includes("delete_webhook")) {
+      const i = hooks.findIndex((h) => h.id === String(variables.id));
+      if (i >= 0) hooks.splice(i, 1);
+      return reply({ data: { delete_webhook: { id: variables.id } } });
+    }
     if (query.includes("webhooks(")) return reply({ data: { webhooks: hooks.map(({ id, event }) => ({ id, event })) } });
     if (query.includes("items(ids")) {
       const found = findItem(variables.item);
