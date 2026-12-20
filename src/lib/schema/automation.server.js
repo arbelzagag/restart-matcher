@@ -6,7 +6,6 @@ import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.se
 import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 import { SYNCED_FIELDS as SALES_SYNCED_FIELDS } from "@/lib/monday/sales-map";
-import { mondayConfigured } from "@/lib/monday/client.server";
 import { formFromRecord, missingOf, excludedOf, intakeRequiredOf } from "@/lib/inquiry";
 
 const IN_REVIEW = ["in_review", "proposal", "closing"];
@@ -130,9 +129,15 @@ export const AFTER = {
 // שמירה שהגיעה ממאנדי (actor.monday) לא נדחפת חזרה. בלי מפתח Monday (סביבת פיתוח) — לא רץ.
 // כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה.
 async function pushOpportunityToMonday({ record, isCreate, changed, service, actor }) {
-  if (!service || actor?.monday || !mondayConfigured()) return;
+  if (!service || actor?.monday) return;
   if (!isCreate && !SALES_SYNCED_FIELDS.some((field) => changed(field))) return;
-  const { pushOpportunity } = await import("@/lib/monday/sales-sync.server");
+  // טעינה דינמית: קוד Monday (ו-base44:runtime) לא נטען עם שכבת השמירה, כך שתקלה בו לא מפילה שום מסך.
+  const loaded = await Promise.all([import("@/lib/monday/client.server"), import("@/lib/monday/sales-sync.server")]).catch(() => null);
+  if (!loaded) return;
+  const [{ mondayConfigured }, { pushOpportunity }] = loaded;
+  let configured = false;
+  try { configured = mondayConfigured(); } catch { configured = false; }
+  if (!configured) return;
   const checkGroup = isCreate || changed("sales_status") || changed("operational_status");
   const res = await pushOpportunity(service, record.id, { checkGroup }).catch((error) => ({ ok: false, message: error?.message }));
   if (res?.ok === false) return { ok: false, errors: { _form: `הפנייה נשמרה, אבל העדכון במאנדי נכשל: ${res.message}` } };
