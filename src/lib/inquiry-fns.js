@@ -431,8 +431,11 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
     if (!sent.length && !alreadySent) return fail(failed[0]?.message || "לא נוצרה אף בקשת זמינות — הפנייה לא אושרה");
 
     // שליחה מפורשת של המנהל = אישור ההזמנה ותחילת בדיקת הזמינות, בלי פעולת שלב נוספת.
-    if (opp.sales_status !== "approved" || opp.operational_status !== "coordinating") {
-      const res = await save("Opportunity", opp.id, { sales_status: "approved", operational_status: "coordinating" });
+    // פנייה שכבר ממתינה לשיבוץ ויש בה אישור זמינות — נשארת שם גם כשפונים למרצה נוסף.
+    const hasApproval = checks.some((c) => c.availability_request_status === "available" && c.delivery_status !== "draft" && c.proposed_datetime);
+    const stage = opp.operational_status === "availability_received" && hasApproval ? "availability_received" : "coordinating";
+    if (opp.sales_status !== "approved" || opp.operational_status !== stage) {
+      const res = await save("Opportunity", opp.id, { sales_status: "approved", operational_status: stage });
       if (!res.ok) return res;
     }
     return { ok: true, sent, failed };
