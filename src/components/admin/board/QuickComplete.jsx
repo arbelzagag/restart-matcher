@@ -71,6 +71,8 @@ function CompleteForm({ o, onOpen, onDone }) {
   };
   // שגיאה בפרט שלא מוצג כאן (למשל אימייל לא תקין) — בשורה אחת בתחתית.
   const otherError = Object.entries(errors).find(([k, msg]) => msg && !shown.some((f) => f.key === k))?.[1];
+  // פרט שכבר מלא אבל עוד לא אושר — הסבר אחד לכל החלון.
+  const prefilled = shown.some((f) => f.key !== VALUES_KEY && isFilled(saved, f.key));
   const name = o.org || o.contact || "פנייה";
   const summary = [o.org ? o.contact : null, o.contactPhone, o.requestedTopic].filter(Boolean);
 
@@ -79,13 +81,12 @@ function CompleteForm({ o, onOpen, onDone }) {
       <div className="truncate text-[15px] font-semibold text-board-ink">{name}</div>
       {summary.length > 0 && (
         <div className="mt-0.5 text-[12.5px] leading-snug text-board-muted">
-          {summary.map((s, i) => <span key={i}>{i > 0 && " · "}<bdi>{s}</bdi></span>)}
+          {summary.map((s, i) => <span key={i}>{i > 0 && " · "}<bdi dir={s === o.contactPhone ? "ltr" : undefined}>{s}</bdi></span>)}
         </div>
       )}
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
         {shown.map((f) => {
           const wide = f.key === VALUES_KEY || ["choice", "textarea"].includes(f.type) || ["location", "orgName", "contactName"].includes(f.key);
-          const fromForm = f.key !== VALUES_KEY && isFilled(saved, f.key) && !(f.key in edits);
           const input = f.key === VALUES_KEY
             ? <div className="pt-1"><ClientValuesEditor value={form.valueIds} onChange={(v) => set(VALUES_KEY, v)} /></div>
             : <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />;
@@ -94,14 +95,14 @@ function CompleteForm({ o, onOpen, onDone }) {
             <Wrap key={f.key} className={`block min-w-0 ${wide ? "col-span-2" : ""}`}>
               <span className="text-[12px] font-semibold text-board-muted">{f.label}</span>
               {input}
-              {fromForm && <span className="mt-0.5 block text-[11.5px] text-board-muted">מהטופס, השמירה מאשרת</span>}
               {errors[f.key] && <span role="alert" className="mt-0.5 block text-[12px] font-medium text-destructive">{errors[f.key]}</span>}
             </Wrap>
           );
         })}
       </div>
       {otherError && <p role="alert" className="mt-2 text-[12px] font-medium text-destructive">{otherError}</p>}
-      <div className="mt-4 flex items-center justify-between gap-3">
+      {prefilled && <p className="mt-3 text-[12px] text-board-muted">מה שכבר מלא יאושר בשמירה</p>}
+      <div className="mt-3 flex items-center justify-between gap-3">
         <button type="submit" disabled={busy || !canSave} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-5 text-[13px] font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50">
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           שמירה
