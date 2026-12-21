@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 // סינון לפי מרצה — בחירה של מרצה אחד או יותר מתוך רשימת כל המרצים, עם חיפוש.
 // משותף ליומן ולארכיון. מקלדת: חיצים למעבר, Enter לסימון / ביטול סימון, Esc לסגירה (cmdk + Popover).
 // הבחירה אינה מצב של המרצה — רק סינון תצוגה, ונשמרת עם שאר מצב המסך (lectures-prefs).
-export default function LecturerMultiSelect({ lecturers, value, onChange }) {
+// disabled — הסינון לא חל בתצוגה הנוכחית (ארכיון ״לפני שיבוץ״); הבחירה נשמרת וחוזרת לפעול ביציאה מהתצוגה.
+// describedBy — מזהה ההסבר שליד הכפתור (לקורא מסך).
+export default function LecturerMultiSelect({ lecturers, value, onChange, disabled = false, describedBy }) {
   const [open, setOpen] = useState(false);
   const sorted = useMemo(() => [...lecturers].sort((a, b) => String(a.name).localeCompare(String(b.name), "he")), [lecturers]);
   const selected = new Set(value);
@@ -24,8 +26,11 @@ export default function LecturerMultiSelect({ lecturers, value, onChange }) {
         <button
           type="button"
           aria-label={`סינון לפי מרצה: ${summary}`}
+          disabled={disabled}
+          aria-describedby={describedBy}
           className={cn(
             "inline-flex h-9 max-w-[240px] items-center gap-2 rounded-lg border bg-card px-3 text-[13px] font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            "disabled:cursor-not-allowed disabled:border-border disabled:bg-secondary/60 disabled:text-muted-foreground disabled:hover:bg-secondary/60",
             value.length ? "border-primary text-primary" : "border-border text-foreground"
           )}
         >

@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { DEFAULT_ARCHIVE, readLecturesPrefs, writeLecturesPrefs } from "@/lib/lectures-prefs";
+import { isDroppedView } from "@/lib/lectures";
 import LecturesToolbar from "./LecturesToolbar";
 import LecturesCalendar from "./LecturesCalendar";
 import LecturesArchive from "./LecturesArchive";
@@ -84,6 +85,7 @@ export function LecturesView({ lecturers, initialStatus }) {
           setLecturerIds={(ids) => setPrefs((p) => ({ ...p, lecturers: ids, archive: { ...p.archive, page: 1 } }))}
           calStatus={prefs.calStatus}
           setCalStatus={(calStatus) => set({ calStatus })}
+          lecturersOff={prefs.view === "archive" && isDroppedView(prefs.archive)}
         />
         <div className="mt-4">
           {prefs.view === "calendar" ? (

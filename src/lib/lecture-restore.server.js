@@ -1,4 +1,5 @@
-// שחזור הרצאה שבוטלה (מהארכיון או מדף הפנייה) — חזרה לשלב ״בירור וסגירת פרטים״.
+// שחזור הרצאה שבוטלה או פנייה ש״לא יצאה לפועל״ (מהארכיון או מדף הפנייה) — חזרה לשלב ״בירור וסגירת פרטים״.
+// מה אפשר לשחזר: isRestorableRecord ב-lecture-restore.js (כולל ביטול לפני שיבוץ ו״לא יצאה לפועל״).
 //
 // ההחלטה: לא מחזירים את השיבוץ הישן. פרטי ההרצאה נשמרים, והמרצה נבחר מחדש בתהליך הרגיל
 // (בקשות זמינות ← תשובות ← שיבוץ), עם כל הבדיקות שכבר קיימות שם (זמינות, מרצה פעיל, התנגשות באותו יום).
@@ -15,11 +16,16 @@
 // ושאר הפרטים שומרים את האישור הקודם — כך אפשר לשלוח בקשות זמינות מיד אחרי השחזור.
 // סיבת הביטול, המרצה הקודם והערת המנהל נרשמים ביומן הפעילות של הפנייה, כדי שההיסטוריה לא תאבד.
 //
+// השיחה עם הלקוח: שחזור הוא פעולה מודעת של המנהל אחרי שיחה עם הלקוח, ולכן השחזור מסמן ״השיחה התקיימה״
+// (call_completed_at) כשהיא עוד לא סומנה — למשל בפנייה שבוטלה כשהייתה ״ממתינה לשיחה״. בלי הסימון שליחת
+// בקשות זמינות חסומה (availability-rule.js), והכפתור ״השיחה התקיימה״ קיים רק בשלב 1, כך שהפנייה הייתה נתקעת.
+// מועד שיחה קיים לא נדרס. מסך השחזור מציג שורה על כך (marksCall), והסימון נרשם גם ביומן הפעילות.
+//
 // הודעות למרצים אחרי שחזור (שיבוץ חוזר, ביטול נוסף) — לפי ״סבבים״, ראו closure-notices.server.js.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { formFromRecord, formatErrorsOf, opportunityPatchOf, validConfirmed } from "@/lib/inquiry";
 import { labelOf } from "@/lib/enum-labels";
-import { RESTORE_KEYS, isRestorableRecord } from "@/lib/lecture-restore";
+import { RESTORE_KEYS, isLectureRecord, isRestorableRecord } from "@/lib/lecture-restore";
 
 // היום לפי שעון ישראל, YYYY-MM-DD.
 const todayIL = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
@@ -28,6 +34,8 @@ const timePart = (dt) => (dt ? String(dt).slice(11, 16) : "");
 const fmtDay = (d) => (d ? d.split("-").reverse().join("/") : "");
 const canon = (v) => JSON.stringify(v === undefined || v === "" ? null : v);
 const fail = (message) => ({ ok: false, errors: { _form: message } });
+// הסטטוס לפני השחזור, כשזו פנייה ולא הרצאה (ליומן הפעילות).
+const droppedLabel = (opp) => (opp.sales_status === "did_not_happen" ? "לא יצאה לפועל" : "בוטלה לפני שיבוץ");
 
 // שדות ההזדמנות שנגזרים מפרטי מסך השחזור (המיפוי עצמו — opportunityPatchOf, כמו בשמירת דף הפנייה).
 const DETAIL_FIELDS = [
@@ -39,7 +47,7 @@ const DETAIL_FIELDS = [
 const keysFor = (opp) => (opp.is_volunteer === true ? RESTORE_KEYS.filter((k) => k !== "fee") : RESTORE_KEYS);
 
 function blockersOf(opp) {
-  if (!isRestorableRecord(opp)) return ["ההרצאה כבר לא במצב ״בוטלה״, כנראה שמישהו עדכן אותה בינתיים. רעננו את המסך"];
+  if (!isRestorableRecord(opp)) return ["כבר אי אפשר לשחזר: הפנייה כבר לא במצב ״בוטלה״ או ״לא יצאה לפועל״, כנראה שמישהו עדכן אותה בינתיים. רעננו את המסך"];
   // תשלומים שכבר בוצעו — נדיר (למשל דמי ביטול). מטפלים בזה ידנית, בלי למחוק תיעוד תשלום:
   // שחרור המרצה מאפס את סטטוס התשלום אליו גם כשהוא ״שולם״, ותשלום לקוח מותר רק בהזמנה שאושרה (כלל שלמות),
   // כך שהחזרה לשלב שלפני האישור הייתה נכשלת או מוחקת את הסימון.
@@ -76,17 +84,22 @@ function formAtCancel({ opp, account, contact }) {
 // מה שמסך השחזור צריך: הפרטים למילוי מראש, מה היה לפני הביטול, ומה חוסם (אם בכלל).
 export async function restorePreview(service, id) {
   const data = await load(service, id);
-  if (!data) return fail("ההרצאה לא נמצאה");
+  if (!data) return fail("הפנייה לא נמצאה");
   const { opp, account, lecturer } = data;
   const form = formAtCancel(data);
   const keys = keysFor(opp);
+  const lecture = isLectureRecord(opp);
   return {
     ok: true,
     blockers: blockersOf(opp),
     today: todayIL(),
+    // lecture = הרצאה שבוטלה אחרי שיבוץ; inquiry = פנייה שבוטלה לפני שיבוץ / ״לא יצאה לפועל״ (משנה רק טקסטים).
+    kind: lecture ? "lecture" : "inquiry",
+    // השחזור יסמן ״השיחה התקיימה״ (ראו למעלה).
+    marksCall: !opp.call_completed_at,
     org: account?.account_name || opp.requester_name || "",
     topic: opp.requested_topic || "",
-    lecturerName: lecturer?.full_name || "",
+    lecturerName: lecture ? lecturer?.full_name || "" : "",
     lossReason: opp.loss_reason ? labelOf("loss_reason", opp.loss_reason) : "",
     keys,
     fields: Object.fromEntries(keys.map((k) => [k, form[k] ?? ""])),
@@ -96,8 +109,9 @@ export async function restorePreview(service, id) {
 // user — המנהל שמשחזר (נרשם ביומן הפעילות). fields — רק מפתחות מ-RESTORE_KEYS; note — הערה ליומן.
 export async function restoreLecture(service, { id, fields = {}, note = "" }, user) {
   const data = await load(service, id);
-  if (!data) return fail("ההרצאה לא נמצאה");
+  if (!data) return fail("הפנייה לא נמצאה");
   const { opp, lecturer } = data;
+  const lecture = isLectureRecord(opp);
   const blockers = blockersOf(opp);
   if (blockers.length) return fail(blockers[0]);
 
@@ -123,6 +137,8 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     client_details_confirmed_by: null,
     confirmed_fields: details.confirmed_fields,
   };
+  const marksCall = !opp.call_completed_at;
+  if (marksCall) patch.call_completed_at = new Date().toISOString();
   for (const f of DETAIL_FIELDS) if (f in details) patch[f] = details[f];
   if (opp.is_volunteer === true) { delete patch.quoted_amount; delete patch.currency; }
   // כמו בשמירת דף הפנייה: מיקום שהשתנה מאבד את הנקודה במפה, ומטבע קיים לא נדרס.
@@ -141,9 +157,11 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
   // (markdown גולמי, עם הכוכביות) — כך הוחלט. אם בעתיד היומן יציג markdown, ההדגשה תופיע בלי לשנות את ההערות.
   const when = [fmtDay(form.date), form.time].filter(Boolean).join(" בשעה ");
   const summary = [
-    "ההרצאה שוחזרה מהארכיון לשלב ״בירור וסגירת פרטים״.",
+    `${lecture ? "ההרצאה" : "הפנייה"} שוחזרה מהארכיון לשלב ״בירור וסגירת פרטים״.`,
+    !lecture && `**הסטטוס לפני השחזור:** ${droppedLabel(opp)}.`,
     opp.loss_reason && `**סיבת הביטול הקודם:** ${labelOf("loss_reason", opp.loss_reason)}.`,
-    lecturer?.full_name && `**המרצה ששובץ לפני הביטול:** ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
+    lecture && lecturer?.full_name && `**המרצה ששובץ לפני הביטול:** ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
+    marksCall && "**השיחה עם הלקוח:** סומנה כהתקיימה בשחזור.",
     when && `**המועד אחרי השחזור:** ${when}.`,
     note.trim() && `**הערה:** ${note.trim()}`,
   ].filter(Boolean).join("\n");
@@ -160,5 +178,5 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     },
     actor,
   }).catch(() => ({ ok: false }));
-  return logged.ok ? { ok: true } : { ok: true, warning: "ההרצאה שוחזרה, אבל הרישום ביומן הפעילות נכשל" };
+  return logged.ok ? { ok: true } : { ok: true, warning: `${lecture ? "ההרצאה" : "הפנייה"} שוחזרה, אבל הרישום ביומן הפעילות נכשל` };
 }

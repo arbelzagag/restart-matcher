@@ -40,11 +40,15 @@ export const adminLecturesArchive = createServerFn({ method: "GET" })
       reasons: z.array(z.enum(LOSS)).max(LOSS.length).default([]),
       q: z.string().max(100).default(""),
       sort: z.enum(["desc", "asc"]).default("desc"),
+      // ״בוטלו״: after = הרצאות שבוטלו אחרי שיבוץ; before = פניות שבוטלו לפני שיבוץ, מכל הסוגים או מסוג אחד.
+      stage: z.enum(["after", "before"]).default("after"),
+      dropType: z.enum(["all", "did_not_happen", "cancelled"]).default("all"),
     })
   )
   .handler(async ({ data, context }) => lecturesPage(requireAdmin(context), data));
 
-// שחזור הרצאה שבוטלה (ארכיון / דף הפנייה) — חזרה ל״בירור וסגירת פרטים״. פירוט: lecture-restore.server.js.
+// שחזור הרצאה שבוטלה או פנייה ש״לא יצאה לפועל״ (ארכיון / דף הפנייה) — חזרה ל״בירור וסגירת פרטים״.
+// פירוט: lecture-restore.server.js.
 const id = z.string().min(1).max(64);
 const text = (n) => z.string().max(n);
 

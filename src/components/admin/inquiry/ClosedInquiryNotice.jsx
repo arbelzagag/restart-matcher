@@ -4,7 +4,8 @@ import { isRestorableView } from "@/lib/lecture-restore";
 import RestoreLectureButton from "@/components/admin/lectures/RestoreLectureButton";
 
 // פנייה שנסגרה: מה קרה וסיבת הביטול הקיימת. הפנייה וכל פרטיה נשמרים, ונגישים גם מכרטיס הלקוח.
-// הרצאה שבוטלה אחרי שיבוץ — כפתור ״שחזור ההרצאה״ (חזרה ל״בירור וסגירת פרטים״; ראו lecture-restore.server.js).
+// הרצאה שבוטלה, פנייה שבוטלה לפני שיבוץ או ״לא יצאה לפועל״ — כפתור שחזור
+// (חזרה ל״בירור וסגירת פרטים״; ראו lecture-restore.server.js). הרצאה = אושרה ושובץ לה מרצה; אחרת ״פנייה״.
 export default function ClosedInquiryNotice({ opportunity }) {
   const cancelled = opportunity.opStatus === "cancelled" || opportunity.salesStatus === "did_not_happen";
   const title = cancelled
@@ -24,7 +25,11 @@ export default function ClosedInquiryNotice({ opportunity }) {
       <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
       {isRestorableView(opportunity) && (
         <span className="ms-auto">
-          <RestoreLectureButton opportunityId={opportunity.id} variant="notice" />
+          <RestoreLectureButton
+            opportunityId={opportunity.id}
+            kind={opportunity.salesStatus === "approved" && opportunity.lecturer ? "lecture" : "inquiry"}
+            variant="notice"
+          />
         </span>
       )}
     </div>
