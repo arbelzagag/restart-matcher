@@ -122,6 +122,22 @@ describe("היומן המלא לפי קטגוריות", () => {
     await expect(adminListActivity({ data: {}, context: fake.contextFor(ADMIN) })).rejects.toThrow("טעינת היומן נכשלה: 429 Too many requests");
   });
 
+  it("before: ״טעני עוד״ מחזיר רק פעולות ישנות יותר, גם בצורה הפשוטה", async () => {
+    const fake = inquiryScenario();
+    for (const amount of [4100, 4200, 4300]) {
+      await saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data: { quoted_amount: amount }, actor: admin });
+    }
+    const ctx = fake.contextFor(ADMIN);
+    const first = await adminListActivity({ data: { limit: 2 }, context: ctx });
+    expect(first).toHaveLength(2);
+    const more = await adminListActivity({ data: { limit: 2, before: first.at(-1).at }, context: ctx });
+    expect(more).toHaveLength(1);
+    expect(more[0].summary).toContain("4100");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.failOn("ActivityLog", "filterPage");
+    expect(await adminListActivity({ data: { limit: 2, before: first.at(-1).at }, context: ctx })).toHaveLength(1);
+  });
+
   it("days: רק מה שקרה בימים האחרונים", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-01T00:00:00Z"));

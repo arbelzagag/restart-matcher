@@ -14,16 +14,18 @@ const KIND = { admin: "מנהל", lecturer: "מרצה", system: "אוטומטי"
 const errText = (e) => [e?.status || e?.response?.status, e?.response?.data?.message || e?.response?.data?.detail || e?.message]
   .filter(Boolean).join(" ").slice(0, 200);
 
-// שליפת שורות היומן. אם הצורה הרגילה נכשלת, מנסים צורה פשוטה יותר: בלי סינון תאריך בשאילתה (מסננים כאן) ועם פחות שורות.
-async function loadLog(E, query, limit, since) {
+// שליפת שורות היומן. אם הצורה הרגילה נכשלת, מנסים צורה פשוטה יותר: בלי טווח תאריכים בשאילתה (מסננים כאן) ועם פחות שורות.
+async function loadLog(E, query, limit, { since, before } = {}) {
+  const range = { ...(since ? { $gte: since } : {}), ...(before ? { $lt: before } : {}) };
+  const full = Object.keys(range).length ? { ...query, created_date: range } : query;
   try {
-    return rows(await E.ActivityLog.filter(query, { sort: "-created_date", limit }));
+    return rows(await E.ActivityLog.filter(full, { sort: "-created_date", limit }));
   } catch (first) {
     console.error("[activity-log] list failed, trying a simpler query:", errText(first));
-    const { created_date: _skip, ...plain } = query;
     try {
-      const list = rows(await E.ActivityLog.filter(plain, "-created_date", Math.min(limit, 200)));
-      return since ? list.filter((r) => (r.created_date || "") >= since) : list;
+      // 200 האחרונות, ואת הטווח מסננים כאן (כך ש״טעני עוד״ עובד גם בצורה הזו, עד 200 אחורה).
+      const list = rows(await E.ActivityLog.filter(query, "-created_date", 200));
+      return list.filter((r) => (!since || (r.created_date || "") >= since) && (!before || (r.created_date || "") < before)).slice(0, limit);
     } catch (second) {
       throw new Error(`טעינת היומן נכשלה: ${errText(second) || errText(first)}`);
     }
@@ -38,6 +40,8 @@ export const adminListActivity = createServerFn({ method: "GET" })
     limit: z.number().int().min(1).max(500).optional(),
     // רק מה שקרה ב-X הימים האחרונים (למונים לפי תקופה).
     days: z.number().int().min(1).max(90).optional(),
+    // ״טעני עוד״: רק מה שקרה לפני הפעולה הישנה ביותר שכבר מוצגת.
+    before: z.string().max(40).optional(),
   }))
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -51,9 +55,9 @@ export const adminListActivity = createServerFn({ method: "GET" })
         ? { $or: [{ opportunity_id: data.opportunityId }, { record_id: { $in: related } }] }
         : { opportunity_id: data.opportunityId };
     }
-    const since = data.days ? { created_date: { $gte: new Date(Date.now() - data.days * 86400000).toISOString() } } : {};
-    const query = { ...scope, ...since, ...(data.kind ? { actor_kind: data.kind } : {}) };
-    const log = await loadLog(E, query, data.limit || 200, since.created_date?.$gte);
+    const since = data.days ? new Date(Date.now() - data.days * 86400000).toISOString() : null;
+    const query = { ...scope, ...(data.kind ? { actor_kind: data.kind } : {}) };
+    const log = await loadLog(E, query, data.limit || 200, { since, before: data.before });
     const ids = (key) => [...new Set(log.map((r) => r[key]).filter(Boolean))];
     const [users, lecturers, opps] = await Promise.all([
       ids("actor_id").length ? E.User.filter({ id: { $in: ids("actor_id") } }).then(rows).catch(() => []) : [],
