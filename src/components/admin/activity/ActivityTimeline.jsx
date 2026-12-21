@@ -1,19 +1,37 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Banknote, CalendarClock, ChevronDown, FileText, Flag, GraduationCap, MessageCircle, UserRound } from "lucide-react";
-import { CATEGORIES } from "@/lib/activity-category";
+import { Banknote, CalendarCheck, CalendarClock, ChevronDown, FileText, Flag, GraduationCap, Inbox, MessageCircle, UserRound, UserRoundPen } from "lucide-react";
+import { CATEGORIES, TAGS } from "@/lib/activity-category";
 import { cn } from "@/lib/utils";
 
-// סוג הפעולה: אייקון וצבע. כך רואים במבט אחד מה קרה — שלב, מרצה, מחיר, מועד או לקוח.
-const STYLE = {
+// הקטגוריה: אייקון וצבע. כך רואים במבט אחד מה קרה. משותף לכרטיסי המונים בעמוד היומן.
+export const STYLE = {
+  new_inquiry: { icon: Inbox, dot: "bg-sky-600 text-white" },
+  availability: { icon: CalendarCheck, dot: "bg-board-match text-white" },
+  assignment: { icon: GraduationCap, dot: "bg-emerald-700 text-white" },
+  lecturer_profile: { icon: UserRoundPen, dot: "bg-violet-600 text-white" },
   stage: { icon: Flag, dot: "bg-primary text-primary-foreground" },
-  lecturer: { icon: GraduationCap, dot: "bg-board-match text-white" },
   price: { icon: Banknote, dot: "bg-amber-600 text-white" },
   schedule: { icon: CalendarClock, dot: "bg-board-sales text-white" },
   contact: { icon: MessageCircle, dot: "bg-board-ops text-white" },
   client: { icon: UserRound, dot: "bg-muted text-muted-foreground" },
   details: { icon: FileText, dot: "bg-muted text-muted-foreground" },
 };
+
+// צבעי התגיות: ירוק — חיובי, אדום — שלילי, ענבר — לשים לב, כחול — מידע.
+const TONE = {
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  bad: "bg-red-50 text-red-700 ring-red-200",
+  warn: "bg-amber-50 text-amber-800 ring-amber-200",
+  info: "bg-sky-50 text-sky-800 ring-sky-200",
+  neutral: "bg-muted text-muted-foreground ring-border",
+};
+
+export function TagChip({ tag, className }) {
+  const t = TAGS[tag];
+  if (!t) return null;
+  return <span className={cn("inline-flex items-center rounded-full px-2 py-px text-[11.5px] font-semibold ring-1 ring-inset", TONE[t.tone], className)}>{t.label}</span>;
+}
 
 const dayKey = (at) => new Date(at).toDateString();
 const time = (at) => new Date(at).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
@@ -37,7 +55,10 @@ function Event({ row, showInquiry }) {
       <span className={cn("absolute right-0 top-0 flex h-7 w-7 items-center justify-center rounded-full ring-4 ring-card", style.dot)} title={CATEGORIES[row.category]?.label}>
         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
-      <p className="text-[14px] font-semibold leading-snug text-foreground">{row.summary}</p>
+      <p className="text-[14px] font-semibold leading-snug text-foreground">
+        {row.tag && <TagChip tag={row.tag} className="ml-1.5 align-[1px]" />}
+        {row.summary}
+      </p>
       <p className="mt-0.5 text-[12px] text-muted-foreground">
         <bdi className="tabular-nums">{time(row.at)}</bdi> · {row.who}
         {showInquiry && row.opportunityId && (
@@ -45,6 +66,14 @@ function Event({ row, showInquiry }) {
             {" · "}
             <Link to="/inquiries/$id" params={{ id: row.opportunityId }} className="font-semibold text-primary hover:underline">
               {row.opportunityTitle || "פנייה"}
+            </Link>
+          </>
+        )}
+        {showInquiry && !row.opportunityId && row.lecturerId && row.entity === "Lecturer" && (
+          <>
+            {" · "}
+            <Link to="/lecturers/$lecturerId" params={{ lecturerId: row.lecturerId }} className="font-semibold text-primary hover:underline">
+              {row.lecturerName ? `הפרופיל של ${row.lecturerName}` : "פרופיל המרצה"}
             </Link>
           </>
         )}

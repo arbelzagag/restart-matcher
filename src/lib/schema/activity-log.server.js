@@ -27,7 +27,10 @@ export const FIELD_LABELS = {
   availability_request_status: "תשובת המרצה", delivery_status: "מצב שליחה", delivery_channel: "ערוץ", offered_fee: "שכר מוצע",
   sent_at: "נשלחה", proposed_datetime: "מועד הבקשה", alt_datetime: "מועד חלופי", response_note: "הערת המרצה",
   account_name: "שם הלקוח", customer_type: "סוג לקוח", account_status: "סטטוס לקוח", full_name: "שם", phone: "טלפון", email: "אימייל",
-  lecturer_stage: "סטטוס מרצה", bio: "ביוגרפיה", summary: "סיכום", activity_type: "סוג פעילות", outcome: "תוצאה",
+  lecturer_stage: "סטטוס מרצה", bio: "ביוגרפיה", regions: "אזורים", lecture_modes: "אופני הרצאה", languages: "שפות",
+  preferred_contact_channel: "ערוץ קשר מועדף", profile_media_url: "תמונת פרופיל",
+  account_holder: "שם בעל החשבון", bank_name: "בנק", bank_branch: "סניף", bank_branch_name: "שם הסניף", bank_account_number: "מספר חשבון",
+  invoice_type: "סוג חשבונית", invoice_name: "שם בחשבונית", business_id: "מספר עוסק", summary: "סיכום", activity_type: "סוג פעילות", outcome: "תוצאה",
 };
 
 const WHAT = { Opportunity: "הפנייה", AvailabilityCheck: "בקשת הזמינות", Lecturer: "המרצה", Account: "הלקוח", Contact: "איש הקשר" };
@@ -93,7 +96,8 @@ async function summaryOf({ db, entity, isCreate, before, record, fields }) {
     if (has("sent_at")) return `נשלחה ל${name} בקשה חוזרת למועד חדש`;
   }
   if (entity === "CustomerActivity" && isCreate) return `תיעוד קשר עם הלקוח: ${ACTIVITY_TYPES[record.activity_type] || "פעילות"}`;
-  const what = WHAT[entity] || ENTITY_LABELS[entity] || entity;
+  // מרצה: בשם שלו/ה, כדי שבקטגוריית ״פרופיל מרצים״ יהיה ברור מי שינה.
+  const what = (entity === "Lecturer" && record.full_name) || WHAT[entity] || ENTITY_LABELS[entity] || entity;
   if (isCreate) return `נוצר/ה ${what}`;
   // שדה אחד שהשתנה: מה היה ומה נהיה, במשפט אחד.
   if (fields.length === 1) {
@@ -115,8 +119,9 @@ export async function logChange({ db, entity, isCreate, before = {}, record, pat
     const spec = SPECS[entity] || {};
     const fields = Object.keys(isCreate ? record : patch).filter((f) => spec[f] && !SKIP.has(f) && (isCreate ? !isEmpty(record[f]) : same(before[f]) !== same(record[f])));
     if (!isCreate && !fields.length) return;
-    const changes = isCreate ? [] : await Promise.all(fields.map(async (f) =>
-      `${FIELD_LABELS[f] || f}: ${await valueText(db, spec, f, before[f])} ← ${await valueText(db, spec, f, record[f])}`));
+    // פרטי בנק: רק שהשדה עודכן, בלי ערכים — גם לא ״ריק ←״.
+    const changes = isCreate ? [] : await Promise.all(fields.map(async (f) => (MASKED.has(f) ? `${FIELD_LABELS[f] || f} עודכן`
+      : `${FIELD_LABELS[f] || f}: ${await valueText(db, spec, f, before[f])} ← ${await valueText(db, spec, f, record[f])}`)));
     const opportunityId = entity === "Opportunity" ? record.id : record.opportunity_id || null;
     const lecturerId = entity === "Lecturer" ? record.id : record.lecturer_id || (actor.lecturerId && !actor.isAdmin ? actor.lecturerId : null);
     await db.create("ActivityLog", {
