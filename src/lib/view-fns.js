@@ -16,7 +16,18 @@ export const adminLoadBoard = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const service = requireAdmin(context);
-    const [opportunities, { lecturers, topicValues }] = await Promise.all([listOpportunityViews(service), listLecturerViews(service)]);
+    // הלוח נקרא בהרשאות של המנהל עצמו (כל הישויות פתוחות לקריאה למנהלים), כך שיש לו מכסת קריאות משלו
+    // ב-Base44 — הסנכרון עם מאנדי וה-webhooks רצים בהרשאות השרת ולא יכולים לחסום אותו.
+    // אם הקריאה בהרשאות המנהל נכשלת (עומס או הרשאה) — מנסים פעם אחת בהרשאות השרת.
+    const load = (client) => Promise.all([listOpportunityViews(client), listLecturerViews(client)]);
+    let rows;
+    try {
+      rows = await load(context.getBase44());
+    } catch (error) {
+      console.error("[board] load as user failed, retrying as service", String(error?.message || error));
+      rows = await load(service);
+    }
+    const [opportunities, { lecturers, topicValues }] = rows;
     return { opportunities, lecturers, topicValues };
   });
 

@@ -8,11 +8,19 @@ import { setLiveData } from "@/lib/live-data";
 const OpportunityStoreContext = createContext(null);
 const FIELD_LABELS = { actual_attendees: "משתתפים בפועל" };
 
+// פרטי הכשל כטקסט קצר: קוד ה-HTTP (אם יש) והודעת השגיאה.
+export function errorDetail(error) {
+  const status = error?.status || error?.response?.status || error?.statusCode;
+  const message = String(error?.message || error || "שגיאה לא ידועה").replace(/\s+/g, " ").slice(0, 300);
+  return status ? `${status} · ${message}` : message;
+}
+
 // נתוני הלוח מגיעים מהשרת (Opportunity + Account + Contact + AvailabilityCheck), ומתרעננים בכל שינוי.
 export function OpportunityStoreProvider({ isAdmin, children }) {
   const [board, setBoard] = useState({ opportunities: [], lecturers: [], topicValues: [] });
   const [loading, setLoading] = useState(isAdmin);
   // שגיאה בטעינה הראשונה — מוצגת במפורש, כדי שלא תתפרש כ״אין פניות״.
+  // false, או הפרטים הטכניים של הכשל (מוצגים בקטן, כדי שנדע מה קרה).
   const [loadError, setLoadError] = useState(false);
   const timer = useRef(null);
 
@@ -30,9 +38,9 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     setLoadError(false);
     setLoading(true);
     // עומס רגעי (מגבלת קריאות) — מנסים שוב אחרי 2 ו-5 שניות לפני שמציגים שגיאה.
-    const attempt = (left) => reload().catch(() => {
+    const attempt = (left) => reload().catch((error) => {
       if (left.length) return new Promise((r) => setTimeout(r, left[0])).then(() => attempt(left.slice(1)));
-      setLoadError(true);
+      setLoadError(errorDetail(error));
       setLoading(false);
     });
     attempt([2000, 5000]);
@@ -68,6 +76,13 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     return res;
   }, [reload]);
 
+  // במסך השגיאה ממשיכים לנסות ברקע כל 15 שניות — כשהעומס עובר, הלוח עולה לבד.
+  useEffect(() => {
+    if (!loadError) return;
+    const t = setInterval(() => reload().then(() => setLoadError(false)).catch(() => null), 15000);
+    return () => clearInterval(t);
+  }, [loadError, reload]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
@@ -83,6 +98,8 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
         <p className="text-[16px] font-semibold text-foreground">לא הצלחנו לטעון את הפניות</p>
         <p className="text-[13.5px] text-muted-foreground">הנתונים לא נמחקו. כדאי לנסות שוב בעוד רגע.</p>
         <button type="button" onClick={firstLoad} className="btn-primary h-9 text-[13.5px]">נסו שוב</button>
+        <p className="text-[12px] text-muted-foreground">ננסה שוב אוטומטית כל כמה שניות.</p>
+        <p dir="ltr" className="max-w-[560px] break-words rounded-md bg-muted px-3 py-1.5 font-mono text-[11.5px] text-muted-foreground">{loadError}</p>
       </div>
     );
   }
