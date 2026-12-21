@@ -10,7 +10,10 @@ const canMerge = (a, b) => a.action === "update" && b.action === "update" && MER
 
 // כמה בקשות זמינות שנשלחו יחד (אותו אדם, בתוך 10 דקות) — שורה אחת עם כל השמות.
 const canMergeSent = (a, b) => a.tag === "sent" && b.tag === "sent" && a.who === b.who && Math.abs(new Date(a.at) - new Date(b.at)) <= WINDOW_MS;
-const sentName = (summary) => (summary.match(/^נשלחה בקשת זמינות ל(.+)$/) || summary.match(/^נשלחה ל(.+?) בקשה חוזרת/) || [, summary])[1].trim();
+const sentName = (summary) => {
+  const m = summary.match(/^נשלחה בקשת זמינות ל(.+)$/) || summary.match(/^נשלחה ל(.+?) בקשה חוזרת/);
+  return (m ? m[1] : summary).trim();
+};
 
 // rows: מהחדש לישן, כפי שהשרת מחזיר. מחזיר שורות מוכנות להצגה.
 export function compactInquiryLog(rows) {
