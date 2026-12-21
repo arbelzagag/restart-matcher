@@ -200,12 +200,14 @@ export const SPECS = {
 };
 
 // צירופים ייחודיים (ישויות קישור ומאגר הערכים).
+// הודעות למרצים (LecturerNotification) אינן כאן: הרצאה שבוטלה ושוחזרה מתחילה ״סבב״ חדש, ואותו מרצה יכול לקבל
+// שוב הודעה מאותו סוג על אותה הזדמנות (למשל ״שובצת״ אחרי שיבוץ חוזר). מניעת הכפילות נעשית לפי סבב,
+// בקוד שכותב את ההודעות — closure-notices.server.js ו-assignment-notice.server.js.
 export const UNIQUE = {
   ContactAccount: [["contact_id", "account_id"]],
   LecturerTopic: [["lecturer_id", "value_id"]],
   OpportunityValue: [["opportunity_id", "value_id"]],
   Value: [["value_type", "value_name"]],
-  LecturerNotification: [["lecturer_id", "opportunity_id", "kind"]],
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.

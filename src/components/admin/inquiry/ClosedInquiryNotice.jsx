@@ -1,7 +1,10 @@
 import { Ban } from "lucide-react";
 import { labelOf } from "@/lib/enum-labels";
+import { isRestorableView } from "@/lib/lecture-restore";
+import RestoreLectureButton from "@/components/admin/lectures/RestoreLectureButton";
 
 // פנייה שנסגרה: מה קרה וסיבת הביטול הקיימת. הפנייה וכל פרטיה נשמרים, ונגישים גם מכרטיס הלקוח.
+// הרצאה שבוטלה אחרי שיבוץ — כפתור ״שחזור ההרצאה״ (חזרה ל״בירור וסגירת פרטים״; ראו lecture-restore.server.js).
 export default function ClosedInquiryNotice({ opportunity }) {
   const cancelled = opportunity.opStatus === "cancelled" || opportunity.salesStatus === "did_not_happen";
   const title = cancelled
@@ -19,6 +22,11 @@ export default function ClosedInquiryNotice({ opportunity }) {
         </span>
       )}
       <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
+      {isRestorableView(opportunity) && (
+        <span className="ms-auto">
+          <RestoreLectureButton opportunityId={opportunity.id} variant="notice" />
+        </span>
+      )}
     </div>
   );
 }

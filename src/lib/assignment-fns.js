@@ -3,6 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { makeDb } from "@/lib/schema/db.server";
+import { hasNoticeSince, roundStartOf } from "@/lib/schema/closure-notices.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
 import { assignGate } from "@/lib/assign-gate";
 
@@ -52,13 +54,17 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       record = res.record;
     }
 
-    const [lecturer, account, contact, notices] = await Promise.all([
+    // ״נשלחה באפליקציה״ — רק הודעת שיבוץ מהסבב הנוכחי (הודעה ישנה מלפני ביטול ושחזור לא נחשבת).
+    const db = makeDb(service);
+    const noticeOf = async () => hasNoticeSince(db, {
+      lecturerId: data.lecturerId, opportunityId: opp.id, kind: "lecture_assigned", since: await roundStartOf(db, opp.id),
+    });
+    const [lecturer, account, contact, noticeSaved] = await Promise.all([
       E.Lecturer.get(data.lecturerId).catch(() => null),
       opp.account_id ? E.Account.get(opp.account_id).catch(() => null) : null,
       opp.requester_contact_id ? E.Contact.get(opp.requester_contact_id).catch(() => null) : null,
-      E.LecturerNotification.filter({ lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "lecture_assigned" }, { limit: 1 }),
+      noticeOf().catch(() => false),
     ]);
-    const noticeSaved = (Array.isArray(notices) ? notices : notices?.items || []).length > 0;
     const when = record.confirmed_datetime || record.requested_date;
     const date = fmtDate(when);
     const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";

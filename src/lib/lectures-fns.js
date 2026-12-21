@@ -1,9 +1,10 @@
-// פונקציות שרת ל״לוח הרצאות״ — לאדמין בלבד, קריאה בלבד.
+// פונקציות שרת ל״לוח הרצאות״ — לאדמין בלבד. יומן וארכיון: קריאה בלבד; שחזור הרצאה שבוטלה: כתיבה.
 // כמו כל פונקציית שרת, אלה נקודות קצה ציבוריות: requireUser + בדיקת תפקיד אדמין, וכל קלט מאומת ומוגבל.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { lecturesInRange, lecturesPage } from "@/lib/lectures.server";
+import { restoreLecture, restorePreview } from "@/lib/lecture-restore.server";
 
 function requireAdmin(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -42,3 +43,31 @@ export const adminLecturesArchive = createServerFn({ method: "GET" })
     })
   )
   .handler(async ({ data, context }) => lecturesPage(requireAdmin(context), data));
+
+// שחזור הרצאה שבוטלה (ארכיון / דף הפנייה) — חזרה ל״בירור וסגירת פרטים״. פירוט: lecture-restore.server.js.
+const id = z.string().min(1).max(64);
+const text = (n) => z.string().max(n);
+
+// מה שמסך השחזור מציג וממלא מראש.
+export const adminRestorePreview = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ id }))
+  .handler(async ({ data, context }) => restorePreview(requireAdmin(context), data.id));
+
+// השחזור עצמו, עם הפרטים שהמנהל עבר עליהם במסך. אותן מגבלות אורך כמו בשמירת דף הפנייה.
+export const adminRestoreLecture = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id,
+      fields: z
+        .object({
+          date: text(10), time: text(5), format: z.enum(["", "physical", "virtual"]), location: text(300),
+          participants: text(60), audience: text(2000), fee: text(12),
+        })
+        .partial()
+        .default({}),
+      note: z.string().max(1000).default(""),
+    })
+  )
+  .handler(async ({ data, context }) => restoreLecture(requireAdmin(context), data, context.user));
