@@ -17,11 +17,13 @@ export default function QuickComplete({ o, missing, onOpen }) {
         <PopoverTrigger asChild>
           <button
             type="button"
-            title="השלמת הפרטים כאן"
+            // הפירוט לא מוצג בכרטיס (עומס) — רק בחלון, ובריחוף או לקורא מסך.
+            title={missing.value}
+            aria-label={`${missing.label}: ${missing.value}`}
             className="max-w-full rounded-sm text-start underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <SignalText tone="blocking" icon={AlertTriangle} className="max-w-full">
-              {missing.label}: <span className="font-medium">{missing.value}</span>
+              {missing.label}
             </SignalText>
           </button>
         </PopoverTrigger>
