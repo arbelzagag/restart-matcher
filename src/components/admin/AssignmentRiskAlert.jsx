@@ -12,7 +12,7 @@ export function AssignmentRiskAlert({ opps, onOpen }) {
     const ids = new Set(atRisk.map((o) => o.id));
     if (seen.current) {
       atRisk.filter((o) => !seen.current.has(o.id)).forEach((o) => {
-        toast.warning("השיבוץ בסיכון", { description: `${nameOf(o)} עדכן/ה שאינו/ה יכול/ה — ${o.org}` });
+        toast.warning("השיבוץ בסיכון", { description: `${nameOf(o)}: עדכון שאין אפשרות להגיע — ${o.org}` });
       });
     }
     seen.current = ids;
@@ -27,7 +27,7 @@ export function AssignmentRiskAlert({ opps, onOpen }) {
         <h2 className="text-lg font-bold">שיבוץ בסיכון ({atRisk.length})</h2>
       </div>
       <p className="mt-1 text-sm text-[#7a3a34]">
-        המרצה שנבחר/ה עדכן/ה שאינו/ה יכול/ה, המרצה לא הוסר/ה מההרצאה — ההחלטה על המשך השיבוץ בידיים שלך
+        התקבל עדכון מהמרצה המשובץ שאין אפשרות להגיע. השיבוץ עדיין בתוקף — ההחלטה על ההמשך בידיים שלך
       </p>
       <div className="mt-3 space-y-2">
         {atRisk.map((o) => (

@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import LecturerThumb from "./LecturerThumb";
+import LecturerLink from "./LecturerLink";
 import { PreferredMark, SystemMark } from "./LecturerMarks";
 import ValueMatch from "./ValueMatch";
 import LectureHistory from "./LectureHistory";
@@ -12,16 +13,27 @@ const STAGE_NOTE = { onboarding: "בתהליך קליטה", inactive: "לא פע
 // כרטיס מועמד אופקי, זהה למועמדים ולשאר המאגר — אותו גריד עמודות לכל המרצים:
 // בחירה וזהות · התאמת ערכים · הרצאות שהתקיימו. בחירה = סימון טורקיז ומסגרת עדינה, בלי מילוי.
 // source: "customer" (העדפת הלקוח) · "system" (המלצת המערכת) · null (שאר המאגר).
-export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank }) {
+// menuSpace — מקום בקצה הכרטיס לכפתור ⋯ שמונח מעליו (הכרטיס עצמו הוא כפתור בחירה, ולכן ה־⋯ לידו ולא בתוכו).
+// השם והתמונה — קישור לכרטיס המרצה (הבחירה שסומנה נשמרת לחזרה); לחיצה על שאר הכרטיס מסמנת או מבטלת בחירה.
+// הכרטיס הוא div עם role="button" (ולא <button>), כי קישור בתוך כפתור אינו HTML תקין.
+export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank, menuSpace = false }) {
   const note = STAGE_NOTE[lecturer.stageKey];
+  const onKey = (e) => {
+    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    onToggle?.();
+  };
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onToggle}
+      onKeyDown={onKey}
       aria-pressed={selected}
       className={cn(
-        "grid w-full items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3.5 py-2.5 text-right transition-colors",
+        "grid w-full cursor-pointer items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3.5 py-2.5 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         PICK_GRID,
+        menuSpace && "pe-11",
         selected ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]" : "border-border/80 hover:border-board-match/45"
       )}
     >
@@ -35,9 +47,13 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
         >
           {selected && <Check className="h-3 w-3" strokeWidth={3} />}
         </span>
-        <LecturerThumb lecturer={lecturer} size="row" />
+        <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="shrink-0 rounded-full">
+          <LecturerThumb lecturer={lecturer} size="row" />
+        </LecturerLink>
         <span className="min-w-0">
-          <span className="block break-words text-[15.5px] font-semibold leading-snug text-foreground">{lecturer.name}</span>
+          <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="block break-words text-[15.5px] font-semibold leading-snug text-foreground underline-offset-4 hover:text-primary hover:underline">
+            {lecturer.name}
+          </LecturerLink>
           {(source || note) && (
             <span className="mt-1 flex flex-wrap items-center gap-1">
               {source === "customer" && <PreferredMark />}
@@ -49,6 +65,6 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, source, 
       </span>
       {rank && <ValueMatch rank={rank} />}
       {rank && <LectureHistory done={rank.done} />}
-    </button>
+    </div>
   );
 }

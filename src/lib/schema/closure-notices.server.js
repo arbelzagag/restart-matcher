@@ -1,6 +1,7 @@
 // הודעות "הזימון נסגר" — הודעה אישית לכל מרצה שקיבל זימון, כשנבחר מרצה אחר או כשההרצאה בוטלה.
-// כל הודעה נכתבת רק פעם אחת לכל מרצה + הזדמנות + סוג, ואינה מזכירה מרצים אחרים.
+// הודעה אחת לכל מרצה + הזדמנות + סוג (מתחדשת רק אחרי בקשה חדשה), ואינה מזכירה מרצים אחרים.
 import { isEmpty } from "@/lib/schema/fields";
+import { findNotice, noticeTime, notifyLecturer, toMs } from "@/lib/schema/notify.server";
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -28,6 +29,8 @@ export function closureKind({ record, changed }) {
   return null;
 }
 
+// ״הפעם זה לא הסתדר״ נשלח שוב רק למי שקיבל בקשה חדשה אחרי ההודעה הקודמת שלו.
+// מי שהשיבוץ שלו בוטל כבר קיבל הודעה משלו — לא מקבל עליה עוד הודעה.
 export async function sendClosureNotices({ record, kind, db, save }) {
   const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, delivery_status: { $ne: "draft" } }, 500);
   const skip = kind === "lecturer_selected" ? record.assigned_lecturer_id : null;
@@ -39,9 +42,16 @@ export async function sendClosureNotices({ record, kind, db, save }) {
   const text = textFor(kind, account?.account_name || "", date);
 
   for (const lecturerId of lecturerIds) {
-    const sent = await db.find("LecturerNotification", { lecturer_id: lecturerId, opportunity_id: record.id, kind }, 1);
-    if (sent.length) continue;
-    const res = await save({ entity: "LecturerNotification", data: { lecturer_id: lecturerId, opportunity_id: record.id, kind, ...text } });
-    if (!res.ok) return { ok: false, errors: { _form: "חלק מההודעות למרצים לא נשלחו" } };
+    let since = 0;
+    if (kind === "lecturer_selected") {
+      since = Math.max(...checks.filter((c) => c.lecturer_id === lecturerId).map((c) => toMs(c.sent_at)));
+      const [selected, released] = await Promise.all([
+        findNotice(db, lecturerId, record.id, "lecturer_selected"),
+        findNotice(db, lecturerId, record.id, "assignment_released"),
+      ]);
+      if ((selected || released) && Math.max(noticeTime(selected), noticeTime(released)) >= since) continue;
+    }
+    const res = await notifyLecturer({ db, save, lecturerId, opportunityId: record.id, kind, ...text, since });
+    if (res && !res.ok) return { ok: false, errors: { _form: "חלק מההודעות למרצים לא נשלחו" } };
   }
 }

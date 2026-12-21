@@ -1,9 +1,11 @@
+import { topicLine } from "@/lib/topic-label";
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarClock, Check, X } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel } from "@/lib/lecturer-format";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
+import OpenDateBadge from "@/components/OpenDateBadge";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
 const BTN =
@@ -18,17 +20,20 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
   const days = request.date ? daysFromToday(request.date) : null;
   const participants = request.participants == null || request.participants === "" ? TBD : `${request.participants} משתתפים`;
   const values = request.values || [];
+  // מועד פתוח: הבקשה נשלחה בלי תאריך ושעה — שואלים על עניין, לא על זמינות.
+  const open = !!request.openDate;
 
   return (
     <article
-      className={`mb-5 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
-        primary ? "border-t-4 border-t-[#00ACC1]" : ""
+      className={`mb-5 rounded-[14px] border bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
+        open ? "border-[1.5px] border-dashed border-[#9d92e6]" : `border-[#d5e2e4] ${primary ? "border-t-4 border-t-[#00ACC1]" : ""}`
       }`}
     >
+      {open && <OpenDateBadge size="md" className="mb-3" />}
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h3 className="m-0 text-[20px] font-bold leading-[1.2] text-[#25383D] md:text-[22px]">{request.org || "ארגון טרם נקבע"}</h3>
-          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{request.topic || "נושא ההרצאה טרם נקבע"}</p>
+          <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-[#3d5458]">{topicLine(request.topic)}</p>
           {values.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
@@ -49,32 +54,42 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       </div>
 
       <dl className="mb-4 grid grid-cols-1 border-y border-[#e3ecee] sm:grid-cols-3">
-        <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : TBD} />
-        <Row label="שעה" value={request.time || TBD} />
+        {open ? (
+          <Row label="מועד" value="ייקבע בהמשך, יחד איתך" />
+        ) : (
+          <>
+            <Row label="יום ותאריך" value={request.date ? formatDateLong(request.date) : TBD} />
+            <Row label="שעה" value={request.time || TBD} />
+          </>
+        )}
         <Row label="מיקום ואופן ההרצאה" value={placeOf(request)} />
         <Row label="משתתפים" value={participants} />
         <Row label="קהל יעד" value={request.audience || TBD} />
       </dl>
 
-      {!request.locked && (
+      {!request.locked && (open ? (
+        <p className="mb-3 rounded-[10px] bg-[#f6f5fe] px-3 py-2 text-[14px] leading-relaxed text-[#3d3394]">
+          ההרצאה עוד בשלבי תכנון והמועד פתוח. אם היא מתאימה לך, אפשר לסמן שיש לך עניין או להציע מועדים שנוחים לך.
+        </p>
+      ) : (
         <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
-      )}
+      ))}
 
       <AnimatePresence initial={false}>
         {request.locked ? (
           <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות</p>
         ) : showAlt ? (
-          <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
+          <AltDateForm key="alt" open={open} onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (
           <div key="actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_YES}`}>
-              <Check className="h-[18px] w-[18px]" /> אני זמין
+              <Check className="h-[18px] w-[18px]" /> {open ? "יש לי עניין" : "המועד מתאים לי"}
             </button>
             <button onClick={() => onRespond({ answer: "unavailable" })} className={`${BTN} ${BTN_NO}`}>
-              <X className="h-[18px] w-[18px]" /> לא זמין
+              <X className="h-[18px] w-[18px]" /> {open ? "לא מתאים לי" : "המועד לא מתאים לי"}
             </button>
             <button onClick={() => setShowAlt(true)} className={`${BTN} ${BTN_ALT}`}>
-              <CalendarClock className="h-[18px] w-[18px]" /> הצע מועד אחר
+              <CalendarClock className="h-[18px] w-[18px]" /> {open ? "מועדים שנוחים לי" : "להציע מועד אחר"}
             </button>
           </div>
         )}

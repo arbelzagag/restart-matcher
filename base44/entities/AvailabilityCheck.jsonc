@@ -52,7 +52,10 @@
       "enum": [
         "app",
         "whatsapp",
-        "email"
+        "email",
+        "phone",
+        "meeting",
+        "other"
       ]
     },
     "offered_fee": {
@@ -72,6 +75,25 @@
     },
     "response_note": {
       "type": "string"
+    },
+    "answered_by": {
+      "type": "string",
+      "enum": [
+        "lecturer",
+        "admin"
+      ],
+      "description": "מי תיעד את התשובה: המרצה עצמו, או מנהל בשמו"
+    },
+    "answer_channel": {
+      "type": "string",
+      "enum": [
+        "app",
+        "phone",
+        "whatsapp",
+        "meeting",
+        "other"
+      ],
+      "description": "באיזה ערוץ נמסרה התשובה"
     },
     "alt_datetime": {
       "type": "string",

@@ -1,5 +1,5 @@
 // נוסח הודעת הוואטסאפ למרצים — טקסט חופשי עם משתנים בפורמט {{...}}.
-export const DEFAULT_WA_TEMPLATE = "היי {{שם_מרצה}}, יש לך הרצאה חדשה במערכת, תיכנס/י לאשר זמינות: {{קישור}}";
+export const DEFAULT_WA_TEMPLATE = "היי {{שם_מרצה}}, יש לך הרצאה חדשה במערכת, אפשר לאשר זמינות כאן: {{קישור}}";
 
 export const WA_VARS = [
   { key: "שם_מרצה", label: "שם המרצה" },
@@ -17,8 +17,9 @@ export function waValuesOf(form, lecturerName, origin) {
     "שם_מרצה": lecturerName || "",
     "ארגון": form.orgName || "",
     "נושא": form.topic || "",
-    "תאריך": fmtDate(form.date),
-    "שעה": form.time || "",
+    // בקשה עם מועד פתוח — בלי תאריך או שעה.
+    "תאריך": form.date && form.time ? fmtDate(form.date) : "מועד פתוח, ייקבע בהמשך",
+    "שעה": form.date && form.time ? form.time : "",
     "קישור": `${origin}/lecturer/requests`,
   };
 }

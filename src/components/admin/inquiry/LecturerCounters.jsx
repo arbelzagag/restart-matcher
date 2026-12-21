@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Clock, XCircle } from "lucide-react";
+import { CalendarClock, Check, Clock, Hourglass, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { responseGroupOf } from "@/lib/response-groups";
 
@@ -7,6 +7,7 @@ import { responseGroupOf } from "@/lib/response-groups";
 const ITEMS = [
   { key: "all", label: "נשלחו", text: "text-foreground", active: "border-foreground/20 bg-muted" },
   { key: "approved", label: "אישרו זמינות", icon: Check, text: "text-signal-ok", active: "border-signal-ok/40 bg-signal-ok-soft" },
+  { key: "interested", label: "מעוניינים · מועד פתוח", icon: Hourglass, text: "text-[#4b3db0]", active: "border-[#9d92e6] bg-[#efedfc]", hideEmpty: true },
   { key: "pending", label: "ממתינים לתשובה", icon: Clock, text: "text-signal-wait", active: "border-signal-wait/35 bg-signal-wait-soft" },
   { key: "alt", label: "הציע מועד חלופי", icon: CalendarClock, text: "text-signal-alt", active: "border-signal-alt/30 bg-signal-alt-soft" },
   { key: "declined", label: "לא זמינים", icon: XCircle, text: "text-muted-foreground", active: "border-border bg-muted/70" },
@@ -18,7 +19,7 @@ export default function LecturerCounters({ invited = [], filter = "all", onFilte
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="סינון בקשות זמינות">
-      {ITEMS.map((i) => {
+      {ITEMS.filter((i) => !i.hideEmpty || count(i.key) > 0).map((i) => {
         const n = count(i.key);
         const on = filter === i.key;
         const Icon = i.icon;

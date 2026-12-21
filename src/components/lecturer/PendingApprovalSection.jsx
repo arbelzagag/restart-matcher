@@ -1,3 +1,5 @@
+import { topicLine } from "@/lib/topic-label";
+
 import { Clock, MapPin } from "lucide-react";
 import { KINDS } from "@/lib/calendar-kinds";
 
@@ -15,9 +17,9 @@ export default function PendingApprovalSection({ events }) {
         {rows.map((e) => (
           <div key={e.id} className={`flex items-center gap-4 rounded-xl border border-border border-r-4 bg-card p-4 shadow-sm ${k.bar}`}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-foreground">{e.topic || "הרצאה"}</span>
+              <span className="block truncate text-sm font-semibold text-foreground">{e.org || "הרצאה"}</span>
               <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>{e.org}</span>
+                <span>{topicLine(e.topic)}</span>
                 <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{formatDateLong(e.date)}{e.time ? ` · ${e.time}` : ""}</span>
                 {e.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{e.location}</span>}
               </span>

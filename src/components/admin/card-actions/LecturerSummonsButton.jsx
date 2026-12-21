@@ -15,7 +15,7 @@ function buildMessage(opportunity, lecturer) {
   const date = opportunity.date || "טרם נקבע";
   const time = opportunity.time || "—";
   return `שלום ${lecturer.name},
-יש לי פנייה להרצאה בנושא "${opportunity.topic || "—"}" ב-${opportunity.org || "—"}
+יש לי פנייה להרצאה${opportunity.topic ? ` בנושא "${opportunity.topic}"` : ""} ב-${opportunity.org || "—"}
 תאריך: ${date}, שעה: ${time}
 האם זמין/ה?`;
 }
