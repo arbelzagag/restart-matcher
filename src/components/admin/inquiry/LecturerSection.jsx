@@ -81,6 +81,7 @@ export default function LecturerSection({
         live={live}
         nameOf={(id) => byId.get(id)?.name || "מרצה"}
         allowAlternatives={allowAlternatives}
+        opportunity={opportunity}
       />
 
       {view === "candidates" ? (

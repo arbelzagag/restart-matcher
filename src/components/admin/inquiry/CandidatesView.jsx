@@ -14,7 +14,8 @@ const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x
 // בחירה אינה שולחת דבר; שליחה רק מהסרגל, ורק למי שאין לו בקשה פעילה.
 export default function CandidatesView({ featured, pool, selected, toggle, byId, liveIds, more, onSend, canSend, blockers, override, busy, onDirect }) {
   const [q, setQ] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  // כשכל המועמדים המובילים כבר קיבלו בקשה — שאר המאגר פתוח מיד, כדי שהלשונית לא תיראה ריקה.
+  const [showAll, setShowAll] = useState(() => !featured.length);
   const t = q.trim();
   const shownFeatured = featured.filter((r) => matches(r.lecturer, t));
   const shownPool = pool.filter((r) => matches(r.lecturer, t));
