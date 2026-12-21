@@ -105,7 +105,9 @@ const RECENT_DAYS = 14;
 const ATTENTION_ORDER = { withdrawn: 0, followup_due: 1, no_price: 2, changed_after_assign: 3, lecturer_details: 4, feedback_new: 5, feedback_missing: 6 };
 // דחיפות, כדי שניר יראה במבט אחד מה קודם: urgent — היום, לפני הכל; today — לטפל היום; later — כשיש זמן.
 const URGENCY = { withdrawn: "urgent", changed_after_assign: "today", no_price: "today", lecturer_details: "today", feedback_new: "later", feedback_missing: "later" };
-const urgencyOf = (it) => (it.kind === "followup_due" ? (it.due === "overdue" ? "urgent" : "today") : URGENCY[it.kind] || "today");
+// מעקב שעבר לפני יותר משבוע כבר לא ״דחוף״ — הוא נשכח, ועובר ל״כשיש זמן״ בקבוצה משלו, כדי שלא יקבור את מה שבאמת דחוף.
+const STALE_DAYS = 7;
+const urgencyOf = (it) => (it.kind === "followup_due" ? (it.stale ? "later" : it.due === "overdue" ? "urgent" : "today") : URGENCY[it.kind] || "today");
 const URGENCY_ORDER = { urgent: 0, today: 1, later: 2 };
 const PROFILE_DAYS = 7;
 const FEEDBACK_DAYS = 30;
@@ -134,7 +136,8 @@ export const adminAttention = createServerFn({ method: "GET" })
     for (const o of opps) {
       const due = !CLOSED(o) && followupDue(o.followupAt);
       if (due) {
-        items.push({ ...base(o), kind: "followup_due", at: null, due,
+        const stale = due === "overdue" && String(o.followupAt).slice(0, 10) < new Date(Date.now() - STALE_DAYS * 86400000).toISOString().slice(0, 10);
+        items.push({ ...base(o), kind: "followup_due", at: null, due, stale,
           text: `${due === "overdue" ? "מעקב מול הלקוח באיחור" : "מעקב מול הלקוח להיום"}: ${o.followupAction || "לחזור ללקוח"}`,
           note: `נקבע ל־${fmtNaive(o.followupAt)}` });
       }

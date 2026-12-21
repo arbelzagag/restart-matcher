@@ -29,6 +29,11 @@ function Row({ it, level, action }) {
         <p className="flex min-w-0 flex-1 items-baseline gap-2 text-[13.5px]">
           <span className="shrink-0 font-bold text-foreground">{it.title}</span>
           {it.date && <bdi className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{dmy(it.date)}{it.time ? ` · ${it.time}` : ""}</bdi>}
+          {it.copies?.length > 1 && (
+            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800" title="כנראה פנייה כפולה במערכת">
+              {it.copies.length} פניות זהות
+            </span>
+          )}
           <span className="min-w-0 truncate text-[12.5px] text-muted-foreground" title={it.text}>{shortText(it.text)}</span>
         </p>
         {it.note && (
@@ -92,8 +97,9 @@ export default function AttentionPanel({ items }) {
       <div className="sticky top-0 z-[2] -mx-1 mb-4 flex gap-2 bg-background/95 px-1 py-2 backdrop-blur">
         {levels.map((l) => (
           <button key={l.key} type="button" onClick={() => jump(l.key)} disabled={!l.count}
-            className={cn("flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[14px] font-bold disabled:opacity-40", TONE[l.key].pill)}>
-            {l.label} <span className="text-[20px] tabular-nums leading-none">{l.count}</span>
+            className={cn("flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[14px] font-bold",
+              l.count ? TONE[l.key].pill : "border border-border bg-card text-muted-foreground")}>
+            {l.label} {l.count ? <span className="text-[20px] tabular-nums leading-none">{l.count}</span> : <span className="text-[13px] font-semibold">אין ✓</span>}
           </button>
         ))}
       </div>

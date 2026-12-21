@@ -247,6 +247,13 @@ describe("מעקב שוטף מול הלקוח", () => {
     expect(followupDue("2026-12-20T10:00:00", new Date("2026-12-19T22:30:00Z"))).toBe("today");
   });
 
+  it("מעקב שעבר לפני יותר משבוע: לא דחוף, אלא ״כשיש זמן״", async () => {
+    at("2026-12-20T09:00:00+02:00");
+    const fake = inquiryScenario({ opportunity: { sales_status: "in_review", call_completed_at: "2026-12-01T08:00:00.000Z", next_followup_at: "2026-12-05T08:30:00", next_action: "לחזור" } });
+    const [item] = await adminAttention({ context: fake.contextFor(ADMIN) });
+    expect(item).toMatchObject({ kind: "followup_due", due: "overdue", stale: true, urgency: "later" });
+  });
+
   it("פנייה שבוטלה לא דורשת מעקב", async () => {
     at("2026-12-20T09:00:00+02:00");
     const fake = inquiryScenario({ opportunity: { sales_status: "did_not_happen", loss_reason: "other", next_followup_at: "2026-12-19T08:30:00", next_action: "לחזור" } });

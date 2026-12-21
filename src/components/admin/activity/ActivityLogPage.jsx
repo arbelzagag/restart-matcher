@@ -6,6 +6,7 @@ import { CATEGORIES, CATEGORY_KEYS, PERIODS, TAGS, countByCategory, inPeriod, ma
 import { cn } from "@/lib/utils";
 import ActivityTimeline, { STYLE, TagChip } from "./ActivityTimeline";
 import AttentionPanel from "./AttentionPanel";
+import { groupAttention } from "@/lib/attention-groups";
 
 const FAIL = "לא הצלחנו לטעון את היומן";
 const PAGE = 100;
@@ -112,7 +113,10 @@ export function ActivityLogPage() {
 
   const tabFailed = failed[tab];
   const loading = tab === "attention" ? items === null : shown === null;
-  const urgent = items?.filter((it) => it.urgency === "urgent").length || 0;
+  // המונים בלשונית — אחרי איחוד פניות זהות, כמו ברשימה עצמה.
+  const levels = useMemo(() => (items ? groupAttention(items) : []), [items]);
+  const urgent = levels.find((l) => l.key === "urgent")?.count || 0;
+  const attentionCount = levels.reduce((n, l) => n + l.count, 0);
 
   return (
     <div className="mx-auto max-w-[960px] px-5 py-8">
@@ -122,7 +126,7 @@ export function ActivityLogPage() {
       <p className="mt-1 text-[14px] text-muted-foreground">מה דורש טיפול עכשיו, ומה קרה במערכת לפי קטגוריות.</p>
 
       <div role="tablist" className="mt-5 flex gap-1 border-b border-border">
-        {[["attention", "דורש תשומת לב", items?.length], ["all", "כל הפעולות"]].map(([key, label, count]) => (
+        {[["attention", "דורש תשומת לב", attentionCount], ["all", "כל הפעולות"]].map(([key, label, count]) => (
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)}
             className={cn("-mb-px flex items-center gap-2 border-b-2 px-3 pb-2 text-[14.5px] font-bold",
               tab === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>

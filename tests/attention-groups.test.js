@@ -26,7 +26,18 @@ describe("קיבוץ ״דורש תשומת לב״", () => {
     expect(later.groups[1].items.map((i) => i.date)).toEqual(["2026-12-01", "2026-12-10", undefined]);
   });
 
-  it("דחוף פתוח ומוצג במלואו; להיום פתוח עם 3 ראשונים; כשיש זמן סגור", () => {
-    expect(LEVELS.map((l) => [l.key, l.open, l.preview])).toEqual([["urgent", true, Infinity], ["today", true, 3], ["later", false, 5]]);
+  it("דחוף פתוח עם 5 ראשונים; להיום פתוח עם 3 ראשונים; כשיש זמן סגור", () => {
+    expect(LEVELS.map((l) => [l.key, l.open, l.preview])).toEqual([["urgent", true, 5], ["today", true, 3], ["later", false, 5]]);
+  });
+
+  it("מעקב שנשכח (יותר משבוע) בקבוצה משלו", () => {
+    expect(groupKeyOf({ kind: "followup_due", due: "overdue", stale: true })).toBe("followup_stale");
+  });
+
+  it("אותה פנייה פעמיים: שורה אחת עם שני עותקים", () => {
+    const dup = { kind: "followup_due", due: "overdue", urgency: "urgent", title: "עדי שכם", date: "2026-11-21", time: "09:00", text: "מעקב: לחזור" };
+    const [urgent] = groupAttention([{ ...dup, opportunityId: "a" }, { ...dup, opportunityId: "b" }, { ...dup, title: "אחר", opportunityId: "c" }]);
+    expect(urgent.count).toBe(2);
+    expect(urgent.groups[0].items[0].copies.map((c) => c.opportunityId)).toEqual(["a", "b"]);
   });
 });
