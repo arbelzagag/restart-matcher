@@ -1,9 +1,11 @@
 // מפתח התשלומים: חלוקת המחיר בין המרצה לעמותה, ושינוי ידני להזדמנות אחת בשיבוץ.
 import { describe, it, expect } from "vitest";
-import { ADMIN } from "./support/fake-base44.js";
+import { ADMIN, STAFF } from "./support/fake-base44.js";
 import { inquiryScenario, sentCheck, awaitingAssignment } from "./support/scenario.js";
 import { adminAssignLecturer, lecturerFeeFor } from "@/lib/assignment-fns";
-import { defaultLecturerFee, splitOf, tierFor, tierText, lecturerFeeError } from "@/lib/payment-split";
+import { SPLIT_TIERS, defaultLecturerFee, splitOf, tierFor, tierText, lecturerFeeError, tiersError, tiersFromStored, tiersToStored } from "@/lib/payment-split";
+import { getSettings, getPaymentKey, savePaymentKey, saveMessageTemplate } from "@/lib/settings-fns";
+import { fillLines } from "@/lib/message-templates";
 
 describe("the fixed payment key", () => {
   it.each([
@@ -94,5 +96,92 @@ describe("assigning with the payment key", () => {
     const fake = ready({ quoted_amount: 1000 });
     const res = await assign(fake);
     expect(res.channels.values["שכר"]).toBe("₪750");
+  });
+});
+
+describe("editing the fixed key", () => {
+  it("accepts a valid key and rejects broken ones", () => {
+    expect(tiersError(SPLIT_TIERS)).toBe("");
+    expect(tiersError([])).toBe("צריך לפחות מדרגה אחת");
+    expect(tiersError([{ upTo: 1000, lecturerPct: 80 }, { upTo: 500, lecturerPct: 50 }, { upTo: Infinity, lecturerPct: 40 }]))
+      .toBe("מדרגה 2: הגבול צריך להיות גבוה מהמדרגה הקודמת");
+    expect(tiersError([{ upTo: 1000, lecturerPct: 120 }, { upTo: Infinity, lecturerPct: 50 }]))
+      .toBe("מדרגה 1: האחוז למרצה צריך להיות מספר שלם בין 0 ל-100");
+    expect(tiersError([{ upTo: 0, lecturerPct: 80 }, { upTo: Infinity, lecturerPct: 50 }]))
+      .toBe("מדרגה 1: הגבול העליון צריך להיות מספר שלם וחיובי");
+  });
+
+  it("round-trips through storage, and falls back to the default when the stored key is broken", () => {
+    const tiers = [{ upTo: 1000, lecturerPct: 90 }, { upTo: Infinity, lecturerPct: 60 }];
+    expect(tiersToStored(tiers)).toEqual([{ up_to: 1000, lecturer_pct: 90 }, { up_to: null, lecturer_pct: 60 }]);
+    expect(tiersFromStored(tiersToStored(tiers))).toEqual(tiers);
+    expect(tiersFromStored(null)).toBe(SPLIT_TIERS);
+    expect(tiersFromStored([{ up_to: 10, lecturer_pct: 500 }, { up_to: null, lecturer_pct: 1 }])).toBe(SPLIT_TIERS);
+  });
+
+  it("computes with a custom key", () => {
+    const tiers = [{ upTo: 1000, lecturerPct: 90 }, { upTo: Infinity, lecturerPct: 60 }];
+    expect(defaultLecturerFee(1000, tiers)).toBe(900);
+    expect(defaultLecturerFee(2000, tiers)).toBe(1200);
+    expect(tierText(tierFor(2000, tiers), tiers)).toBe("מעל 1,000 ₪: 60% למרצה, 40% לעמותה");
+  });
+});
+
+describe("settings (server)", () => {
+  const fake = () => inquiryScenario({ opportunity: { ...awaitingAssignment, quoted_amount: 2000 }, checks: [sentCheck("chk_a", "lec_a", "available")] });
+
+  it("returns the defaults before anything was saved", async () => {
+    const s = await getSettings({ context: fake().contextFor(ADMIN) });
+    expect(s.tiers).toEqual([{ upTo: 500, lecturerPct: 100 }, { upTo: 3000, lecturerPct: 75 }, { upTo: null, lecturerPct: 50 }]);
+    expect(s.templates.client_confirmation_email.body).toContain("מחיר: {{מחיר}}");
+  });
+
+  it("only admins may read or change settings", async () => {
+    await expect(getSettings({ context: fake().contextFor(STAFF) })).rejects.toThrow();
+    await expect(savePaymentKey({ data: { tiers: [{ upTo: null, lecturerPct: 50 }] }, context: fake().contextFor(STAFF) })).rejects.toThrow();
+  });
+
+  it("refuses a broken key", async () => {
+    const res = await savePaymentKey({ data: { tiers: [{ upTo: 1000, lecturerPct: 101 }, { upTo: null, lecturerPct: 50 }] }, context: fake().contextFor(ADMIN) });
+    expect(res.ok).toBe(false);
+  });
+
+  it("a saved key is used for the next assignment", async () => {
+    const f = fake();
+    const ctx = f.contextFor(ADMIN);
+    expect((await savePaymentKey({ data: { tiers: [{ upTo: 1000, lecturerPct: 90 }, { upTo: null, lecturerPct: 60 }] }, context: ctx })).ok).toBe(true);
+    expect((await getPaymentKey({ context: ctx }))).toEqual([{ upTo: 1000, lecturerPct: 90 }, { upTo: null, lecturerPct: 60 }]);
+    const res = await adminAssignLecturer({ data: { opportunityId: "opp_1", lecturerId: "lec_a", clientApproved: true }, context: ctx });
+    expect(res.ok).toBe(true);
+    expect(f.row("Opportunity", "opp_1").lecturer_fee).toBe(1200);
+  });
+
+  it("saved message templates are used after the assignment", async () => {
+    const f = fake();
+    const ctx = f.contextFor(ADMIN);
+    await saveMessageTemplate({ data: { key: "client_confirmation_email", subject: "שובץ! {{תאריך}}", body: "היי {{שם_איש_קשר}}\nהמרצה שלכם: {{מרצה}}\nעלות: {{מחיר}}" }, context: ctx });
+    await saveMessageTemplate({ data: { key: "assignment_whatsapp", body: "שלום {{שם_מרצה}}, תגמול: {{שכר}}" }, context: ctx });
+    const res = await adminAssignLecturer({ data: { opportunityId: "opp_1", lecturerId: "lec_a", clientApproved: true }, context: ctx });
+    expect(res.channels.clientEmail.body).toBe("היי רונית ישראלי\nהמרצה שלכם: דנה כהן\nעלות: ₪2,000");
+    expect(res.channels.whatsappTemplate).toBe("שלום {{שם_מרצה}}, תגמול: {{שכר}}");
+    // שמירה שנייה מעדכנת את אותה תבנית ולא יוצרת עוד אחת.
+    await saveMessageTemplate({ data: { key: "assignment_whatsapp", body: "נוסח אחר" }, context: ctx });
+    expect(f.rows("MessageTemplate").filter((t) => t.key === "assignment_whatsapp")).toHaveLength(1);
+  });
+
+  it("an email template needs a subject", async () => {
+    const res = await saveMessageTemplate({ data: { key: "client_confirmation_email", subject: "", body: "x" }, context: fake().contextFor(ADMIN) });
+    expect(res).toEqual({ ok: false, errors: { subject: "צריך נושא למייל" } });
+  });
+});
+
+describe("filling a template", () => {
+  it("drops a labelled line whose values are empty, and keeps the rest", () => {
+    const tpl = "שלום {{שם}},\nמיקום: {{מיקום}}\nמועד: {{תאריך}} בשעה {{שעה}}\nתודה";
+    expect(fillLines(tpl, { "שם": "רונית", "מיקום": "", "תאריך": "24/12", "שעה": "" })).toBe("שלום רונית,\nמועד: 24/12\nתודה");
+    expect(fillLines(tpl, { "שם": "", "מיקום": "חיפה", "תאריך": "", "שעה": "" })).toBe("שלום,\nמיקום: חיפה\nתודה");
+  });
+  it("cleans a dangling separator in a subject", () => {
+    expect(fillLines("ההרצאה שובצה · {{תאריך}}", { "תאריך": "" })).toBe("ההרצאה שובצה");
   });
 });

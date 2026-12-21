@@ -1,18 +1,18 @@
 import { useId } from "react";
 import { Pencil, RotateCcw } from "lucide-react";
 import { fmtMoney } from "@/lib/client-confirmation";
-import { SPLIT_TIERS, tierText, defaultLecturerFee, splitOf, lecturerFeeError } from "@/lib/payment-split";
+import { tierText, defaultLecturerFee, splitOf, lecturerFeeError } from "@/lib/payment-split";
 import { cn } from "@/lib/utils";
 
 const str = (v) => String(v ?? "").trim();
 
 // חלוקת התשלום בין המרצה לעמותה, לפי המפתח הקבוע.
 // ״שינוי להזדמנות הזו״ פותח שדה לתגמול אחר למרצה (בשקלים או באחוזים) — נשמר רק בהזדמנות הזו.
-export default function PaymentSplit({ price, free, volunteer, lecturerFee, setLecturerFee, offeredFee }) {
+export default function PaymentSplit({ price, free, volunteer, lecturerFee, setLecturerFee, offeredFee, tiers }) {
   const id = useId();
   const custom = str(lecturerFee) !== "";
   const hasPrice = str(price) !== "" && !free;
-  const split = hasPrice ? splitOf(price, custom ? lecturerFee : null) : null;
+  const split = hasPrice && tiers ? splitOf(price, custom ? lecturerFee : null, tiers) : null;
   const error = lecturerFeeError(hasPrice ? price : null, lecturerFee);
 
   if (volunteer) {
@@ -85,8 +85,8 @@ export default function PaymentSplit({ price, free, volunteer, lecturerFee, setL
       {hasPrice && (
         <p className="mt-2.5 text-[12px] text-muted-foreground">
           {split?.custom
-            ? <>לפי המפתח הקבוע היה: {fmtMoney(defaultLecturerFee(price))} למרצה ({tierText(split.tier)})</>
-            : <>לפי המפתח הקבוע · {tierText(split?.tier)}</>}
+            ? <>לפי המפתח הקבוע היה: {fmtMoney(defaultLecturerFee(price, tiers))} למרצה ({tierText(split.tier, tiers)})</>
+            : <>לפי המפתח הקבוע · {tierText(split?.tier, tiers)}</>}
         </p>
       )}
       {offeredFee != null && split && Number(offeredFee) !== split.lecturer && (
@@ -96,9 +96,10 @@ export default function PaymentSplit({ price, free, volunteer, lecturerFee, setL
       <details className="mt-2 text-[12px] text-muted-foreground">
         <summary className="cursor-pointer select-none font-semibold">המפתח הקבוע</summary>
         <ul className="mt-1 space-y-0.5">
-          {SPLIT_TIERS.map((t) => (
-            <li key={t.label} className={cn(split?.tier === t && "font-semibold text-foreground")}>{tierText(t)}</li>
+          {(tiers || []).map((t, i) => (
+            <li key={i} className={cn(split?.tier === t && "font-semibold text-foreground")}>{tierText(t, tiers)}</li>
           ))}
+          <li><a href="/settings" className="font-semibold text-primary hover:underline">שינוי המפתח לכל ההרצאות במסך ״הגדרות״</a></li>
         </ul>
       </details>
     </Box>

@@ -14,7 +14,8 @@ const str = (v) => String(v ?? "").trim();
 
 // תוכן חלון השיבוץ, לפי הסדר: המרצה · פרטי ההרצאה והלקוח · השלמת הפרטים · אישור הלקוח · אישור השיבוץ.
 // אותם תנאים שהשרת אוכף; הפעולה נפתחת ברגע שכולם מתקיימים — בלי שמירה נפרדת או רענון.
-export default function AssignmentForm({ opportunity: o, lecturer, editor, busy, error, onCancel, onConfirm }) {
+// tiers — מפתח התשלומים השמור; עד שהוא נטען אי אפשר לאשר.
+export default function AssignmentForm({ opportunity: o, lecturer, editor, busy, error, onCancel, onConfirm, tiers }) {
   const saved = formFromView(o);
   const current = editor?.form || saved;
   // הפרטים שחסרו בפתיחת החלון נשארים מוצגים גם בזמן ההקלדה.
@@ -32,7 +33,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const feeError = formatErrorsOf({ ...saved, fee: values.fee }).fee;
   const priced = hasFee && !free && !feeError;
   const customSet = str(customFee) !== "";
-  const split = priced ? splitOf(values.fee, customSet ? customFee : null) : null;
+  const split = priced && tiers ? splitOf(values.fee, customSet ? customFee : null, tiers) : null;
   const splitError = lecturerFeeError(priced ? values.fee : null, customFee);
   // התגמול שיישמר ויוצג למרצה: לפי החלוקה, או סכום שהוזן כשאין מחיר. null — ייקבע בתיאום.
   const lecturerFee = o.isVolunteer || splitError ? null : split ? split.lecturer : customSet && !splitError ? Number(customFee) : null;
@@ -50,7 +51,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
     missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
     !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
   ].filter(Boolean);
-  const ready = !blocks.length && !open.length;
+  const ready = !blocks.length && !open.length && !!tiers;
   // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה.
   const patch = editor ? Object.fromEntries(Object.entries(values).filter(([k, v]) => str(v) !== str(saved[k]))) : {};
   const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, clientApproved, lecturerFee });
@@ -76,6 +77,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
           lecturerFee={customFee}
           setLecturerFee={setCustomFee}
           offeredFee={approval?.offeredFee ?? null}
+          tiers={tiers}
         />
       </AssignCompletion>
       <WhatWillBeSent opportunity={o} lecturer={lecturer} fee={values.fee} free={free} lecturerFee={lecturerFee} />

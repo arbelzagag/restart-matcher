@@ -1,0 +1,53 @@
+{
+  "name": "AppSetting",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "enum": [
+        "payment_split"
+      ],
+      "description": "איזו הגדרה הרשומה מחזיקה"
+    },
+    "payment_tiers": {
+      "type": "array",
+      "description": "מפתח התשלומים: מדרגות לפי המחיר ללקוח. למדרגה האחרונה אין גבול עליון (up_to ריק)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "up_to": {
+            "type": "number"
+          },
+          "lecturer_pct": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
