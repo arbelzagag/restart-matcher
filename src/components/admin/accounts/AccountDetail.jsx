@@ -1,7 +1,7 @@
 // עמוד תיק לקוח — שורת ארגון קומפקטית וטבלת הזדמנויות. אנשי קשר מוסתרים.
 import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { AccountDossier } from "./AccountDossier";
 import { OpportunitiesLedger } from "./OpportunitiesLedger";
@@ -67,8 +67,19 @@ export function AccountDetail({ accountId }) {
           >
             <ArrowRight className="h-5 w-5" /> חזרה ללקוחות
           </button>
-          <h1 className="mt-5 text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
-          <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
+              <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+            </div>
+            {/* הזמנה חוזרת — לקוח פרטי וארגון באותו אופן: פנייה חדשה שנשמרת בכרטיס הזה. */}
+            <button
+              onClick={() => navigate({ to: "/inquiries/new", search: { account: account.id } })}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00707a] px-5 text-base font-semibold text-white transition-colors hover:bg-[#005d66]"
+            >
+              <Plus className="h-5 w-5" /> פנייה חדשה ללקוח
+            </button>
+          </div>
         </div>
 
         {/* שורת פרטי ארגון */}

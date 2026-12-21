@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { base44 } from "@/api/base44Client";
 import { Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
@@ -55,7 +56,7 @@ const GROUP_OF_FIELD = Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f)
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
-export default function InquiryWorkspace({ opportunity }) {
+export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const isNew = !opportunity;
   const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : EMPTY_INQUIRY));
   const [confirmed, setConfirmed] = useState(() => opportunity?.confirmedFields || []);
@@ -84,7 +85,7 @@ export default function InquiryWorkspace({ opportunity }) {
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
-  const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const { accountMatches, phoneMatch, contactOf, query: matchQuery } = useClientMatch(form, isNew);
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
     match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
@@ -123,7 +124,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const set = (key, val) => {
     const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
-    if (key === "orgName") setAccountId(null);
+    // שינוי השם שלפיו נבחר הלקוח, או של סוג הלקוח — הבחירה מתבטלת.
+    if (key === "orgName" || key === "customerType" || (key === "contactName" && isIndividual(form))) setAccountId(null);
     if (FIELD_KEYS.includes(key) && !now) setConfirmed((c) => c.filter((k) => k !== key));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
@@ -280,17 +282,29 @@ export default function InquiryWorkspace({ opportunity }) {
     setPendingSend(null);
     return doSend(ids);
   };
-  // בחירת לקוח קיים ממלאת את פרטי הארגון ואיש הקשר הראשי.
-  const pickAccount = (a) => {
+  // בחירת לקוח קיים (ארגון או לקוח פרטי) ממלאת את פרטי הלקוח ואיש הקשר הראשי.
+  // הבחירה נקבעת אחרון — מילוי השדות עצמו מבטל בחירה קודמת.
+  const pickAccount = (a, contact) => {
     if (!a) return setAccountId(null);
-    const c = contactOf(a);
+    const c = contact || contactOf(a);
     set("orgName", a.account_name || "");
-    setAccountId(a.id);
     if (a.customer_type) set("customerType", a.customer_type);
-    if (c?.full_name) set("contactName", c.full_name);
+    const name = c?.full_name || (a.customer_type === "individual" ? a.account_name : "");
+    if (name) set("contactName", name);
     if (c?.phone || a.phone) set("phone", c?.phone || a.phone);
     if (c?.email || a.email) set("email", c?.email || a.email);
+    setAccountId(a.id);
   };
+  // פתיחה מכרטיס הלקוח: הלקוח ואיש הקשר הראשי שלו נבחרים מראש.
+  useEffect(() => {
+    if (!isNew || !presetAccountId) return;
+    let live = true;
+    base44.entities.Account.get(presetAccountId).then(async (a) => {
+      const c = a?.primary_contact_id ? await base44.entities.Contact.get(a.primary_contact_id).catch(() => null) : null;
+      if (live && a) { pickAccount(a, c); setDirty(false); }
+    }).catch(() => null);
+    return () => { live = false; };
+  }, [presetAccountId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lecturerOf = (id) => lecturers.find((l) => l.id === id);
   const nameOf = (id) => lecturerOf(id)?.name || "מרצה";
 
@@ -349,7 +363,7 @@ export default function InquiryWorkspace({ opportunity }) {
       snapshot: snapshotOf,
       restore: restoreOf,
       extra: {
-        orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
+        [isIndividual(form) ? "contactName" : "orgName"]: isNew && <ClientMatchHint query={matchQuery} matches={accountMatches} selectedId={accountId} onSelect={(a) => pickAccount(a)} onCreateNew={() => setAccountId("new")} />,
         phone: isNew && phoneMatch && <p className="mt-1 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
       },
     };
