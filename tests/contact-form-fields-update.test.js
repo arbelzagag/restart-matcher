@@ -33,6 +33,14 @@ describe("טופס ההזמנה: עדכון השדות", () => {
     expect(DEFAULT_FORM.fields.find((f) => f.id === "values").label).toContain("עד 5");
   });
 
+  it("ערכים חשובים — שדה חובה, לפחות ערך אחד", () => {
+    expect(isFieldRequired(DEFAULT_FORM.fields.find((f) => f.id === "values"))).toBe(true);
+    // גם אם בעורך סומן ״לא חובה״
+    expect(isFieldRequired({ id: "values", type: "values", required: false })).toBe(true);
+    const errors = validateAnswers(DEFAULT_FORM.fields, { ...answers, values: [] }, [], [{ id: "val_1" }]);
+    expect(errors).toEqual({ values: "יש לבחור לפחות ערך אחד" });
+  });
+
   it("נושא ההרצאה הוסר מהטופס ומרשימת השיוכים", () => {
     expect(DEFAULT_FORM.fields.some((f) => f.id === "topic" || f.maps_to === "requested_topic")).toBe(false);
     expect(MAPS_TO.some((m) => m.value === "requested_topic")).toBe(false);
