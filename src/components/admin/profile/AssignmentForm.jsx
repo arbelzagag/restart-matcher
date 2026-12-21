@@ -7,6 +7,8 @@ import AssignLectureDetails from "./AssignLectureDetails";
 import AssignCompletion from "./AssignCompletion";
 import AssignmentTerms from "./AssignmentTerms";
 import WhatWillBeSent from "./WhatWillBeSent";
+import PaymentSplit from "./PaymentSplit";
+import { splitOf, lecturerFeeError } from "@/lib/payment-split";
 
 const str = (v) => String(v ?? "").trim();
 
@@ -20,12 +22,20 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const [values, setValues] = useState(() => Object.fromEntries(["fee", ...keys].map((k) => [k, current[k] ?? ""])));
   const [noCharge, setNoCharge] = useState(false);
   const [clientApproved, setClientApproved] = useState(false);
+  // תגמול למרצה שניר קבע להזדמנות הזו. ריק — לפי מפתח התשלומים הקבוע.
+  const [customFee, setCustomFee] = useState("");
 
   const approval = approvalOf(o, lecturer.id);
   const valid = approvalValid(approval, o);
   const hasFee = str(values.fee) !== "";
   const free = (noCharge && !hasFee) || o.isVolunteer;
   const feeError = formatErrorsOf({ ...saved, fee: values.fee }).fee;
+  const priced = hasFee && !free && !feeError;
+  const customSet = str(customFee) !== "";
+  const split = priced ? splitOf(values.fee, customSet ? customFee : null) : null;
+  const splitError = lecturerFeeError(priced ? values.fee : null, customFee);
+  // התגמול שיישמר ויוצג למרצה: לפי החלוקה, או סכום שהוזן כשאין מחיר. null — ייקבע בתיאום.
+  const lecturerFee = o.isVolunteer || splitError ? null : split ? split.lecturer : customSet && !splitError ? Number(customFee) : null;
   const missing = assignMissingOf({ ...current, ...values });
   // חסימות ממשיות — מוצגות בבולטות. פרטים פתוחים — רמז שקט ליד הפעולה.
   const blocks = [
@@ -35,6 +45,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   ].filter(Boolean);
   const open = [
     feeError,
+    splitError,
     !hasFee && !free && "אי אפשר לשבץ בלי מחיר. יש להזין את המחיר שסוכם, או לסמן ״ללא חיוב ללקוח״",
     missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
     !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
@@ -42,7 +53,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const ready = !blocks.length && !open.length;
   // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה.
   const patch = editor ? Object.fromEntries(Object.entries(values).filter(([k, v]) => str(v) !== str(saved[k]))) : {};
-  const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, clientApproved });
+  const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, clientApproved, lecturerFee });
 
   return (
     <div className="space-y-3">
@@ -57,14 +68,27 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
         volunteer={o.isVolunteer}
         feeError={feeError}
         editable={!!editor}
-      />
-      <WhatWillBeSent opportunity={o} lecturer={lecturer} fee={values.fee} free={free} />
+      >
+        <PaymentSplit
+          price={feeError ? "" : values.fee}
+          free={free}
+          volunteer={o.isVolunteer}
+          lecturerFee={customFee}
+          setLecturerFee={setCustomFee}
+          offeredFee={approval?.offeredFee ?? null}
+        />
+      </AssignCompletion>
+      <WhatWillBeSent opportunity={o} lecturer={lecturer} fee={values.fee} free={free} lecturerFee={lecturerFee} />
       <AssignmentTerms clientApproved={clientApproved} setClientApproved={setClientApproved} />
 
-      <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-        עם האישור המרצה ישובץ להרצאה, שאר בקשות הזמינות ייסגרו (התשובות נשמרות) והמרצה יקבל הודעה במערכת.
-        הודעת WhatsApp ודוא״ל זימון למרצה, ואישור השיבוץ ללקוח, נשלחים בלחיצה מהמסך הבא. שום דבר לא נשלח ללקוח אוטומטית.
-      </p>
+      <div className="text-[12.5px] leading-relaxed text-muted-foreground">
+        <p className="font-semibold text-foreground">מה קורה כשמאשרים</p>
+        <ul className="mt-0.5 list-disc space-y-0.5 ps-4">
+          <li>המרצה משובץ ומקבל הודעה במערכת. שאר בקשות הזמינות נסגרות, והתשובות נשמרות</li>
+          <li>WhatsApp ומייל למרצה, ומייל אישור ללקוח, נשלחים רק בלחיצה במסך הבא</li>
+          <li>שום דבר לא נשלח ללקוח אוטומטית</li>
+        </ul>
+      </div>
 
       {(error || blocks[0]) && (
         <div role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-[13px] font-semibold text-destructive">

@@ -6,12 +6,13 @@ import FieldInput from "@/components/admin/inquiry/FieldInput";
 // השלמת הפרטים לסגירת ההזמנה: המחיר שסוכם, ורק הפרטים שחסרים לפי הוולידציה הקיימת.
 // מחיר הוא שדה חובה לשיבוץ, בלי עקיפה. החלופה היחידה — החלטה מפורשת ״ללא חיוב ללקוח״.
 // מחיר שהוזן משבית את הסימון, וסימון משבית את שדה המחיר.
-export default function AssignCompletion({ values, setValue, keys, noCharge, setNoCharge, volunteer, feeError, editable }) {
+// children: חלוקת התשלום, מתחת למחיר.
+export default function AssignCompletion({ values, setValue, keys, noCharge, setNoCharge, volunteer, feeError, editable, children }) {
   const hasFee = String(values.fee ?? "").trim() !== "";
   const charged = noCharge && !hasFee;
   return (
     <section className="space-y-3 rounded-xl border border-border px-3.5 py-3">
-      <h3 className="text-[13px] font-bold text-foreground">פרטים לסגירת ההזמנה</h3>
+      <h3 className="text-[13px] font-bold text-foreground">{keys.length ? "מחיר, תשלום ופרטים חסרים" : "מחיר ותשלום"}</h3>
 
       <div>
         <label htmlFor="assign-fee" className="text-[12px] font-semibold text-muted-foreground">
@@ -50,6 +51,8 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
           </p>
         )}
       </div>
+
+      {children}
 
       {keys.map((k) => {
         const field = fieldByKey(k);

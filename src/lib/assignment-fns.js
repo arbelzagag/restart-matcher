@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
 import { assignGate } from "@/lib/assign-gate";
+import { defaultLecturerFee, lecturerFeeError } from "@/lib/payment-split";
 import { clientConfirmationOf } from "@/lib/client-confirmation";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
@@ -16,6 +17,8 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
     lecturerId: z.string().min(1).max(64),
     noCharge: z.boolean().optional(),
     clientApproved: z.boolean().optional(),
+    // התגמול למרצה להזדמנות הזו. בלי ערך — לפי מפתח התשלומים הקבוע.
+    lecturerFee: z.number().min(0).max(10_000_000).nullable().optional(),
   }))
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") return { ok: false, errors: { _form: "אין לך הרשאה לשבץ מרצים" } };
@@ -35,6 +38,8 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       const gate = assignGate(opp, data);
       if (gate) return { ok: false, errors: gate };
       const noCharge = data.noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
+      const fee = lecturerFeeFor(opp, data.lecturerFee);
+      if (fee.error) return { ok: false, errors: { lecturer_fee: fee.error } };
       const res = await saveRecord({
         service,
         entity: "Opportunity",
@@ -42,6 +47,7 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
         data: {
           assigned_lecturer_id: data.lecturerId,
           ...(opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
+          ...("value" in fee ? { lecturer_fee: fee.value } : {}),
           client_details_confirmed_at: new Date().toISOString(),
           client_details_confirmed_by: context.user.id,
         },
@@ -69,3 +75,13 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       },
     };
   });
+// התגמול שיישמר למרצה בשיבוץ. הרצאה בהתנדבות — בלי תגמול. יש מחיר — הסכום שניר קבע, או לפי המפתח הקבוע.
+// אין מחיר (״ללא חיוב ללקוח״) — רק סכום שניר הזין; אחרת נשאר השכר שהוצע בבקשת הזמינות.
+export function lecturerFeeFor(opp, requested) {
+  if (opp.is_volunteer === true) return {};
+  const err = lecturerFeeError(opp.quoted_amount, requested);
+  if (err) return { error: err };
+  if (requested != null) return { value: requested };
+  if (opp.quoted_amount != null) return { value: defaultLecturerFee(opp.quoted_amount) };
+  return {};
+}

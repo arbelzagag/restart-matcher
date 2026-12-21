@@ -23,7 +23,8 @@ describe("assigning a lecturer", () => {
       assigned_lecturer_id: "lec_a",
       operational_status: "assigned",
       confirmed_datetime: "2027-03-10T10:00:00",
-      lecturer_fee: 1500,
+      // מחיר 3,000 ₪ → לפי המפתח הקבוע 75% למרצה (ולא השכר שהוצע בבקשת הזמינות).
+      lecturer_fee: 2250,
       lecturer_payment_status: "pending",
       client_details_confirmed_by: ADMIN.id,
     });
