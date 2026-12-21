@@ -3,6 +3,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, isPrivateChoice, isFieldRequired, VIRTUAL_FORMAT, normalizeFields } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
+import { pastDateError, lectureTimeError } from "@/lib/schedule-rules";
 import { KEY_BY_TARGET } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
@@ -124,8 +125,8 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     place.requested_location_lng = picked.lng;
   }
   const scheduleErrors = {};
-  const dateMsg = mapped.requested_date && dateError(mapped.requested_date);
-  const timeMsg = mapped.requested_time && timeError(mapped.requested_time);
+  const dateMsg = mapped.requested_date && (dateError(mapped.requested_date) || pastDateError(mapped.requested_date));
+  const timeMsg = mapped.requested_time && (timeError(mapped.requested_time) || lectureTimeError(mapped.requested_time));
   if (dateMsg) {
     const field = fields.find((f) => (f.maps_to || MAPS_TO_BY_ID[f.id]) === "requested_date");
     scheduleErrors[field?.id || "_form"] = dateMsg;

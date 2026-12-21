@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import LecturerMultiSelect from "@/components/contact-form/LecturerMultiSelect";
 import ValueChips from "@/components/contact-form/ValueChips";
 import RadioOptions from "@/components/contact-form/RadioOptions";
@@ -6,6 +7,7 @@ import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
 import { ArrowLeft, Users } from "lucide-react";
 import { isFieldRequired, isAddressField, MAX_VALUES } from "@/lib/contact-form-defaults";
 import { hintFor } from "@/lib/form-hints";
+import { todayIL } from "@/lib/schedule-rules";
 
 const INPUT =
   "w-full rounded-2xl border bg-card px-5 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -34,6 +36,9 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   // כפתור (רשימה נפתחת / בחירת שעה) אינו תומך ב-aria-required.
   const ariaButton = { ...aria, "aria-required": undefined };
   const isRadio = field.type === "radio";
+  // תאריכים שעברו אפורים בלוח — נקבע אחרי הטעינה, כדי שהעמוד מהשרת ומהדפדפן יהיו זהים.
+  const [minDate, setMinDate] = useState(undefined);
+  useEffect(() => setMinDate(todayIL()), []);
   let control;
   if (field.type === "textarea") {
     control = <textarea id={id} {...aria} rows={4} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-y`} />;
@@ -93,7 +98,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
       </div>
     );
   } else {
-    control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
+    control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} min={field.type === "date" ? minDate : undefined} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
   return (
     <div className={inRow ? "flex h-full flex-col" : undefined}>

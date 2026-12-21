@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { AlertCircle } from "lucide-react";
 import AutoTextarea from "@/components/AutoTextarea";
+import { slotError, todayIL, LECTURE_MIN_TIME, LECTURE_MAX_TIME } from "@/lib/schedule-rules";
 
 const FIELD =
   "h-11 w-full rounded-[10px] border border-[#c7d8db] bg-white px-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30";
@@ -16,6 +17,12 @@ export function AltDateForm({ onSubmit, onCancel }) {
   const submit = () => {
     if (!date || !time) {
       setError("נשמח שתבחר תאריך ושעה");
+      return;
+    }
+    // לא תאריך שעבר, ושעה בין 08:00 ל-23:00.
+    const slot = slotError(date, time);
+    if (slot) {
+      setError(slot);
       return;
     }
     setError("");
@@ -36,11 +43,11 @@ export function AltDateForm({ onSubmit, onCancel }) {
         <div className="mt-4 grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
           <label className="block">
             <span className="mb-2 block text-[13px] text-[#5d7378]">תאריך</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${FIELD} ${border(date)}`} />
+            <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} className={`${FIELD} ${border(date)}`} />
           </label>
           <label className="block">
             <span className="mb-2 block text-[13px] text-[#5d7378]">שעה</span>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`${FIELD} ${border(time)}`} />
+            <input type="time" min={LECTURE_MIN_TIME} max={LECTURE_MAX_TIME} value={time} onChange={(e) => setTime(e.target.value)} className={`${FIELD} ${border(time)}`} />
           </label>
         </div>
         <label className="mt-4 block">

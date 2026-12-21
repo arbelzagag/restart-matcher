@@ -1,5 +1,6 @@
 import { FORMATS } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
+import { todayIL, LECTURE_MIN_TIME, LECTURE_MAX_TIME } from "@/lib/schedule-rules";
 
 const LINE =
   "w-full border-0 border-b border-border bg-transparent px-0 py-1.5 text-[15px] text-foreground placeholder:text-muted-foreground/50 transition-colors focus:border-primary focus:outline-none focus-visible:outline-none";
@@ -41,7 +42,8 @@ export default function FieldInput({ field, value, onChange, invalid }) {
   return (
     <input
       type={field.type || "text"}
-      min={field.type === "number" ? 0 : undefined}
+      min={field.type === "number" ? 0 : field.type === "date" ? todayIL() : field.type === "time" ? LECTURE_MIN_TIME : undefined}
+      max={field.type === "time" ? LECTURE_MAX_TIME : undefined}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}

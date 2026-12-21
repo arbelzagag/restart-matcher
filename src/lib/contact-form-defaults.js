@@ -1,5 +1,6 @@
 import { phoneError } from "@/lib/phone-countries";
 import { emailError, dateError, timeError } from "@/lib/schema/fields";
+import { pastDateError, lectureTimeError } from "@/lib/schedule-rules";
 
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
@@ -138,6 +139,9 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
     else if (v && f.type === "date" && dateError(v)) errors[f.id] = dateError(v);
     else if (v && f.type === "time" && timeError(v)) errors[f.id] = timeError(v);
+    // הרצאה: לא בתאריך שעבר, ורק בין 08:00 ל-23:00.
+    else if (v && f.type === "date" && pastDateError(v)) errors[f.id] = pastDateError(v);
+    else if (v && f.type === "time" && lectureTimeError(v)) errors[f.id] = lectureTimeError(v);
     else if (v && f.type === "yesno" && !(f.options?.length ? f.options : ["כן", "לא"]).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
     else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }

@@ -1,5 +1,6 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
+import { scheduleErrorsOf } from "@/lib/schedule-rules";
 import { phoneError } from "@/lib/phone-countries";
 // מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
 // ערך שנמחק מאבד את האישור.
@@ -142,7 +143,8 @@ export function intakeErrorsOf(form, intakeRequired = []) {
 const FEE_RE = /^\d+(\.\d{1,2})?$/;
 
 // פורמט בלבד — שדה ריק אינו נכשל. חובת המילוי נשארת ב-intakeErrorsOf.
-export function formatErrorsOf(form) {
+// prev — המועד השמור: כשהמועד השתנה (או בפנייה חדשה) הוא חייב להיות היום ואילך, בין 08:00 ל-23:00.
+export function formatErrorsOf(form, prev = null) {
   const errors = {};
   const emailMsg = emailError(str(form.email));
   if (emailMsg) errors.email = emailMsg;
@@ -153,6 +155,8 @@ export function formatErrorsOf(form) {
   if (dateMsg) errors.date = dateMsg;
   const timeMsg = timeError(str(form.time));
   if (timeMsg) errors.time = timeMsg;
+  const schedule = scheduleErrorsOf({ date: dateMsg ? "" : str(form.date), time: timeMsg ? "" : str(form.time) }, prev);
+  Object.assign(errors, schedule);
   const fee = str(form.fee).trim();
   if (fee && !FEE_RE.test(fee)) errors.fee = "יש להזין מחיר אי-שלילי, עד 2 ספרות אחרי הנקודה";
   return errors;

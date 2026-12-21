@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
 import { createInquiry } from "@/lib/create-inquiry";
-import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
+import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS, formFromView } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
@@ -19,6 +19,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const [pendingStage, setPendingStage] = useState(null);
   const [waQueue, setWaQueue] = useState(null);
   const id = opportunity?.id;
+  // המועד השמור — תאריך שעבר או שעה מחוץ ל-08:00–23:00 נחסמים רק כשהמועד משתנה.
+  const savedSlot = opportunity ? formFromView(opportunity) : null;
 
   const run = async (key, fn) => {
     setBusy(key);
@@ -38,7 +40,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // patch — פרטים שהושלמו מחוץ לטופס (חלון השיבוץ), נשמרים באותה שמירה ובאותם אימותים.
   const saveNow = async (conf = confirmed, verify = [], patch = null) => {
     const data = patch ? { ...form, ...patch } : form;
-    const format = formatErrorsOf(data);
+    const format = formatErrorsOf(data, savedSlot);
     if (Object.keys(format).length) {
       setErrors(format);
       toast.error("השמירה נכשלה", { description: firstError(format) });
@@ -57,7 +59,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const [saveState, setSaveState] = useState(null);
   const beginEdit = () => setSaveState((state) => (state === "saving" ? state : null));
   const autoSave = async (editRef) => {
-    const format = formatErrorsOf(form);
+    const format = formatErrorsOf(form, savedSlot);
     if (Object.keys(format).length) {
       setErrors(format);
       return setSaveState("error");
