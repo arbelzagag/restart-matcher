@@ -43,7 +43,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   const namesFirst = !history && o.status === "מרצה נבחר" && alert?.tone === "ready";
   // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
-  const indicators = <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />;
+  const indicators = <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();

@@ -6,7 +6,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { PrefStar } from "./CardCounters";
 import PendingDecision from "./PendingDecision";
-import LecturerAvatar from "./LecturerAvatar";
+import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
@@ -28,7 +28,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
       </Row>
     );
   }
-  if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} />;
+  if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
   if (o.status === "בוצעה") return <FeedbackActions />;
   return null;
@@ -55,9 +55,9 @@ function RiskActions({ o, lecturerOf, onOpen }) {
   );
 }
 
-// ממתינה לשיבוץ: מי אישר (תמונה קטנה, ★ = העדפת הלקוח). לחיצה על שם פותחת את חלון אישור השיבוץ הקיים.
+// ממתינה לשיבוץ: תמונות המרצים שאישרו, העדפת הלקוח ראשונה (★). השם, ההתאמה והשיבוץ — בחלונית בריחוף (ApprovedFace).
 // מרצה מועדף שעוד לא אישר — בשורה נפרדת.
-function ApprovedLine({ o, lecturerOf, onAssign }) {
+function ApprovedLine({ o, lecturerOf, onAssign, onOpen }) {
   const preferred = new Set(o.preferred || []);
   const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
   const approved = live
@@ -69,20 +69,18 @@ function ApprovedLine({ o, lecturerOf, onAssign }) {
   return (
     <div className="mt-2 space-y-1" {...stopProps}>
       {approved.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[12.5px] text-board-muted">אישרו:</span>
           {approved.map((r) => (
-            <button
+            <ApprovedFace
               key={r.id}
-              type="button"
-              onClick={() => onAssign(r.lecturerId)}
-              title={`שיבוץ ${name(r.lecturerId)}`}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-signal-ok/30 bg-card py-0.5 pe-2.5 ps-1 text-[12.5px] font-bold text-signal-ok transition-colors hover:bg-signal-ok-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <LecturerAvatar lecturer={lecturerOf(r.lecturerId)} />
-              {name(r.lecturerId)}
-              {preferred.has(r.lecturerId) && <PrefStar />}
-            </button>
+              o={o}
+              invite={r}
+              lecturer={lecturerOf(r.lecturerId)}
+              preferred={preferred.has(r.lecturerId)}
+              onAssign={onAssign}
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}
