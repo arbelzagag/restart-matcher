@@ -66,6 +66,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
             opportunity={opportunity}
             lecturer={lecturer}
             editor={editor}
+            direct={!!direct}
             busy={busy}
             error={error}
             onCancel={close}
