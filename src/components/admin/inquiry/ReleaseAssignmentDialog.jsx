@@ -81,7 +81,7 @@ export default function ReleaseAssignmentDialog({ open, onClose, lecturer, org, 
               <DialogDescription asChild>
                 <ul className="list-disc space-y-1 pe-1 ps-5 text-[14.5px] leading-relaxed text-muted-foreground">
                   <li>הבקשה של {name} תיסגר, וההרצאה תוסר מהלוח שלו. הוא יקבל במערכת את ההודעה שכאן למטה</li>
-                  <li>הפנייה תחזור ל״ממתינה לשיבוץ״ אם מרצה אחר כבר אישר את המועד, ואחרת ל״ממתינה לתשובות מרצים״</li>
+                  <li>הפנייה תחזור ל״ממתינה לתשובות מרצים״. אם כבר יש מחליף, אפשר לשבץ אותו ישירות</li>
                   <li>למרצים אחרים לא נשלח שום דבר. אחרי הביטול אפשר לפנות אליהם שוב</li>
                 </ul>
               </DialogDescription>

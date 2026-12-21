@@ -50,7 +50,8 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     for (const c of checks) {
       const res = await saveRecord({
         service, entity: "AvailabilityCheck", id: c.id, actor: system,
-        data: { availability_request_status: "cancelled", responded_at: c.responded_at ?? null },
+        // בלי responded_at: בקשה שבוטלה לא יכולה לשאת מועד תשובה, והוא נמחק אוטומטית בשמירה.
+        data: { availability_request_status: "cancelled" },
       }).catch((e) => fail(e.message));
       if (!res.ok) {
         await undo();
