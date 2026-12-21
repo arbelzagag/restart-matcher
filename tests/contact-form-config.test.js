@@ -7,7 +7,7 @@ import { activeFields, validateAnswers, DEFAULT_FORM } from "@/lib/contact-form-
 const ctx = (fake) => ({ getBase44: () => ({ asServiceRole: fake.service }) });
 const base = {
   full_name: "רונית ישראלי", email: "ronit@example.test", phone: "+972501234567", topic: "חוסן", values: ["val_1"],
-  date: "2027-03-10", time: "10:00", format: "פיזי", location: "תל אביב", attendees: "50–100",
+  date: "2027-03-10", time: "10:00", format: "פיזי", location: "תל אביב", attendees: "50–100", audience: "הורים",
 };
 const seed = (fields) => ({
   Lecturer: [{ id: "lec_active", full_name: "דנה כהן", lecturer_stage: "active" }],

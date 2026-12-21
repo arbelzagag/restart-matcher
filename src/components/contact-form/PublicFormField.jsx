@@ -3,7 +3,8 @@ import ValueChips from "@/components/contact-form/ValueChips";
 import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
 import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
-import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
+import { ArrowLeft, Users } from "lucide-react";
+import { isFieldRequired, isAddressField, MAX_VALUES } from "@/lib/contact-form-defaults";
 import { hintFor } from "@/lib/form-hints";
 
 const INPUT =
@@ -11,6 +12,9 @@ const INPUT =
 
 // השלמה אוטומטית של הדפדפן לפרטי הקשר.
 const AUTOCOMPLETE = { full_name: "name", email: "email", phone: "tel", org_name: "organization" };
+
+// עמוד המרצים באתר הרשמי של RESTART.
+const LECTURERS_URL = "https://restartglobal.org/%d7%94%d7%9e%d7%a1%d7%a2-%d7%97%d7%96%d7%a8%d7%94-%d7%9c%d7%97%d7%99%d7%99%d7%9d/";
 
 const HTML_TYPE = { text: "text", phone: "tel", email: "email", date: "date", time: "time" };
 
@@ -47,9 +51,20 @@ export default function PublicFormField({ field: rawField, value, error, onChang
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
           בחירה של עד 3 מרצים עוזרת לנו מאוד, הבחירה משמשת לבדיקת זמינות והתאמה בלבד ואינה מהווה התחייבות לשיבוץ
         </p>
-        <a href="https://restartglobal.org/%d7%94%d7%9e%d7%a1%d7%a2-%d7%97%d7%96%d7%a8%d7%94-%d7%9c%d7%97%d7%99%d7%99%d7%9d/" target="_blank" rel="noopener noreferrer"
-          className="mt-1 inline-block text-[13px] font-semibold text-primary underline underline-offset-2 hover:text-primary-hover">
-          לצפייה במרצים שלנו
+        <a
+          href={LECTURERS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group mt-2.5 flex items-center gap-3 rounded-2xl border border-primary/25 bg-accent/60 px-4 py-3 text-right transition-colors hover:border-primary/50 hover:bg-accent"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Users className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-foreground">הכירו את המרצים שלנו</span>
+            <span className="block text-[13px] text-muted-foreground">סיפורים, נושאים ותמונות של כל המרצים, באתר של RESTART</span>
+          </span>
+          <ArrowLeft className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
         </a>
       </>
     );
@@ -57,7 +72,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
     control = (
       <>
         <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} aria={ariaButton} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 ערכים, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד {MAX_VALUES} ערכים, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
       </>
     );
   } else if (field.type === "radio") {
