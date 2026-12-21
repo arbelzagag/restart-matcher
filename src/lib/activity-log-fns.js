@@ -10,6 +10,26 @@ import { followupDue, fmtNaive } from "@/lib/customer-activity";
 const rows = (r) => (Array.isArray(r) ? r : r?.items || []);
 const KIND = { admin: "מנהל", lecturer: "מרצה", system: "אוטומטי", public_form: "טופס האתר", monday: "מאנדיי" };
 
+// תיאור קצר של שגיאה מ-Base44 (סטטוס והודעה בלבד, בלי כותרות הבקשה) — כדי שתקלה תיראה ולא תיבלע.
+const errText = (e) => [e?.status || e?.response?.status, e?.response?.data?.message || e?.response?.data?.detail || e?.message]
+  .filter(Boolean).join(" ").slice(0, 200);
+
+// שליפת שורות היומן. אם הצורה הרגילה נכשלת, מנסים צורה פשוטה יותר: בלי סינון תאריך בשאילתה (מסננים כאן) ועם פחות שורות.
+async function loadLog(E, query, limit, since) {
+  try {
+    return rows(await E.ActivityLog.filter(query, { sort: "-created_date", limit }));
+  } catch (first) {
+    console.error("[activity-log] list failed, trying a simpler query:", errText(first));
+    const { created_date: _skip, ...plain } = query;
+    try {
+      const list = rows(await E.ActivityLog.filter(plain, "-created_date", Math.min(limit, 200)));
+      return since ? list.filter((r) => (r.created_date || "") >= since) : list;
+    } catch (second) {
+      throw new Error(`טעינת היומן נכשלה: ${errText(second) || errText(first)}`);
+    }
+  }
+}
+
 export const adminListActivity = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({
@@ -33,7 +53,7 @@ export const adminListActivity = createServerFn({ method: "GET" })
     }
     const since = data.days ? { created_date: { $gte: new Date(Date.now() - data.days * 86400000).toISOString() } } : {};
     const query = { ...scope, ...since, ...(data.kind ? { actor_kind: data.kind } : {}) };
-    const log = rows(await E.ActivityLog.filter(query, { sort: "-created_date", limit: data.limit || 200 }));
+    const log = await loadLog(E, query, data.limit || 200, since.created_date?.$gte);
     const ids = (key) => [...new Set(log.map((r) => r[key]).filter(Boolean))];
     const [users, lecturers, opps] = await Promise.all([
       ids("actor_id").length ? E.User.filter({ id: { $in: ids("actor_id") } }).then(rows).catch(() => []) : [],
@@ -53,10 +73,10 @@ export const adminListActivity = createServerFn({ method: "GET" })
         action: r.action,
         fields,
         ...cat,
-        tag: tagOf({ ...cat, kind: r.actor_kind, summary: r.summary, fields }),
+        tag: tagOf({ ...cat, kind: r.actor_kind, summary: r.summary || "", fields }),
         at: r.created_date,
-        summary: r.summary,
-        changes: r.changes || [],
+        summary: r.summary || "",
+        changes: Array.isArray(r.changes) ? r.changes : [],
         kind: r.actor_kind,
         kindLabel: KIND[r.actor_kind] || "",
         // מי ביצע: מנהל — לפי שם המשתמש; מרצה — שם המרצה; אוטומטי — ״המערכת״.

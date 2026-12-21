@@ -104,6 +104,24 @@ describe("היומן המלא לפי קטגוריות", () => {
     expect(listed[0]).toMatchObject({ category: "price", opportunityId: "opp_1", opportunityTitle: "" });
   });
 
+  it("שאילתת היומן נכשלת בצורה הרגילה: נטען בצורה הפשוטה, וסינון התאריך נעשה בקוד", async () => {
+    const fake = inquiryScenario();
+    await saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data: { quoted_amount: 4500 }, actor: admin });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.failOn("ActivityLog", "filterPage", Object.assign(new Error("bad request"), { status: 400 }));
+    const listed = await adminListActivity({ data: { days: 30 }, context: fake.contextFor(ADMIN) });
+    expect(listed).toHaveLength(0); // השעון של מסד הבדיקה ב-2026-01, ״30 הימים האחרונים״ לפי השעון האמיתי — ריק
+    expect(await adminListActivity({ data: {}, context: fake.contextFor(ADMIN) })).toHaveLength(1);
+    expect(errors).toHaveBeenCalled();
+  });
+
+  it("כששתי הצורות נכשלות, השגיאה מספרת מה קרה", async () => {
+    const fake = inquiryScenario();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.failOn("ActivityLog", "filter", Object.assign(new Error("Too many requests"), { status: 429 }));
+    await expect(adminListActivity({ data: {}, context: fake.contextFor(ADMIN) })).rejects.toThrow("טעינת היומן נכשלה: 429 Too many requests");
+  });
+
   it("days: רק מה שקרה בימים האחרונים", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-01T00:00:00Z"));

@@ -137,17 +137,19 @@ export function ActivityLogPage() {
   const [items, setItems] = useState(null);
   // כל לשונית עם שגיאה משלה: כשל ב״דורש תשומת לב״ לא מסתיר את היומן, ולהפך.
   const [failed, setFailed] = useState({ attention: false, all: false });
+  // ההודעה הטכנית של התקלה, בקטן מתחת להודעה — כדי שאפשר יהיה לצלם ולאתר את הסיבה.
+  const [errorDetail, setErrorDetail] = useState({ attention: "", all: "" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setFailed((f) => ({ ...f, attention: false }));
-    withRetry(() => listAttention()).then(setItems).catch(() => { setFailed((f) => ({ ...f, attention: true })); setItems([]); });
+    withRetry(() => listAttention()).then(setItems).catch((e) => { setErrorDetail((d) => ({ ...d, attention: String(e?.message || "") })); setFailed((f) => ({ ...f, attention: true })); setItems([]); });
   }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (tab !== "all" || rows) return;
     setFailed((f) => ({ ...f, all: false }));
-    withRetry(() => listLog({ data: { days: 30, limit: 500 } })).then(setRows).catch(() => setFailed((f) => ({ ...f, all: true })));
+    withRetry(() => listLog({ data: { days: 30, limit: 500 } })).then(setRows).catch((e) => { setErrorDetail((d) => ({ ...d, all: String(e?.message || "") })); setFailed((f) => ({ ...f, all: true })); });
   }, [tab, attempt, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const retry = () => { if (failed.attention) setItems(null); setRows(null); setAttempt((n) => n + 1); };
@@ -229,6 +231,7 @@ export function ActivityLogPage() {
         {tabFailed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
             <p className="text-[14px] font-medium text-destructive">{FAIL}</p>
+            {errorDetail[tab] && <p dir="auto" className="max-w-[520px] break-words text-[11.5px] text-muted-foreground">{errorDetail[tab].slice(0, 240)}</p>}
             <button type="button" onClick={retry} className="rounded-full border border-border bg-card px-4 py-1.5 text-[13px] font-semibold text-foreground hover:border-primary/40">נסו שוב</button>
           </div>
         ) : loading ? (

@@ -71,6 +71,8 @@ export function createFakeBase44(seed = {}) {
     },
     async filter(query = {}, sortOrOpts, limit) {
       maybeFail(name, "filter");
+      // filterPage: רק הצורה filter(query, { sort, limit }) נכשלת (לבדיקת נפילה לצורה הפשוטה).
+      if (sortOrOpts && typeof sortOrOpts === "object") maybeFail(name, "filterPage");
       const { sort, limit: max } = optsOf(sortOrOpts, limit);
       const rows = sortRows([...table(name).values()].filter((r) => matches(r, query)), sort);
       return clone(max ? rows.slice(0, max) : rows);
