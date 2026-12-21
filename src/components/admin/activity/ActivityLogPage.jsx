@@ -7,7 +7,19 @@ import { CATEGORIES, CATEGORY_KEYS, PERIODS, TAGS, countByCategory, inPeriod, ma
 import { cn } from "@/lib/utils";
 import ActivityTimeline, { STYLE, TagChip } from "./ActivityTimeline";
 
-const FAIL = "לא הצלחנו לטעון את היומן. נסו לרענן את העמוד";
+const FAIL = "לא הצלחנו לטעון את היומן";
+
+// עומס רגעי ב-Base44 מכשיל לפעמים טעינה אחת: עוד שני ניסיונות, בהפרש קצר, לפני שמציגים שגיאה.
+async function withRetry(fn, waits = [800, 2000]) {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (i >= waits.length) throw error;
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
+}
 const dmy = (d) => (d ? d.split("-").reverse().join("/") : "");
 
 // סוגי ״דורש תשומת לב״: אייקון, צבע ומה עושים.
@@ -123,16 +135,22 @@ export function ActivityLogPage() {
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState(null);
   const [items, setItems] = useState(null);
-  const [failed, setFailed] = useState(false);
+  // כל לשונית עם שגיאה משלה: כשל ב״דורש תשומת לב״ לא מסתיר את היומן, ולהפך.
+  const [failed, setFailed] = useState({ attention: false, all: false });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    listAttention().then(setItems).catch(() => { setFailed(true); setItems([]); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setFailed((f) => ({ ...f, attention: false }));
+    withRetry(() => listAttention()).then(setItems).catch(() => { setFailed((f) => ({ ...f, attention: true })); setItems([]); });
+  }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (tab !== "all" || rows) return;
-    listLog({ data: { days: 30, limit: 500 } }).then(setRows).catch(() => { setFailed(true); setRows([]); });
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+    setFailed((f) => ({ ...f, all: false }));
+    withRetry(() => listLog({ data: { days: 30, limit: 500 } })).then(setRows).catch(() => setFailed((f) => ({ ...f, all: true })));
+  }, [tab, attempt, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const retry = () => { if (failed.attention) setItems(null); setRows(null); setAttempt((n) => n + 1); };
 
   const inRange = useMemo(() => (rows ? rows.filter((r) => inPeriod(r.at, period)) : null), [rows, period]);
   const { counts, tags } = useMemo(() => countByCategory(inRange || []), [inRange]);
@@ -146,6 +164,7 @@ export function ActivityLogPage() {
   const tagOptions = useMemo(() => [...new Set((inRange || []).filter((r) => r.category === category && r.tag && !r.quiet).map((r) => r.tag))], [inRange, category]);
   const pickCategory = (c) => { setCategory(category === c ? "" : c); setTag(""); };
 
+  const tabFailed = failed[tab];
   const loading = tab === "attention" ? items === null : shown === null;
   const urgent = items?.filter((it) => it.urgency === "urgent").length || 0;
 
@@ -168,7 +187,7 @@ export function ActivityLogPage() {
         ))}
       </div>
 
-      {tab === "all" && !failed && rows && (
+      {tab === "all" && !tabFailed && rows && (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <div className="flex gap-1 rounded-full border border-border bg-card p-1" role="group" aria-label="תקופה">
@@ -207,8 +226,11 @@ export function ActivityLogPage() {
       )}
 
       <section className={cn("mt-4", tab === "all" && "rounded-xl border border-border bg-card px-4")}>
-        {failed ? (
-          <p role="alert" className="py-8 text-center text-[14px] font-medium text-destructive">{FAIL}</p>
+        {tabFailed ? (
+          <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+            <p className="text-[14px] font-medium text-destructive">{FAIL}</p>
+            <button type="button" onClick={retry} className="rounded-full border border-border bg-card px-4 py-1.5 text-[13px] font-semibold text-foreground hover:border-primary/40">נסו שוב</button>
+          </div>
         ) : loading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span></div>
         ) : tab === "attention" ? (

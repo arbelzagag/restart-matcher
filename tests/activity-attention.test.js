@@ -94,6 +94,16 @@ describe("היומן המלא לפי קטגוריות", () => {
     expect(profile.summary).toContain(fake.row("Lecturer", "lec_b").full_name);
   });
 
+  it("היומן נטען גם כשהשליפה של שמות הפניות או המרצים נכשלת", async () => {
+    const fake = inquiryScenario();
+    await saveRecord({ service: fake.service, entity: "Opportunity", id: "opp_1", data: { quoted_amount: 4500 }, actor: admin });
+    fake.failOn("Opportunity", "filter");
+    fake.failOn("Lecturer", "filter");
+    const listed = await adminListActivity({ data: {}, context: fake.contextFor(ADMIN) });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ category: "price", opportunityId: "opp_1", opportunityTitle: "" });
+  });
+
   it("days: רק מה שקרה בימים האחרונים", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-01T00:00:00Z"));

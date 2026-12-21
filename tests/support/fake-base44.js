@@ -70,6 +70,7 @@ export function createFakeBase44(seed = {}) {
       return clone(row);
     },
     async filter(query = {}, sortOrOpts, limit) {
+      maybeFail(name, "filter");
       const { sort, limit: max } = optsOf(sortOrOpts, limit);
       const rows = sortRows([...table(name).values()].filter((r) => matches(r, query)), sort);
       return clone(max ? rows.slice(0, max) : rows);

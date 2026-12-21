@@ -37,8 +37,9 @@ export const adminListActivity = createServerFn({ method: "GET" })
     const ids = (key) => [...new Set(log.map((r) => r[key]).filter(Boolean))];
     const [users, lecturers, opps] = await Promise.all([
       ids("actor_id").length ? E.User.filter({ id: { $in: ids("actor_id") } }).then(rows).catch(() => []) : [],
-      ids("lecturer_id").length ? E.Lecturer.filter({ id: { $in: ids("lecturer_id") } }).then(rows) : [],
-      ids("opportunity_id").length ? E.Opportunity.filter({ id: { $in: ids("opportunity_id") } }).then(rows) : [],
+      // השמות הם תוספת: אם השליפה שלהם נכשלת (למשל עומס זמני ב-Base44), היומן עדיין נטען, רק בלי שמות.
+      ids("lecturer_id").length ? E.Lecturer.filter({ id: { $in: ids("lecturer_id") } }).then(rows).catch(() => []) : [],
+      ids("opportunity_id").length ? E.Opportunity.filter({ id: { $in: ids("opportunity_id") } }).then(rows).catch(() => []) : [],
     ]);
     const userName = new Map(users.map((u) => [u.id, u.full_name || u.email || ""]));
     const lecName = new Map(lecturers.map((l) => [l.id, l.full_name]));
