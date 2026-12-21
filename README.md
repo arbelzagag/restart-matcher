@@ -10,12 +10,39 @@ A full-stack Base44 app: [TanStack Start](https://tanstack.com/start) (React 19,
 
 ## Run locally
 
+`base44 dev` runs the app and a local backend together. The local backend keeps all entity data in an in-memory database that starts empty and is wiped when the server stops, so nothing you do locally touches production data. The CLI is a dev dependency, so `npx base44` uses the version pinned in `package-lock.json`.
+
 ```bash
 npm ci
-base44 login   # one-time per machine
-base44 link    # one-time per clone
-base44 dev     # local backend + app together
+npx base44 login    # one-time per machine (opens the browser)
+npx base44 link     # one-time per clone: pick the existing RESTART app
+npx base44 dev      # local backend + app; open the URL it prints
 ```
+
+Do not use `base44 dev --remote` for experiments: it points the app at the live backend, and writes go to production data.
+
+### Sample data and a smoke check
+
+With `base44 dev` running, in a second terminal:
+
+```bash
+npx base44 exec --local < scripts/local/seed.js    # sample lecturers and values
+# open /form in the browser and send one inquiry, then:
+npx base44 exec --local < scripts/local/smoke.js   # checks the inquiry landed in the local DB
+```
+
+Both scripts refuse to run against anything other than `localhost`. Because the database is in memory, restart `base44 dev` to start clean, and run the seed again after each restart.
+
+Locally, the AI gateway, `SendEmail` and OAuth sign-in are forwarded to the deployed app, and function automations do not run. Careful with Monday: the lecturer sync, and saving a lecturer, call the real Monday API whenever the `MondayApi` secret is available, even from a local run. Keep that secret out of local runs, and rely on the automated tests, which cover the sync against a fake Monday API.
+
+## Tests
+
+```bash
+npm test             # run all tests once (Vitest)
+npm run test:watch   # re-run on every change
+```
+
+The tests live in `tests/` and cover the critical flows: the public booking form, moving an inquiry between stages, assigning a lecturer and the Monday lecturer sync. They never touch Base44 or Monday: `tests/support/` holds an in-memory Base44 client and a fake Monday API, so they run offline with no login and no secrets. `vitest.config.js` is separate from `vite.config.js` so the Base44 and Cloudflare plugins are not loaded during tests.
 
 ## Build and publish
 
