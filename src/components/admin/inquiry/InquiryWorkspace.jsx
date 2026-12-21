@@ -24,7 +24,7 @@ import CallDoneButton from "./CallDoneButton";
 import CustomerTreatment from "./CustomerTreatment";
 import CustomerContactActions from "./CustomerContactActions";
 import WorkspaceHeading from "./WorkspaceHeading";
-import MissingFieldsHint from "./MissingFieldsHint";
+import MissingFieldsHint, { MissingFieldsBanner } from "./MissingFieldsHint";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
@@ -179,18 +179,27 @@ export default function InquiryWorkspace({ opportunity }) {
     : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label), availableCount: opportunity?.answers?.approved || 0 });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
 
-  // מעבר לפרט חסר: פתיחת הקבוצה שלו, גלילה אליו ומיקוד, עם הדגשה רגעית.
+  // מעבר לפרט חסר: פתיחת הקבוצה שלו במצב עריכה, גלילה אל שדה הקלט ומיקוד, עם הדגשה רגעית.
+  // בפנייה קיימת הקבוצה מוצגת כקריאה בלבד — בלי מצב עריכה המעבר היה נוחת על ״—״ ולא על השדה למילוי.
   const focusField = (key) => {
     const groupKey = GROUP_OF_FIELD[key];
-    if (groupKey) setSectionOverride((s) => ({ ...s, [groupKey]: true }));
-    setTimeout(() => {
+    if (groupKey) {
+      setSectionOverride((s) => ({ ...s, [groupKey]: true }));
+      if (!isNew) setEditRequest((r) => ({ key: groupKey, n: (r?.n || 0) + 1 }));
+    }
+    let tries = 0;
+    const go = () => {
       const el = document.getElementById(`field-${key}`);
+      const input = el?.querySelector("input, textarea, select, button");
+      // ממתינים עד שהקבוצה נפתחה ועברה לעריכה (כמה רינדורים), ורק אז גוללים.
+      if ((!el || !input) && tries++ < 12) return setTimeout(go, 50);
       if (!el) return;
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      (el.querySelector("input, textarea, select, button") || el).focus({ preventScroll: true });
+      (input || el).focus({ preventScroll: true });
       el.classList.add("field-flash");
       setTimeout(() => el.classList.remove("field-flash"), 1600);
-    }, 60);
+    };
+    setTimeout(go, 60);
   };
 
   // מעבר שלב ידני (סרגל או קודם/הבא): אחורה תמיד; קדימה לממתינה לתשובות רק כשהכל אושר ונשלחו בקשות.
@@ -288,6 +297,12 @@ export default function InquiryWorkspace({ opportunity }) {
   // ---- קבוצות המידע: ברירת מחדל לפי שלב, פתיחה ידנית גוברת ----
   const defaults = openSectionsOf(stageNum);
   const attentionKeys = new Set([...missing, ...assignMissing].map((m) => m.key));
+  // מה שנדרש לפני הפעולה הבאה — פעם אחת, ליד הפעולה, וכל פרט לחיץ.
+  // בשלב 1 פרטים חסרים אינם חוסמים (המעבר תלוי בסימון «השיחה התקיימה»); בהרצאה שהתקיימה אין דרישות.
+  // בבדיקת זמינות ובשיבוץ — גם מה שנדרש רק לפני השיבוץ הסופי (מספר משתתפים, קהל יעד).
+  const hintFields = !isNew && stageNum >= 2 && !completed ? (missing.length ? missing : assignMissing) : [];
+  // אותם פרטים מודגשים באדום בתוך הטופס עצמו.
+  const flagKeys = hintFields.map((f) => f.key);
   const sectionOpen = (key, extra = false) =>
     key in sectionOverride ? sectionOverride[key] : defaults.includes(key) || !!extra;
   const toggleSection = (key, extra = false) =>
@@ -321,7 +336,7 @@ export default function InquiryWorkspace({ opportunity }) {
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
     const attention = !completed && groupAttention(group);
     return {
-      group, variant, tone, form, confirmed, set, errors, skip, excluded, attention, completed,
+      group, variant, tone, form, confirmed, set, errors, skip, excluded, attention, completed, flagKeys,
       hidePreview: completed && key !== "client",
       open: sectionOpen(key, attention),
       onToggle: () => toggleSection(key, attention),
@@ -445,11 +460,7 @@ export default function InquiryWorkspace({ opportunity }) {
       : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 
-  // מה שנדרש לפני הפעולה הבאה — פעם אחת, ליד הפעולה, וכל פרט לחיץ.
-  // בשלב 1 פרטים חסרים אינם חוסמים (המעבר תלוי בסימון «השיחה התקיימה»); בהרצאה שהתקיימה אין דרישות.
-  // בבדיקת זמינות ובשיבוץ — גם מה שנדרש רק לפני השיבוץ הסופי (מספר משתתפים, קהל יעד).
-  const hintFields = missing.length ? missing : assignMissing;
-  const hint = !isNew && stageNum >= 2 && !completed && hintFields.length > 0 && (
+  const hint = hintFields.length > 0 && (
     <MissingFieldsHint
       prefix={stageNum === 2 ? "לפני שליחת בקשות זמינות נדרש להשלים" : missing.length ? "נדרש להשלמה" : "לפני שיבוץ סופי נדרש להשלים"}
       fields={hintFields}
@@ -491,6 +502,9 @@ export default function InquiryWorkspace({ opportunity }) {
         </WorkspaceHeading>
         <div className="rise-anim min-w-0 space-y-3 lg:col-start-1 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
+
+          {/* הפרטים החסרים גם בראש העמוד, באדום — לא רק בסרגל שבתחתית. */}
+          {hint && <MissingFieldsBanner>{hint}</MissingFieldsBanner>}
 
           {first.body}
           {rest.map((area) => (
