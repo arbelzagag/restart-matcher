@@ -9,6 +9,7 @@ import CardDate from "./CardDate";
 import CardIndicators from "./CardIndicators";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import CardActions, { PlannedMenu } from "./CardActions";
+import LecturerAvatar from "./LecturerAvatar";
 
 const NONE = "טרם נקבע";
 const metaTone = (m) =>
@@ -36,9 +37,13 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   const topic = pick("topic");
   const counters = lines.filter((l) => l.kind === "counter");
   const actions = <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />;
+  // מתוכננת: תמונת המרצה המשובץ מתחת למועד. הפעולות עוברות לעמודת הטקסט, כדי שהתמונה תשב לצידן ולא תוסיף גובה.
+  // כשהמרצה ביטל (שיבוץ בסיכון) אין תמונה — שלא ייראה כאילו הכל תקין.
+  const assigned = !history && !risk && o.status === "אושרה" && o.lecturer ? lecturerOf(o.lecturer) : null;
   const namesFirst = !history && o.status === "מרצה נבחר" && alert?.tone === "ready";
   // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
+  const indicators = <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();
@@ -80,8 +85,17 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
               />
             )
           ))}
+          {assigned && indicators}
+          {assigned && actions}
         </div>
-        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} />
+        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection}>
+          {assigned && (
+            <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${assigned.name || "המרצה"}`} className="block rounded-full">
+              <span className="sr-only">לכרטיס של {assigned.name || "המרצה"}</span>
+              <LecturerAvatar lecturer={assigned} size={44} />
+            </LecturerLink>
+          )}
+        </CardDate>
         {!history && !risk && o.status === "אושרה" && <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />}
       </div>
 
@@ -90,9 +104,9 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
 
       {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} />}
 
-      <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />
+      {!assigned && indicators}
 
-      {!namesFirst && actions}
+      {!namesFirst && !assigned && actions}
       {assignId && (
         <span {...stopProps}>
           <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />

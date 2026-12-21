@@ -5,10 +5,11 @@ import { URGENT_DAYS } from "@/lib/board-cards";
 const NONE = "טרם נקבע";
 
 // הצד השמאלי של הכרטיס: תאריך הקבלה (בפנייה חדשה), המועד — תווית, תאריך ומתחתיו השעה — וסיבת הדחיפות.
+// children — תוכן מתחת למועד, בתחתית הכרטיס (תמונת המרצה המשובץ במתוכננת).
 // quiet — הכרטיס כבר בקבוצת ״דחופות״: רק הסיבה, בלי תווית ״דחוף״ אדומה נוספת.
-export default function CardDate({ date, received, urgent, quiet }) {
+export default function CardDate({ date, received, urgent, quiet, children }) {
   return (
-    <div className="flex shrink-0 flex-col items-end text-end">
+    <div className="flex shrink-0 flex-col items-end self-stretch text-end">
       {received && (
         <span className="mb-0.5 text-[11.5px] font-medium leading-snug text-board-muted">
           {received.label} <span dir="ltr" className="tabular-nums">{received.value}</span>
@@ -35,6 +36,7 @@ export default function CardDate({ date, received, urgent, quiet }) {
           דחוף · {urgent}
         </SignalText>
       ))}
+      {children && <div className="mt-auto pt-1.5">{children}</div>}
     </div>
   );
 }

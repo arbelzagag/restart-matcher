@@ -25,11 +25,12 @@ export default function LecturerAvatar({ lecturer, size = 22, className = "" }) 
     return () => { active = false; };
   }, [value]);
   const initial = String(lecturer?.name || "").trim().charAt(0);
-  const style = { width: size, height: size };
+  // האות גדלה יחד עם העיגול.
+  const style = { width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.38)) };
   return url ? (
     <img src={url} alt="" aria-hidden="true" style={style} className={`shrink-0 rounded-full object-cover ${className}`} onError={() => setUrl(null)} />
   ) : (
-    <span aria-hidden="true" style={style} className={`grid shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-bold text-board-muted ${className}`}>
+    <span aria-hidden="true" style={style} className={`grid shrink-0 place-items-center rounded-full bg-secondary font-bold text-board-muted ${className}`}>
       {initial}
     </span>
   );
