@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Pencil, RotateCcw } from "lucide-react";
 import { fmtMoney } from "@/lib/client-confirmation";
 import { tierText, defaultLecturerFee, splitOf, lecturerFeeError } from "@/lib/payment-split";
@@ -10,7 +10,9 @@ const str = (v) => String(v ?? "").trim();
 // ״שינוי להזדמנות הזו״ פותח שדה לתגמול אחר למרצה (בשקלים או באחוזים) — נשמר רק בהזדמנות הזו.
 export default function PaymentSplit({ price, free, volunteer, lecturerFee, setLecturerFee, offeredFee, tiers }) {
   const id = useId();
-  const custom = str(lecturerFee) !== "";
+  // editing — נפתח שדה לתגמול גם לפני שהוקלד סכום (למשל בהרצאה ללא חיוב ללקוח).
+  const [editing, setEditing] = useState(false);
+  const custom = editing || str(lecturerFee) !== "";
   const hasPrice = str(price) !== "" && !free;
   const split = hasPrice && tiers ? splitOf(price, custom ? lecturerFee : null, tiers) : null;
   const error = lecturerFeeError(hasPrice ? price : null, lecturerFee);
@@ -19,7 +21,7 @@ export default function PaymentSplit({ price, free, volunteer, lecturerFee, setL
     return <Box><p className="text-[13px] text-muted-foreground">הרצאה בהתנדבות, בלי תגמול למרצה</p></Box>;
   }
 
-  const startEdit = () => setLecturerFee(String(split ? split.lecturer : ""));
+  const startEdit = () => { setEditing(true); setLecturerFee(split ? String(split.lecturer) : ""); };
   const setPct = (pct) => {
     const n = Number(pct);
     if (str(pct) === "" || !Number.isFinite(n)) return setLecturerFee("");
@@ -35,7 +37,7 @@ export default function PaymentSplit({ price, free, volunteer, lecturerFee, setL
       )}
     >
       {!hasPrice && !free && <p className="text-[13px] text-muted-foreground">החלוקה תוצג אחרי הזנת המחיר</p>}
-      {free && !custom && <p className="text-[13px] text-muted-foreground">ללא חיוב ללקוח, ולכן אין חלוקה. התגמול למרצה ייקבע בתיאום</p>}
+      {free && !custom && <p className="text-[13px] text-muted-foreground">הלקוח לא משלם על ההרצאה, ולכן אין חלוקה. התגמול למרצה ייקבע בתיאום, או שאפשר להזין אותו כאן</p>}
 
       {split && !error && (
         <>
@@ -72,7 +74,7 @@ export default function PaymentSplit({ price, free, volunteer, lecturerFee, setL
                 </span>
               </label>
             )}
-            <button type="button" onClick={() => setLecturerFee("")} className="flex items-center gap-1 pb-1.5 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => { setEditing(false); setLecturerFee(""); }} className="flex items-center gap-1 pb-1.5 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground">
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {hasPrice ? "חזרה למפתח הקבוע" : "ביטול"}
             </button>
           </div>

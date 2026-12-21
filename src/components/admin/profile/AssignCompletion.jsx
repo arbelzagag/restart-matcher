@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fieldByKey } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
@@ -5,11 +6,24 @@ import FieldInput from "@/components/admin/inquiry/FieldInput";
 
 // השלמת הפרטים לסגירת ההזמנה: המחיר שסוכם, ורק הפרטים שחסרים לפי הוולידציה הקיימת.
 // מחיר הוא שדה חובה לשיבוץ, בלי עקיפה. החלופה היחידה — החלטה מפורשת ״ללא חיוב ללקוח״.
-// מחיר שהוזן משבית את הסימון, וסימון משבית את שדה המחיר.
+// ״ללא חיוב ללקוח״ = הלקוח לא משלם על ההרצאה. סימון מנקה את המחיר (ומשבית את השדה), וביטול הסימון מחזיר אותו.
+// כשאי אפשר לערוך את הפנייה מהחלון — מחיר קיים לא נמחק, והסימון נשאר חסום.
 // children: חלוקת התשלום, מתחת למחיר.
 export default function AssignCompletion({ values, setValue, keys, noCharge, setNoCharge, volunteer, feeError, editable, children }) {
   const hasFee = String(values.fee ?? "").trim() !== "";
   const charged = noCharge && !hasFee;
+  const lockedFee = hasFee && !editable;
+  const savedFee = useRef("");
+  const toggleFree = (on) => {
+    if (on) {
+      savedFee.current = values.fee;
+      if (hasFee) setValue("fee", "");
+      setNoCharge(true);
+    } else {
+      setNoCharge(false);
+      if (savedFee.current) setValue("fee", savedFee.current);
+    }
+  };
   return (
     <section className="space-y-3 rounded-xl border border-border px-3.5 py-3">
       <h3 className="text-[13px] font-bold text-foreground">{keys.length ? "מחיר, תשלום ופרטים חסרים" : "מחיר ותשלום"}</h3>
@@ -38,8 +52,8 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
           {volunteer && !hasFee ? (
             <span className="text-[13px] font-semibold text-muted-foreground">הרצאה בהתנדבות, ללא חיוב ללקוח</span>
           ) : (
-            <label className={cn("flex items-center gap-2 text-[13.5px] font-semibold text-foreground", hasFee ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
-              <Checkbox checked={charged} disabled={hasFee} onCheckedChange={(v) => setNoCharge(v === true)} />
+            <label className={cn("flex items-center gap-2 text-[13.5px] font-semibold text-foreground", lockedFee ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+              <Checkbox checked={charged} disabled={lockedFee} onCheckedChange={(v) => toggleFree(v === true)} />
               ללא חיוב ללקוח
             </label>
           )}
