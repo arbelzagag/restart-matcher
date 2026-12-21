@@ -185,3 +185,34 @@ describe("filling a template", () => {
     expect(fillLines("ההרצאה שובצה · {{תאריך}}", { "תאריך": "" })).toBe("ההרצאה שובצה");
   });
 });
+
+describe("changes are saved", () => {
+  const ready = () => inquiryScenario({
+    opportunity: { ...awaitingAssignment, quoted_amount: 1000 },
+    checks: [sentCheck("chk_a", "lec_a", "available")],
+  });
+  const assign = (fake, data = {}) =>
+    adminAssignLecturer({ data: { opportunityId: "opp_1", lecturerId: "lec_a", clientApproved: true, ...data }, context: fake.contextFor(ADMIN) });
+
+  it("changing the fee for a lecturer who is already assigned saves the new fee", async () => {
+    const fake = ready();
+    await assign(fake);
+    expect(fake.row("Opportunity", "opp_1").lecturer_fee).toBe(750);
+    expect((await assign(fake, { lecturerFee: 900 })).ok).toBe(true);
+    expect(fake.row("Opportunity", "opp_1").lecturer_fee).toBe(900);
+    const over = await assign(fake, { lecturerFee: 5000 });
+    expect(over.ok).toBe(false);
+    expect(fake.row("Opportunity", "opp_1").lecturer_fee).toBe(900);
+  });
+
+  it("a failed write is reported with the reason, not as saved", async () => {
+    const fake = ready();
+    const ctx = fake.contextFor(ADMIN);
+    fake.failOn("MessageTemplate", "create", new Error("Entity schema not found"));
+    const res = await saveMessageTemplate({ data: { key: "assignment_whatsapp", body: "x" }, context: ctx });
+    expect(res).toEqual({ ok: false, errors: { _form: "השמירה נכשלה: Entity schema not found" } });
+    fake.failOn("AppSetting", "filter", new Error("Entity AppSetting not found"));
+    const key = await savePaymentKey({ data: { tiers: [{ upTo: null, lecturerPct: 50 }] }, context: ctx });
+    expect(key).toEqual({ ok: false, errors: { _form: "השמירה נכשלה: Entity AppSetting not found" } });
+  });
+});

@@ -23,6 +23,16 @@ export async function loadTemplate(service, key) {
   return templateOf(key, row);
 }
 
+// כתיבה ובדיקה שהיא נשמרה. שגיאה מהמסד מוצגת למשתמש כמו שהיא, כדי שיהיה ברור מה נכשל.
+async function writeAndCheck(write) {
+  try {
+    if (await write()) return { ok: true };
+    return { ok: false, errors: { _form: "השמירה לא נקלטה במסד הנתונים. נסו שוב, ואם זה חוזר — צריך לפרסם מחדש את האפליקציה ב-Base44" } };
+  } catch (e) {
+    return { ok: false, errors: { _form: `השמירה נכשלה: ${e?.message || "שגיאה לא ידועה"}` } };
+  }
+}
+
 // Infinity לא עובר ב-JSON — המדרגה האחרונה נשלחת לדפדפן עם upTo: null.
 const forClient = (tiers) => tiers.map((t) => ({ ...t, upTo: Number.isFinite(t.upTo) ? t.upTo : null }));
 export const tiersFromClient = (tiers) => tiers.map((t, i) => ({ ...t, upTo: i === tiers.length - 1 ? Infinity : t.upTo }));
@@ -52,11 +62,15 @@ export const savePaymentKey = createServerFn({ method: "POST" })
     const error = tiersError(tiers);
     if (error) return { ok: false, errors: { _form: error } };
     const E = service.entities.AppSetting;
-    const [row] = rowsOf(await E.filter({ key: "payment_split" }, { limit: 1 }));
     const payload = { payment_tiers: tiersToStored(tiers) };
-    if (row) await E.update(row.id, payload);
-    else await E.create({ key: "payment_split", ...payload });
-    return { ok: true };
+    return writeAndCheck(async () => {
+      const [row] = rowsOf(await E.filter({ key: "payment_split" }, { limit: 1 }));
+      if (row) await E.update(row.id, payload);
+      else await E.create({ key: "payment_split", ...payload });
+      // קוראים שוב מהמסד — ״נשמר״ רק כשהמפתח באמת נשמר.
+      const saved = await loadTiers(service);
+      return JSON.stringify(tiersToStored(saved)) === JSON.stringify(payload.payment_tiers);
+    });
   });
 
 export const saveMessageTemplate = createServerFn({ method: "POST" })
@@ -70,9 +84,12 @@ export const saveMessageTemplate = createServerFn({ method: "POST" })
     const service = adminService(context);
     if (TEMPLATES[data.key].hasSubject && !data.subject) return { ok: false, errors: { subject: "צריך נושא למייל" } };
     const E = service.entities.MessageTemplate;
-    const [row] = rowsOf(await E.filter({ key: data.key }, { limit: 1 }));
     const payload = { body: data.body, ...(TEMPLATES[data.key].hasSubject ? { subject: data.subject } : {}) };
-    if (row) await E.update(row.id, payload);
-    else await E.create({ key: data.key, ...payload });
-    return { ok: true };
+    return writeAndCheck(async () => {
+      const [row] = rowsOf(await E.filter({ key: data.key }, { limit: 1 }));
+      if (row) await E.update(row.id, payload);
+      else await E.create({ key: data.key, ...payload });
+      const saved = await loadTemplate(service, data.key);
+      return saved.body === payload.body && (!payload.subject || saved.subject === payload.subject);
+    });
   });

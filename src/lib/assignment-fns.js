@@ -56,6 +56,16 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       });
       if (!res.ok) return res;
       record = res.record;
+    } else if (data.lecturerFee != null && opp.is_volunteer !== true && data.lecturerFee !== opp.lecturer_fee) {
+      // המרצה כבר משובץ וניר שינה את התגמול בחלון — שומרים את התגמול החדש להזדמנות הזו.
+      const err = lecturerFeeError(opp.quoted_amount, data.lecturerFee);
+      if (err) return { ok: false, errors: { lecturer_fee: err } };
+      const res = await saveRecord({
+        service, entity: "Opportunity", id: opp.id, data: { lecturer_fee: data.lecturerFee },
+        actor: { userId: context.user.id, isAdmin: true },
+      });
+      if (!res.ok) return res;
+      record = res.record;
     }
 
     const [lecturer, account, contact, notices, clientTpl, waTpl] = await Promise.all([
