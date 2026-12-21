@@ -4,13 +4,13 @@ import { ADMIN, createFakeBase44 } from "./support/fake-base44.js";
 import { installFakeMonday, boardItem } from "./support/fake-monday.js";
 import { setSecret, clearSecrets } from "./support/base44-runtime.js";
 import { liveSync } from "@/lib/monday/live";
-import { syncLecturersWithMonday, syncInquiriesWithMonday, LECTURER_WEBHOOK_EVENTS } from "@/lib/monday-fns";
+import { syncLecturersWithMonday, syncInquiriesWithMonday, pollMondayChanges, LECTURER_WEBHOOK_EVENTS } from "@/lib/monday-fns";
 import { LECTURERS_BOARD_ID, SALES_BOARD_ID } from "@/lib/monday/boards";
 import { handleLecturerEvent } from "@/lib/monday/lecturer-sync.server";
 import { clearSalesMetaCache } from "@/lib/monday/sales-sync.server";
 import { handleMondayWebhook } from "@/routes/api/monday-webhook";
 import { webhookKey } from "@/lib/monday/client.server";
-import { markMondaySynced, catchUpDue, runDailyCatchUp, DAY_MS } from "@/lib/monday-catch-up";
+import { syncedHere, claimPoll, pollOnce, POLL_MS } from "@/lib/monday-catch-up";
 
 const META = { [SALES_BOARD_ID]: { columns: [{ id: "status", title: "סטטוס ליד", type: "status" }], groups: [] } };
 
@@ -63,7 +63,7 @@ describe("lecturers board, live", () => {
   });
 });
 
-describe("daily catch-up", () => {
+describe("checking Monday every minute (instead of webhooks)", () => {
   const storage = () => {
     const store = new Map();
     vi.stubGlobal("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) });
@@ -72,22 +72,52 @@ describe("daily catch-up", () => {
 
   it("never runs before a manual sync was confirmed in this browser", async () => {
     storage();
-    expect(catchUpDue("inquiries")).toBe(false);
-    expect(await runDailyCatchUp("https://app.example.test")).toBeNull();
+    expect(syncedHere("inquiries")).toBe(false);
+    expect(await pollOnce()).toBeNull();
   });
 
-  it("runs at most once a day, only for the boards that were synced here", async () => {
+  it("only one tab checks each minute", () => {
     storage();
     const now = Date.parse("2026-12-21T08:00:00Z");
-    markMondaySynced("lecturers", now - DAY_MS - 1);
-    expect(catchUpDue("lecturers", now)).toBe(true);
-    expect(catchUpDue("inquiries", now)).toBe(false);
-    expect(catchUpDue("lecturers", now - 2 * 60 * 60 * 1000)).toBe(false);
+    expect(claimPoll(now)).toBe(true);
+    expect(claimPoll(now + 10_000)).toBe(false);
+    expect(claimPoll(now + POLL_MS)).toBe(true);
   });
 
-  it("the server side of the catch-up is the same admin-only sync", async () => {
+  it("pulls changes only: inquiries without an item are not pushed by the check", async () => {
+    const m = installFakeMonday({ boards: { [SALES_BOARD_ID]: [], [LECTURERS_BOARD_ID]: [] }, meta: META });
+    const fake = createFakeBase44({
+      Account: [{ id: "a1", account_name: "חברה", customer_type: "organization" }],
+      Opportunity: [{ id: "o1", account_id: "a1", opportunity_title: "חברה", sales_status: "new", operational_status: "not_started" }],
+      Lecturer: [{ id: "l1", full_name: "דנה", lecturer_stage: "active" }],
+    });
+    const res = await pollMondayChanges({ data: { inquiries: true, lecturers: true }, context: fake.contextFor(ADMIN) });
+    expect(res.inquiries).toMatchObject({ pushed: 0 });
+    expect(res.lecturers.pushed).toEqual({ created: 0, failed: [] });
+    expect(m.calls.some((c) => c.query.includes("create_item"))).toBe(false);
+  });
+
+  it("the check is admin-only", async () => {
     installFakeMonday({ boards: { [SALES_BOARD_ID]: [] }, meta: META });
-    await expect(syncInquiriesWithMonday({ data: {}, context: createFakeBase44().contextFor({ id: "u", role: "user" }) })).rejects.toMatchObject({ status: 403 });
+    await expect(pollMondayChanges({ data: { inquiries: true, lecturers: false }, context: createFakeBase44().contextFor({ id: "u", role: "user" }) }))
+      .rejects.toMatchObject({ status: 403 });
+  });
+
+  it("a rejected stage change is noted on the item only once, even when checked again", async () => {
+    const m = installFakeMonday({
+      boards: { [SALES_BOARD_ID]: [{ id: "501", name: "חברה", group: { id: "g", title: "נסגר ניצחון" }, column_values: [{ id: "status", text: "נסגר ניצחון", value: null }] }] },
+      meta: META,
+    });
+    const fake = createFakeBase44({
+      Account: [{ id: "a1", account_name: "חברה", customer_type: "organization" }],
+      Opportunity: [{ id: "o1", account_id: "a1", opportunity_title: "חברה", sales_status: "in_review", operational_status: "not_started", call_completed_at: "2026-12-01T08:00:00Z", monday_item_id: "501" }],
+    });
+    const run = () => pollMondayChanges({ data: { inquiries: true, lecturers: false }, context: fake.contextFor(ADMIN) });
+    await run();
+    expect(m.updates).toHaveLength(1);
+    m.state[SALES_BOARD_ID][0].updates = [{ text_body: m.updates[0].body }];
+    await run();
+    expect(m.updates).toHaveLength(1);
   });
 });
 

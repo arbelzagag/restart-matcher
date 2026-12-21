@@ -58,8 +58,21 @@ export const syncInquiriesWithMonday = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     adminOnly(context);
     const service = context.getBase44().asServiceRole;
-    const result = await syncSalesBoard(service, { dryRun: !!data.preview });
+    const result = await syncSalesBoard(service, { dryRun: !!data.preview, notify: true });
     // עדכונים מיידיים ממאנדי: מחוברים בסנכרון הראשון (לא בתצוגה מקדימה, ולא בלי כתובת האתר).
     const live = data.preview && liveSync.inbound ? null : await connectLive(data.origin, SALES_BOARD_ID);
     return { ...result, live, boardUrl: SALES_BOARD_URL };
+  });
+
+// בדיקה תקופתית (כל דקה, כשהלוח פתוח): מה השתנה במאנדי מאז — משיכה בלבד, בהרשאות השרת.
+// במקום webhooks: בקשה אחת קבועה לדקה, בלי «גלים» של הודעות. פריטים שלא השתנו לא עולים אף קריאה ל-Base44.
+export const pollMondayChanges = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ inquiries: z.boolean(), lecturers: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    adminOnly(context);
+    const service = context.getBase44().asServiceRole;
+    const inquiries = data.inquiries ? await syncSalesBoard(service, { pushUnlinked: false, notify: true }) : null;
+    const lecturers = data.lecturers ? await syncLecturerPool(service, { pushUnlinked: false }) : null;
+    return { inquiries, lecturers };
   });

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { syncInquiriesWithMonday } from "@/lib/monday-fns";
 import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { markMondaySynced, runDailyCatchUp } from "@/lib/monday-catch-up";
+import { markMondaySynced, pollOnce, POLL_MS } from "@/lib/monday-catch-up";
 
 // שורות הסיכום — מה יקרה (תצוגה מקדימה) או מה קרה (אחרי הסנכרון).
 function linesOf(r, done) {
@@ -25,13 +25,21 @@ export default function MondayInquiriesSync() {
   const [preview, setPreview] = useState(null);
   const { reload } = useOpportunityStore();
 
-  // השלמה יומית ברקע (רק אחרי שכבר הורץ כאן סנכרון ידני). הלוח מתעדכן לבד מהשינויים.
+  // בדיקה כל דקה מה השתנה במאנדי (רק אחרי שכבר הורץ כאן סנכרון ידני). הלוח מתעדכן לבד מהשינויים.
+  // תקלה מוצגת פעם אחת בלבד, לא בכל דקה.
   useEffect(() => {
-    runDailyCatchUp(window.location.origin)
+    let warned = false;
+    const tick = () => pollOnce()
       .then((problems) => {
-        if (problems?.length) toast.warning("ההשלמה היומית מול מאנדי הושלמה חלקית", { description: `${problems[0].name}: ${problems[0].message}` });
+        if (problems?.length && !warned) {
+          warned = true;
+          toast.warning("חלק מהשינויים במאנדי לא נקלטו", { description: `${problems[0].name}: ${problems[0].message}` });
+        }
       })
       .catch(() => null);
+    tick();
+    const t = setInterval(tick, POLL_MS);
+    return () => clearInterval(t);
   }, []);
 
   const openPreview = async () => {
@@ -79,7 +87,7 @@ export default function MondayInquiriesSync() {
               סנכרון עם «מכירת הרצאות»
             </DialogTitle>
             <DialogDescription>
-              הפניות במערכת והפריטים בבורד במאנדי יתעדכנו אלה לפי אלה. אחרי הסנכרון, כל שינוי בבורד מגיע למערכת לבד.
+              הפניות במערכת והפריטים בבורד במאנדי יתעדכנו אלה לפי אלה. אחרי הסנכרון, שינויים בבורד מגיעים למערכת לבד תוך דקה (כשהלוח פתוח).
             </DialogDescription>
           </DialogHeader>
           {lines.length ? (

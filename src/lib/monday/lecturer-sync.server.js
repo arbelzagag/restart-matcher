@@ -99,9 +99,10 @@ async function pullLecturers(service, only = null) {
 }
 
 // סנכרון מלא: קודם מושכים את השינויים מהבורד, אחר כך דוחפים מרצים שטרם קושרו לפריט.
-export async function syncLecturerPool(service) {
+// pushUnlinked: false — משיכה בלבד (הבדיקה התקופתית).
+export async function syncLecturerPool(service, { pushUnlinked = true } = {}) {
   const pulled = await pullLecturers(service);
-  const unlinked = rowsOf(await service.entities.Lecturer.filter({}, { limit: 500 })).filter((l) => !l.monday_item_id);
+  const unlinked = pushUnlinked ? rowsOf(await service.entities.Lecturer.filter({}, { limit: 500 })).filter((l) => !l.monday_item_id) : [];
   const pushed = { created: 0, failed: [] };
   for (const lecturer of unlinked) {
     try {

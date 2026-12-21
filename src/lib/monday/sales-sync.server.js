@@ -7,7 +7,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { findOrgAccount } from "@/lib/client-match.server";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
 import {
-  getBoardMeta, listBoardItemsFull, getBoardItem, createBoardItem, updateBoardItem, moveItemToGroup, postItemUpdate,
+  getBoardMeta, listBoardItemsFull, getBoardItem, createBoardItem, updateBoardItem, moveItemToGroup, postItemUpdate, latestItemUpdate,
 } from "@/lib/monday/client.server";
 import {
   columnsFromOpportunity, stagePatchFor, itemStageLabel, fieldPatchFromItem, newInquiryFromItem, lossReasonFromItem,
@@ -103,8 +103,13 @@ export async function pushOpportunity(service, opportunityId, { item, checkGroup
 // שינוי שלא נקלט: על הפריט נכתב למה (רק כשהשינוי עצמו הוא מעבר שלב, כדי לא להציף).
 // הפריט לא מוחזר אוטומטית — החזרה גרמה למעגל עם האוטומציות בבורד (החזרה ← אוטומציה ← החזרה…) ששרף את מכסת הקריאות.
 // הוא יתיישר בשמירה הבאה של הפנייה ב-Base44.
+// אותה הערה לא נכתבת פעמיים ברצף (הבדיקה התקופתית רואה את אותו פריט שוב ושוב).
 async function noteRejected(item, message, notify) {
-  if (notify) await postItemUpdate(SALES_BOARD_ID, item.id, `⚠️ השינוי לא עודכן במערכת: ${message}`).catch(() => null);
+  if (!notify) return;
+  const body = `⚠️ השינוי לא עודכן במערכת: ${message}`;
+  const last = await latestItemUpdate(item.id).catch(() => null);
+  if (last && last.includes(message)) return;
+  await postItemUpdate(SALES_BOARD_ID, item.id, body).catch(() => null);
 }
 
 // פריט אחד ממאנדי → הפנייה המקושרת. prefer "group" כשהפריט נגרר לקבוצה אחרת.
@@ -176,13 +181,14 @@ async function loadState(service) {
 }
 
 // סנכרון מלא. dryRun — רק סופרים מה היה קורה, בלי לכתוב לשום מקום (תצוגה מקדימה לפני ההרצה הראשונה).
-export async function syncSalesBoard(service, { dryRun = false } = {}) {
+// pushUnlinked: false — משיכה בלבד (הבדיקה התקופתית); פניות בלי פריט נכתבות למאנדי בשמירה שלהן ובכפתור.
+export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = true, notify = false } = {}) {
   const meta = await boardMeta();
   const items = await listBoardItemsFull(SALES_BOARD_ID);
   const { opps, accounts } = await loadState(service);
   const byItem = new Map(opps.filter((o) => o.monday_item_id).map((o) => [String(o.monday_item_id), o]));
   const unlinked = opps.filter((o) => !o.monday_item_id);
-  const lookup = dryRun ? null : await preloadLookup(service);
+  const lookup = dryRun || !pushUnlinked ? makeLookup(service) : await preloadLookup(service);
   const stats = { created: 0, linked: 0, updated: 0, skipped: 0, rejected: [], failed: [], pushed: 0 };
 
   for (const item of items) {
@@ -209,7 +215,7 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
         if (!res.ok) { stats.created -= 1; stats.failed.push({ name: item.name, message: res.message }); }
         continue;
       }
-      const res = await applyItem(service, opp, item, meta, { dryRun });
+      const res = await applyItem(service, opp, item, meta, { dryRun, notify });
       if (res.status === "updated") stats.updated += 1;
       if (res.status === "rejected") stats.rejected.push({ name: item.name, message: res.message });
     } catch (error) {
@@ -218,7 +224,7 @@ export async function syncSalesBoard(service, { dryRun = false } = {}) {
   }
 
   // פניות שאין להן פריט בבורד — נוצר להן פריט.
-  for (const opp of unlinked) {
+  for (const opp of pushUnlinked ? unlinked : []) {
     stats.pushed += 1;
     if (dryRun) continue;
     await pause();

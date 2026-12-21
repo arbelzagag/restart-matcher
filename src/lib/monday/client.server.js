@@ -158,6 +158,12 @@ export async function postItemUpdate(boardId, itemId, body) {
   await request(`mutation ($item: ID!, $body: String!) { create_update(item_id: $item, body: $body) { id } }`, { item: String(itemId), body });
 }
 
+// הטקסט של העדכון האחרון על פריט (או null).
+export async function latestItemUpdate(itemId) {
+  const data = await request(`query ($item: ID!) { items(ids: [$item]) { updates(limit: 1) { text_body } } }`, { item: String(itemId) });
+  return data?.items?.[0]?.updates?.[0]?.text_body || null;
+}
+
 export async function listWebhooks(boardId) {
   const board = assertBoard(boardId);
   const data = await request(`query ($board: ID!) { webhooks(board_id: $board) { id event } }`, { board });

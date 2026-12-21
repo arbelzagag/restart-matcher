@@ -1,40 +1,38 @@
-// השלמה יומית מול מאנדי: העדכונים ממאנדי מגיעים מיד (webhook), וזו רשת ביטחון למקרה שעדכון פוספס.
-// רצה ברקע כשמנהל פותח את הלוח, לכל היותר פעם ביממה, ורק בדפדפן שכבר הריץ סנכרון ידני ואישר אותו —
-// כך שהסנכרון הראשון (שיוצר פניות מהבורד) תמיד עובר דרך התצוגה המקדימה.
-import { syncInquiriesWithMonday, syncLecturersWithMonday } from "@/lib/monday-fns";
-import { liveSync } from "@/lib/monday/live";
+// עדכונים ממאנדי: כל דקה, כשהלוח פתוח, נבדק מה השתנה בבורדים (משיכה בלבד) — במקום webhooks,
+// שיצרו «גלים» של הודעות ושרפו את מכסת הקריאות. רק לשונית אחת בדפדפן בודקת בכל דקה.
+// הבדיקה רצה רק בדפדפן שכבר הריץ סנכרון ידני ואישר אותו — כך שהסנכרון הראשון (שיוצר פניות מהבורד)
+// תמיד עובר דרך התצוגה המקדימה.
+import { pollMondayChanges } from "@/lib/monday-fns";
 
-// kind: "inquiries" (בורד מכירת הרצאות) או "lecturers" (בורד המרצים) — כל אחד נספר בנפרד.
+// kind: "inquiries" (בורד מכירת הרצאות) או "lecturers" (בורד המרצים) — כל אחד בנפרד.
 const keyOf = (kind) => `restart:monday-synced-at:${kind}`;
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const POLL_KEY = "restart:monday-polled-at";
+export const POLL_MS = 60 * 1000;
+
+const read = (key) => { try { return Number(localStorage.getItem(key) || 0); } catch { return 0; } };
+const write = (key, v) => { try { localStorage.setItem(key, String(v)); } catch { /* דפדפן בלי אחסון */ } };
 
 export function markMondaySynced(kind, now = Date.now()) {
-  try { localStorage.setItem(keyOf(kind), String(now)); } catch { /* דפדפן בלי אחסון — אין השלמה יומית */ }
+  write(keyOf(kind), now);
 }
 
-export function catchUpDue(kind, now = Date.now()) {
-  let last = 0;
-  try { last = Number(localStorage.getItem(keyOf(kind)) || 0); } catch { return false; }
-  return last > 0 && now - last >= DAY_MS;
+export const syncedHere = (kind) => read(keyOf(kind)) > 0;
+
+// האם הגיע תורה של הלשונית הזו לבדוק (ותופסת את התור אם כן).
+export function claimPoll(now = Date.now()) {
+  if (now - read(POLL_KEY) < POLL_MS - 5000) return false;
+  write(POLL_KEY, now);
+  return true;
 }
 
-const RUN = {
-  inquiries: async (origin) => {
-    const r = await syncInquiriesWithMonday({ data: { origin } });
-    return [...r.rejected, ...r.failed];
-  },
-  lecturers: async (origin) => {
-    const r = await syncLecturersWithMonday({ data: { origin } });
-    return [...r.pulled.failed, ...r.pushed.failed];
-  },
-};
-
-// מחזיר את הבעיות שנמצאו (אם היו), או null כשלא היה צורך לרוץ.
-export async function runDailyCatchUp(origin, now = Date.now()) {
-  if (!liveSync.inbound) return null; // כבוי זמנית יחד עם העדכונים הנכנסים (ראו monday/live.js).
-  const due = Object.keys(RUN).filter((kind) => catchUpDue(kind, now));
-  if (!due.length) return null;
-  due.forEach((kind) => markMondaySynced(kind, now)); // גם אם נכשל — לא מנסים שוב בכל טעינה של הלוח.
-  const problems = await Promise.all(due.map((kind) => RUN[kind](origin).catch((e) => [{ name: "מאנדי", message: e?.message || "ההשלמה נכשלה" }])));
-  return problems.flat();
+// מחזיר את הבעיות שנמצאו, או null כשלא היה צורך לבדוק.
+export async function pollOnce(now = Date.now()) {
+  const kinds = { inquiries: syncedHere("inquiries"), lecturers: syncedHere("lecturers") };
+  if (!kinds.inquiries && !kinds.lecturers) return null;
+  if (!claimPoll(now)) return null;
+  const r = await pollMondayChanges({ data: kinds });
+  return [
+    ...(r.inquiries ? [...r.inquiries.failed] : []),
+    ...(r.lecturers ? [...r.lecturers.pulled.failed] : []),
+  ];
 }
