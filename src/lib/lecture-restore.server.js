@@ -137,13 +137,15 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
   const res = await saveRecord({ service, entity: "Opportunity", id: opp.id, data: patch, actor });
   if (!res.ok) return res;
 
+  // הערת היומן: הכותרות מודגשות בתחביר markdown (**כותרת:**). כרגע יומן הפעילות מציג את הטקסט כמו שהוא
+  // (markdown גולמי, עם הכוכביות) — כך הוחלט. אם בעתיד היומן יציג markdown, ההדגשה תופיע בלי לשנות את ההערות.
   const when = [fmtDay(form.date), form.time].filter(Boolean).join(" בשעה ");
   const summary = [
     "ההרצאה שוחזרה מהארכיון לשלב ״בירור וסגירת פרטים״.",
-    opp.loss_reason && `סיבת הביטול הקודם: ${labelOf("loss_reason", opp.loss_reason)}.`,
-    lecturer?.full_name && `המרצה ששובץ לפני הביטול: ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
-    when && `המועד אחרי השחזור: ${when}.`,
-    note.trim() && `הערה: ${note.trim()}`,
+    opp.loss_reason && `**סיבת הביטול הקודם:** ${labelOf("loss_reason", opp.loss_reason)}.`,
+    lecturer?.full_name && `**המרצה ששובץ לפני הביטול:** ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
+    when && `**המועד אחרי השחזור:** ${when}.`,
+    note.trim() && `**הערה:** ${note.trim()}`,
   ].filter(Boolean).join("\n");
   const logged = await saveRecord({
     service,
