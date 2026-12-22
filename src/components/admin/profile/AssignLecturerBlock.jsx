@@ -8,7 +8,7 @@ import { slotText } from "@/lib/approval-validity";
 export default function AssignLecturerBlock({ lecturer, approval, valid, preferred, direct }) {
   const slot = slotText(approval);
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">
+    <div className="flex items-center gap-3">
       <LecturerThumb lecturer={lecturer} size="row" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">

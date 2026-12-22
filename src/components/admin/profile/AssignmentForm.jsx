@@ -18,13 +18,20 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   // הפרטים שחסרו בפתיחת החלון נשארים מוצגים גם בזמן ההקלדה.
   const [keys] = useState(() => assignMissingOf(current).map((f) => f.key));
   const [values, setValues] = useState(() => Object.fromEntries(["fee", ...keys].map((k) => [k, current[k] ?? ""])));
-  const [noCharge, setNoCharge] = useState(false);
+  const [noCharge, setNoChargeState] = useState(false);
+  // ״ללא חיוב״ מרוקן את המחיר בחלון; ביטול הסימון מחזיר את המחיר שהיה. בפנייה המחיר נמחק רק עם שיבוץ מוצלח.
+  const [feeBefore, setFeeBefore] = useState("");
+  const setNoCharge = (on) => {
+    setNoChargeState(on);
+    if (on) setFeeBefore(values.fee);
+    setValues((p) => ({ ...p, fee: on ? "" : feeBefore }));
+  };
   const [clientApproved, setClientApproved] = useState(false);
 
   const approval = approvalOf(o, lecturer.id);
   const valid = approvalValid(approval, o);
   const hasFee = str(values.fee) !== "";
-  const free = (noCharge && !hasFee) || o.isVolunteer;
+  const free = noCharge || o.isVolunteer;
   const feeError = formatErrorsOf({ ...saved, fee: values.fee }).fee;
   const missing = assignMissingOf({ ...current, ...values });
   // חסימות ממשיות — מוצגות בבולטות. פרטים פתוחים — רמז שקט ליד הפעולה.
@@ -35,14 +42,18 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   ].filter(Boolean);
   const open = [
     feeError,
-    !hasFee && !free && "יש להזין את המחיר שסוכם, או לסמן ״ללא חיוב ללקוח״",
+    !hasFee && !free && "יש להזין מחיר, או לסמן ״ללא חיוב ללקוח״",
     missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
     !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
   ].filter(Boolean);
   const ready = !blocks.length && !open.length;
-  // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה.
-  const patch = editor ? Object.fromEntries(Object.entries(values).filter(([k, v]) => str(v) !== str(saved[k]))) : {};
-  const submit = () => ready && !busy && onConfirm({ patch, noCharge: noCharge && !hasFee, clientApproved });
+  // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה. ״ללא חיוב״: המחיר נמחק בשרת יחד עם השיבוץ, לא לפניו.
+  const patch = editor
+    ? Object.fromEntries(Object.entries(values).filter(([k, v]) => !(noCharge && k === "fee") && str(v) !== str(saved[k])))
+    : {};
+  const submit = () => ready && !busy && onConfirm({ patch, noCharge, clientApproved });
+  // בקשות פתוחות של מרצים אחרים — נסגרות עם השיבוץ.
+  const others = (o.invited || []).some((r) => r.lecturerId !== lecturer.id && r.sendStatus !== "draft" && r.status !== "cancelled");
 
   return (
     <div className="space-y-3">
@@ -61,8 +72,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
       <AssignmentTerms clientApproved={clientApproved} setClientApproved={setClientApproved} />
 
       <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-        עם האישור המרצה ישובץ להרצאה, שאר בקשות הזמינות ייסגרו (התשובות נשמרות) והמרצה יקבל הודעה במערכת.
-        הודעת WhatsApp ודוא״ל זימון למרצה נשלחים ידנית מהמסך הבא, וללקוח לא נשלחת הודעה אוטומטית.
+        תישלח הודעה במערכת למרצה. ללקוח לא נשלחת הודעה.{others && " שאר הבקשות ייסגרו."}
       </p>
 
       {(error || blocks[0]) && (

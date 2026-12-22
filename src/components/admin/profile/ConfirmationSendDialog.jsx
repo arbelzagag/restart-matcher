@@ -55,7 +55,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
         className="max-h-[90vh] max-w-[560px] gap-3 overflow-y-auto [&>button:last-child]:left-4 [&>button:last-child]:right-auto"
       >
         <DialogHeader className="pe-8 text-right sm:text-right">
-          <DialogTitle className="text-[19px] font-bold text-foreground">אישור שיבוץ להרצאה</DialogTitle>
+          <DialogTitle className="text-[19px] font-bold text-foreground">אישור השיבוץ</DialogTitle>
         </DialogHeader>
 
         <AssignmentForm

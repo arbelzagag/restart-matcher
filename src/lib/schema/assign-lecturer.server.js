@@ -31,7 +31,8 @@ export async function assignLecturerCore(context, data) {
       id: opp.id,
       data: {
         assigned_lecturer_id: data.lecturerId,
-        ...(opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
+        // ״ללא חיוב״ שסומן בחלון גובר על מחיר קיים: המחיר נמחק יחד עם השיבוץ, ולא לפניו.
+        ...(data.noCharge === true ? { no_client_charge: true, quoted_amount: null } : opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
         client_details_confirmed_at: new Date().toISOString(),
         client_details_confirmed_by: context.user.id,
       },

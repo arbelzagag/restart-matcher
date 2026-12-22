@@ -4,16 +4,15 @@ import { cn } from "@/lib/utils";
 import FieldInput from "@/components/admin/inquiry/FieldInput";
 
 // השלמת הפרטים לסגירת ההזמנה: המחיר שסוכם, ורק הפרטים שחסרים לפי הוולידציה הקיימת.
-// מחיר וסימון ״ללא חיוב״ אינם דרים יחד — מחיר שהוזן משבית את הסימון, וסימון משבית את שדה המחיר.
+// מחיר וסימון ״ללא חיוב״ אינם דרים יחד — הסימון אפשרי תמיד ומרוקן את שדה המחיר (ביטול הסימון מחזיר אותו).
 export default function AssignCompletion({ values, setValue, keys, noCharge, setNoCharge, volunteer, feeError, editable }) {
   const hasFee = String(values.fee ?? "").trim() !== "";
-  const charged = noCharge && !hasFee;
+  const charged = noCharge;
   return (
-    <section className="space-y-3 rounded-xl border border-border px-3.5 py-3">
-      <h3 className="text-[13px] font-bold text-foreground">פרטים לסגירת ההזמנה</h3>
+    <section aria-label="פרטים לסגירת ההזמנה" className="space-y-3 border-t border-border pt-3">
 
       <div>
-        <label htmlFor="assign-fee" className="text-[12px] font-semibold text-muted-foreground">המחיר שסוכם עם הלקוח</label>
+        <label htmlFor="assign-fee" className="text-[12px] font-semibold text-muted-foreground">המחיר ללקוח</label>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <div className={cn("flex w-44 items-center gap-1.5 border-b border-border focus-within:border-primary", feeError && "border-destructive")}>
             <span className="text-[15px] text-muted-foreground" aria-hidden="true">₪</span>
@@ -33,8 +32,8 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
           {volunteer && !hasFee ? (
             <span className="text-[13px] font-semibold text-muted-foreground">הרצאה בהתנדבות, ללא חיוב ללקוח</span>
           ) : (
-            <label className={cn("flex items-center gap-2 text-[13.5px] font-semibold text-foreground", hasFee ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
-              <Checkbox checked={charged} disabled={hasFee} onCheckedChange={(v) => setNoCharge(v === true)} />
+            <label className="flex cursor-pointer items-center gap-2 text-[13.5px] font-semibold text-foreground">
+              <Checkbox checked={charged} onCheckedChange={(v) => setNoCharge(v === true)} />
               ללא חיוב ללקוח
             </label>
           )}
@@ -56,7 +55,6 @@ export default function AssignCompletion({ values, setValue, keys, noCharge, set
         );
       })}
 
-      {editable && <p className="text-[12px] text-muted-foreground">פרטים שהושלמו כאן נשמרים בפנייה עם אישור השיבוץ</p>}
     </section>
   );
 }
