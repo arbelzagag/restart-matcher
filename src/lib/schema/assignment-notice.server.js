@@ -13,6 +13,10 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
   const org = account?.account_name || "";
   const date = fmtDate(record.confirmed_datetime || record.requested_date);
   const what = `הרצאה${org ? ` ב${org}` : ""}${date ? ` בתאריך ${date}` : ""}`;
+  // שובץ מחדש אחרי ביטול: הודעת הביטול הישנה מסומנת כנקראה ולא מוצגת עוד (לא נמחקת).
+  if (released && !released.read_at) {
+    await save({ entity: "LecturerNotification", id: released.id, data: { read_at: new Date().toISOString() } }).catch(() => null);
+  }
   return notifyLecturer({
     db, save, lecturerId, opportunityId: record.id, kind: "lecture_assigned",
     title: "מחכה לך הרצאה חדשה",

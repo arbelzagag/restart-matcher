@@ -28,7 +28,7 @@ const activityEvent = (a) => {
 };
 
 // קשר עם הלקוח: מצב הטיפול, המעקב הפעיל, היסטוריית הטיפול עם תיעוד חדש, וסיכום השיחה הקיים.
-export default function CustomerTreatment({ opportunityId, events = [], children }) {
+export default function CustomerTreatment({ opportunityId, stage = 1, events = [], children }) {
   const [adding, setAdding] = useState(false);
   const listFn = useServerFn(listInquiryActivities);
   const { data, isLoading } = useQuery({
@@ -43,7 +43,7 @@ export default function CustomerTreatment({ opportunityId, events = [], children
 
   return (
     <div className="space-y-3">
-      <TreatmentStatus state={currentStateOf(activities)} loading={isLoading} />
+      <TreatmentStatus state={currentStateOf(activities)} stage={stage} loading={isLoading} />
       <FollowupRow opportunityId={opportunityId} followup={data?.followup} />
 
       <div>

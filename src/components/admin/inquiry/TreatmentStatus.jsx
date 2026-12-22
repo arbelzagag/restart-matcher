@@ -10,8 +10,11 @@ const TONE = {
   no_open_treatment: "text-board-ops",
 };
 
+// כשלא תועד מצב טיפול — המצב נגזר משלב הפנייה, כדי שלא יוצג ״טרם נוצר קשר״ אחרי שיחה או שיבוץ.
+const byStage = (stage) => (stage >= 6 ? "אין טיפול פתוח" : stage >= 2 ? "בטיפול" : "טרם נוצר קשר");
+
 // מצב הטיפול הנוכחי — לפי הפעילות האחרונה ששינתה אותו, ומועד העדכון.
-export default function TreatmentStatus({ state, loading }) {
+export default function TreatmentStatus({ state, stage = 1, loading }) {
   return (
     <div className="flex items-start gap-2.5 rounded-lg bg-muted/50 px-3 py-2">
       {loading ? (
@@ -22,7 +25,7 @@ export default function TreatmentStatus({ state, loading }) {
       <div className="min-w-0">
         <p className="text-[11.5px] font-semibold text-muted-foreground">מצב הטיפול</p>
         <p className="text-[14px] font-bold leading-snug text-foreground">
-          {loading ? "טוען…" : state ? labelOf(OUTCOMES, state.outcome) : "טרם נוצר קשר"}
+          {loading ? "טוען…" : state ? labelOf(OUTCOMES, state.outcome) : byStage(stage)}
         </p>
         {state && (
           <p className="mt-0.5 text-[12px] text-muted-foreground">
