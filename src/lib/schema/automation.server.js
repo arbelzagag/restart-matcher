@@ -5,6 +5,18 @@ import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
 import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
+import { SYNCED_FIELDS as SALES_SYNCED_FIELDS } from "@/lib/monday/sales-map";
+import { formFromRecord, missingOf, excludedOf, intakeRequiredOf } from "@/lib/inquiry";
+
+const IN_REVIEW = ["in_review", "proposal", "closing"];
+// בירור וסגירת פרטים (שלב 2): השיחה התקיימה וכל פרטי ההזמנה הושלמו — אפשר לאשר את ההזמנה.
+async function detailsComplete(db, opp) {
+  const [account, contact] = await Promise.all([
+    opp.account_id ? db.get("Account", opp.account_id) : null,
+    opp.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
+  ]);
+  return missingOf(formFromRecord(opp, account, contact), opp.confirmed_fields || [], excludedOf(intakeRequiredOf(opp))).length === 0;
+}
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
 // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
@@ -95,6 +107,12 @@ export const AFTER = {
     }
     if (isSending(ctx) && opp.operational_status === "awaiting_assignment")
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
+    // שלב 2 (בירור), בקשות כבר נשלחו ומרצה ענה ״זמין״: אם השיחה התקיימה וכל הפרטים הושלמו — ההזמנה מאושרת
+    // ועוברת ישר ל״ממתינה לשיבוץ״. פרטים פתוחים — נשארת בבירור, והלוח מראה שיש מרצה זמין.
+    if (changed("availability_request_status") && record.availability_request_status === "available" &&
+        IN_REVIEW.includes(opp.sales_status) && opp.operational_status === "not_started" && opp.call_completed_at &&
+        !opp.assigned_lecturer_id && (await detailsComplete(db, opp)))
+      return save({ entity: "Opportunity", id: opp.id, data: { sales_status: "approved", operational_status: "availability_received" } });
     // מעבר לפי תשובות בפועל: רק תשובת ״זמין״ תקפה מקדמת לבחירת מרצה.
     // דחייה לבדה, או היעדר מאשרים, משאירים את הפנייה בשלב בדיקת הזמינות.
     const responded = ["available", "unavailable", "cancelled"].includes(record.availability_request_status);
@@ -105,4 +123,30 @@ export const AFTER = {
       if (next !== opp.operational_status) return save({ entity: "Opportunity", id: opp.id, data: { operational_status: next } });
     }
   },
+};
+
+// הפניות מסונכרנות עם בורד «מכירת הרצאות»: אחרי פעולות ההמשך של הפנייה, שינוי בשדה מסונכרן נכתב לפריט.
+// שמירה שהגיעה ממאנדי (actor.monday) לא נדחפת חזרה. בלי מפתח Monday (סביבת פיתוח) — לא רץ.
+// כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה.
+async function pushOpportunityToMonday({ record, isCreate, changed, service, actor }) {
+  if (!service || actor?.monday) return;
+  if (!isCreate && !SALES_SYNCED_FIELDS.some((field) => changed(field))) return;
+  // טעינה דינמית: קוד Monday (ו-base44:runtime) לא נטען עם שכבת השמירה, כך שתקלה בו לא מפילה שום מסך.
+  const loaded = await Promise.all([import("@/lib/monday/client.server"), import("@/lib/monday/sales-sync.server")]).catch(() => null);
+  if (!loaded) return;
+  const [{ mondayConfigured }, { pushOpportunity }] = loaded;
+  let configured = false;
+  try { configured = mondayConfigured(); } catch { configured = false; }
+  if (!configured) return;
+  const checkGroup = isCreate || changed("sales_status") || changed("operational_status");
+  const res = await pushOpportunity(service, record.id, { checkGroup }).catch((error) => ({ ok: false, message: error?.message }));
+  if (res?.ok === false) return { ok: false, errors: { _form: `הפנייה נשמרה, אבל העדכון במאנדי נכשל: ${res.message}` } };
+}
+
+const opportunityFollowUps = AFTER.Opportunity;
+AFTER.Opportunity = async (ctx) => {
+  const res = await opportunityFollowUps(ctx);
+  if (res?.rollback) return res;
+  const pushed = await pushOpportunityToMonday(ctx);
+  return res || pushed;
 };

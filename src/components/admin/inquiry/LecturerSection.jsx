@@ -8,6 +8,9 @@ import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
+import ReadyToAssignNote from "./ReadyToAssignNote";
+import CallFirstNotice from "./CallFirstNotice";
+import MoreRecommended from "./MoreRecommended";
 
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
@@ -15,7 +18,7 @@ import RequestsView from "./RequestsView";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate,
-  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
+  canSend, blockers, override, busy, waDetails, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned, onFixPrice, callPending,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -29,8 +32,8 @@ export default function LecturerSection({
   const liveIds = useMemo(() => new Set(live.map((r) => r.lecturerId)), [live]);
   const valuesKey = (valueNames || []).join("|");
   const { featured, pool } = useMemo(
-    () => candidatesOf({ lecturers, preferred, liveIds, values: valueNames || [] }),
-    [lecturers, preferred, liveIds, valuesKey] // eslint-disable-line react-hooks/exhaustive-deps
+    () => candidatesOf({ lecturers, preferred, liveIds, values: valueNames || [], refill: stageNum === 3 }),
+    [lecturers, preferred, liveIds, valuesKey, stageNum] // eslint-disable-line react-hooks/exhaustive-deps
   );
   // אותו דירוג ואותה קבוצת ייחוס כמו במועמדים — לסיכום ההתאמה של מי שכבר קיבל בקשה.
   const ranks = useMemo(() => {
@@ -54,6 +57,8 @@ export default function LecturerSection({
   return (
     <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
       <RequestedSlot details={waDetails} />
+      {callPending && <CallFirstNotice />}
+      {stageNum === 4 && <ReadyToAssignNote live={live} opportunity={opportunity} onFixPrice={onFixPrice} />}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
         preferred={preferred}
@@ -63,6 +68,7 @@ export default function LecturerSection({
       />
 
       {view === "candidates" ? (
+        <div inert={callPending || undefined} aria-disabled={callPending || undefined} className={callPending ? "pointer-events-none select-none opacity-50" : undefined}>
         <CandidatesView
           featured={featured}
           pool={pool}
@@ -77,6 +83,7 @@ export default function LecturerSection({
           override={override}
           busy={busy}
         />
+        </div>
       ) : (
         <RequestsView
           live={live}
@@ -91,6 +98,9 @@ export default function LecturerSection({
           busy={busy}
           waDetails={waDetails}
         />
+      )}
+      {view === "requests" && stageNum === 3 && (
+        <MoreRecommended featured={featured} onPick={(id) => { if (!selected.includes(id)) toggle(id); onView("candidates"); }} onAll={() => onView("candidates")} />
       )}
 
       <ConfirmationSendDialog opportunity={opportunity} lecturerId={pick} open={!!pick} editor={editor} onClose={() => setPick(null)} onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }} />

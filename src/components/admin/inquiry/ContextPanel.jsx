@@ -7,7 +7,7 @@ const CARD = "rounded-xl border border-border bg-card px-4";
 
 // ניהול הטיפול: קשר עם הלקוח (מצב נוכחי, פעילות אחרונה, היסטוריה וסיכום שיחה), ואחריו מחיר ותנאי ההזמנה.
 // הכותרת עצמה בשורת הכותרות המשותפת. בהרצאה שהתקיימה הקבוצות מכווצות כברירת מחדל.
-export default function ContextPanel({ className, openOf, toggle, contact, deal, saveState, cancel, completed }) {
+export default function ContextPanel({ className, openOf, toggle, contact, deal, saveState, cancel, completed, callAction }) {
   return (
     <aside aria-labelledby="treatment-heading" className={cn("rise-anim min-w-0 space-y-3", className)} style={{ animationDelay: "0.12s" }}>
       <div className={CARD}>
@@ -25,6 +25,8 @@ export default function ContextPanel({ className, openOf, toggle, contact, deal,
       <div className={CARD}>{deal}</div>
 
       {cancel && <div className="px-1 pt-1">{cancel}</div>}
+
+      {callAction}
     </aside>
   );
 }

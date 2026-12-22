@@ -12,6 +12,11 @@ export const WA_VARS = [
 
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 
+// קישור ישיר לבקשת הזמינות באזור המרצה (נפתחת ישר על הבקשה), או לרשימת הבקשות כשאין מזהה.
+export const requestLink = (origin, checkId) => `${origin}/lecturer/requests${checkId ? `?request=${encodeURIComponent(checkId)}` : ""}`;
+// קישור ישיר ללוח ההרצאות של המרצה — אחרי שיבוץ.
+export const lecturesLink = (origin) => `${origin}/lecturer/lectures`;
+
 export function waValuesOf(form, lecturerName, origin) {
   return {
     "שם_מרצה": lecturerName || "",
@@ -19,7 +24,7 @@ export function waValuesOf(form, lecturerName, origin) {
     "נושא": form.topic || "",
     "תאריך": fmtDate(form.date),
     "שעה": form.time || "",
-    "קישור": `${origin}/lecturer/requests`,
+    "קישור": origin === null ? "{{קישור}}" : requestLink(origin),
   };
 }
 

@@ -70,9 +70,19 @@ export function createFakeBase44(seed = {}) {
       return clone(row);
     },
     async filter(query = {}, sortOrOpts, limit) {
+      maybeFail(name, "filter");
+      // filterPage: רק הצורה filter(query, { sort, limit }) נכשלת (לבדיקת נפילה לצורה הפשוטה).
+      if (sortOrOpts && typeof sortOrOpts === "object") maybeFail(name, "filterPage");
       const { sort, limit: max } = optsOf(sortOrOpts, limit);
       const rows = sortRows([...table(name).values()].filter((r) => matches(r, query)), sort);
       return clone(max ? rows.slice(0, max) : rows);
+    },
+    // ספירה לפי שדה — כמו aggregate של Base44 ({ rows: [{ [groupBy]: value, count }] }).
+    async aggregate({ query = {}, groupBy } = {}) {
+      maybeFail(name, "aggregate");
+      const counts = new Map();
+      for (const r of table(name).values()) if (matches(r, query)) counts.set(r[groupBy], (counts.get(r[groupBy]) || 0) + 1);
+      return { rows: [...counts].map(([value, count]) => ({ [groupBy]: value, count })) };
     },
     async list(sortOrOpts, limit) {
       return this.filter({}, sortOrOpts, limit);

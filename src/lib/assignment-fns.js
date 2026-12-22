@@ -5,10 +5,11 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { assignmentValuesOf } from "@/lib/assignment-template";
 import { assignGate } from "@/lib/assign-gate";
+import { defaultLecturerFee, lecturerFeeError } from "@/lib/payment-split";
+import { loadTiers, loadTemplate } from "@/lib/settings-fns";
+import { clientConfirmationOf } from "@/lib/client-confirmation";
 
 const CLOSED = ["completed", "cancelled", "not_held"];
-const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
-const fmtTime = (d) => (d && d.length > 15 ? d.slice(11, 16) : "");
 
 export const adminAssignLecturer = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -17,6 +18,8 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
     lecturerId: z.string().min(1).max(64),
     noCharge: z.boolean().optional(),
     clientApproved: z.boolean().optional(),
+    // התגמול למרצה להזדמנות הזו. בלי ערך — לפי מפתח התשלומים הקבוע.
+    lecturerFee: z.number().min(0).max(10_000_000).nullable().optional(),
   }))
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") return { ok: false, errors: { _form: "אין לך הרשאה לשבץ מרצים" } };
@@ -36,6 +39,8 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       const gate = assignGate(opp, data);
       if (gate) return { ok: false, errors: gate };
       const noCharge = data.noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
+      const fee = lecturerFeeFor(opp, data.lecturerFee, await loadTiers(service));
+      if (fee.error) return { ok: false, errors: { lecturer_fee: fee.error } };
       const res = await saveRecord({
         service,
         entity: "Opportunity",
@@ -43,6 +48,7 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
         data: {
           assigned_lecturer_id: data.lecturerId,
           ...(opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
+          ...("value" in fee ? { lecturer_fee: fee.value } : {}),
           client_details_confirmed_at: new Date().toISOString(),
           client_details_confirmed_by: context.user.id,
         },
@@ -50,21 +56,27 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
       });
       if (!res.ok) return res;
       record = res.record;
+    } else if (data.lecturerFee != null && opp.is_volunteer !== true && data.lecturerFee !== opp.lecturer_fee) {
+      // המרצה כבר משובץ וניר שינה את התגמול בחלון — שומרים את התגמול החדש להזדמנות הזו.
+      const err = lecturerFeeError(opp.quoted_amount, data.lecturerFee);
+      if (err) return { ok: false, errors: { lecturer_fee: err } };
+      const res = await saveRecord({
+        service, entity: "Opportunity", id: opp.id, data: { lecturer_fee: data.lecturerFee },
+        actor: { userId: context.user.id, isAdmin: true },
+      });
+      if (!res.ok) return res;
+      record = res.record;
     }
 
-    const [lecturer, account, contact, notices] = await Promise.all([
+    const [lecturer, account, contact, notices, clientTpl, waTpl] = await Promise.all([
       E.Lecturer.get(data.lecturerId).catch(() => null),
       opp.account_id ? E.Account.get(opp.account_id).catch(() => null) : null,
       opp.requester_contact_id ? E.Contact.get(opp.requester_contact_id).catch(() => null) : null,
       E.LecturerNotification.filter({ lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "lecture_assigned" }, { limit: 1 }),
+      loadTemplate(service, "client_confirmation_email"),
+      loadTemplate(service, "assignment_whatsapp"),
     ]);
     const noticeSaved = (Array.isArray(notices) ? notices : notices?.items || []).length > 0;
-    const when = record.confirmed_datetime || record.requested_date;
-    const date = fmtDate(when);
-    const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";
-    const location = record.confirmed_location || record.requested_location || "";
-    const greet = contact?.full_name ? `שלום ${contact.full_name},` : "שלום,";
-
     return {
       ok: true,
       channels: {
@@ -72,20 +84,18 @@ export const adminAssignLecturer = createServerFn({ method: "POST" })
         whatsapp: { status: "not_connected", phone: lecturer?.phone || "" },
         lecturer: { name: lecturer?.full_name || "", email: lecturer?.email || "", phone: lecturer?.phone || "" },
         values: assignmentValuesOf(record, lecturer, account, contact).values,
-        clientEmail: {
-          status: "demo",
-          to: contact?.email || account?.email || "",
-          subject: `ההרצאה שלכם שובצה ותואמה${date ? ` · ${date}` : ""}`,
-          body: [
-            greet,
-            `שמחים לעדכן שההרצאה${account?.account_name ? ` עבור ${account.account_name}` : ""} שובצה ותואמה`,
-            `המרצה: ${lecturer?.full_name || ""}`,
-            date && `מועד: ${date}${time ? ` בשעה ${time}` : ""}`,
-            location && `מיקום: ${location}`,
-            "נשמח לעמוד לשירותכם בכל שאלה",
-            "צוות RESTART",
-          ].filter(Boolean).join("\n"),
-        },
+        clientEmail: clientConfirmationOf(record, lecturer, account, contact, clientTpl),
+        whatsappTemplate: waTpl.body,
       },
     };
   });
+// התגמול שיישמר למרצה בשיבוץ. הרצאה בהתנדבות — בלי תגמול. יש מחיר — הסכום שניר קבע, או לפי המפתח הקבוע.
+// אין מחיר (״ללא חיוב ללקוח״) — רק סכום שניר הזין; אחרת נשאר השכר שהוצע בבקשת הזמינות.
+export function lecturerFeeFor(opp, requested, tiers) {
+  if (opp.is_volunteer === true) return {};
+  const err = lecturerFeeError(opp.quoted_amount, requested);
+  if (err) return { error: err };
+  if (requested != null) return { value: requested };
+  if (opp.quoted_amount != null) return { value: defaultLecturerFee(opp.quoted_amount, tiers) };
+  return {};
+}

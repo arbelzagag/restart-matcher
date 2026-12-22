@@ -31,6 +31,7 @@ const answers = {
   format: "פיזי",
   location: "תל אביב",
   attendees: "50–100",
+  audience: "צוות פיתוח",
 };
 
 describe("no automatic availability requests from the booking form", () => {

@@ -14,6 +14,9 @@ function token() {
   return key;
 }
 
+// האם הוגדר מפתח Monday — בלי מפתח (למשל בסביבת פיתוח) הסנכרון האוטומטי של הפניות לא רץ.
+export const mondayConfigured = () => !!secrets.get("MondayApi");
+
 // בורד שאינו ברשימה המורשית נדחה כאן — לא לפניו ולא אחריו.
 export function assertBoard(boardId) {
   if (!isAllowedBoard(boardId)) {
@@ -64,24 +67,126 @@ export async function listBoardItems(boardId) {
   return items;
 }
 
-export async function createBoardItem(boardId, itemName, columnValues = {}) {
+// labels: תווית סטטוס / dropdown שעוד לא קיימת בבורד נוספת לעמודה (create_labels_if_missing).
+export async function createBoardItem(boardId, itemName, columnValues = {}, { groupId, createLabels = false } = {}) {
   const board = assertBoard(boardId);
+  const group = groupId ? ", group_id: $group" : "";
   const data = await request(
-    `mutation ($board: ID!, $name: String!, $values: JSON!) {
-      create_item(board_id: $board, item_name: $name, column_values: $values) { id }
+    `mutation ($board: ID!, $name: String!, $values: JSON!${groupId ? ", $group: String!" : ""}) {
+      create_item(board_id: $board, item_name: $name, column_values: $values${group}${createLabels ? ", create_labels_if_missing: true" : ""}) { id }
     }`,
-    { board, name: itemName, values: JSON.stringify(columnValues) }
+    { board, name: itemName, values: JSON.stringify(columnValues), ...(groupId ? { group: groupId } : {}) }
   );
   return String(data.create_item.id);
 }
 
-export async function updateBoardItem(boardId, itemId, columnValues = {}) {
+export async function updateBoardItem(boardId, itemId, columnValues = {}, { createLabels = false } = {}) {
   const board = assertBoard(boardId);
   const data = await request(
     `mutation ($board: ID!, $item: ID!, $values: JSON!) {
-      change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values) { id }
+      change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values${createLabels ? ", create_labels_if_missing: true" : ""}) { id }
     }`,
     { board, item: String(itemId), values: JSON.stringify(columnValues) }
   );
   return String(data.change_multiple_column_values.id);
+}
+
+// מבנה הבורד: עמודות (מזהה, כותרת, סוג) וקבוצות (מזהה, כותרת).
+export async function getBoardMeta(boardId) {
+  const board = assertBoard(boardId);
+  const data = await request(
+    `query ($board: ID!) {
+      boards(ids: [$board]) { columns { id title type } groups { id title } }
+    }`,
+    { board }
+  );
+  const meta = data?.boards?.[0];
+  if (!meta) throw new Error("הבורד לא נמצא במאנדי");
+  return { columns: meta.columns || [], groups: meta.groups || [] };
+}
+
+// כל פריטי הבורד, כולל הקבוצה וערך העמודה המלא (value) — לסנכרון הפניות.
+export async function listBoardItemsFull(boardId) {
+  const board = assertBoard(boardId);
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await request(
+      `query ($board: ID!, $cursor: String) {
+        boards(ids: [$board]) {
+          items_page(limit: ${PAGE_SIZE}, cursor: $cursor) {
+            cursor
+            items { id name group { id title } column_values { id text value } }
+          }
+        }
+      }`,
+      { board, cursor }
+    );
+    const result = data?.boards?.[0]?.items_page;
+    if (!result) break;
+    items.push(...(result.items || []));
+    cursor = result.cursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+// פריט אחד, רק אם הוא שייך לבורד המבוקש (לא מאמינים למזהה הבורד שהגיע מבחוץ).
+export async function getBoardItem(boardId, itemId) {
+  const board = assertBoard(boardId);
+  const data = await request(
+    `query ($item: ID!) {
+      items(ids: [$item]) { id name board { id } group { id title } column_values { id text value } }
+    }`,
+    { item: String(itemId) }
+  );
+  const item = data?.items?.[0];
+  return item && String(item.board?.id) === board ? item : null;
+}
+
+export async function moveItemToGroup(boardId, itemId, groupId) {
+  assertBoard(boardId);
+  await request(
+    `mutation ($item: ID!, $group: String!) { move_item_to_group(item_id: $item, group_id: $group) { id } }`,
+    { item: String(itemId), group: String(groupId) }
+  );
+}
+
+// עדכון (תגובה) על פריט — כך מי שעובד במאנדי רואה למה שינוי לא נקלט במערכת.
+export async function postItemUpdate(boardId, itemId, body) {
+  assertBoard(boardId);
+  await request(`mutation ($item: ID!, $body: String!) { create_update(item_id: $item, body: $body) { id } }`, { item: String(itemId), body });
+}
+
+// הטקסט של העדכון האחרון על פריט (או null).
+export async function latestItemUpdate(itemId) {
+  const data = await request(`query ($item: ID!) { items(ids: [$item]) { updates(limit: 1) { text_body } } }`, { item: String(itemId) });
+  return data?.items?.[0]?.updates?.[0]?.text_body || null;
+}
+
+export async function listWebhooks(boardId) {
+  const board = assertBoard(boardId);
+  const data = await request(`query ($board: ID!) { webhooks(board_id: $board) { id event } }`, { board });
+  return data?.webhooks || [];
+}
+
+export async function createWebhook(boardId, url, event) {
+  const board = assertBoard(boardId);
+  const data = await request(
+    `mutation ($board: ID!, $url: String!, $event: WebhookEventType!) { create_webhook(board_id: $board, url: $url, event: $event) { id } }`,
+    { board, url, event }
+  );
+  return String(data?.create_webhook?.id || "");
+}
+
+export async function deleteWebhook(id) {
+  await request(`mutation ($id: ID!) { delete_webhook(id: $id) { id } }`, { id: String(id) });
+}
+
+// מפתח קבוע לכתובת ה-webhook, נגזר מהמפתח של Monday (HMAC) — אין צורך בסוד נוסף.
+export async function webhookKey() {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(token()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("restart-monday-webhook")));
+  return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
 }

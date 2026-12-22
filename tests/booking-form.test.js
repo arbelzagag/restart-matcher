@@ -69,7 +69,6 @@ describe("public booking form", () => {
       account_id: account.id,
       requester_contact_id: contact.id,
       opportunity_title: "חברת בדיקה בע״מ",
-      requested_topic: "חוסן בעבודה",
       requested_date: "2027-03-10",
       requested_time: "10:00",
       lecture_format: "physical",
@@ -144,11 +143,12 @@ describe("validateAnswers", () => {
     expect(errors).toEqual({});
   });
 
-  it("allows 1 to 3 values but not more", () => {
-    const values = ["a", "b", "c", "d"].map((id) => ({ id }));
+  it("allows 1 to 5 values but not more", () => {
+    const values = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id }));
     const base = orgAnswers({ lecturer: [] });
     expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a"] }, [], values)).toEqual({});
-    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d"] }, [], values)).toEqual({ values: "אפשר לבחור עד 3 ערכים" });
+    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d", "e"] }, [], values)).toEqual({});
+    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d", "e", "f"] }, [], values)).toEqual({ values: "אפשר לבחור עד 5 ערכים" });
   });
 
   it("requires an organization name only for organizations", () => {

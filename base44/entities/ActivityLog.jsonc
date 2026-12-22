@@ -1,0 +1,65 @@
+{
+  "name": "ActivityLog",
+  "type": "object",
+  "properties": {
+    "entity": {
+      "type": "string",
+      "description": "שם הישות שהשתנתה (Opportunity, AvailabilityCheck...)"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "מזהה הרשומה שהשתנתה"
+    },
+    "opportunity_id": {
+      "type": "string",
+      "description": "קישור → Opportunity (כשהשינוי שייך לפנייה)"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["create", "update", "delete"]
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "תיאור קצר בעברית של מה שקרה"
+    },
+    "changes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "שדה: לפני → אחרי"
+    },
+    "actor_kind": {
+      "type": "string",
+      "enum": ["admin", "lecturer", "system", "public_form", "monday"],
+      "description": "מי ביצע: מנהל, מרצה, פעולה אוטומטית של המערכת, טופס האתר, שינוי שהגיע ממאנדי"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "המשתמש שביצע (ריק בפעולה אוטומטית)"
+    },
+    "fields": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "השדות שהשתנו (שמות טכניים) — לסיווג השורה: שלב, מרצה, מחיר, מועד"
+    },
+    "after_assignment": {
+      "type": "boolean",
+      "description": "שינוי בפנייה שכבר שובץ לה מרצה (למשל מחיר או מועד ששונו אחרי השיבוץ)"
+    },
+    "lecturer_id": {
+      "type": "string",
+      "description": "קישור → Lecturer (כשמרצה ביצע או כשהשינוי נוגע למרצה)"
+    }
+  },
+  "required": ["entity", "record_id", "action", "summary", "actor_kind"],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

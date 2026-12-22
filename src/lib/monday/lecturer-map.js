@@ -12,17 +12,22 @@ export const COLUMNS = {
 export const SYNCED_FIELDS = ["full_name", "email", "phone", "lecturer_stage"];
 
 // שלב המרצה במערכת ↔ התווית בעמודת «שלב מרצה».
+// «לא פעיל» לא קיימת בבורד מראש — היא נוספת לעמודה בפעם הראשונה שנכתבת (create_labels_if_missing).
 export const STAGE_LABELS = {
   active: "מוכן",
   onboarding: "מחכה לקליטת מרצים",
+  inactive: "לא פעיל",
 };
 
 // «עובדים על מצגת + הרחבת הרצאה» הוא שלב עבודה — נקרא במערכת כמרצה בתהליך קליטה.
-const STAGE_OF_LABEL = {
-  "מוכן": "active",
-  "מחכה לקליטת מרצים": "onboarding",
-  "עובדים על מצגת + הרחבת הרצאה": "onboarding",
-};
+// ההשוואה בלי רווחים, כך ש״+הרחבת״ ו״+ הרחבת״ (וכל רווח כפול) הם אותה תווית.
+const labelKey = (v) => String(v ?? "").replace(/\s+/g, "");
+const STAGE_OF_LABEL = new Map([
+  ["מוכן", "active"],
+  ["מחכה לקליטת מרצים", "onboarding"],
+  ["עובדים על מצגת + הרחבת הרצאה", "onboarding"],
+  ["לא פעיל", "inactive"],
+].map(([label, stage]) => [labelKey(label), stage]));
 
 // טלפון מהבורד (527310000 · 972503635666 · +972503635666) → E.164, או null אם אינו תקין.
 export function appPhone(value) {
@@ -57,7 +62,7 @@ export function patchFromItem(item) {
   if (email && !emailError(email)) patch.email = email;
   const phone = appPhone(byId[COLUMNS.phone]);
   if (phone) patch.phone = phone;
-  const stage = STAGE_OF_LABEL[String(byId[COLUMNS.stage] || "").trim()];
+  const stage = STAGE_OF_LABEL.get(labelKey(byId[COLUMNS.stage]));
   if (stage) patch.lecturer_stage = stage;
   return patch;
 }

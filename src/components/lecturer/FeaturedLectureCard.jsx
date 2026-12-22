@@ -1,9 +1,10 @@
 import { CalendarDays, MapPin, Users } from "lucide-react";
 import { formatDateLong, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
 import { LectureDetail } from "@/components/lecturer/LectureDetail";
+import { WithdrawControl } from "@/components/lecturer/WithdrawControl";
 
 // ההרצאה הקרובה ביותר — הכרטיס הבולט של המסך.
-export function FeaturedLectureCard({ lecture }) {
+export function FeaturedLectureCard({ lecture, onChanged }) {
   if (!lecture) return null;
   const days = daysFromToday(lecture.date);
 
@@ -34,6 +35,7 @@ export function FeaturedLectureCard({ lecture }) {
             <LectureDetail icon={MapPin} label="מיקום" value={lecture.location} />
             <LectureDetail icon={Users} label="משתתפים" value={`${lecture.participants} משתתפים`} />
           </div>
+          <WithdrawControl lecture={lecture} onChanged={onChanged} />
         </div>
       </div>
     </div>

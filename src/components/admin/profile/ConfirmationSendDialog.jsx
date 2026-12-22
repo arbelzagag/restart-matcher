@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getPaymentKey } from "@/lib/settings-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
@@ -14,6 +16,13 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(null);
   const lecturer = lecturerId ? lecturerById(lecturerId) : null;
+  // מפתח התשלומים השמור (מסך ״הגדרות״). Infinity לא עובר ב-JSON — המדרגה האחרונה מגיעה עם upTo: null.
+  const { data: tiers } = useQuery({
+    queryKey: ["payment-key"],
+    queryFn: () => getPaymentKey(),
+    enabled: !!open,
+    select: (t) => t.map((x, i) => ({ ...x, upTo: i === t.length - 1 ? Infinity : x.upTo })),
+  });
 
   if (!lecturer) return null;
 
@@ -27,14 +36,14 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   };
 
   // פרטים שהושלמו בחלון נשמרים קודם בשמירת הפנייה הרגילה; השיבוץ מתבצע רק אחרי שמירה מוצלחת.
-  const confirm = async ({ patch, noCharge, clientApproved }) => {
+  const confirm = async ({ patch, noCharge, clientApproved, lecturerFee }) => {
     setBusy(true);
     setError("");
     if (Object.keys(patch).length && !(await editor?.saveDetails(patch))) {
       setBusy(false);
       return setError("הפרטים לא נשמרו, ולכן השיבוץ לא בוצע");
     }
-    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved } })
+    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved, lecturerFee } })
       .catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
     if (res?.ok) setOutcome(res.channels);
@@ -66,6 +75,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
             error={error}
             onCancel={close}
             onConfirm={confirm}
+            tiers={tiers}
           />
         )}
       </DialogContent>

@@ -2,12 +2,17 @@ import { useState } from "react";
 import { MessageCircle, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { normalizePhone, personalizeMessage } from "@/lib/summons";
+import { requestLink } from "@/lib/whatsapp-template";
+
+// ההודעה האישית למרצה: השם שלו וקישור ישיר לבקשה שלו באזור המרצה.
+export const queueMessage = (queue, l) =>
+  personalizeMessage(queue.message, l.name).replace(/\{\{\s*קישור\s*\}\}/g, requestLink(queue.origin || "", l.checkId));
 
 // פתיחת וואטסאפ נפרדת לכל מרצה — כל לחיצה פותחת שיחה אחת, כך שהדפדפן לא חוסם.
 export default function WhatsAppQueueDialog({ queue, onClose }) {
   const [opened, setOpened] = useState([]);
   const open = (l) => {
-    const text = personalizeMessage(queue.message, l.name);
+    const text = queueMessage(queue, l);
     window.open(`https://wa.me/${normalizePhone(l.phone)}?text=${encodeURIComponent(text)}`, "_blank");
     setOpened((o) => [...o, l.id]);
   };

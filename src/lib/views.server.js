@@ -66,10 +66,15 @@ export async function lecturerStats(service) {
   const E = service.entities;
   const since = new Date();
   since.setMonth(since.getMonth() - MEASUREMENT_MONTHS);
+  // ספירת ההרצאות היא תוספת: אם הספירה נכשלת (למשל בתצוגה עם נתוני בדיקה), הלוח נטען בלי המספרים.
+  const count = (args) => E.Opportunity.aggregate(args).catch((error) => {
+    console.error("lecturerStats: aggregate failed", error?.message || error);
+    return { rows: [] };
+  });
   const [done, recent, topics, values] = await Promise.all([
-    E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
+    count({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
     // הרצאות שהתקיימו בתקופת המדידה (לפי מועד ההרצאה, ואם אין — מועד הסימון ״התקיימה״).
-    E.Opportunity.aggregate({
+    count({
       query: {
         operational_status: "completed",
         $or: [{ confirmed_datetime: { $gte: since.toISOString() } }, { confirmed_datetime: { $exists: false }, completed_at: { $gte: since.toISOString() } }],
@@ -201,7 +206,11 @@ export async function listOpportunityViews(service, query = {}) {
       invited,
       answers,
       assignmentAtRisk,
+      riskNote: assignmentAtRisk ? invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.note || "" : "",
       callNotes: o.internal_notes || "",
+      // מעקב מול הלקוח (מועד בשעון ישראל + הפעולה) — להצגה בלוח וב״דורש תשומת לב״.
+      followupAt: o.next_followup_at || null,
+      followupAction: o.next_action || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,
       executionDate: datePart(o.completed_at),
@@ -352,6 +361,9 @@ export async function listMyLectureViews(service, lecturerId) {
   const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
   const toLecture = (o) => ({
     id: o.id,
+    // המרצה עדכן שאינו יכול — ממתין להחלטת ניר. רק המצב וההערה שלו עצמו.
+    withdrawn: o.assignmentAtRisk === true,
+    withdrawNote: o.assignmentAtRisk ? o.invited.find((r) => r.lecturerId === lecturerId)?.note || "" : "",
     date: o.date,
     time: o.time,
     topic: lecturerTopic(o),

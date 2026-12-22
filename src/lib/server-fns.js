@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
+import { slotError } from "@/lib/schedule-rules";
 
 const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
 
@@ -45,6 +46,9 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
     note: z.string().trim().max(500).optional(),
   }))
   .handler(async ({ data, context }) => {
+    // מועד חלופי: לא תאריך שעבר, ושעה בין 08:00 ל-23:00.
+    const slot = data.alt_date && slotError(data.alt_date, data.alt_time);
+    if (slot) throw new Error(slot);
     const me = await findMyLecturer(context);
     const service = context.getBase44().asServiceRole;
     const row = await service.entities.AvailabilityCheck.get(data.id);

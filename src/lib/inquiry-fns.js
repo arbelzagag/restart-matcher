@@ -8,6 +8,7 @@ import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
+import { slotError, pastDateError } from "@/lib/schedule-rules";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -51,13 +52,14 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1).max(64), form: formSchema }))
   .handler(async ({ data, context }) => {
     const f = data.form;
-    const format = formatErrorsOf(f);
-    if (Object.keys(format).length) return { ok: false, errors: format };
     const { service, save } = adminCtx(context);
     const { opp, account, contact } = await loadInquiry(service, data.id);
     // שדה חובה של מסלול הקליטה אינו מתרוקן בעריכה.
     // (רק שדה שהיה מלא — פנייה ישנה שחסר בה פרט עדיין נשמרת.)
     const before = formFromRecord(opp, account, contact);
+    // מועד חדש: לא תאריך שעבר, ושעה בין 08:00 ל-23:00. מועד שלא השתנה נשמר כרגיל.
+    const format = formatErrorsOf(f, before);
+    if (Object.keys(format).length) return { ok: false, errors: format };
     const required = Object.fromEntries(Object.entries(intakeErrorsOf(f, intakeRequiredOf(opp)))
       .filter(([k]) => isFilled(before, k) || (k === "phone" && isFilled(before, "email"))));
     if (Object.keys(required).length) return { ok: false, errors: required };
@@ -205,7 +207,13 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש להשלים את פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
     }
-    Object.assign(patch, STAGE_PATCH[stage]);
+    // מרצה אחד לפחות כבר אישר זמינות — ההתקדמות ל״ממתינה לתשובות״ ממשיכה ישר ל״ממתינה לשיבוץ״, בלי לחייב שיבוץ מיידי.
+    if (stage === 3 && current < 3 && sent.some((c) => c.availability_request_status === "available")) {
+      Object.assign(patch, STAGE_PATCH[3], STAGE_PATCH[4]);
+      stage = 4;
+    } else {
+      Object.assign(patch, STAGE_PATCH[stage]);
+    }
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true, stage } : res;
   });
@@ -238,6 +246,8 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
   .validator(z.object({
     checkId: z.string().min(1).max(64),
     decision: z.enum(["accept", "counter"]),
+    // אישור מועד חלופי רק אחרי שניר וידא מול הלקוח שהמועד מתאים לו (החלטת Drop 1).
+    clientConfirmed: z.boolean().optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   }))
@@ -250,15 +260,26 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
 
     if (data.decision === "accept") {
+      if (data.clientConfirmed !== true) return fail("לפני אישור המועד החלופי יש לוודא מול הלקוח שהמועד מתאים לו");
       const alt = check.alt_datetime.slice(0, 16);
+      if (pastDateError(alt.slice(0, 10))) return fail("המועד שהמרצה הציע כבר עבר. אפשר להציע למרצה מועד נגדי");
       const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) });
       if (!o.ok) return o;
+      const lecturer = await service.entities.Lecturer.get(check.lecturer_id).catch(() => null);
+      const when = `${alt.slice(0, 10).split("-").reverse().join("/")} בשעה ${alt.slice(11, 16)}`;
+      await save("CustomerActivity", null, {
+        opportunity_id: opp.id, activity_type: "internal_note", outcome: "no_change",
+        summary: `הלקוח אישר את המועד החלופי ${when}${lecturer?.full_name ? `, שהציע/ה ${lecturer.full_name}` : ""}`,
+        author_id: context.user.id, author_name: context.user.full_name || "",
+      });
       const res = await save("AvailabilityCheck", check.id, {
         availability_request_status: "available", proposed_datetime: `${alt}:00`, alt_datetime: null,
       });
       return res.ok ? { ok: true } : res;
     }
     if (!data.date || !data.time) return fail("יש לבחור תאריך ושעה למועד הנגדי");
+    const slot = slotError(data.date, data.time);
+    if (slot) return fail(slot);
     const res = await save("AvailabilityCheck", check.id, {
       availability_request_status: "pending", proposed_datetime: `${data.date}T${data.time}:00`,
       alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
@@ -318,7 +339,7 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
   .validator(z.object({
     id: z.string().min(1).max(64),
     lecturerIds: z.array(z.string().min(1).max(64)).min(1).max(12),
-    // ניר סימן במפורש «לשלוח בכל זאת» — חריגה רק מתאריך, שעה ומחיר.
+    // ניר סימן במפורש «לשלוח בלי מחיר». תאריך, שעה ומיקום תמיד נדרשים.
     override: z.boolean().optional(),
   }))
   .handler(async ({ data, context }) => {
@@ -345,7 +366,8 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
             opportunity_id: opp.id, lecturer_id: lecturerId, availability_request_status: "pending",
             delivery_status: "sent", delivery_channel: channel, proposed_datetime: proposed,
           }, { sendOverride: override });
-      const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id };
+      // checkId — לקישור ישיר לבקשה באזור המרצה.
+      const who = { id: lecturer.id, name: lecturer.full_name, phone: lecturer.phone || "", inApp: !!lecturer.user_id, checkId: res.record?.id || existing?.id || null };
       if (res.ok) sent.push(who);
       else failed.push({ ...who, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
     }

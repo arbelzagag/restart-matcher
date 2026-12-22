@@ -1,5 +1,6 @@
 import { phoneError } from "@/lib/phone-countries";
 import { emailError, dateError, timeError } from "@/lib/schema/fields";
+import { pastDateError, lectureTimeError } from "@/lib/schedule-rules";
 
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
@@ -25,7 +26,6 @@ export const MAPS_TO = [
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
   { value: "org_name", label: "שם הארגון / חברה" },
-  { value: "requested_topic", label: "נושא ההרצאה" },
   { value: "requested_date", label: "תאריך מבוקש" },
   { value: "requested_time", label: "שעה מבוקשת" },
   { value: "requested_location", label: "מיקום" },
@@ -36,10 +36,14 @@ export const MAPS_TO = [
 ];
 
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
-export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
+export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes", customer_type: "customer_type", org_name: "org_name" };
 
 // עבור מי ההרצאה — לקוח פרטי לא נדרש לשם ארגון.
 export const PRIVATE_CUSTOMER = "לקוח פרטי";
+// לקוח פרטי — גם כשהאפשרות נכתבה אחרת בעורך הטופס (״פרטי״, ״לקוח פרטי / משפחה״).
+export const isPrivateChoice = (v) => typeof v === "string" && (v.trim() === PRIVATE_CUSTOMER || v.includes("פרטי"));
+// השדה לפי השיוך שלו, ואם אין שיוך — לפי המזהה (טופס שנערך בעורך).
+const targetOf = (f) => f.maps_to || MAPS_TO_BY_ID[f.id] || "";
 export const CUSTOMER_TYPE_FIELD = { id: "customer_type", label: "עבור מי מיועדת ההרצאה?", type: "radio", required: true, options: [PRIVATE_CUSTOMER, "ארגון / חברה"], maps_to: "customer_type" };
 
 // השדות הפעילים לפי התשובות: שדה שם הארגון נפתח רק אחרי בחירת "ארגון / חברה", מיד מתחת לבחירה.
@@ -50,12 +54,12 @@ const isFormatField = (f) => f.maps_to === "lecture_format" || (!f.maps_to && MA
 export function activeFields(fields, answers) {
   const formatField = fields.find(isFormatField);
   if (formatField && answers[formatField.id] === VIRTUAL_FORMAT) fields = fields.filter((f) => !isAddressField(f));
-  const typeField = fields.find((f) => f.maps_to === "customer_type");
+  const typeField = fields.find((f) => targetOf(f) === "customer_type");
   if (!typeField) return fields;
-  const org = fields.filter((f) => f.maps_to === "org_name");
-  const rest = fields.filter((f) => f.maps_to !== "org_name");
+  const org = fields.filter((f) => targetOf(f) === "org_name");
+  const rest = fields.filter((f) => targetOf(f) !== "org_name");
   const choice = answers[typeField.id];
-  if (!choice || choice === PRIVATE_CUSTOMER) return rest;
+  if (!choice || isPrivateChoice(choice)) return rest;
   const at = rest.indexOf(typeField) + 1;
   return [...rest.slice(0, at), ...org, ...rest.slice(at)];
 }
@@ -71,24 +75,32 @@ export const DEFAULT_FORM = {
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
-    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
-    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 3)", type: "values", required: true, maps_to: "" },
+    { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 5)", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
     { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "address", required: true, maps_to: "requested_location" },
-    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
-    { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
+    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: true, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
+    { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: true, maps_to: "audience_description" },
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
   ],
 };
 
-// אימייל וטלפון של איש הקשר — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
-export const isFieldRequired = (f) => !!f.required || f.type === "values" || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
+// אימייל וטלפון של איש הקשר, מספר המשתתפים ותיאור הקהל — תמיד חובה, גם בטופס ששמור בהגדרות ישנות.
+const ALWAYS_REQUIRED = ["email", "phone", "requested_location", "attendees_text", "audience_description"];
+export const isFieldRequired = (f) => !!f.required || f.type === "values" || ALWAYS_REQUIRED.includes(targetOf(f));
 
 export const MAX_LECTURERS = 3;
-export const MAX_VALUES = 3;
+export const MAX_VALUES = 5;
+
+// שדות שהוסרו מהטופס הציבורי — גם מטופס ששמור בהגדרות ישנות. נושא ההרצאה נקבע בשיחה עם הלקוח.
+const REMOVED_TARGETS = ["requested_topic"];
+// הטופס כפי שמוצג ונבדק: בלי השדות שהוסרו, והמגבלה בכותרת שדה הערכים לפי MAX_VALUES.
+export const normalizeFields = (fields) =>
+  fields
+    .filter((f) => !REMOVED_TARGETS.includes(targetOf(f)) && f.id !== "topic")
+    .map((f) => (f.type === "values" ? { ...f, label: String(f.label || "").replace(/עד\s*\d+/, `עד ${MAX_VALUES}`) } : f));
 
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
 export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
@@ -127,6 +139,9 @@ export function validateAnswers(fields, answers, lecturers = [], values = []) {
     else if (v && f.type === "phone" && phoneError(v)) errors[f.id] = phoneError(v);
     else if (v && f.type === "date" && dateError(v)) errors[f.id] = dateError(v);
     else if (v && f.type === "time" && timeError(v)) errors[f.id] = timeError(v);
+    // הרצאה: לא בתאריך שעבר, ורק בין 08:00 ל-23:00.
+    else if (v && f.type === "date" && pastDateError(v)) errors[f.id] = pastDateError(v);
+    else if (v && f.type === "time" && lectureTimeError(v)) errors[f.id] = lectureTimeError(v);
     else if (v && f.type === "yesno" && !(f.options?.length ? f.options : ["כן", "לא"]).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
     else if (v && (f.type === "select" || f.type === "radio") && !(f.options || []).includes(v)) errors[f.id] = "יש לבחור מהרשימה";
   }
