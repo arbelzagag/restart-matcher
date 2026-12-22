@@ -11,7 +11,7 @@ export const STRUCTURE_BOARDS = [
   { id: "18441122288", name: "Duplicate of תשלומים חודשיים מרצים" },
   { id: "18441122327", name: "Duplicate of גביה פרויקטים מרכז מרצים" },
   { id: "18441122759", name: "Duplicate of לקוחות משלמים" },
-  // נמסר בצוות, אבל אינו ברשימה המורשית — מוצג כ«לא נקרא» ואינו נשלח לשרת.
+  // נוסף לרשימה המורשית רק בבראנץ' הזמני הזה (boards.js).
   { id: "18444588299", name: "Duplicate of משובים הרצאות" },
 ].map((board) => ({ ...board, allowed: isAllowedBoard(board.id) }));
 
