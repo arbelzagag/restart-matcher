@@ -38,43 +38,6 @@ async function request(query, variables = {}) {
   return json.data;
 }
 
-// ── זמני: קריאת מבנה הבורדים לצורכי פיתוח. הבראנץ' הזה נמחק אחרי שהנתונים נאספו — לא למזג ל-main. ──
-// קריאה בלבד: יוצאת רק שאילתת query. טקסט שאינו מתחיל ב-query או שמופיעה בו המילה mutation נדחה לפני שהוא יוצא.
-export function assertReadOnly(query) {
-  const text = String(query ?? "");
-  if (!/^\s*query\b/.test(text) || /mutation/i.test(text)) {
-    throw Object.assign(new Error("רק שאילתת קריאה מותרת מול Monday"), { status: 400 });
-  }
-  return text;
-}
-
-// מבנה בלבד: שם הבורד, העמודות (כולל ההגדרות — תוויות, קישורים לבורדים, נוסחאות) והקבוצות. בלי פריטים ובלי נתוני לקוחות.
-const STRUCTURE_FULL = `id name state board_kind items_count workspace_id
-  columns { id title type description settings_str archived }
-  groups { id title position archived deleted }`;
-// אם Monday דוחה שדה מהרשימה המלאה (גרסת API) — אותה קריאה עם השדות הבסיסיים בלבד.
-const STRUCTURE_BASIC = `id name
-  columns { id title type settings_str }
-  groups { id title }`;
-const structureQuery = (fields) => `query ($ids: [ID!]) { boards(ids: $ids, state: all) { ${fields} } }`;
-
-export async function getBoardsStructure(boardIds) {
-  // כל מזהה נבדק מול הרשימה המורשית לפני שיוצאת בקשה כלשהי.
-  const ids = boardIds.map(assertBoard);
-  let data;
-  let basic = false;
-  try {
-    data = await request(assertReadOnly(structureQuery(STRUCTURE_FULL)), { ids });
-  } catch (error) {
-    if (!/field|argument|cannot query|parse/i.test(error?.message || "")) throw error;
-    basic = true;
-    data = await request(assertReadOnly(structureQuery(STRUCTURE_BASIC)), { ids });
-  }
-  // הגנה נוספת: רק בורדים שביקשנו נשמרים בתוצאה.
-  const boards = (data?.boards || []).filter((b) => ids.includes(String(b.id)));
-  return { boards, basic, apiVersion: API_VERSION };
-}
-
 // כל פריטי הבורד, בעמודים — כל פריט עם ערכי העמודות שלו כטקסט.
 export async function listBoardItems(boardId) {
   const board = assertBoard(boardId);
