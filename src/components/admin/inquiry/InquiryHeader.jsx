@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
 export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+  const { pathname } = useLocation();
   const fromSite = source === "website";
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
@@ -41,6 +42,7 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
                 <Link
                   to="/accounts/$accountId"
                   params={{ accountId }}
+                  search={{ from: pathname }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                 >
                   <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
