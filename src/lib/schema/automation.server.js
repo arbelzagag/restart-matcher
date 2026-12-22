@@ -3,7 +3,7 @@
 import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
-import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
+import { sendAssignedNotice, sendScheduleNotice } from "@/lib/schema/assignment-notice.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
@@ -70,6 +70,9 @@ export const AFTER = {
     // הודעה למרצה שנבחר. כשל בהודעה לא מבטל את השיבוץ — מוחזר כאזהרה.
     const assigned = await sendAssignedNotice(ctx).catch(() => ({ ok: false }));
     if (assigned?.ok === false) return { ok: false, errors: { _form: "ההודעה למרצה שנבחר לא נשמרה" } };
+    // מועד או מקום השתנו אחרי השיבוץ — הודעה למרצה המשובץ. כשל בהודעה לא מבטל את השמירה.
+    const rescheduled = await sendScheduleNotice(ctx).catch(() => ({ ok: false }));
+    if (rescheduled?.ok === false) return { ok: false, errors: { _form: "הפרטים נשמרו, אבל ההודעה למרצה על השינוי לא נשמרה" } };
     // הודעה אישית לכל מי שקיבל זימון: נבחר מרצה או שההרצאה בוטלה. כשל בהודעות לא מבטל את השמירה.
     const kind = closureKind(ctx);
     // ביטול: כל בקשות הזמינות הפתוחות נסגרות, כדי שהמרצים לא יוכלו להשיב עליהן.

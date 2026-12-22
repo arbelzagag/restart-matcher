@@ -20,3 +20,24 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
     since: noticeTime(released),
   });
 }
+
+// שינוי מועד או מקום של הרצאה שכבר שובצה: המרצה המשובץ מקבל הודעה עם הפרטים החדשים.
+// משתמשים בהודעת השיבוץ הקיימת של המרצה (אותו סוג), שמתחדשת ומוצגת שוב כלא נקראה.
+const SCHEDULE_FIELDS = ["requested_date", "requested_time", "confirmed_datetime", "requested_location", "confirmed_location", "lecture_format"];
+const fmtTime = (d) => (d && d.length > 15 ? d.slice(11, 16) : "");
+
+export async function sendScheduleNotice({ record, changed, db, save }) {
+  if (isEmpty(record.assigned_lecturer_id) || changed("assigned_lecturer_id") || record.operational_status !== "assigned") return;
+  if (!SCHEDULE_FIELDS.some((f) => changed(f))) return;
+  const account = await db.get("Account", record.account_id);
+  const org = account?.account_name || "";
+  const date = fmtDate(record.confirmed_datetime || record.requested_date);
+  const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";
+  const when = date ? ` ${date}${time ? ` בשעה ${time}` : ""}` : "";
+  return notifyLecturer({
+    db, save, lecturerId: record.assigned_lecturer_id, opportunityId: record.id, kind: "lecture_assigned",
+    title: "עודכנו פרטי ההרצאה",
+    message: `פרטי ההרצאה${org ? ` ב${org}` : ""} עודכנו.${when ? ` המועד:${when}.` : ""} כל הפרטים בלוח ההרצאות שלך`,
+    since: Date.now(),
+  });
+}

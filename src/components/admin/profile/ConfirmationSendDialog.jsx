@@ -4,10 +4,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
 import { adminDirectAssign } from "@/lib/direct-assign-fns";
-import { AssignmentOutcome } from "./AssignmentOutcome";
+import { showAssignmentOutcome } from "./AssignmentOutcomeHost";
 import AssignmentForm from "./AssignmentForm";
 
 // חלון אישור השיבוץ — ניר מאשר את המרצה הנבחר; השרת משבץ, סוגר בקשות מקבילות ומחזיר את מצב ההודעות.
+// אחרי שיבוץ מוצלח החלון נסגר, ומסך «השיבוץ הושלם» נפתח ברמת האפליקציה (AssignmentOutcomeHost),
+// כי הרכיב שפתח את החלון נעלם כשהפנייה עוברת ל«מתוכננת».
 // editor (ממסך הפנייה): הטופס ושמירת הפנייה הקיימים — להשלמת מחיר ופרטים חסרים מתוך החלון.
 // direct — שיבוץ ישיר ({ channel, date?, time? }): הזמינות נרשמת רק עכשיו, יחד עם השיבוץ, בצעד אחד בשרת.
 export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose, onConfirm, editor, direct }) {
@@ -16,18 +18,14 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   const assign = ({ data }) => (direct ? assignDirect({ data: { ...data, ...direct, confirmed: true } }) : assignOne({ data }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [outcome, setOutcome] = useState(null);
   const lecturer = lecturerId ? lecturerById(lecturerId) : null;
 
   if (!lecturer) return null;
 
   const close = () => {
     if (busy) return;
-    const done = outcome;
-    setOutcome(null);
     setError("");
     onClose?.();
-    if (done) onConfirm?.(done);
   };
 
   // פרטים שהושלמו בחלון נשמרים קודם בשמירת הפנייה הרגילה; השיבוץ מתבצע רק אחרי שמירה מוצלחת.
@@ -41,8 +39,12 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
     const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved } })
       .catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
-    if (res?.ok) setOutcome(res.channels);
-    else setError(Object.values(res?.errors || {})[0] || "השיבוץ נכשל — נסו שוב");
+    if (res?.ok) {
+      showAssignmentOutcome({ channels: res.channels, opportunityId: String(opportunity.id), direct: !!direct });
+      setError("");
+      onClose?.();
+      onConfirm?.(res.channels);
+    } else setError(Object.values(res?.errors || {})[0] || "השיבוץ נכשל — נסו שוב");
   };
 
   return (
@@ -53,26 +55,19 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
         className="max-h-[90vh] max-w-[560px] gap-3 overflow-y-auto [&>button:last-child]:left-4 [&>button:last-child]:right-auto"
       >
         <DialogHeader className="pe-8 text-right sm:text-right">
-          <DialogTitle className="text-[19px] font-bold text-foreground">{outcome ? "השיבוץ הושלם" : "אישור שיבוץ להרצאה"}</DialogTitle>
+          <DialogTitle className="text-[19px] font-bold text-foreground">אישור שיבוץ להרצאה</DialogTitle>
         </DialogHeader>
 
-        {outcome ? (
-          <>
-            <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} direct={!!direct} />
-            <button type="button" onClick={close} className="btn-primary w-full">סיום</button>
-          </>
-        ) : (
-          <AssignmentForm
-            opportunity={opportunity}
-            lecturer={lecturer}
-            editor={editor}
-            direct={!!direct}
-            busy={busy}
-            error={error}
-            onCancel={close}
-            onConfirm={confirm}
-          />
-        )}
+        <AssignmentForm
+          opportunity={opportunity}
+          lecturer={lecturer}
+          editor={editor}
+          direct={!!direct}
+          busy={busy}
+          error={error}
+          onCancel={close}
+          onConfirm={confirm}
+        />
       </DialogContent>
     </Dialog>
   );
