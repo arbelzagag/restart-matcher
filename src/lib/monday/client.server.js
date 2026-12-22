@@ -2,6 +2,7 @@
 // המפתח נקרא מהסוד MondayApi, וכל בקשה נבדקת מול רשימת הבורדים המורשית לפני שהיא יוצאת.
 import { secrets } from "base44:runtime";
 import { isAllowedBoard } from "@/lib/monday/boards";
+import { isStructureBoard } from "@/lib/monday/structure-boards";
 
 const API_URL = "https://api.monday.com/v2";
 const API_VERSION = "2024-10";
@@ -36,6 +37,52 @@ async function request(query, variables = {}) {
   const message = json?.errors?.[0]?.message;
   if (!res.ok || message) throw new Error(message || `Monday API החזיר שגיאה (${res.status})`);
   return json.data;
+}
+
+// ── זמני: קריאת מבנה הבורדים לצורכי פיתוח. לא למזג ל-main — עושים revert אחרי שהנתונים נאספו. ──
+// קריאה בלבד: יוצאת רק שאילתת query. טקסט שאינו מתחיל ב-query או שמופיעה בו המילה mutation נדחה לפני שהוא יוצא.
+export function assertReadOnly(query) {
+  const text = String(query ?? "");
+  if (!/^\s*query\b/.test(text) || /mutation/i.test(text)) {
+    throw Object.assign(new Error("רק שאילתת קריאה מותרת מול Monday"), { status: 400 });
+  }
+  return text;
+}
+
+// מבנה בלבד: שם הבורד, העמודות (כולל ההגדרות — תוויות, קישורים לבורדים, נוסחאות) והקבוצות. בלי פריטים ובלי נתוני לקוחות.
+const STRUCTURE_FULL = `id name state board_kind items_count workspace_id
+  columns { id title type description settings_str archived }
+  groups { id title position archived deleted }`;
+// אם Monday דוחה שדה מהרשימה המלאה (גרסת API) — אותה קריאה עם השדות הבסיסיים בלבד.
+const STRUCTURE_BASIC = `id name
+  columns { id title type settings_str }
+  groups { id title }`;
+const structureQuery = (fields) => `query ($ids: [ID!]) { boards(ids: $ids, state: all) { ${fields} } }`;
+
+// בורד שאינו ברשימת בורדי ה-test_sync נדחה כאן, לפני שיוצאת בקשה. זו רשימה נפרדת מהרשימה המורשית לכתיבה.
+function assertStructureBoard(boardId) {
+  if (!isStructureBoard(boardId)) {
+    throw Object.assign(new Error("בורד Monday אינו ברשימת הקריאה"), { status: 403 });
+  }
+  return String(boardId);
+}
+
+export async function getBoardsStructure(boardIds) {
+  // כל מזהה נבדק מול רשימת הקריאה לפני שיוצאת בקשה כלשהי.
+  const ids = boardIds.map(assertStructureBoard);
+  if (!ids.length) throw Object.assign(new Error("לא נבחר בורד"), { status: 400 });
+  let data;
+  let basic = false;
+  try {
+    data = await request(assertReadOnly(structureQuery(STRUCTURE_FULL)), { ids });
+  } catch (error) {
+    if (!/field|argument|cannot query|parse/i.test(error?.message || "")) throw error;
+    basic = true;
+    data = await request(assertReadOnly(structureQuery(STRUCTURE_BASIC)), { ids });
+  }
+  // הגנה נוספת: רק בורדים שביקשנו נשמרים בתוצאה.
+  const boards = (data?.boards || []).filter((b) => ids.includes(String(b.id)));
+  return { boards, basic, apiVersion: API_VERSION };
 }
 
 // כל פריטי הבורד, בעמודים — כל פריט עם ערכי העמודות שלו כטקסט.
