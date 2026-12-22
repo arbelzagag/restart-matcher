@@ -18,7 +18,8 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   // הפרטים שחסרו בפתיחת החלון נשארים מוצגים גם בזמן ההקלדה.
   const [keys] = useState(() => assignMissingOf(current).map((f) => f.key));
   const [values, setValues] = useState(() => Object.fromEntries(["fee", ...keys].map((k) => [k, current[k] ?? ""])));
-  const [noCharge, setNoChargeState] = useState(false);
+  // פנייה שכבר סומנה ״ללא חיוב ללקוח״ — הסימון מוצג מסומן מראש.
+  const [noCharge, setNoChargeState] = useState(() => o.noClientCharge === true);
   // ״ללא חיוב״ מרוקן את המחיר בחלון; ביטול הסימון מחזיר את המחיר שהיה. בפנייה המחיר נמחק רק עם שיבוץ מוצלח.
   const [feeBefore, setFeeBefore] = useState("");
   const setNoCharge = (on) => {
