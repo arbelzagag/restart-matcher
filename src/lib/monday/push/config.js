@@ -47,6 +47,7 @@ export const MONDAY_PUSH = {
         "text_mm4hd9fj",
         "date_mm05sqtg",
         "location_mm25dmff",
+        "text_mmaa3wq1",
         "text_mm3wa21r",
         "text_mm3wt601",
         "color_mm4cczwp",

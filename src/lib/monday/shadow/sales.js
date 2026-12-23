@@ -44,6 +44,8 @@ export const SALES_COLUMNS = {
   values: "dropdown_mm4dpygd",
   price: "number8ux47qea",
   location: "location_mm25dmff",
+  // "כתובת (טקסט חופשי)" (הוחלט 23.12): המיקום של הפנייה כטקסט. עמודת המיקום במפה נכתבת רק כשיש קואורדינטות.
+  address: "text_mmaa3wq1",
   registration: "text_mm4hd9fj",
   contactName: "text_mm82t57y",
   phone: "phone_mm4dy10j",
@@ -90,6 +92,8 @@ const C = SALES_COLUMNS;
 // שמות שהפריט ב-Monday יכול לשאת: שם הפנייה או שם הלקוח.
 const namesOf = (o, ctx) => [o.opportunity_title, accountOf(o, ctx)?.account_name].filter((n) => !blank(n));
 const dateOnly = (v) => (v?.value ? { ...v, value: dayOf(v.value) } : v);
+// קואורדינטות נשמרות רק כשהכתובת נבחרת מהרשימה (טופס הפנייה). ריק הוא לא 0.
+const hasCoords = (o) => [o.requested_location_lat, o.requested_location_lng].every((v) => !blank(v) && Number.isFinite(Number(v)));
 
 // "ערכים": מושווים ונכתבים לפי שם התווית, ולא לפי מזהה (המסמך). הכתיבה עצמה ב-sync/labels.js, לפי ההגדרה ב-sync/label-columns.js.
 // ctx.valuesByOpp: מזהה פנייה ← שמות הערכים שלה ב-Base44.
@@ -137,8 +141,10 @@ export const SALES_SPEC = {
     enumField("job_title", "תפקיד בחברה", C.jobTitle, "job_title", (o, ctx) => contactOf(o, ctx)?.job_title),
     textField("registration_number", "חפ", C.registration, (o, ctx) => accountOf(o, ctx)?.registration_number),
     dateField("requested_date", "תאריך מבוקש להרצאה", C.requestedDate, (o) => base44DateTime(o.requested_date, o.requested_time)),
-    // בדחיפה: עם הקואורדינטות של הפנייה (נשמרות כשהכתובת נבחרת מהרשימה). בלי קואורדינטות — לא נכתב, ומסומן.
-    locationField("requested_location", "מיקום", C.location, (o) => o.requested_location, {
+    // המיקום כטקסט: תמיד. המיקום במפה: רק בפנייה שיש לה קואורדינטות; בלעדיהן העמודה לא מושווית ולא נכתבת.
+    textField("requested_address", "כתובת (טקסט)", C.address, (o) => o.requested_location),
+    locationField("requested_location", "מיקום במפה", C.location, (o) => o.requested_location, {
+      when: hasCoords,
       pushValue: (o) => ({ address: o.requested_location, lat: o.requested_location_lat, lng: o.requested_location_lng }),
     }),
     textField("event_purpose", "מטרת האירוע", C.purpose, (o) => o.event_purpose),
