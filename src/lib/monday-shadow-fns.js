@@ -17,6 +17,8 @@ import { pairInfo, structureChecks } from "@/lib/monday/shadow/linked";
 import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib/monday/shadow/payments";
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
 import { blank, labelSets } from "@/lib/monday/shadow/values";
+import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
+import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
@@ -111,9 +113,8 @@ async function salesReport(service, board) {
     readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer", "Value", "OpportunityValue"]),
   ]);
   const d = base44.data;
-  const valueById = byId(d.Value);
-  const linked = d.OpportunityValue.filter((l) => valueById.has(String(l.value_id)));
-  const valuesByOpp = new Map([...groupBy(linked, (l) => String(l.opportunity_id))].map(([k, list]) => [k, list.map((l) => valueById.get(String(l.value_id)))]));
+  // שמות הערכים של כל פנייה, לפי הגדרת העמודה (אותה הגדרה שהסנכרון יכתוב לפיה).
+  const valuesByOpp = base44LabelIndex(LABEL_COLUMNS.sales_values, d);
   const ctx = { labels, accounts: byId(d.Account), contacts: byId(d.Contact), lecturers: byId(d.Lecturer), values: d.Value, valuesByOpp };
   return {
     ...salesShadow({ items: monday.items, opportunities: d.Opportunity, ctx }),

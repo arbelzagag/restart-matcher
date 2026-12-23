@@ -35,6 +35,7 @@ export const ACTION_LABELS = {
   relink: "יקושר מחדש (היה מקושר לעותק הקודם)",
   update_monday: "יתעדכן ב-Monday לפי Base44",
   fill_base44: "יושלם ב-Base44 מ-Monday",
+  fill_once: "יושלם ב-Base44 מ-Monday, פעם אחת בקישור הראשון",
   clear_monday: "יימחק ב-Monday (ב-Base44 ריק, ו-Base44 קובע)",
   create_base44: "ייווצר ב-Base44",
   reject_create: "לא ייווצר ב-Base44",
@@ -60,7 +61,7 @@ export const PROBLEM_LABELS = {
   invalid_number: "המספר ב-Monday לא תקין, ולכן לא נקרא",
   deactivated_label: "התווית מושבתת, ולכן נקראת כריקה",
   unknown_label: "לתווית אין מיפוי ל-Base44",
-  value_without_label: "ערך ב-Base44 בלי מזהה תווית ב-Monday, ולכן לא נכתב",
+  value_no_label: "ערך ב-Base44 בלי תווית פעילה באותו שם ב-Monday, ולכן לא ייכתב",
   link_missing_record: "עמודת base44 מצביעה על רשומה שלא קיימת",
   duplicate_match: "כמה פריטים ב-Monday מתאימים לאותה רשומה, ולכן אף אחד לא קושר",
   missing_required: "חסרים שדות חובה",
@@ -85,6 +86,7 @@ export const PROBLEM_LABELS = {
 export const problemText = (p) => {
   if (p.code === "missing_required" && p.fields?.length) return `${PROBLEM_LABELS.missing_required}: ${p.fields.map((f) => FIELD_LABELS[f] || f).join(", ")}`;
   if (p.code === "ambiguous_match" && p.ids?.length) return `${PROBLEM_LABELS.ambiguous_match} (${p.ids.length} רשומות, ${MATCH_LABELS[p.by] || p.by})`;
+  if (p.code === "value_no_label" && p.names?.length) return `${PROBLEM_LABELS.value_no_label}: ${p.names.join(", ")}`;
   return PROBLEM_LABELS[p.code] || p.code;
 };
 

@@ -23,6 +23,7 @@ const ACTION_TONE = {
   update_monday: "bg-sky-100 text-sky-800",
   clear_monday: "bg-sky-100 text-sky-800",
   fill_base44: "bg-violet-100 text-violet-800",
+  fill_once: "bg-violet-100 text-violet-800",
   create_base44: "bg-emerald-100 text-emerald-800",
   create_monday: "bg-emerald-100 text-emerald-800",
   reject_create: "bg-destructive/10 text-destructive",

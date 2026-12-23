@@ -106,6 +106,8 @@ function compareField(f, m, ctx, row) {
   if (!bv || bv.unresolved) return { row: { ...out, action: row.links.length ? "unresolved" : "none" }, problems };
   const same = f.same ? f.same(mv.value, bv.value) : sameValue(mv.value, bv.value);
   if (same) return { row: { ...out, action: "none" }, problems };
+  // keepMonday (פרטי בנק): ריק ב-Base44 לא מוחק את המקור ב-Monday, ולכן גם המראה לא משתנה.
+  if (f.keepMonday && blank(bv.value)) return { row: { ...out, action: "none" }, problems };
   return { row: { ...out, action: f.kind === "mirror" ? "via_link" : "info" }, problems };
 }
 

@@ -29,6 +29,8 @@ import {
   salesStatusText,
 } from "@/lib/monday/shadow/opportunity";
 import { base44DateTime, base44Instant, blank, emailKey, nameKey, readDate, readDropdown, sameSet } from "@/lib/monday/shadow/values";
+import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
+import { labelWrite, resolveLabels } from "@/lib/monday/sync/labels";
 
 export const SALES_COLUMNS = {
   status: "color_mm4ejcfb",
@@ -89,8 +91,9 @@ const C = SALES_COLUMNS;
 const namesOf = (o, ctx) => [o.opportunity_title, accountOf(o, ctx)?.account_name].filter((n) => !blank(n));
 const dateOnly = (v) => (v?.value ? { ...v, value: dayOf(v.value) } : v);
 
-// "ערכים": מושווים לפי שם התווית. מזהה התווית (Value.monday_label_id) נבדק בנפרד (salesChecks),
-// כי הסנכרון כותב לפי המזהה, ומזהה שמצביע על תווית אחרת היה כותב ערך שגוי.
+// "ערכים": מושווים ונכתבים לפי שם התווית, ולא לפי מזהה (המסמך). הכתיבה עצמה ב-sync/labels.js, לפי ההגדרה ב-sync/label-columns.js.
+// ctx.valuesByOpp: מזהה פנייה ← שמות הערכים שלה ב-Base44.
+const VALUES = LABEL_COLUMNS.sales_values;
 const valuesField = {
   field: "values",
   label: "ערכים",
@@ -101,15 +104,15 @@ const valuesField = {
     return { value: d.labels.length ? d.labels : null, shown: d.shown, ids: d.ids };
   },
   base44: (o, ctx) => {
-    const list = ctx.valuesByOpp?.get(String(o.id)) || [];
-    const names = list.map((v) => nameKey(v.value_name)).filter(Boolean);
-    const problems = list.some((v) => blank(v.monday_label_id)) ? [{ code: "value_without_label" }] : [];
-    // מה הסנכרון היה כותב בפועל לפי המזהים (מוצג כשיש הבדל).
-    const byId = ctx.labels?.get(C.values)?.names;
-    const write = byId
-      ? list.filter((v) => !blank(v.monday_label_id)).map((v) => byId.get(String(v.monday_label_id)) || `#${v.monday_label_id}`).join(", ") || null
-      : null;
-    return { value: names.length ? names : null, shown: names.join(", ") || null, write, problems };
+    const names = (ctx.valuesByOpp?.get(String(o.id)) || []).map(nameKey).filter(Boolean);
+    const shown = names.join(", ") || null;
+    const labels = ctx.labels?.get(C.values);
+    if (!labels) return { value: names.length ? names : null, shown };
+    // מה ייכתב בפועל: ערך בלי תווית פעילה באותו שם לא נכתב, ומסומן.
+    const w = labelWrite(VALUES, names, labels);
+    const skipped = [...w.missing, ...w.inactive];
+    const problems = skipped.length ? [{ code: "value_no_label", names: skipped }] : [];
+    return { value: names.length ? names : null, shown, write: w.names.join(", ") || null, problems };
   },
   same: (a, b) => (blank(a) && blank(b)) || sameSet(a, b),
 };
@@ -185,28 +188,20 @@ export const SALES_SPEC = {
     "\"הרצאות\" (הקישור לבורד ההרצאות) נגזר מהקישור בבורד ההרצאות, ולא מושווה כאן.",
     "קישור ללקוח ולמרצה מושווה לפי שם הפריט המקושר, כי הרשומות ב-Base44 מקושרות היום לעותק הקודם.",
     "שם הפריט: ב-Monday הוא היום שם הלקוח, וב-Base44 שם הפנייה. עוד לא הוחלט מה נכתב, ולכן מוצג בלבד.",
-    "\"ערכים\" מושווים לפי שם התווית. מזהי התוויות נבדקים בנפרד, ברשימת הבדיקות.",
+    "\"ערכים\" מושווים ונכתבים לפי שם התווית, ולא לפי מזהה. ערך ב-Base44 בלי תווית פעילה באותו שם לא ייכתב, ומסומן.",
   ],
 };
 
-// בדיקות כלליות על "ערכים": מזהה תווית שלא קיים, מזהה שמצביע על תווית בשם אחר, וערך בלי מזהה שיש לו תווית באותו שם.
+// בדיקה כללית על "ערכים": ערכים ב-Base44 שאין להם תווית פעילה באותו שם ב-Monday. הסנכרון לא יוצר תוויות,
+// ולכן ערכים כאלה לא ייכתבו (גם אם אף פנייה לא משתמשת בהם היום).
 export function salesChecks(ctx) {
-  const names = ctx.labels?.get(C.values)?.names;
-  if (!names) return [];
-  const idByName = new Map([...names].map(([id, name]) => [name, id]));
+  const labels = ctx.labels?.get(C.values);
+  if (!labels) return [];
+  const r = resolveLabels((ctx.values || []).map((v) => v.value_name), labels);
+  const count = (n) => (n === 1 ? "ערך אחד" : `${n} ערכים`);
   const out = [];
-  for (const v of ctx.values || []) {
-    const name = nameKey(v.value_name);
-    const want = idByName.get(name);
-    const hint = want ? ` (התווית "${name}" היא מזהה ${want})` : ` (אין ב-Monday תווית בשם "${name}")`;
-    if (blank(v.monday_label_id)) {
-      if (want) out.push({ code: "value_label_unset", text: `${name}: אין מזהה תווית ב-Base44${hint}` });
-      continue;
-    }
-    const id = String(v.monday_label_id);
-    if (!names.has(id)) out.push({ code: "value_label_missing", text: `${name}: אין תווית עם המזהה ${id} ב"ערכים"${hint}` });
-    else if (names.get(id) !== name) out.push({ code: "value_label_mismatch", text: `${name}: המזהה ${id} הוא "${names.get(id)}" ב-Monday${hint}` });
-  }
+  if (r.missing.length) out.push({ code: "value_no_label", text: `${count(r.missing.length)} ב-Base44 בלי תווית באותו שם ב"ערכים", ולכן לא ייכתבו ל-Monday: ${r.missing.join(", ")}` });
+  if (r.inactive.length) out.push({ code: "value_label_inactive", text: `${count(r.inactive.length)} ב-Base44 שהתווית שלהם ב"ערכים" מושבתת, ולכן לא ייכתבו ל-Monday: ${r.inactive.join(", ")}` });
   return out;
 }
 

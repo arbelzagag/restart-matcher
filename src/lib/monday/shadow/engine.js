@@ -4,7 +4,9 @@
 // כללים (לפי המסמך):
 // • Base44 קובע כשיש סתירה ← "יתעדכן ב-Monday".
 // • שדה ששני הצדדים עורכים (both), ריק ב-Base44 ומלא ב-Monday ← "יושלם ב-Base44".
-// • שדה ש-Base44 קובע (to_monday), ריק ב-Base44 ומלא ב-Monday ← "יימחק ב-Monday" (Base44 קובע, והסנכרון כותב ערך מפורש).
+// • שדה ש-Base44 קובע (to_monday), ריק ב-Base44 ומלא ב-Monday: בקישור הראשון (link / relink) ← "יושלם ב-Base44 פעם אחת";
+//   אחרי שהפריט כבר מקושר ← "יימחק ב-Monday" (Base44 קובע, והסנכרון כותב ערך מפורש).
+// • שדה עם keepMonday (פרטי בנק) — ריק ב-Base44 לא נוגע ב-Monday: לא נמחק ולא מושלם.
 // • שדה שעוד לא הוחלט איך מסנכרנים (direction: "undecided") ← רק מוצג.
 // • התאמה חלשה (strong: false, או פונקציה) היא הצעה לקישור, שמישהו צריך לאשר.
 // • פריט שכמה פריטים מתאימים לאותה רשומה — אף אחד לא מקושר.
@@ -70,7 +72,7 @@ function matcher(spec, records, ctx) {
   };
 }
 
-function compareField(f, m, rec, ctx) {
+function compareField(f, m, rec, ctx, firstLink = false) {
   if (f.when && !f.when(rec, ctx)) return { skip: true };
   const mv = m.values[f.field] || { value: null, shown: null };
   const bv = f.base44(rec, ctx) || { value: null, shown: null };
@@ -82,7 +84,8 @@ function compareField(f, m, rec, ctx) {
   let action = "none";
   if (f.direction === "undecided") action = "undecided";
   else if (!blank(bv.value)) action = "update_monday";
-  else if (!blank(mv.value)) action = f.direction === "both" ? "fill_base44" : "clear_monday";
+  else if (f.keepMonday) action = "none";
+  else if (!blank(mv.value)) action = f.direction === "both" ? "fill_base44" : firstLink ? "fill_once" : "clear_monday";
   else if (!blank(mv.shown)) action = "clear_monday";
   const row = { field: f.field, label: f.label, monday: mv.shown ?? null, base44: bv.shown ?? null, action };
   if (mv.defaulted) row.mondayDefault = true;
@@ -113,15 +116,16 @@ export function runShadow({ spec, items, records, ctx = {} }) {
       used.add(String(rec.id));
       const fields = [];
       const problems = [...base.problems];
+      const linkAction = spec.linkAction ? spec.linkAction(m, rec, ctx) : String(rec.monday_item_id || "") !== m.id ? (rec.monday_item_id ? "relink" : "link") : null;
       for (const f of spec.fields) {
-        const out = compareField(f, m, rec, ctx);
+        const out = compareField(f, m, rec, ctx, Boolean(linkAction));
         if (out.row) fields.push(out.row);
         problems.push(...(out.problems || []));
       }
       const actions = [];
-      const linkAction = spec.linkAction ? spec.linkAction(m, rec, ctx) : String(rec.monday_item_id || "") !== m.id ? (rec.monday_item_id ? "relink" : "link") : null;
       if (linkAction) actions.push(linkAction);
-      for (const a of ["update_monday", "fill_base44"]) if (fields.some((f) => f.action === a)) actions.push(a);
+      if (fields.some((f) => f.action === "update_monday")) actions.push("update_monday");
+      if (fields.some((f) => f.action === "fill_base44" || f.action === "fill_once")) actions.push("fill_base44");
       if (!hit.strong) problems.push({ code: "needs_confirmation" });
       rows.push({ ...base, kind: "pair", base44Id: String(rec.id), base44Url: urlOf(rec.id), match: hit.by, confirm: !hit.strong || undefined, actions, fields, problems, changed: fields.some((f) => !QUIET.has(f.action)) });
       continue;

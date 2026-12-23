@@ -41,13 +41,15 @@ export const LECTURERS_SPEC = {
       known: KNOWN,
       shownOf: (r) => STAGE_HE[r.lecturer_stage] || r.lecturer_stage || null,
     }),
-    // החלטה 7: פרטי הבנק נדחפים מ-Base44 ל-Monday, ורק המרצה משנה אותם. איך לכתוב אותם בעמודת הטקסט עוד לא הוחלט,
-    // ולכן מוצג רק אם מולא בכל צד. התוכן לא נקרא לדוח (ב-Base44 השרת מחזיר רק bank_filled).
+    // החלטה 7: פרטי הבנק נדחפים מ-Base44 ל-Monday, ורק המרצה משנה אותם. נכתבים רק כשהמרצה מילא או שינה ב-Base44,
+    // ולא נמחקים ב-Monday כש-Base44 ריק (keepMonday). מוצג רק אם מולא בכל צד: התוכן לא נקרא לדוח
+    // (ב-Base44 השרת מחזיר רק bank_filled). לכן שינוי בפרטים שמולאו בשני הצדדים לא נראה כאן.
     {
       field: "bank_details",
       label: "פרטי חשבון בנק (רק אם מולא)",
       col: LECTURER_COLUMNS.bank,
-      direction: "undecided",
+      direction: "to_monday",
+      keepMonday: true,
       read: (m) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
       base44: (r) => (r.bank_filled ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
     },
