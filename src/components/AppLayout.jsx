@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import BrandMark from "@/components/BrandMark";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import NotificationBell from "@/components/admin/NotificationBell";
 import {
   Sheet,
   SheetContent,
@@ -146,14 +147,19 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  // פעמון ההתראות — לצוות הניהול בלבד.
+  const { user } = useAuth();
+  const bell = user?.role === "admin" ? <NotificationBell /> : null;
 
   return (
     <div className="flex min-h-screen bg-background" dir="rtl">
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
         {/* אזור המיתוג — על הרקע הלבן של הסרגל; במצב מכווץ נשאר רק כפתור ההרחבה */}
-        <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "h-16 justify-center px-2" : "justify-between gap-2 px-5 py-4"}`}>
+        <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "flex-col justify-center gap-2 px-2 py-3" : "justify-between gap-2 px-5 py-4"}`}>
           {!collapsed && <BrandMark />}
+          {!collapsed && <span className="mr-auto">{bell}</span>}
+          {collapsed && bell}
           <button
             onClick={() => setCollapsed((c) => !c)}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -201,6 +207,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
             </SheetContent>
           </Sheet>
           <BrandMark size="sm" />
+          {bell && <span className="mr-auto">{bell}</span>}
         </header>
 
         <main className="flex-1 overflow-x-hidden">{children}</main>

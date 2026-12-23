@@ -1,0 +1,61 @@
+{
+  "name": "AdminNotification",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "new_inquiry",
+        "lecturer_answered",
+        "lecturer_withdrew",
+        "lecture_ended",
+        "reminder"
+      ]
+    },
+    "opportunity_id": {
+      "type": "string",
+      "description": "קישור → Opportunity"
+    },
+    "lecturer_id": {
+      "type": "string",
+      "description": "קישור → Lecturer"
+    },
+    "answer": {
+      "type": "string",
+      "description": "תשובת המרצה (available / unavailable / pending)"
+    },
+    "note": {
+      "type": "string",
+      "description": "מה נכתב במעקב — לתזכורת בלבד"
+    },
+    "event_at": {
+      "type": "string",
+      "description": "מתי זה קרה — שעון ישראל, בלי אזור זמן",
+      "format": "date-time"
+    },
+    "event_key": {
+      "type": "string",
+      "description": "מזהה האירוע — מונע כפילות"
+    },
+    "read_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "kind",
+    "opportunity_id",
+    "event_at",
+    "event_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

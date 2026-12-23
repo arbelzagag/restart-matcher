@@ -192,6 +192,16 @@ export const SPECS = {
     message: { t: "string", required: true },
     read_at: dt,
   },
+  AdminNotification: {
+    kind: { t: "string", required: true },
+    opportunity_id: ref("Opportunity", true),
+    lecturer_id: ref("Lecturer"),
+    answer: s,
+    note: s,
+    event_at: { ...dt, required: true },
+    event_key: { t: "string", required: true },
+    read_at: dt,
+  },
   CustomerActivity: {
     opportunity_id: ref("Opportunity", true),
     activity_type: { t: "string", required: true },
@@ -211,11 +221,12 @@ export const UNIQUE = {
   OpportunityValue: [["opportunity_id", "value_id"]],
   Value: [["value_type", "value_name"]],
   LecturerNotification: [["lecturer_id", "opportunity_id", "kind"]],
+  AdminNotification: [["event_key"]],
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
 export const CASCADE = {
-  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
+  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"], ["AdminNotification", "opportunity_id"]],
   Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
 };
 
@@ -237,4 +248,5 @@ export const ENTITY_LABELS = {
   BankUpdateRequest: "בקשת עדכון בנק",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
+  AdminNotification: "התראה לצוות",
 };

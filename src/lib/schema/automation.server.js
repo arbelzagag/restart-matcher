@@ -5,6 +5,7 @@ import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
 import { sendAssignedNotice, sendScheduleNotice } from "@/lib/schema/assignment-notice.server";
 import { retireClosureNotices } from "@/lib/schema/notify.server";
+import { notifyAdmins, lecturerAnswerEvent, nowIL } from "@/lib/schema/admin-notify.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
@@ -58,6 +59,10 @@ export const AFTER = {
   },
 
   async Opportunity(ctx) {
+    // פנייה חדשה מהטופס באתר — התראה בפעמון.
+    if (ctx.isCreate && ctx.record.inquiry_source === "website") {
+      await notifyAdmins(ctx.save, { kind: "new_inquiry", opportunityId: ctx.record.id, key: `new:${ctx.record.id}` });
+    }
     const res = await cancelOtherChecks(ctx);
     if (res) return res;
     // הזמנה שאושרה (approved): לקוח ״בהקמה״ עובר ל״פעיל״.
@@ -91,6 +96,12 @@ export const AFTER = {
     const { record, changed, db, save } = ctx;
     const opp = await db.get("Opportunity", record.opportunity_id);
     if (!opp) return;
+    // המרצה ענה בעצמו, או חזר בו מאישור — התראה בפעמון.
+    const answered = lecturerAnswerEvent(ctx);
+    if (answered) {
+      const at = nowIL();
+      await notifyAdmins(save, { ...answered, opportunityId: opp.id, lecturerId: record.lecturer_id, eventAt: at, key: `ans:${record.id}:${at}` });
+    }
     // בקשה חדשה או בקשה שנפתחה מחדש (מועד חדש / ״לשאול אם עדיין זמינים״): הודעות הסגירה הישנות של המרצה
     // על ההרצאה הזו (״הפעם זה לא הסתדר״, ״עדכון לגבי ההרצאה״, ״ההרצאה בוטלה״) כבר לא נכונות ויורדות מהמסך.
     if (record.availability_request_status === "pending" && record.delivery_status !== "draft" &&
