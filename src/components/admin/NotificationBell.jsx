@@ -21,7 +21,6 @@ const TONE = {
   accent: { circle: "bg-board-sales/10 text-board-sales", text: "text-board-sales font-semibold", row: "bg-primary/[0.06]" },
   neutral: { circle: "bg-muted text-muted-foreground", text: "text-muted-foreground", row: "bg-primary/[0.06]" },
 };
-const READ = { circle: "bg-muted text-muted-foreground", text: "text-muted-foreground", row: "" };
 
 const count = (n, one, many) => (Number(n) === 1 ? one : `${n} ${many}`);
 
@@ -35,7 +34,7 @@ function whatOf(n, lecturer) {
     case "lecturer_answered":
       return { icon: UserCheck, tone: "success", title: "מרצה אישר", reason: lecturer ? `${lecturer} · אפשר לשבץ` : "אפשר לשבץ" };
     case "lecture_ended":
-      return { icon: PartyPopper, tone: "success", title: "ההרצאה הסתיימה", reason: "התקיימה?" };
+      return { icon: PartyPopper, tone: "success", title: "ההרצאה הסתיימה" };
     case "reminder":
       return { icon: Bell, tone: "accent", title: "תזכורת", reason: n.note };
     case "all_unavailable":
@@ -185,13 +184,13 @@ export default function NotificationBell() {
                 <ul>
                   {s.rows.map((n) => {
                     const Icon = n.icon;
-                    const t = n.read ? READ : TONE[n.tone];
+                    const t = TONE[n.tone];
                     return (
                       <li key={n.id} className="border-t border-border/70">
                         <button
                           type="button"
                           onClick={() => openItem(n)}
-                          className={cn("flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60", t.row)}
+                          className={cn("flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60", !n.read && t.row)}
                         >
                           <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", t.circle)}>
                             <Icon className="h-4 w-4" aria-hidden="true" />
