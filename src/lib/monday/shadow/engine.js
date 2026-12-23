@@ -8,6 +8,7 @@
 //   אחרי שהפריט כבר מקושר ← "יימחק ב-Monday" (Base44 קובע, והסנכרון כותב ערך מפורש).
 // • שדה עם keepMonday (פרטי בנק) — ריק ב-Base44 לא נוגע ב-Monday: לא נמחק ולא מושלם.
 // • שדה שעוד לא הוחלט איך מסנכרנים (direction: "undecided") ← רק מוצג.
+// • שדה שנכתב רק ביצירת פריט ב-Monday (direction: "create_only", למשל שם הפריט) ← בפריט קיים לא מסונכרן.
 // • התאמה חלשה (strong: false, או פונקציה) היא הצעה לקישור, שמישהו צריך לאשר.
 // • פריט שכמה פריטים מתאימים לאותה רשומה — אף אחד לא מקושר.
 // • פריט שמתאים לכמה רשומות (כפילות ב-Base44) — לא מקושר, ולא נפתחת בשבילו רשומה חדשה.
@@ -83,6 +84,7 @@ function compareField(f, m, rec, ctx, firstLink = false) {
   if (mv.defaulted && blank(bv.value)) return { problems };
   let action = "none";
   if (f.direction === "undecided") action = "undecided";
+  else if (f.direction === "create_only") action = "none";
   else if (!blank(bv.value)) action = "update_monday";
   else if (f.keepMonday) action = "none";
   else if (!blank(mv.value)) action = f.direction === "both" ? "fill_base44" : firstLink ? "fill_once" : "clear_monday";

@@ -123,8 +123,9 @@ export const SALES_SPEC = {
   linkColumn: C.link,
   nameOf: (o) => o.opportunity_title,
   fields: [
-    // שם הפריט: ב-Monday הוא היום שם הלקוח, וב-Base44 שם הפנייה. עוד לא הוחלט מה נכתב, ולכן מוצג בלבד.
-    nameField("opportunity_title", "שם (Campaign Name)", (o) => o.opportunity_title, { direction: "undecided" }),
+    // שם הפריט (הוחלט, (א)): שם הלקוח. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.
+    // לקוח בלי שם — שם הפנייה.
+    nameField("opportunity_title", "שם (Campaign Name)", (o, ctx) => accountOf(o, ctx)?.account_name || o.opportunity_title, { direction: "create_only" }),
     statusField("sales_status", "סטטוס ליד", C.status, salesLabels, { known: SALES_STATUS_LABELS, shownOf: salesStatusText }),
     statusField("account_category", "סוג גוף", C.category, (o, ctx) => categoryLabels(accountOf(o, ctx)), { known: enumLabels("account_category") }),
     textField("requester_name", "שם איש קשר", C.contactName, contactName),
@@ -187,7 +188,7 @@ export const SALES_SPEC = {
     "\"רשימת מרצים - הרצאות\": עוד לא הוחלט אם זה המרצה המבוקש או המשובץ. מוצג בלבד.",
     "\"הרצאות\" (הקישור לבורד ההרצאות) נגזר מהקישור בבורד ההרצאות, ולא מושווה כאן.",
     "קישור ללקוח ולמרצה מושווה לפי שם הפריט המקושר, כי הרשומות ב-Base44 מקושרות היום לעותק הקודם.",
-    "שם הפריט: ב-Monday הוא היום שם הלקוח, וב-Base44 שם הפנייה. עוד לא הוחלט מה נכתב, ולכן מוצג בלבד.",
+    "שם הפריט הוא שם הלקוח. הוא נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.",
     "\"ערכים\" מושווים ונכתבים לפי שם התווית, ולא לפי מזהה. ערך ב-Base44 בלי תווית פעילה באותו שם לא ייכתב, ומסומן.",
   ],
 };
