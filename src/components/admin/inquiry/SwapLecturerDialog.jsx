@@ -63,15 +63,16 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
     try {
       const res = await swap({ data: { id: opportunityId, lecturerId: pick, notify, keepFee } });
       if (!res.ok) return setError(Object.values(res.errors || {})[0] || "ההחלפה נכשלה");
-      await Promise.all([reload(), qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] })]);
-      toast.success("המרצה הוחלף", { description: res.warnings?.[0] });
+      // החלון נסגר לפני הרענון — כדי שלא יוצג לרגע מצב ביניים (המרצה החדש כבר ״המשובץ״ ונעלם מהרשימה).
       onClose();
+      toast.success("המרצה הוחלף", { description: res.warnings?.[0] });
+      await Promise.all([reload(), qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] })]);
     } finally { setBusy(false); }
   };
 
   return (
     <Dialog open={open} onOpenChange={(v) => !busy && !v && onClose()}>
-      <DialogContent dir="rtl" className="max-w-[460px] gap-3 [&>button:last-child]:left-4 [&>button:last-child]:right-auto">
+      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} dir="rtl" className="max-w-[460px] gap-3 [&>button:last-child]:left-4 [&>button:last-child]:right-auto">
         <DialogHeader className="pe-8 text-right sm:text-right">
           <DialogTitle className="text-[18px] font-bold">החלפת מרצה</DialogTitle>
         </DialogHeader>
@@ -82,7 +83,7 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
           <>
             <div className="relative">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setListOpen(true)} onClick={() => setListOpen(true)} placeholder="בחירה או חיפוש לפי שם" aria-label="חיפוש מרצה" className="h-10 w-full rounded-lg border border-border bg-card ps-8 pe-2.5 text-[14px]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onClick={() => setListOpen(true)} placeholder="בחירה או חיפוש לפי שם" aria-label="חיפוש מרצה" className="h-10 w-full rounded-lg border border-border bg-card ps-8 pe-2.5 text-[14px]" />
             </div>
             {(listOpen || term) && <ul className="max-h-64 overflow-auto rounded-lg border border-border">
               {!term && answered.length > 0 && (
