@@ -4,7 +4,6 @@ import { labelOf } from "@/lib/enum-labels";
 import {
   emailField,
   enumLabels,
-  locationField,
   multiField,
   nameField,
   phoneField,
@@ -16,7 +15,9 @@ import { categoryLabels } from "@/lib/monday/shadow/opportunity";
 import { nameKey } from "@/lib/monday/shadow/values";
 
 export const CUSTOMER_COLUMNS = {
-  address: "location_mknytdr5",
+  // "כתובת - טקסט" (הוחלט 23.12): עמודת טקסט. עמודת המיקום ("מיקום", location_mknytdr5) לא מסונכרנת:
+  // היא דורשת קואורדינטות, וללקוח ב-Base44 יש רק טקסט. כשיהיו קואורדינטות — לחבר בחזרה.
+  address: "text_mmaam2r8",
   category: "color_mknzgba9",
   industry: "dropdown_mknzbkh4",
   contactName: "text_mm847med",
@@ -56,11 +57,7 @@ export const CUSTOMERS_SPEC = {
     }),
     // תוויות נוספות ב-Monday (שאין להן ערך ב-Base44) מותרות, ולא נחשבות הבדל.
     multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY),
-    // בדחיפה: עמודת המיקום ב-Monday דורשת קואורדינטות, וללקוח ב-Base44 יש רק טקסט. ממתין להחלטה.
-    locationField("address", "כתובת", C.address, (a) => a.address, {
-      push: false,
-      pushNote: "ב-Monday זו עמודת מיקום, שדורשת קואורדינטות. ללקוח ב-Base44 יש רק טקסט.",
-    }),
+    textField("address", "כתובת", C.address, (a) => a.address),
     textField("contact_name", "שם מלא (איש קשר ראשי)", C.contactName, (a, ctx) => primaryOf(a, ctx)?.full_name),
     phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone || a.phone),
     emailField("contact_email", "מייל", C.email, (a, ctx) => primaryOf(a, ctx)?.email || a.email),
