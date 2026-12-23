@@ -2,7 +2,7 @@ import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Buildi
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
-  { to: "/come-back", label: "לחזור אליהם", icon: Undo2 },
+  { to: "/come-back", label: "מעקב לקוחות", icon: Undo2 },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   { to: "/lecturers", label: "מאגר מרצים", icon: Users },
   // כפתור בולט בתחתית התפריט — פותח את הטופס הציבורי בלשונית חדשה.

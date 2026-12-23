@@ -19,7 +19,7 @@ const GROUPS = [
   { key: "none", label: "בלי תאריך", test: () => true },
 ];
 
-export function ComeBackPool() {
+export function ComeBackPool({ embedded = false }) {
   const list = useServerFn(listComeBack);
   const back = useServerFn(adminReturnToBoard);
   const qc = useQueryClient();
@@ -43,9 +43,7 @@ export function ComeBackPool() {
     }
   };
 
-  return (
-    <PageShell title="לחזור אליהם" subtitle={isLoading ? "" : `${rows.length} פניות`}>
-      {isLoading ? (
+  const body = isLoading ? (
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
       ) : !rows.length ? (
         <p className="text-[15px] text-muted-foreground">אין פניות במאגר.</p>
@@ -70,7 +68,11 @@ export function ComeBackPool() {
             </section>
           ))}
         </div>
-      )}
+      );
+  if (embedded) return body;
+  return (
+    <PageShell title="לחזור אליהם" subtitle={isLoading ? "" : `${rows.length} פניות`}>
+      {body}
     </PageShell>
   );
 }

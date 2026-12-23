@@ -13,7 +13,7 @@ const TONE = {
 };
 
 // כשלא תועד מצב טיפול — המצב נגזר משלב הפנייה, כדי שלא יוצג ״טרם נוצר קשר״ אחרי שיחה או שיבוץ.
-const byStage = (stage) => (stage >= 6 ? "אין טיפול פתוח" : stage >= 2 ? "בטיפול" : "טרם נוצר קשר");
+const byStage = (stage) => (stage >= 6 ? "הטיפול הסתיים" : stage >= 2 ? "בטיפול" : "טרם נוצר קשר");
 
 // מצב הטיפול הנוכחי — לפי הפעילות האחרונה ששינתה אותו, ומועד העדכון.
 export default function TreatmentStatus({ state, stage = 1, loading }) {

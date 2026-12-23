@@ -25,7 +25,9 @@ export const labelOf = (list, key) => list.find((x) => x.key === key)?.label || 
 export const changesState = (a) => a.activity_type !== "internal_note" && !!a.outcome && a.outcome !== "no_change";
 
 // הפעילויות ממוינות מהחדשה לישנה — המצב הנוכחי הוא של הפעילות האחרונה ששינתה אותו.
-export const currentStateOf = (activities) => activities.find(changesState) || null;
+// מצבים ישנים שהוצאו מהטופס לא נחשבים מצב נוכחי — אז המצב נגזר משלב הפנייה.
+const RETIRED = new Set(OUTCOMES.filter((o) => o.retired).map((o) => o.key));
+export const currentStateOf = (activities) => activities.find((a) => changesState(a) && !RETIRED.has(a.outcome)) || null;
 
 // מועד מעקב נשמר בשעון ישראל בלי אזור זמן: YYYY-MM-DDTHH:mm:00.
 export const fmtNaive = (dt) => (dt ? `${dt.slice(8, 10)}/${dt.slice(5, 7)}/${dt.slice(0, 4)} · ${dt.slice(11, 16)}` : "");
