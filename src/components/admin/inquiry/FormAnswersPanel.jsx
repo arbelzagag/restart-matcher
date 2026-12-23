@@ -4,6 +4,13 @@ import { fmtDateTime } from "@/lib/treatment-history";
 
 // כל תשובות הטופס הציבורי, בלוח צד משמאל. הפנייה נשארת גלויה מימין (רקע שקוף כמעט),
 // סוגרים באיקס, ב־Esc או בלחיצה מחוץ ללוח. trigger — האלמנט שפותח (התגית ״טופס האתר״).
+// תאריך מהטופס (YYYY-MM-DD) ← פורמט ישראלי DD/MM/YYYY, משמאל לימין.
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+export const AnswerText = ({ text }) => {
+  const m = ISO_DAY.exec(String(text || "").trim());
+  return m ? <span dir="ltr" className="tabular-nums">{`${m[3]}/${m[2]}/${m[1]}`}</span> : (text || "—");
+};
+
 export default function FormAnswersPanel({ answers = [], submittedAt, trigger }) {
   return (
     <DialogPrimitive.Root>
@@ -34,7 +41,7 @@ export default function FormAnswersPanel({ answers = [], submittedAt, trigger })
             {answers.map((a, i) => (
               <div key={i} className="rounded-xl bg-muted/45 px-3.5 py-2.5">
                 <dt className="text-[12px] text-muted-foreground">{a.question}</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-[14px] font-medium text-foreground">{a.answer || "—"}</dd>
+                <dd className="mt-0.5 whitespace-pre-wrap text-[14px] font-medium text-foreground"><AnswerText text={a.answer} /></dd>
               </div>
             ))}
           </dl>
