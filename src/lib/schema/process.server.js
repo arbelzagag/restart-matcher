@@ -168,7 +168,10 @@ export const PROCESS = {
       ]);
       const valueIds = opp ? (await db.find("OpportunityValue", { opportunity_id: opp.id }, 5)).map((v) => v.value_id) : [];
       // שיבוץ ישיר (ניר כבר דיבר עם המרצה) — כלל מקל משלו, רק מפעולת התיעוד של מנהל.
-      const blockers = actor.directEntry && actor.isAdmin
+      // החלפת מרצה (actor.correction): רישום הזמינות של המרצה המחליף אחרי שכבר שובץ — בלי בדיקות לפני שיבוץ.
+      const blockers = actor.correction && actor.isAdmin
+        ? []
+        : actor.directEntry && actor.isAdmin
         ? directEntryBlockers(opp, account, contact)
         : sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin, valueIds });
       if (blockers.length) err("opportunity_id", blockers[0]);
@@ -183,7 +186,7 @@ export const PROCESS = {
 
     // מי משנה תשובה: המרצה עצמו, או מנהל בשמו. פעולות מערכת (ביטול בשיבוץ) פטורות.
     const answering = changed("availability_request_status") && (!isCreate || rec.availability_request_status !== "pending");
-    if (answering && !actor.system) {
+    if (answering && !actor.system && !actor.correction) {
       if (!actor.isAdmin && actor.lecturerId !== rec.lecturer_id)
         err("availability_request_status", "רק המרצה עצמו, או מנהל בשמו, יכולים לשנות את התשובה");
       else if (before.availability_request_status === "cancelled")

@@ -12,6 +12,8 @@ import LecturerThumb from "./LecturerThumb";
 // או (2) לבטל ולחזור להתאמה ושיבוץ (החלון הקיים). הודעות למרצים — לפי סימון של ניר.
 export default function SwapLecturerDialog({ open, onClose, opportunityId, currentId, currentName, past, canRelease, onRelease, invited = [] }) {
   const [q, setQ] = useState("");
+  // הרשימה נפתחת רק בלחיצה על תיבת החיפוש — פחות עומס בפתיחת החלון.
+  const [listOpen, setListOpen] = useState(false);
   const [pick, setPick] = useState("");
   const [info, setInfo] = useState(null);
   const [notify, setNotify] = useState(!past);
@@ -24,7 +26,7 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (open) { setQ(""); setPick(""); setInfo(null); setError(""); setNotify(!past); setKeepFee(true); }
+    if (open) { setListOpen(false); setQ(""); setPick(""); setInfo(null); setError(""); setNotify(!past); setKeepFee(true); }
   }, [open, past]);
 
   const options = useMemo(() => lecturers.filter((l) => l.id !== currentId && l.stageKey !== "inactive"), [lecturers, currentId]);
@@ -80,9 +82,9 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
           <>
             <div className="relative">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש לפי שם" aria-label="חיפוש מרצה" className="h-10 w-full rounded-lg border border-border bg-card ps-8 pe-2.5 text-[14px]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setListOpen(true)} onClick={() => setListOpen(true)} placeholder="בחירה או חיפוש לפי שם" aria-label="חיפוש מרצה" className="h-10 w-full rounded-lg border border-border bg-card ps-8 pe-2.5 text-[14px]" />
             </div>
-            <ul className="max-h-64 overflow-auto rounded-lg border border-border">
+            {(listOpen || term) && <ul className="max-h-64 overflow-auto rounded-lg border border-border">
               {!term && answered.length > 0 && (
                 <>
                   <li className="bg-muted/50 px-2.5 py-1 text-[12px] font-semibold text-muted-foreground">ענו על הפנייה הזו</li>
@@ -91,7 +93,7 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
                 </>
               )}
               {rest.length ? rest.map((l) => row(l)) : <li className="px-2.5 py-2 text-[13px] text-muted-foreground">לא נמצא מרצה בשם הזה</li>}
-            </ul>
+            </ul>}
           </>
         )}
         {chosen && (

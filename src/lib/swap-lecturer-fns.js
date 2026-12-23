@@ -100,7 +100,7 @@ export const adminSwapLecturer = createServerFn({ method: "POST" })
     const slot = opp.confirmed_datetime || res.record?.confirmed_datetime;
     if (!mine.some((c) => c.availability_request_status !== "cancelled") && slot) {
       const direct = await saveRecord({
-        service, entity: "AvailabilityCheck", actor: { userId: context.user.id, isAdmin: true, directEntry: true },
+        service, entity: "AvailabilityCheck", actor: { userId: context.user.id, isAdmin: true, directEntry: true, correction: true },
         data: {
           opportunity_id: opp.id, lecturer_id: data.lecturerId, delivery_status: "sent", delivery_channel: "phone",
           availability_request_status: "available", answered_by: "admin", answer_channel: "phone",
