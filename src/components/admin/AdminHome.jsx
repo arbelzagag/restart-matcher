@@ -138,7 +138,7 @@ export function AdminHome() {
         />
       </div>
       <div className="px-4 pt-3 lg:px-6">
-        <AssignmentRiskAlert opps={opps} onOpen={openOpp} />
+        <AssignmentRiskAlert opps={opps} />
         {results === 0 ? (
           <BoardEmptyState
             {...emptyMessage({ filter, category, query })}
