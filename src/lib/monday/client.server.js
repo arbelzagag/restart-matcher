@@ -4,6 +4,7 @@ import { secrets } from "base44:runtime";
 import { isAllowedBoard } from "@/lib/monday/boards";
 import { isStructureBoard } from "@/lib/monday/structure-boards";
 import { isLinkTarget } from "@/lib/monday/link/config";
+import { MONDAY_PUSH, isPushTarget } from "@/lib/monday/push/config";
 
 const API_URL = "https://api.monday.com/v2";
 const API_VERSION = "2024-10";
@@ -193,4 +194,52 @@ export async function writeLinkColumn(boardId, itemId, columnId, link) {
   const written = String(data?.change_column_value?.id ?? "");
   if (written !== item) throw new Error("Monday לא אישר את הכתיבה");
   return written;
+}
+
+// ── שלב הדחיפה מ-Base44 ל-Monday: עדכון פריט קיים ויצירת פריט, בבורדי test_sync שנפתחו לדחיפה. ──
+// כל עמודה נבדקת מול רשימה סגורה (push/config) לפני שיוצאת בקשה. השאילתות קבועות; משתנים רק הערכים.
+// create_labels_if_missing: false — תווית שלא קיימת לא נוצרת (כלל 9).
+const PUSH_UPDATE = `mutation ($board: ID!, $item: ID!, $values: JSON!) {
+  change_multiple_column_values(board_id: $board, item_id: $item, column_values: $values, create_labels_if_missing: false) { id }
+}`;
+const PUSH_CREATE = `mutation ($board: ID!, $group: String!, $name: String!, $values: JSON!) {
+  create_item(board_id: $board, group_id: $group, item_name: $name, column_values: $values, create_labels_if_missing: false) { id }
+}`;
+
+function pushBoard(boardId, columnIds) {
+  if (!isPushTarget(boardId, columnIds)) throw Object.assign(new Error("אסור לכתוב לבורד או לעמודות האלה"), { status: 403 });
+  return MONDAY_PUSH.boards.find((b) => b.boardId === String(boardId));
+}
+
+// ערך בעמודת base44 (אם נשלח) חייב להיות קישור https.
+function assertLinkValue(board, values) {
+  const link = values[board.linkColumn];
+  if (link === undefined) return;
+  if (!/^https:\/\/[^\s]+$/.test(String(link?.url ?? ""))) throw Object.assign(new Error("כתובת קישור לא תקינה"), { status: 400 });
+}
+
+export async function pushUpdateItem(boardId, itemId, values) {
+  const board = pushBoard(boardId, Object.keys(values || {}));
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  // בעדכון לא נוגעים בעמודת base44: היא נכתבה בשלב הקישור.
+  if (board.linkColumn in values) throw Object.assign(new Error("בעדכון לא כותבים לעמודת base44"), { status: 400 });
+  const data = await request(PUSH_UPDATE, { board: board.boardId, item, values: JSON.stringify(values) });
+  const written = String(data?.change_multiple_column_values?.id ?? "");
+  if (written !== item) throw new Error("Monday לא אישר את הכתיבה");
+  return written;
+}
+
+export async function pushCreateItem(boardId, groupId, name, values) {
+  const board = pushBoard(boardId, ["name", ...Object.keys(values || {})]);
+  if (String(groupId) !== board.group) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });
+  const itemName = String(name ?? "").trim();
+  if (!itemName || itemName.length > 255) throw Object.assign(new Error("שם פריט לא תקין"), { status: 400 });
+  // פריט חדש נוצר תמיד עם עמודת base44, כדי שכתיבה חוזרת תזהה אותו ולא תיצור אותו שוב.
+  if (!(board.linkColumn in values)) throw Object.assign(new Error("פריט חדש חייב קישור ל-Base44"), { status: 400 });
+  assertLinkValue(board, values);
+  const data = await request(PUSH_CREATE, { board: board.boardId, group: board.group, name: itemName, values: JSON.stringify(values) });
+  const id = String(data?.create_item?.id ?? "");
+  if (!/^\d{1,20}$/.test(id)) throw new Error("Monday לא החזיר מזהה לפריט החדש");
+  return id;
 }

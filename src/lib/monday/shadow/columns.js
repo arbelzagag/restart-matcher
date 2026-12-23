@@ -1,6 +1,7 @@
 // ── כלי פיתוח: דוח צל. בוני שדות לפי סוג העמודה, כדי שכל בורד יהיה רק הגדרה. ──
 // כל שדה: איך קוראים את העמודה ב-Monday (read), מה הערך המקביל ב-Base44 (base44), ואיך משווים (same).
 // direction: "both" — שני הצדדים עורכים · "to_monday" — Base44 קובע ונדחף ל-Monday.
+// type: סוג העמודה ב-Monday, כדי ששלב הדחיפה (push/values.js) יידע איך לכתוב את הערך.
 import { labelOf, valuesOf } from "@/lib/enum-labels";
 import {
   blank,
@@ -27,6 +28,7 @@ export const textField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "text",
   direction: "both",
   read: (m) => readText(m.cols[col]),
   base44: (r, ctx) => plain(get(r, ctx)),
@@ -37,6 +39,7 @@ export const textField = (field, label, col, get, opts = {}) => ({
 // שם הפריט (עמודת name).
 export const nameField = (field, label, get, opts = {}) => ({
   ...textField(field, label, "name", get, opts),
+  type: "name",
   read: (m) => ({ value: m.name, shown: m.name }),
 });
 
@@ -44,6 +47,7 @@ export const emailField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "email",
   direction: "both",
   read: (m) => readEmail(m.cols[col]),
   base44: (r, ctx) => plain(get(r, ctx)),
@@ -55,6 +59,7 @@ export const phoneField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "phone",
   direction: "both",
   read: (m) => readPhone(m.cols[col]),
   base44: (r, ctx) => {
@@ -69,6 +74,7 @@ export const numberField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "numbers",
   direction: "both",
   read: (m) => readNumber(m.cols[col]),
   base44: (r, ctx) => {
@@ -85,6 +91,7 @@ export const dateField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "date",
   direction: "both",
   read: (m) => readDate(m.cols[col]),
   base44: (r, ctx) => plain(get(r, ctx)),
@@ -96,6 +103,7 @@ export const locationField = (field, label, col, get, opts = {}) => ({
   field,
   label,
   col,
+  type: "location",
   direction: "both",
   read: (m) => readLocation(m.cols[col]),
   base44: (r, ctx) => plain(get(r, ctx)),
@@ -112,6 +120,7 @@ export const statusField = (field, label, col, labelsOf, opts = {}) => {
     field,
     label,
     col,
+    type: "status",
     direction: "both",
     read: (m, ctx) => {
       const v = readStatus(m.cols[col], ctx?.labels?.get(col));
@@ -164,6 +173,7 @@ export const relationField = (field, label, col, nameOf, opts = {}) => ({
   field,
   label,
   col,
+  type: "board_relation",
   direction: "to_monday",
   read: (m) => {
     const rel = readRelation(m.cols[col]);
@@ -183,6 +193,7 @@ export const multiField = (field, label, col, get, known, opts = {}) => ({
   field,
   label,
   col,
+  type: "dropdown",
   direction: "both",
   read: (m, ctx) => {
     const d = readDropdown(m.cols[col], ctx?.labels?.get(col)?.names);

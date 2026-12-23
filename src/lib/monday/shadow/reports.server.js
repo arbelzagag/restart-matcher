@@ -62,7 +62,7 @@ async function readEntities(service, names) {
 }
 
 // מבנה הבורד ← תוויות לכל עמודה (פעילות, מושבתות, ושמות לפי מזהה).
-async function readLabels(boardId, columnIds) {
+export async function readLabels(boardId, columnIds) {
   const structure = await getBoardsStructure([boardId]);
   const columns = structure.boards?.[0]?.columns || [];
   return new Map(columns.filter((c) => columnIds.includes(c.id)).map((c) => [c.id, labelSets(c)]));

@@ -4,6 +4,7 @@
 import { emailField, nameField, phoneField, statusField } from "@/lib/monday/shadow/columns";
 import { runShadow } from "@/lib/monday/shadow/engine";
 import { emailKey, labelSets, nameKey, readText, toE164 } from "@/lib/monday/shadow/values";
+import { bankText } from "@/lib/monday/sync/bank-text";
 
 export const LECTURER_COLUMNS = {
   stage: "color_mm1ag645",
@@ -48,8 +49,11 @@ export const LECTURERS_SPEC = {
       field: "bank_details",
       label: "פרטי חשבון בנק (רק אם מולא)",
       col: LECTURER_COLUMNS.bank,
+      type: "text",
       direction: "to_monday",
       keepMonday: true,
+      // בדחיפה: השורה עצמה, מהרשומה המלאה שנקראת בשרת בלבד (הדוח רואה רק "מולא").
+      pushValue: (r) => bankText(r),
       read: (m) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
       base44: (r) => (r.bank_filled ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
     },
