@@ -28,7 +28,7 @@ import {
   requesterEmailKey,
   salesStatusText,
 } from "@/lib/monday/shadow/opportunity";
-import { base44DateTime, base44Instant, blank, emailKey, readDate, readDropdown, sameSet } from "@/lib/monday/shadow/values";
+import { base44DateTime, base44Instant, blank, emailKey, nameKey, readDate, readDropdown, sameSet } from "@/lib/monday/shadow/values";
 
 export const SALES_COLUMNS = {
   status: "color_mm4ejcfb",
@@ -85,9 +85,12 @@ export function salesLabels(o) {
 export const SALES_STATUS_LABELS = new Set([...Object.values(BY_SALES).flat(), "נסגר ניצחון"]);
 
 const C = SALES_COLUMNS;
+// שמות שהפריט ב-Monday יכול לשאת: שם הפנייה או שם הלקוח.
+const namesOf = (o, ctx) => [o.opportunity_title, accountOf(o, ctx)?.account_name].filter((n) => !blank(n));
 const dateOnly = (v) => (v?.value ? { ...v, value: dayOf(v.value) } : v);
 
-// "ערכים": ההתאמה לפי מזהה התווית ב-Monday (Value.monday_label_id), לא לפי שם.
+// "ערכים": מושווים לפי שם התווית. מזהה התווית (Value.monday_label_id) נבדק בנפרד (salesChecks),
+// כי הסנכרון כותב לפי המזהה, ומזהה שמצביע על תווית אחרת היה כותב ערך שגוי.
 const valuesField = {
   field: "values",
   label: "ערכים",
@@ -95,13 +98,18 @@ const valuesField = {
   direction: "both",
   read: (m, ctx) => {
     const d = readDropdown(m.cols[C.values], ctx.labels?.get(C.values)?.names);
-    return { value: d.ids.length ? d.ids : null, shown: d.shown };
+    return { value: d.labels.length ? d.labels : null, shown: d.shown, ids: d.ids };
   },
   base44: (o, ctx) => {
     const list = ctx.valuesByOpp?.get(String(o.id)) || [];
-    const ids = list.map((v) => v.monday_label_id).filter((x) => !blank(x)).map(String);
+    const names = list.map((v) => nameKey(v.value_name)).filter(Boolean);
     const problems = list.some((v) => blank(v.monday_label_id)) ? [{ code: "value_without_label" }] : [];
-    return { value: ids.length ? ids : null, shown: list.map((v) => v.value_name).join(", ") || null, problems };
+    // מה הסנכרון היה כותב בפועל לפי המזהים (מוצג כשיש הבדל).
+    const byId = ctx.labels?.get(C.values)?.names;
+    const write = byId
+      ? list.filter((v) => !blank(v.monday_label_id)).map((v) => byId.get(String(v.monday_label_id)) || `#${v.monday_label_id}`).join(", ") || null
+      : null;
+    return { value: names.length ? names : null, shown: names.join(", ") || null, write, problems };
   },
   same: (a, b) => (blank(a) && blank(b)) || sameSet(a, b),
 };
@@ -112,7 +120,8 @@ export const SALES_SPEC = {
   linkColumn: C.link,
   nameOf: (o) => o.opportunity_title,
   fields: [
-    nameField("opportunity_title", "שם (Campaign Name)", (o) => o.opportunity_title),
+    // שם הפריט: ב-Monday הוא היום שם הלקוח, וב-Base44 שם הפנייה. עוד לא הוחלט מה נכתב, ולכן מוצג בלבד.
+    nameField("opportunity_title", "שם (Campaign Name)", (o) => o.opportunity_title, { direction: "undecided" }),
     statusField("sales_status", "סטטוס ליד", C.status, salesLabels, { known: SALES_STATUS_LABELS, shownOf: salesStatusText }),
     statusField("account_category", "סוג גוף", C.category, (o, ctx) => categoryLabels(accountOf(o, ctx)), { known: enumLabels("account_category") }),
     textField("requester_name", "שם איש קשר", C.contactName, contactName),
@@ -142,15 +151,22 @@ export const SALES_SPEC = {
       direction: "undecided",
     }),
   ],
-  // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): שם + תאריך מבוקש, או מייל איש הקשר.
+  // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור). שם הפריט מושווה גם לשם הפנייה וגם לשם הלקוח,
+  // כי ב-Monday שם הפריט הוא בדרך כלל שם הלקוח.
   matchers: [
     {
-      key: "title_date",
+      key: "name_date",
       strong: false,
       item: (m) => joinKey(m.name, dayOf(m.values.requested_date?.value)),
-      record: (o) => joinKey(o.opportunity_title, o.requested_date),
+      record: (o, ctx) => namesOf(o, ctx).map((n) => joinKey(n, o.requested_date)),
     },
-    { key: "requester_email", strong: false, item: (m) => emailKey(m.values.requester_email?.value) || null, record: requesterEmailKey },
+    {
+      key: "email_name",
+      strong: false,
+      item: (m) => joinKey(emailKey(m.values.requester_email?.value), m.name),
+      record: (o, ctx) => namesOf(o, ctx).map((n) => joinKey(requesterEmailKey(o, ctx), n)),
+    },
+    { key: "requester_email", strong: false, ambiguous: false, item: (m) => emailKey(m.values.requester_email?.value) || null, record: requesterEmailKey },
   ],
   // רק ב-Monday ← פנייה חדשה (החלטה 11): שם הלקוח, איש קשר, טלפון, מייל וסוג גוף. "נסגר ניצחון" נקבע רק ב-Base44.
   createRule: (m) => ({
@@ -168,16 +184,30 @@ export const SALES_SPEC = {
     "\"רשימת מרצים - הרצאות\": עוד לא הוחלט אם זה המרצה המבוקש או המשובץ. מוצג בלבד.",
     "\"הרצאות\" (הקישור לבורד ההרצאות) נגזר מהקישור בבורד ההרצאות, ולא מושווה כאן.",
     "קישור ללקוח ולמרצה מושווה לפי שם הפריט המקושר, כי הרשומות ב-Base44 מקושרות היום לעותק הקודם.",
+    "שם הפריט: ב-Monday הוא היום שם הלקוח, וב-Base44 שם הפנייה. עוד לא הוחלט מה נכתב, ולכן מוצג בלבד.",
+    "\"ערכים\" מושווים לפי שם התווית. מזהי התוויות נבדקים בנפרד, ברשימת הבדיקות.",
   ],
 };
 
-// בדיקות כלליות: ערך ב-Base44 שהמזהה שלו לא קיים כתווית ב-"ערכים".
+// בדיקות כלליות על "ערכים": מזהה תווית שלא קיים, מזהה שמצביע על תווית בשם אחר, וערך בלי מזהה שיש לו תווית באותו שם.
 export function salesChecks(ctx) {
   const names = ctx.labels?.get(C.values)?.names;
   if (!names) return [];
-  return (ctx.values || [])
-    .filter((v) => !blank(v.monday_label_id) && !names.has(String(v.monday_label_id)))
-    .map((v) => ({ code: "value_label_missing", text: `${v.value_name || v.id}: אין תווית עם המזהה ${v.monday_label_id} ב"ערכים"` }));
+  const idByName = new Map([...names].map(([id, name]) => [name, id]));
+  const out = [];
+  for (const v of ctx.values || []) {
+    const name = nameKey(v.value_name);
+    const want = idByName.get(name);
+    const hint = want ? ` (התווית "${name}" היא מזהה ${want})` : ` (אין ב-Monday תווית בשם "${name}")`;
+    if (blank(v.monday_label_id)) {
+      if (want) out.push({ code: "value_label_unset", text: `${name}: אין מזהה תווית ב-Base44${hint}` });
+      continue;
+    }
+    const id = String(v.monday_label_id);
+    if (!names.has(id)) out.push({ code: "value_label_missing", text: `${name}: אין תווית עם המזהה ${id} ב"ערכים"${hint}` });
+    else if (names.get(id) !== name) out.push({ code: "value_label_mismatch", text: `${name}: המזהה ${id} הוא "${names.get(id)}" ב-Monday${hint}` });
+  }
+  return out;
 }
 
 export function salesShadow({ items, opportunities, ctx }) {

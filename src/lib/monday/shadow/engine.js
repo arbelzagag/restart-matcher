@@ -8,6 +8,8 @@
 // • שדה שעוד לא הוחלט איך מסנכרנים (direction: "undecided") ← רק מוצג.
 // • התאמה חלשה (strong: false, או פונקציה) היא הצעה לקישור, שמישהו צריך לאשר.
 // • פריט שכמה פריטים מתאימים לאותה רשומה — אף אחד לא מקושר.
+// • פריט שמתאים לכמה רשומות (כפילות ב-Base44) — לא מקושר, ולא נפתחת בשבילו רשומה חדשה.
+// • תווית ברירת מחדל בסטטוס (לא נבחרה) היא לא ערך: לא משלימה את Base44.
 import { blank, columnsOf, nameKey, recordIdFromLink, sameValue } from "@/lib/monday/shadow/values";
 
 // פעולות שלא משנות כלום בסנכרון.
@@ -28,20 +30,25 @@ function readItem(spec, item, ctx) {
   return m;
 }
 
-// מפה לפי מפתח. מפתח שמופיע אצל שתי רשומות לא משמש להתאמה (null).
-function uniqueIndex(records, keyOf) {
+// מפה לפי מפתח ← כל הרשומות שיש להן אותו מפתח. לרשומה יכולים להיות כמה מפתחות (למשל שם הפנייה ושם הלקוח).
+const keyList = (raw) => [...new Set((Array.isArray(raw) ? raw : [raw]).filter(Boolean))];
+function keyIndex(records, keysOf) {
   const map = new Map();
   for (const r of records) {
-    const key = keyOf(r);
-    if (key) map.set(key, map.has(key) ? null : r);
+    for (const key of keyList(keysOf(r))) {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    }
   }
   return map;
 }
 
+// התאמה לפי הסדר. מפתח שמופיע אצל כמה רשומות לא משמש להתאמה, אבל נרשם (m.ambiguous):
+// פריט כזה לא נפתח כרשומה חדשה, כי כנראה כבר יש לו רשומה (או כמה, כפולות).
 function matcher(spec, records, ctx) {
   const byId = new Map(records.map((r) => [String(r.id), r]));
   const builtIn = spec.mondayIdMatch === false ? [] : [{ key: "monday_id", strong: true, item: (m) => m.id, record: (r) => (r.monday_item_id ? String(r.monday_item_id) : null) }];
-  const tries = [...builtIn, ...(spec.matchers || [])].map((t) => ({ ...t, map: uniqueIndex(records, (r) => t.record(r, ctx)) }));
+  const tries = [...builtIn, ...(spec.matchers || [])].map((t) => ({ ...t, map: keyIndex(records, (r) => t.record(r, ctx)) }));
   return (m) => {
     if (m.linkId) {
       const r = byId.get(m.linkId);
@@ -49,9 +56,15 @@ function matcher(spec, records, ctx) {
       m.problems.push({ code: "link_missing_record" });
     }
     for (const t of tries) {
-      const key = t.item(m, ctx);
-      const r = key ? t.map.get(key) : null;
-      if (r) return { record: r, by: t.key, strong: typeof t.strong === "function" ? t.strong(m, r, ctx) : t.strong !== false };
+      for (const key of keyList(t.item(m, ctx))) {
+        const list = t.map.get(key) || [];
+        if (list.length === 1) {
+          const r = list[0];
+          return { record: r, by: t.key, strong: typeof t.strong === "function" ? t.strong(m, r, ctx) : t.strong !== false };
+        }
+        // מפתח רחב (למשל מייל איש קשר שיש לו כמה פניות) לא מעיד על כפילות: ambiguous: false.
+        if (list.length > 1 && t.ambiguous !== false && !m.ambiguous) m.ambiguous = { by: t.key, ids: list.map((r) => String(r.id)) };
+      }
     }
     return null;
   };
@@ -64,6 +77,8 @@ function compareField(f, m, rec, ctx) {
   const problems = (bv.problems || []).map((p) => ({ ...p, field: f.field, label: f.label }));
   const same = f.same ? f.same(mv.value, bv.value, rec, ctx) : sameValue(mv.value, bv.value);
   if (same) return { problems };
+  // תווית ברירת מחדל (לא נבחרה) היא לא ערך: לא משלימה את Base44, ומול ריק ב-Base44 אין מה לעדכן.
+  if (mv.defaulted && blank(bv.value)) return { problems };
   let action = "none";
   if (f.direction === "undecided") action = "undecided";
   else if (!blank(bv.value)) action = "update_monday";
@@ -71,7 +86,7 @@ function compareField(f, m, rec, ctx) {
   else if (!blank(mv.shown)) action = "clear_monday";
   const row = { field: f.field, label: f.label, monday: mv.shown ?? null, base44: bv.shown ?? null, action };
   if (mv.defaulted) row.mondayDefault = true;
-  if (action === "update_monday" && bv.write) row.write = bv.write;
+  if (action === "update_monday" && bv.write && bv.write !== bv.shown) row.write = bv.write;
   return { row, problems };
 }
 
@@ -111,10 +126,12 @@ export function runShadow({ spec, items, records, ctx = {} }) {
       rows.push({ ...base, kind: "pair", base44Id: String(rec.id), base44Url: urlOf(rec.id), match: hit.by, confirm: !hit.strong || undefined, actions, fields, problems, changed: fields.some((f) => !QUIET.has(f.action)) });
       continue;
     }
-    // רק ב-Monday: נוצרת רשומה ב-Base44 רק אם יש את שדות החובה, ואם הסטטוס מאפשר.
+    // רק ב-Monday: נוצרת רשומה ב-Base44 רק אם יש את שדות החובה, אם הסטטוס מאפשר,
+    // ואם הפריט לא מתאים לכמה רשומות קיימות (אחרת הייתה נוצרת עוד כפילות).
     const rule = spec.createRule ? spec.createRule(m, ctx) : { missing: [] };
-    const create = !rule.missing?.length && !rule.blocked;
+    const create = !rule.missing?.length && !rule.blocked && !m.ambiguous;
     const problems = [...base.problems];
+    if (m.ambiguous) problems.push({ code: "ambiguous_match", by: m.ambiguous.by, ids: m.ambiguous.ids, urls: m.ambiguous.ids.map(urlOf) });
     if (rule.missing?.length) problems.push({ code: "missing_required", fields: rule.missing });
     if (rule.blocked) problems.push({ code: rule.blocked });
     const hint = spec.hint ? spec.hint(m, records, ctx) : null;
@@ -130,7 +147,7 @@ export function runShadow({ spec, items, records, ctx = {} }) {
         .map((f) => {
           const v = m.values[f.field] || {};
           // נכנס לרשומה החדשה רק שדה ששני הצדדים עורכים. שדה ש-Base44 קובע לא נלקח מ-Monday.
-          const takes = create && f.direction === "both" && !blank(v.value);
+          const takes = create && f.direction === "both" && !blank(v.value) && !v.defaulted;
           const row = { field: f.field, label: f.label, monday: v.shown ?? null, base44: takes ? v.shown : null, action: takes ? "create_base44" : "none" };
           if (v.defaulted) row.mondayDefault = true;
           return row;
@@ -141,11 +158,14 @@ export function runShadow({ spec, items, records, ctx = {} }) {
   }
 
   // רק ב-Base44: רשומה שאמורה להיות בבורד ולא הותאמה — נוצר פריט ב-Monday.
+  // רשומה שהיא אחת מכמה שמתאימות לאותו פריט (כפילות) — לא נוצרת, כי הפריט כבר קיים ב-Monday.
   const claimed = new Set(Object.keys(claims));
+  const heldBy = new Map(candidates.filter((c) => !c.hit && c.m.ambiguous).flatMap((c) => c.m.ambiguous.ids.map((id) => [id, c.m.id])));
   for (const rec of records) {
     const id = String(rec.id);
     if (used.has(id) || claimed.has(id) || (spec.onBoard && !spec.onBoard(rec, ctx))) continue;
-    const problems = [];
+    const held = heldBy.get(id);
+    const problems = held ? [{ code: "ambiguous_record", mondayItemId: held }] : [];
     if (spec.mondayIdMatch !== false && rec.monday_item_id && !itemIds.has(String(rec.monday_item_id))) problems.push({ code: "previous_copy" });
     const fields = [];
     for (const f of spec.fields) {
@@ -155,7 +175,7 @@ export function runShadow({ spec, items, records, ctx = {} }) {
       if (blank(bv.value) && !bv.shown) continue;
       fields.push({ field: f.field, label: f.label, monday: bv.write ?? bv.shown ?? null, base44: bv.shown ?? null, action: f.direction === "undecided" ? "undecided" : "create_monday" });
     }
-    rows.push({ kind: "base44_only", mondayItemId: null, base44Id: id, base44Url: urlOf(id), group: null, name: spec.nameOf(rec) || "(בלי שם)", match: null, actions: ["create_monday"], fields, problems });
+    rows.push({ kind: "base44_only", mondayItemId: null, base44Id: id, base44Url: urlOf(id), group: null, name: spec.nameOf(rec) || "(בלי שם)", match: null, actions: [held ? "hold_create" : "create_monday"], fields, problems });
   }
 
   const pairs = rows.filter((r) => r.kind === "pair");
@@ -173,7 +193,9 @@ export function runShadow({ spec, items, records, ctx = {} }) {
       mondayOnly: mondayOnly.length,
       mondayOnlyCreatable: mondayOnly.filter((r) => r.actions[0] === "create_base44").length,
       mondayOnlyRejected: mondayOnly.filter((r) => r.actions[0] === "reject_create").length,
+      mondayOnlyAmbiguous: mondayOnly.filter((r) => r.problems.some((p) => p.code === "ambiguous_match")).length,
       base44Only: rows.filter((r) => r.kind === "base44_only").length,
+      base44OnlyHeld: rows.filter((r) => r.kind === "base44_only" && r.actions[0] === "hold_create").length,
       conflicts: rows.filter((r) => r.kind === "conflict").length,
       previousCopyLinks: spec.mondayIdMatch === false ? 0 : records.filter((r) => r.monday_item_id && !itemIds.has(String(r.monday_item_id))).length,
       byMatch: countBy(pairs, (r) => r.match),

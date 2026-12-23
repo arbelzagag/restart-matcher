@@ -128,8 +128,15 @@ export function readDate(cv) {
   const v = stamp(parts);
   return { value: v, shown: v };
 }
-// מועד ב-Base44 (datetime) ← אותו פורמט.
-export const base44Instant = (iso) => stamp(iso ? israelParts(iso) : null);
+// מועד ב-Base44 (datetime) ← אותו פורמט. האפליקציה שומרת שעון ישראל בלי אזור זמן ("2026-12-16T23:00:00"),
+// ולכן מחרוזת כזו נלקחת כמו שהיא. רק מחרוזת עם Z או היסט מומרת לשעון ישראל.
+export function base44Instant(iso) {
+  const s = String(iso ?? "").trim();
+  if (!s) return null;
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) return stamp(israelParts(s));
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);
+  return m ? (m[2] ? `${m[1]} ${m[2]}` : m[1]) : null;
+}
 // תאריך + שעה מקומיים ב-Base44 ← אותו פורמט.
 export const base44DateTime = (date, time) => (date ? (time ? `${date} ${String(time).slice(0, 5)}` : String(date).slice(0, 10)) : null);
 

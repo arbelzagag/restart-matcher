@@ -114,7 +114,7 @@ export const LECTURES_SPEC = {
     numberField("actual_attendees", "כמות משתתפים", C.attendees, (o) => o.actual_attendees),
     enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { direction: "to_monday" }),
   ],
-  // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם + יום, או מייל איש הקשר.
+  // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם (פנייה או לקוח) + יום, או מייל איש הקשר.
   matchers: [
     {
       key: "account_date",
@@ -123,12 +123,13 @@ export const LECTURES_SPEC = {
       record: (o, ctx) => joinKey(accountOf(o, ctx)?.account_name, confirmedDay(o)),
     },
     {
-      key: "title_date",
+      key: "name_date",
       strong: false,
       item: (m) => joinKey(m.name, dayOf(m.values.confirmed_datetime?.value)),
-      record: (o) => joinKey(o.opportunity_title, confirmedDay(o)),
+      // שם הפריט יכול להיות שם הפנייה או שם הלקוח.
+      record: (o, ctx) => [o.opportunity_title, accountOf(o, ctx)?.account_name].map((n) => joinKey(n, confirmedDay(o))),
     },
-    { key: "requester_email", strong: false, item: (m) => emailKey(m.values.requester_email?.value) || null, record: requesterEmailKey },
+    { key: "requester_email", strong: false, ambiguous: false, item: (m) => emailKey(m.values.requester_email?.value) || null, record: requesterEmailKey },
   ],
   // רק ב-Monday ← פנייה (החלטה 5): רק בסטטוס "ממתין", עם איש קשר, טלפון, מייל ולקוח מקושר (ממנו סוג הלקוח).
   createRule: (m) => {

@@ -25,6 +25,7 @@ const ACTION_TONE = {
   create_base44: "bg-emerald-100 text-emerald-800",
   create_monday: "bg-emerald-100 text-emerald-800",
   reject_create: "bg-destructive/10 text-destructive",
+  hold_create: "bg-amber-100 text-amber-800",
 };
 const chip = (action) => ACTION_TONE[action] || "bg-muted text-muted-foreground";
 
@@ -126,6 +127,18 @@ function Row({ row, boardId }) {
               <span>
                 {p.field ? `${p.label || FIELD_LABELS[p.field] || p.field}: ` : ""}
                 {problemText(p)}
+                {p.mondayItemId && (
+                  <a href={mondayItemUrl(boardId, p.mondayItemId)} target="_blank" rel="noreferrer" className="ms-2 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline">
+                    <ExternalLink className="size-3" aria-hidden />
+                    הפריט ב-Monday
+                  </a>
+                )}
+                {p.urls?.map((u, k) => (
+                  <a key={u} href={u} target="_blank" rel="noreferrer" className="ms-2 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline">
+                    <ExternalLink className="size-3" aria-hidden />
+                    רשומה {k + 1}
+                  </a>
+                ))}
               </span>
             </li>
           ))}
@@ -242,8 +255,9 @@ export function MondayShadowView() {
             <Tile label={`הותאמו (${s.matchedChanged} עם הבדלים)`} value={s.matched} tone="text-emerald-700" />
             <Tile label="התאמות כפולות" value={s.conflicts} tone={s.conflicts ? "text-destructive" : ""} />
             <Tile label={`רק ב-Monday (${s.mondayOnlyRejected} לא ייווצרו)`} value={s.mondayOnly} />
-            <Tile label="רק ב-Base44" value={s.base44Only} />
+            <Tile label={s.base44OnlyHeld ? `רק ב-Base44 (${s.base44OnlyHeld} ממתינות לבירור כפילות)` : "רק ב-Base44"} value={s.base44Only} />
             <Tile label="הצעות קישור (צריך אישור)" value={s.needsConfirmation ?? 0} tone={s.needsConfirmation ? "text-amber-700" : ""} />
+            {s.mondayOnlyAmbiguous > 0 && <Tile label="מתאימים לכמה רשומות (כפילות ב-Base44)" value={s.mondayOnlyAmbiguous} tone="text-destructive" />}
           </div>
           {byMatch && <p className="text-sm text-muted-foreground">איך הותאמו: {byMatch}</p>}
           {s.previousCopyLinks > 0 && (
@@ -263,14 +277,20 @@ export function MondayShadowView() {
             </p>
           )}
           {result.checks?.length > 0 && (
-            <ul className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-              {result.checks.map((c, i) => (
-                <li key={`${c.code}-${i}`} className="flex items-start gap-1.5">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>{c.text}</span>
-                </li>
-              ))}
-            </ul>
+            <details className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800" open={result.checks.length <= 5}>
+              <summary className="flex cursor-pointer items-center gap-1.5 font-medium">
+                <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                בדיקות כלליות על הבורד ({result.checks.length})
+              </summary>
+              <ul className="mt-2 space-y-1">
+                {result.checks.map((c, i) => (
+                  <li key={`${c.code}-${i}`} className="flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>{c.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {result.notes?.length > 0 && (
             <details className="rounded-lg border p-3 text-sm">

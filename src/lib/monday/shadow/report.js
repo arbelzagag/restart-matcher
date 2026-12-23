@@ -23,6 +23,8 @@ export const MATCH_LABELS = {
   name: "לפי שם",
   registration: "לפי ח.פ",
   title_date: "לפי שם ותאריך",
+  name_date: "לפי שם ותאריך",
+  email_name: "לפי מייל איש הקשר ושם",
   account_date: "לפי לקוח ותאריך",
   requester_email: "לפי מייל איש הקשר",
 };
@@ -36,6 +38,7 @@ export const ACTION_LABELS = {
   create_base44: "ייווצר ב-Base44",
   reject_create: "לא ייווצר ב-Base44",
   create_monday: "ייווצר ב-Monday",
+  hold_create: "לא ייווצר ב-Monday עד שהכפילות תתברר",
   undecided: "עוד לא הוחלט איך מסנכרנים",
   none: "ללא שינוי",
 };
@@ -56,12 +59,15 @@ export const PROBLEM_LABELS = {
   status_needs_base44: "הסטטוס תלוי בלוגיקה של Base44, ולכן לא נפתחת ממנו רשומה",
   status_not_pre_assignment: "נפתחת פנייה רק מפריט בסטטוס \"ממתין\"",
   previous_copy: "מקושר היום לפריט שלא נמצא בבורד הזה (עותק קודם, או פריט בבורד אחר)",
+  ambiguous_match: "מתאים לכמה רשומות ב-Base44 (כנראה כפילות), ולכן לא קושר ולא נפתחת רשומה חדשה",
+  ambiguous_record: "אחת מכמה רשומות שמתאימות לאותו פריט ב-Monday (כנראה כפילות), ולכן לא נוצר לה פריט",
 };
 
-export const problemText = (p) =>
-  p.code === "missing_required" && p.fields?.length
-    ? `${PROBLEM_LABELS.missing_required}: ${p.fields.map((f) => FIELD_LABELS[f] || f).join(", ")}`
-    : PROBLEM_LABELS[p.code] || p.code;
+export const problemText = (p) => {
+  if (p.code === "missing_required" && p.fields?.length) return `${PROBLEM_LABELS.missing_required}: ${p.fields.map((f) => FIELD_LABELS[f] || f).join(", ")}`;
+  if (p.code === "ambiguous_match" && p.ids?.length) return `${PROBLEM_LABELS.ambiguous_match} (${p.ids.length} רשומות, ${MATCH_LABELS[p.by] || p.by})`;
+  return PROBLEM_LABELS[p.code] || p.code;
+};
 
 // ה-JSON להורדה: מזהים, שמות שדות, פעולות וקודי בעיה בלבד. בלי שמות, מיילים, טלפונים ושמות קבוצות.
 export function exportableReport(report) {
@@ -79,7 +85,7 @@ export function exportableReport(report) {
       ...(r.confirm ? { confirm: true } : {}),
       actions: r.actions,
       fields: r.fields.map((f) => ({ field: f.field, action: f.action, ...(f.mondayDefault ? { mondayDefault: true } : {}) })),
-      problems: r.problems.map((p) => ({ code: p.code, ...(p.field ? { field: p.field } : {}), ...(p.fields ? { fields: p.fields } : {}) })),
+      problems: r.problems.map((p) => ({ code: p.code, ...(p.field ? { field: p.field } : {}), ...(p.fields ? { fields: p.fields } : {}), ...(p.ids ? { ids: p.ids } : {}), ...(p.mondayItemId ? { mondayItemId: p.mondayItemId } : {}) })),
     })),
   };
 }

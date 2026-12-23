@@ -57,7 +57,9 @@ async function readLabels(boardId, columnIds) {
   return new Map(columns.filter((c) => columnIds.includes(c.id)).map((c) => [c.id, labelSets(c)]));
 }
 
-const labelsOut = (labels) => Object.fromEntries([...labels].map(([id, l]) => [id, { active: [...l.active], inactive: [...l.inactive] }]));
+// ids: שם התווית לפי המזהה שלה, כדי שאפשר יהיה לשחזר את הדוח מקובץ ה-JSON.
+const labelsOut = (labels) =>
+  Object.fromEntries([...labels].map(([id, l]) => [id, { active: [...l.active], inactive: [...l.inactive], ids: Object.fromEntries(l.names) }]));
 const groupBy = (rows, keyOf) => {
   const map = new Map();
   for (const r of rows) map.set(keyOf(r), [...(map.get(keyOf(r)) || []), r]);
