@@ -6,6 +6,8 @@ import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import ReleaseAssignmentDialog from "./ReleaseAssignmentDialog";
+import SwapLecturerDialog from "./SwapLecturerDialog";
+import { pastDateError } from "@/lib/assign-gate";
 import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
@@ -86,6 +88,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [backTo, setBackTo] = useState(null);
   // חלון ביטול השיבוץ (החלפת מרצה) — גם כשמנסים לחזור אחורה בזמן שיש מרצה משובץ.
   const [releasing, setReleasing] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   // חיווי עדין מתחת למחוון השלבים כשמעבר שלב חסום — במקום הודעה קופצת.
   const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
@@ -449,7 +452,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
   // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
-  const replaceLecturer = () => setReleasing(true);
+  const replaceLecturer = () => setSwapping(true);
   // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
   const pickAgain = (ids) => {
     setCelebration(null);
@@ -474,7 +477,7 @@ export default function InquiryWorkspace({ opportunity }) {
       });
   const heldArea = completed && !closed && {
     key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
-    body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
+    body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} />,
   };
   const historyArea = completed && (opportunity.invited || []).some((r) => r.sendStatus !== "draft") && {
     key: "assign-history",
@@ -603,6 +606,18 @@ export default function InquiryWorkspace({ opportunity }) {
         onCancel={() => setPendingSend(null)}
       />
       <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      {!isNew && opportunity.lecturer && (
+        <SwapLecturerDialog
+          open={swapping}
+          onClose={() => setSwapping(false)}
+          opportunityId={opportunity.id}
+          currentId={opportunity.lecturer}
+          currentName={lecturerOf(opportunity.lecturer)?.name}
+          past={completed || !!pastDateError(form.date)}
+          canRelease={!completed}
+          onRelease={() => setReleasing(true)}
+        />
+      )}
       {!isNew && (
         <ReleaseAssignmentDialog
           open={releasing}

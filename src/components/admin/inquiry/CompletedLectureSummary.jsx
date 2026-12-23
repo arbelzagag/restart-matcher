@@ -5,14 +5,14 @@ import { FORMATS } from "@/lib/inquiry";
 import LecturerThumb from "./LecturerThumb";
 import LectureSummaryRow from "./LectureSummaryRow";
 import SummaryItem from "./SummaryItem";
-import CorrectLecturer from "./CorrectLecturer";
+import { Repeat } from "lucide-react";
 
 const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const NONE = <span className="font-medium text-muted-foreground">לא צוין</span>;
 
 // פרטי ההרצאה שהתקיימה — אזור סיכום אחד במשפחת התפעול והביצוע (ירוק), לצפייה ולתיעוד.
 // רק נתונים שקיימים בפנייה; משתתפים צפויים ובפועל מוצגים זה לצד זה, בתוויות נפרדות.
-export default function CompletedLectureSummary({ opportunity: o, form, lecturer }) {
+export default function CompletedLectureSummary({ opportunity: o, form, lecturer, onReplace }) {
   const formatLabel = FORMATS.find((f) => f.value === form.format)?.label || "";
   const place = form.format === "virtual" ? formatLabel : [form.location, formatLabel].filter(Boolean).join(" · ");
 
@@ -34,10 +34,10 @@ export default function CompletedLectureSummary({ opportunity: o, form, lecturer
             <p className="text-[14px] text-muted-foreground">לא שובץ מרצה</p>
           )}
         </div>
-        {o.lecturer && (
-          <div className="ms-auto shrink-0">
-            <CorrectLecturer opportunityId={o.id} currentId={o.lecturer} currentName={lecturer?.name} />
-          </div>
+        {o.lecturer && onReplace && (
+          <button type="button" onClick={onReplace} className="btn-ghost ms-auto h-[38px] shrink-0 px-3 text-[13px]">
+            <Repeat className="h-4 w-4" aria-hidden="true" /> החלפת מרצה
+          </button>
         )}
       </div>
 

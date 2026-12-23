@@ -1,8 +1,6 @@
 import { Info } from "lucide-react";
 import PlannedLecturerRow from "./PlannedLecturerRow";
 import ExecutionSummary from "./ExecutionSummary";
-import CorrectLecturer from "./CorrectLecturer";
-import { pastDateError } from "@/lib/assign-gate";
 
 // ההרצאה המתוכננת (שלב 5): המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, במשפחת הצבע של תפעול וביצוע.
 // העריכה נעשית בקבוצות פרטי ההזמנה הקיימות (onEdit). מחיר ללקוח — מסך המנהל בלבד.
@@ -17,8 +15,6 @@ export default function PlannedLecture({ opportunity: o, form, lecturer, onEdit,
         preferred={(o.preferred || []).includes(o.lecturer)}
         invite={invite}
         onReplace={onReplace}
-        // המועד עבר ומי שהעביר לא עודכן — תיקון בלי הודעות. לפני המועד: ״החלפת מרצה״ הרגילה.
-        extra={o.lecturer && pastDateError(o.date) ? <CorrectLecturer opportunityId={o.id} currentId={o.lecturer} currentName={lecturer?.name} /> : null}
       />
       <ExecutionSummary form={form} noCharge={o.noClientCharge} volunteer={o.isVolunteer} onEdit={onEdit} />
       {/* מועד ומיקום שנשמרים מתעדכנים מיד גם אצל המרצה המשובץ, והוא מקבל על כך הודעה במערכת (בלי אימות זמינות מחדש). */}
