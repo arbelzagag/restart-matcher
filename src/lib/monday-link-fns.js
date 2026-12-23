@@ -2,7 +2,8 @@
 // תצוגה מקדימה (קריאה בלבד): הזוגות שדוח הצל מצא, ומה מהם אפשר לקשר.
 // כתיבה: השרת בונה את התוכנית מחדש רגע לפני, ובודק שכל זוג שנבחר עדיין מוכן לקישור. אם משהו השתנה — לא נכתב כלום.
 // נכתבת רק עמודת base44 בפריט ב-Monday, בבורדי test_sync שנפתחו לכתיבה. ב-Base44 לא נכתב כלום.
-// הכתיבה לפי הסדר, ועוצרת בשגיאה הראשונה. התשובה כוללת תוצאה לכל זוג.
+// הכתיבה לפי הסדר, ועוצרת בשגיאה הראשונה. התשובה כוללת תוצאה לכל זוג,
+// ואימות: קריאה חוזרת של הבורד אחרי הכתיבה, ובדיקה שכל פריט שנכתב מזוהה עכשיו לפי עמודת base44 מול אותה רשומה.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -25,6 +26,29 @@ async function freshPlan(context, target) {
   const { board, report } = await buildShadowReport(context.getBase44().asServiceRole, target.key);
   const plan = linkPlan({ report, items: report.source?.mondayItems, records: report.source?.base44Records, target });
   return { board, plan, truncated: report.truncated };
+}
+
+// אימות אחרי כתיבה (קריאה בלבד). כשל בקריאה לא מבטל את מה שנכתב — רק מדווח.
+async function verifyWrites(context, target, results) {
+  const written = results.filter((r) => r.status === "written");
+  if (!written.length) return null;
+  try {
+    const { plan, truncated } = await freshPlan(context, target);
+    const rows = new Map(plan.rows.map((r) => [r.itemId, r]));
+    const missing = written.filter((w) => {
+      const row = rows.get(w.itemId);
+      return !(row?.status === "linked" && row.recordId === w.recordId);
+    });
+    return {
+      checked: written.length,
+      linked: written.length - missing.length,
+      missing: missing.map((w) => ({ itemId: w.itemId, itemName: w.itemName })),
+      summary: plan.summary,
+      truncated: !!(truncated?.monday || truncated?.base44),
+    };
+  } catch (error) {
+    return { error: String(error?.message || error).slice(0, 300) };
+  }
 }
 
 export const previewMondayLinks = createServerFn({ method: "POST" })
@@ -77,5 +101,6 @@ export const applyMondayLinks = createServerFn({ method: "POST" })
         stopped = true;
       }
     }
-    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results };
+    const verify = await verifyWrites(context, target, results);
+    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results, verify };
   });

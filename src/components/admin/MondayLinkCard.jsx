@@ -74,6 +74,33 @@ function PairRow({ row, boardId, route, selectable, checked, onToggle }) {
   );
 }
 
+// שורת האימות: קריאה חוזרת של הבורד אחרי הכתיבה.
+function VerifyLine({ verify }) {
+  if (!verify) return null;
+  if (verify.error) return <p className="text-xs text-amber-800">האימות אחרי הכתיבה לא הצליח ({verify.error}). לחצו "רענון" ובדקו.</p>;
+  const ok = verify.linked === verify.checked && !verify.truncated;
+  const s = verify.summary;
+  return (
+    <div className={`space-y-1 text-xs ${ok ? "text-emerald-700" : "text-amber-800"}`}>
+      <p className="flex items-center gap-1">
+        {ok ? <CircleCheck className="size-3.5" aria-hidden /> : <CircleSlash className="size-3.5" aria-hidden />}
+        אימות: {verify.linked} מתוך {verify.checked} נמצאו מקושרים בקריאה חוזרת מ-Monday.
+        {verify.truncated && " הקריאה נעצרה במגבלה."}
+      </p>
+      {verify.missing.length > 0 && (
+        <p>
+          לא נמצאו: {verify.missing.map((m) => m.itemName || m.itemId).join(", ")}
+        </p>
+      )}
+      {s && (
+        <p className="text-muted-foreground">
+          בבורד עכשיו: {s.linked} מקושרים, {s.readyCertain} ודאיים ו-{s.readySuggested} הצעות שמחכים, {s.blocked} חסומים, {s.conflicts} התנגשויות.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function MondayLinkCard() {
   const [boardKey, setBoardKey] = useState(MONDAY_LINK.boards.find((b) => b.enabled)?.key || null);
   const [plan, setPlan] = useState(null);
@@ -179,6 +206,7 @@ export function MondayLinkCard() {
               <p className="font-medium">
                 נכתבו {applied.written} מתוך {applied.results.length} ({applied.board.name}).
               </p>
+              <VerifyLine verify={applied.verify} />
               <ul className="space-y-1">
                 {applied.results.filter((r) => r.status !== "written").map((r) => {
                   const st = RESULT[r.status];

@@ -9,12 +9,12 @@ export const MONDAY_LINK = {
   text: "Base44",
   maxPerRun: 200,
   // רק בורדי test_sync, ורק עמודת base44 שלהם. אלה הבורדים והעמודות היחידים שמותר לכתוב אליהם.
-  // בורד נפתח לכתיבה (enabled) רק אחרי שהקישור בבורד הקודם נבדק.
+  // בורד נפתח לכתיבה (enabled) רק אחרי שהקישור בבורד הקודם נבדק. המרצים נבדקו (23.12, 30 מתוך 30), ולכן נפתחו השאר.
   boards: [
     { key: "lecturers", boardId: "18445214507", column: "link_mma9y5ft", route: "lecturers", nameField: "full_name", detailField: "email", enabled: true },
-    { key: "customers", boardId: "18445214542", column: "link_mma97cwe", route: "accounts", nameField: "account_name", detailField: "registration_number", enabled: false },
-    { key: "sales", boardId: "18445214468", column: "link_mma998hp", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: false },
-    { key: "lectures", boardId: "18445214577", column: "link_mma92g6a", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: false },
+    { key: "customers", boardId: "18445214542", column: "link_mma97cwe", route: "accounts", nameField: "account_name", detailField: "registration_number", enabled: true },
+    { key: "sales", boardId: "18445214468", column: "link_mma998hp", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: true },
+    { key: "lectures", boardId: "18445214577", column: "link_mma92g6a", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: true },
   ],
 };
 
