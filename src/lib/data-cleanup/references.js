@@ -69,3 +69,31 @@ export function referenceReport({ ids, found, refRows, refs = REFERENCES, deleta
   const count = (s) => rows.filter((r) => r.status === s).length;
   return { rows, summary: { total: rows.length, clear: count("clear"), referenced: count("referenced"), notFound: count("not_found") } };
 }
+
+// ── מחיקה: הכל או כלום. ──
+// תוכנית מחיקה מתוך דוח הבדיקה. אם יש ברשימה רשומה שמצביעים עליה — אין תוכנית, ולא נמחק כלום.
+// מזהה שלא נמצא (אולי כבר נמחק) מדולג. הסדר לפי DELETABLE: קודם פניות ואחר כך לקוחות,
+// כדי שלקוח יימחק רק אחרי שהפניות שלו שברשימה כבר נמחקו.
+export function deletePlan(report, order = Object.keys(DELETABLE)) {
+  const ids = (s) => report.rows.filter((r) => r.status === s).map((r) => r.id);
+  const blocked = ids("referenced");
+  const skipped = ids("not_found");
+  if (blocked.length) return { ok: false, blocked, skipped, steps: [] };
+  const steps = order.flatMap((entity) => report.rows.filter((r) => r.status === "clear" && r.entity === entity).map((r) => ({ id: r.id, entity, name: r.name ?? null })));
+  return { ok: steps.length > 0, blocked, skipped, steps };
+}
+
+// ביצוע לפי הסדר. ב-Base44 אין מחיקה של כמה רשומות כפעולה אחת, ולכן בכשל הראשון עוצרים
+// ומחזירים בדיוק מה נמחק, מה נכשל ומה לא נוסה. הרצה חוזרת בטוחה: מה שנמחק יופיע "לא נמצא" וידולג.
+export async function runDeletes(steps, remove) {
+  const deleted = [];
+  for (let i = 0; i < steps.length; i++) {
+    try {
+      await remove(steps[i].entity, steps[i].id);
+      deleted.push(steps[i]);
+    } catch (e) {
+      return { deleted, failed: { ...steps[i], error: e?.message || String(e) }, notAttempted: steps.slice(i + 1) };
+    }
+  }
+  return { deleted, failed: null, notAttempted: [] };
+}

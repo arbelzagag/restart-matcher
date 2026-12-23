@@ -1,39 +1,42 @@
-// ── כלי פיתוח: בדיקה לפני מחיקה. למנהל בלבד, קריאה בלבד — לא מוחק ולא משנה שום רשומה. ──
-// מהדפדפן מגיעה רק רשימת מזהים. הישויות והשדות שנקראים קבועים בקוד (data-cleanup/references).
-// חוזרים לדפדפן רק: סוג הרשומה, השם שלה, תאריך היצירה, וכמה רשומות מצביעות עליה (עם המזהים שלהן). בלי תוכן.
+// ── כלי פיתוח: בדיקה לפני מחיקה, ומחיקה. למנהל בלבד. ──
+// בדיקה: קריאה בלבד. חוזרים לדפדפן רק סוג הרשומה, השם, תאריך היצירה, המקום בלוח הראשי,
+// וכמה רשומות מצביעות עליה (עם המזהים שלהן). בלי תוכן.
+// מחיקה: רק פניות ולקוחות, הכל או כלום. השרת בודק שוב רגע לפני, ואם יש ברשימה רשומה שמצביעים עליה — לא נמחק כלום.
+// בכשל באמצע עוצרים ומחזירים בדיוק מה נמחק. לפני המחיקה חוזר גיבוי של הרשומות המלאות.
+// המסד משותף לכל הבראנצ'ים: מחיקה כאן מוחקת לכולם.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { DELETABLE, MAX_IDS, REFERENCES, referenceReport } from "@/lib/data-cleanup/references";
+import { MAX_IDS, deletePlan, runDeletes } from "@/lib/data-cleanup/references";
+import { runCheck } from "@/lib/data-cleanup/check.server";
 
-const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
-const LIMIT = 2000;
+const IDS = z.array(z.string().regex(/^[0-9a-f]{24}$/)).min(1).max(MAX_IDS);
+const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 
 export const checkBeforeDelete = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ ids: z.array(z.string().regex(/^[0-9a-f]{24}$/)).min(1).max(MAX_IDS) }))
+  .validator(z.object({ ids: IDS }))
   .handler(async ({ context, data }) => {
-    if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
+    if (context.user.role !== "admin") throw forbidden();
+    const { report, truncated } = await runCheck(context.getBase44().asServiceRole.entities, [...new Set(data.ids)]);
+    return { readAt: new Date().toISOString(), truncated, ...report };
+  });
+
+// expected: כמה רשומות המשתמש אישר למחוק. אם בבדיקה החוזרת יוצא מספר אחר — לא מוחקים (משהו השתנה מאז).
+export const deleteCheckedRecords = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ ids: IDS, expected: z.number().int().min(1).max(MAX_IDS) }))
+  .handler(async ({ context, data }) => {
+    if (context.user.role !== "admin") throw forbidden();
     const E = context.getBase44().asServiceRole.entities;
-    const ids = [...new Set(data.ids)];
-    const truncated = [];
-    const read = async (entity, query, key) => {
-      const rows = rowsOf(await E[entity].filter(query, { limit: LIMIT }));
-      if (rows.length >= LIMIT) truncated.push(key);
-      return rows;
-    };
+    const { report, raw, truncated } = await runCheck(E, [...new Set(data.ids)]);
+    const plan = deletePlan(report);
+    const at = new Date().toISOString();
+    if (truncated.length) return { at, status: "truncated", truncated, deleted: [] };
+    if (!plan.ok) return { at, status: plan.blocked.length ? "blocked" : "nothing", blocked: plan.blocked, deleted: [] };
+    if (plan.steps.length !== data.expected) return { at, status: "changed", expected: data.expected, now: plan.steps.length, deleted: [] };
 
-    // הרשומות מהרשימה: רק מזהה, שם ותאריך יצירה.
-    const types = Object.keys(DELETABLE);
-    const foundLists = await Promise.all(types.map((t) => read(t, { id: { $in: ids } }, t)));
-    const found = Object.fromEntries(
-      types.map((t, i) => [t, foundLists[i].map((r) => ({ id: r.id, [DELETABLE[t].nameField]: r[DELETABLE[t].nameField] ?? null, created_date: r.created_date ?? null }))])
-    );
-
-    // הרשומות שמצביעות עליהן: רק מזהה ושדה ההפניה.
-    const refDefs = Object.values(REFERENCES).flat();
-    const refLists = await Promise.all(refDefs.map((ref) => read(ref.entity, { [ref.field]: { $in: ids } }, `${ref.entity}.${ref.field}`)));
-    const refRows = Object.fromEntries(refDefs.map((ref, i) => [`${ref.entity}.${ref.field}`, refLists[i].map((r) => ({ id: r.id, [ref.field]: r[ref.field] }))]));
-
-    return { readAt: new Date().toISOString(), truncated, ...referenceReport({ ids, found, refRows }) };
+    const backup = plan.steps.map((s) => raw.get(s.id));
+    const result = await runDeletes(plan.steps, (entity, id) => E[entity].delete(id));
+    return { at, status: result.failed ? "stopped" : "done", skipped: plan.skipped, backup, ...result };
   });
