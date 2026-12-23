@@ -63,7 +63,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
         <div className="min-w-0 flex-1">
           <div className={`truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
           {o.status === "חדשה" && o.org && o.contact && (
-            <Line label="לקוח" value={o.contact} className="mt-0.5" />
+            <Line label="איש קשר" value={o.contact} className="mt-0.5" />
           )}
           {topic && <Line label={topic.label} value={topic.value} className="mt-1" />}
           {meta.map((m) => (
