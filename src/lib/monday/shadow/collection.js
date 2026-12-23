@@ -67,7 +67,8 @@ export const COLLECTION_SPEC = {
       },
       base44: (m, ctx, row) => {
         const recs = lecturesOf(row, ctx);
-        if (!recs?.length) return null;
+        // בלי סטטוס באף הרצאה: מוצג כריק, כמו שדה ריק.
+        if (!recs?.length || recs.every((o) => !o.client_payment_status)) return null;
         const labels = [...new Set(recs.map((o) => labelOf("payment_status", o.client_payment_status) || "ריק"))];
         return { value: null, shown: `תשלום הלקוח: ${labels.join(", ")}` };
       },

@@ -181,7 +181,8 @@ export const PAYMENTS_SPEC = {
       read: (m, ctx) => readStatus(m.cols[P.status], ctx.labels?.get(P.status)),
       base44: (m, ctx, row) => {
         const got = lecturesOfItem(m, ctx, row);
-        if (!got?.list.length) return null;
+        // בלי סטטוס באף הרצאה: מוצג כריק, כמו שדה ריק.
+        if (!got?.list.length || got.list.every((o) => !o.lecturer_payment_status)) return null;
         const labels = [...new Set(got.list.map((o) => labelOf("payment_status", o.lecturer_payment_status, "lecturer") || "ריק"))];
         return { value: null, shown: `תשלום למרצה: ${labels.join(", ")}` };
       },
