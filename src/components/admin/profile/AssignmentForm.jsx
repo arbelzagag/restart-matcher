@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertCircle, Loader2, UserCheck } from "lucide-react";
 import { formFromView, assignMissingOf, formatErrorsOf } from "@/lib/inquiry";
 import { approvalOf, approvalValid } from "@/lib/approval-validity";
+import { pastDateError } from "@/lib/assign-gate";
 import AssignLecturerBlock from "./AssignLecturerBlock";
 import AssignLectureDetails from "./AssignLectureDetails";
 import AssignCompletion from "./AssignCompletion";
@@ -37,6 +38,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const missing = assignMissingOf({ ...current, ...values });
   // חסימות ממשיות — מוצגות בבולטות. פרטים פתוחים — רמז שקט ליד הפעולה.
   const blocks = [
+    pastDateError(current.date),
     !direct && !approval && "למרצה אין אישור זמינות פעיל להרצאה הזו",
     !direct && approval && !valid && "אישור הזמינות ניתן למועד אחר. יש לבקש מהמרצה זמינות למועד הנוכחי",
     editor?.scheduleDirty && "יש שינוי שלא נשמר במועד או במיקום ההרצאה. יש לשמור אותו לפני השיבוץ",

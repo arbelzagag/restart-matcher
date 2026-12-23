@@ -175,6 +175,10 @@ const noneAvailable = (next) => next.action === "בחירת מועמדים נו�
 
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
+// ״ניתן לשבץ״ רק כשהמועד לא עבר; אחרת — קודם מועד חדש.
+const PAST_READY = { text: "המועד עבר · לקבוע מועד חדש", tone: "action" };
+const readyOf = (o) => (daysUntil(o.date) < 0 ? PAST_READY : READY);
+
 export function cardAlert(o) {
   if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
   const next = nextActionOf(o);
@@ -183,11 +187,11 @@ export function cardAlert(o) {
     case "פרטים אושרו":
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
     case "ממתין לתשובות":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
     case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.

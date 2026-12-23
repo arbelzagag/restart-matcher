@@ -4,6 +4,7 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { scoreLecturer } from "@/lib/lecturer-ranking";
 import { approvalValid, slotText } from "@/lib/approval-validity";
+import { pastDateError } from "@/lib/assign-gate";
 import { stopProps } from "./BoardPopover";
 import LecturerAvatar from "./LecturerAvatar";
 import { PrefStar } from "./CardCounters";
@@ -17,7 +18,9 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const name = lecturer?.name || "מרצה";
-  const valid = approvalValid(invite, o);
+  // מועד שעבר — אין שיבוץ מהלוח; קובעים מועד חדש בתוך הפנייה.
+  const past = !!pastDateError(o.date);
+  const valid = approvalValid(invite, o) && !past;
   const { matched, total } = scoreLecturer(lecturer || {}, o.valueNames || []);
   const hover = (next) => (e) => {
     if (e.pointerType !== "mouse") return;
@@ -80,7 +83,8 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
           {preferred && <div>העדפת הלקוח</div>}
           <div>{total ? `${matched.length} מתוך ${total} ערכים תואמים` : "לא נבחרו ערכים ללקוח"}</div>
         </div>
-        {!valid && (
+        {past && <div className="mt-1 text-[12.5px] font-semibold leading-snug text-signal-risk">המועד עבר · יש לקבוע מועד חדש</div>}
+        {!valid && !past && (
           <div className="mt-1 text-[12.5px] font-semibold leading-snug text-signal-risk">
             אישור למועד קודם{slotText(invite) && <> · <bdi className="tabular-nums">{slotText(invite)}</bdi></>}
           </div>
@@ -94,7 +98,7 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
           }}
           className={`mt-2.5 inline-flex min-h-8 w-full items-center justify-center rounded-lg text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${valid ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-board-line bg-card text-board-ink hover:bg-secondary"}`}
         >
-          {valid ? "שיבוץ" : "לבקשת אישור בפנייה ←"}
+          {valid ? "שיבוץ" : past ? "לפנייה ←" : "לבקשת אישור בפנייה ←"}
         </button>
       </PopoverContent>
     </Popover>
