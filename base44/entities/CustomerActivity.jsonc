@@ -28,14 +28,18 @@
         "in_progress",
         "awaiting_client",
         "no_open_treatment",
-        "no_change"
+        "no_change",
+        "come_back_later",
+        "not_relevant"
       ],
       "enumColors": [
         "yellow",
         "blue",
         "purple",
         "green",
-        "gray"
+        "gray",
+        "orange",
+        "red"
       ]
     },
     "summary": {

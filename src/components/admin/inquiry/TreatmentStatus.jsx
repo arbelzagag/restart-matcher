@@ -8,6 +8,8 @@ const TONE = {
   in_progress: "text-primary",
   awaiting_client: "text-board-sales",
   no_open_treatment: "text-board-ops",
+  come_back_later: "text-board-pref",
+  not_relevant: "text-board-muted",
 };
 
 // כשלא תועד מצב טיפול — המצב נגזר משלב הפנייה, כדי שלא יוצג ״טרם נוצר קשר״ אחרי שיחה או שיבוץ.

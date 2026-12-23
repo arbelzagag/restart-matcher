@@ -12,7 +12,11 @@ export const OUTCOMES = [
   { key: "awaiting_client", label: "ממתין לתשובת לקוח" },
   { key: "no_open_treatment", label: "אין טיפול פתוח" },
   { key: "no_change", label: "ללא שינוי במצב" },
+  // שתי תוצאות שמוציאות את הפנייה מהלוח: נדחתה לתאריך מאוחר (מאגר ״לחזור אליהם״), או נסגרה כלא רלוונטית.
+  { key: "come_back_later", label: "לחזור מאוחר יותר" },
+  { key: "not_relevant", label: "לא רלוונטי" },
 ];
+export const CLOSING_OUTCOMES = ["come_back_later", "not_relevant"];
 
 export const labelOf = (list, key) => list.find((x) => x.key === key)?.label || "";
 

@@ -57,7 +57,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
         </div>
         {adding && (
           <div className="mb-2.5">
-            <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} onDone={() => setAdding(false)} />
+            <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} canClose={stage <= 2} onDone={() => setAdding(false)} />
           </div>
         )}
         <TreatmentTimeline events={timeline} />

@@ -4,13 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { adminLogActivity } from "@/lib/activity-fns";
-import { ACTIVITY_TYPES, OUTCOMES } from "@/lib/customer-activity";
+import { ACTIVITY_TYPES, OUTCOMES, CLOSING_OUTCOMES } from "@/lib/customer-activity";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 import ChipChoice from "./ChipChoice";
 import FollowupFields from "./FollowupFields";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
 
 // טופס תיעוד חדש בתוך הפאנל. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
-export default function ActivityForm({ opportunityId, activeFollowup, onDone }) {
+export default function ActivityForm({ opportunityId, activeFollowup, onDone, canClose = false }) {
   const [type, setType] = useState("phone");
   const [outcome, setOutcome] = useState("");
   const [summary, setSummary] = useState("");
@@ -21,16 +22,26 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone }) 
   const [busy, setBusy] = useState(false);
   const log = useServerFn(adminLogActivity);
   const qc = useQueryClient();
+  const { reload } = useOpportunityStore();
   const isNote = type === "internal_note";
+  // ״לחזור מאוחר יותר״ ו״לא רלוונטי״ מוצעות רק בשלבי הבירור, לפני שהפנייה הוזמנה.
+  const outcomes = canClose ? OUTCOMES : OUTCOMES.filter((o) => !CLOSING_OUTCOMES.includes(o.key));
+  const comeBack = outcome === "come_back_later";
+  const notRelevant = outcome === "not_relevant";
+  const chooseOutcome = (key) => {
+    setOutcome(key);
+    // לחזור מאוחר יותר: המעקב הוא מועד החזרה, ולכן הוא נפתח אוטומטית.
+    if (key === "come_back_later") { setWithFollowup(true); setFollowup((f) => ({ ...f, action: f.action || "לחזור ללקוח" })); }
+  };
 
   // mode: undefined (ניסיון ראשון) · "replace" (אישור החלפת המעקב) · "keep" (שמירה בלי מעקב חדש).
   const submit = async (mode) => {
     setError("");
     if (!isNote && !outcome) return setError("יש לבחור את תוצאת הטיפול");
     if (!summary.trim()) return setError("יש לכתוב סיכום לפעילות");
-    const sendFollowup = withFollowup && mode !== "keep";
+    const sendFollowup = (withFollowup || comeBack) && mode !== "keep";
     if (sendFollowup && (!followup.date || !followup.time || !followup.action.trim())) return setError("למעקב נדרשים תאריך, שעה ותיאור הפעולה");
-    if (sendFollowup && activeFollowup && mode !== "replace") return setConflict(activeFollowup);
+    if (sendFollowup && activeFollowup && mode !== "replace" && !comeBack) return setConflict(activeFollowup);
     setBusy(true);
     try {
       const res = await log({ data: {
@@ -41,6 +52,8 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone }) 
       if (res.conflict) return setConflict(res.conflict);
       if (res.saved || res.ok) await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
       if (!res.ok) return setError(Object.values(res.errors || {})[0] || "השמירה נכשלה");
+      // סגירה או דחייה מוציאות את הפנייה מהלוח — מרעננים אותו.
+      if (CLOSING_OUTCOMES.includes(outcome)) await reload();
       toast.success("התיעוד נשמר");
       onDone();
     } catch (e) {
@@ -53,7 +66,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone }) 
   return (
     <div className="space-y-2.5 rounded-lg border border-primary/25 bg-accent/30 p-3">
       <ChipChoice label="סוג הפעילות" options={ACTIVITY_TYPES} value={type} onChange={setType} />
-      {!isNote && <ChipChoice label="תוצאת הטיפול" options={OUTCOMES} value={outcome} onChange={setOutcome} />}
+      {!isNote && <ChipChoice label="תוצאת הטיפול" options={outcomes} value={outcome} onChange={chooseOutcome} />}
       <label className="block">
         <span className="text-[12px] font-semibold text-muted-foreground">סיכום הפעילות</span>
         <textarea
@@ -65,7 +78,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone }) 
           className="mt-1 w-full resize-y rounded-lg border border-border bg-card px-2.5 py-2 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus-visible:outline-none"
         />
       </label>
-      <FollowupFields on={withFollowup} setOn={setWithFollowup} value={followup} onChange={setFollowup} />
+      <FollowupFields on={withFollowup || comeBack} setOn={setWithFollowup} value={followup} onChange={setFollowup} />
 
       {conflict ? (
         <FollowupReplaceConfirm current={conflict} busy={busy} onReplace={() => submit("replace")} onKeep={() => submit("keep")} onBack={() => setConflict(null)} />

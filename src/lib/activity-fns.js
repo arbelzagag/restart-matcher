@@ -45,7 +45,7 @@ export const adminLogActivity = createServerFn({ method: "POST" })
   .validator(z.object({
     id: idSchema,
     activity_type: z.enum(["phone", "whatsapp", "email", "internal_note"]),
-    outcome: z.enum(["no_answer", "in_progress", "awaiting_client", "no_open_treatment", "no_change"]),
+    outcome: z.enum(["no_answer", "in_progress", "awaiting_client", "no_open_treatment", "no_change", "come_back_later", "not_relevant"]),
     summary: z.string().trim().min(1).max(4000),
     followup: z.object({
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -58,7 +58,16 @@ export const adminLogActivity = createServerFn({ method: "POST" })
     const { service, save } = adminCtx(context);
     const opp = await service.entities.Opportunity.get(data.id);
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
-    if (followupAt && opp.next_followup_at && !data.replaceFollowup) {
+    const comeBack = data.outcome === "come_back_later" && data.activity_type !== "internal_note";
+    const notRelevant = data.outcome === "not_relevant" && data.activity_type !== "internal_note";
+    // שתי התוצאות שמוציאות את הפנייה מהלוח: רק לפני שהוזמנה (שלבים 1–2), ולחזור מאוחר יותר דורש מועד חזרה.
+    if (comeBack || notRelevant) {
+      if (["approved", "did_not_happen", "future_opportunity"].includes(opp.sales_status) || (opp.operational_status && !["not_started", "awaiting_assignment"].includes(opp.operational_status))) {
+        return { ok: false, errors: { outcome: "אפשר לסגור או לדחות רק פנייה שעדיין בשלב הבירור" } };
+      }
+      if (comeBack && !followupAt) return { ok: false, errors: { followup: "כדי לחזור מאוחר יותר יש לבחור מתי לחזור" } };
+    }
+    if (followupAt && opp.next_followup_at && !data.replaceFollowup && !comeBack) {
       return { ok: false, conflict: { at: opp.next_followup_at, action: opp.next_action || "" } };
     }
     const res = await save("CustomerActivity", undefined, {
@@ -72,6 +81,16 @@ export const adminLogActivity = createServerFn({ method: "POST" })
       followup_action: data.followup?.action || null,
     });
     if (!res.ok) return res;
+    if (notRelevant) {
+      // נסגרת כמו ביטול פנייה בשלב הבירור; הסיבה הקיימת ״אי התאמה״. מעקב פתוח מסתיים.
+      const c = await save("Opportunity", opp.id, { sales_status: "did_not_happen", operational_status: "not_started", loss_reason: "mismatch", next_followup_at: null, next_action: null });
+      return c.ok ? { ok: true } : { ok: false, saved: true, errors: { _form: "התיעוד נשמר, אך הפנייה לא נסגרה" } };
+    }
+    if (comeBack) {
+      // ״הזדמנות עתידית״ (סטטוס קיים) יוצאת מהלוח; מועד החזרה נשמר כמעקב ומופיע במאגר ״לחזור אליהם״.
+      const c = await save("Opportunity", opp.id, { sales_status: "future_opportunity", next_followup_at: followupAt, next_action: data.followup.action });
+      return c.ok ? { ok: true } : { ok: false, saved: true, errors: { _form: "התיעוד נשמר, אך הפנייה לא נדחתה" } };
+    }
     if (followupAt) {
       const f = await save("Opportunity", opp.id, { next_followup_at: followupAt, next_action: data.followup.action });
       if (!f.ok) return { ok: false, saved: true, errors: { _form: "התיעוד נשמר, אך המעקב לא נשמר" } };
