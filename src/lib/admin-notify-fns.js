@@ -134,8 +134,15 @@ async function createDueNotices(service, known, conds) {
   return opps;
 }
 
-const listNotices = async (service) =>
-  rowsOf(await service.entities.AdminNotification.filter({}, { sort: "-event_at", limit: HISTORY_LIMIT }));
+// ההיסטוריה האחרונה, ובנוסף כל מה שעוד לא נקרא — התראה שלא נקראה לא נעלמת בגלל הגיל שלה.
+const listNotices = async (service) => {
+  const [recent, unread] = await Promise.all([
+    service.entities.AdminNotification.filter({}, { sort: "-event_at", limit: HISTORY_LIMIT }),
+    service.entities.AdminNotification.filter({ read_at: null }, { sort: "-event_at", limit: HISTORY_LIMIT }).catch(() => []),
+  ]);
+  const byId = new Map([...rowsOf(recent), ...rowsOf(unread)].map((n) => [n.id, n]));
+  return [...byId.values()];
+};
 
 export const listAdminNotifications = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -187,7 +194,7 @@ export const listAdminNotifications = createServerFn({ method: "GET" })
 // סימון התראות כנקראו — אחת (בלחיצה) או כמה (״סמן הכול כנקרא״).
 export const markAdminNotificationsRead = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(HISTORY_LIMIT) }))
+  .validator(z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(HISTORY_LIMIT * 2) }))
   .handler(async ({ data, context }) => {
     const { service, actor } = adminCtx(context);
     const readAt = new Date().toISOString();

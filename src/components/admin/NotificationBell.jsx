@@ -2,59 +2,54 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Bell, Clock, Inbox, UserCheck, UserX, Users, CircleCheck, Search } from "lucide-react";
+import { AlertCircle, AlertTriangle, Bell, CalendarClock, Clock, Inbox, PartyPopper, UserCheck, UserX, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { BOARD_GROUPS } from "@/lib/board-groups";
 import { listAdminNotifications, markAdminNotificationsRead } from "@/lib/admin-notify-fns";
 import { nowIL } from "@/lib/il-time";
 import { cn } from "@/lib/utils";
 
 const KEY = ["admin-notifications"];
 
-// צבע העיגול = החלק בלוח שבו הפנייה נמצאת עכשיו. פנייה שנסגרה — אפור.
-const CIRCLE = {
-  sales: "bg-board-sales/15 text-board-sales",
-  match: "bg-board-match/15 text-board-match",
-  ops: "bg-board-ops/15 text-board-ops",
-  none: "bg-muted text-muted-foreground",
+// ארבעה צבעים, כל אחד עם משמעות אחת: אדום = דחוף, ירוק = חדשות טובות, כחול = התזכורות שלך, אפור = ממתין / לידיעה.
+// הצבע רק באייקון ובקטגוריה, וכל עוד ההתראה לא נקראה. רקע אחיד לכל מה שלא נקרא, כדי שיהיה קל להבדיל נקרא / לא נקרא.
+const TONE = {
+  danger: { circle: "bg-destructive/10 text-destructive", text: "text-destructive font-semibold", row: "bg-primary/[0.06]" },
+  success: { circle: "bg-green-50 text-green-700", text: "text-green-700 font-semibold", row: "bg-primary/[0.06]" },
+  accent: { circle: "bg-board-sales/10 text-board-sales", text: "text-board-sales font-semibold", row: "bg-primary/[0.06]" },
+  neutral: { circle: "bg-muted text-muted-foreground", text: "text-muted-foreground", row: "bg-primary/[0.06]" },
 };
-const groupOf = (status) => BOARD_GROUPS.find((g) => g.lanes.some((l) => l.status === status))?.key || "none";
+const READ = { circle: "bg-muted text-muted-foreground", text: "text-muted-foreground", row: "" };
 
-// מה קרה — שורה מודגשת אחת, ואייקון. דחופות (משולש) באדום עד שמטפלים; ״מרצה חזר בו״ באדום.
-function whatOf(n) {
+const count = (n, one, many) => (Number(n) === 1 ? one : `${n} ${many}`);
+
+// מה קרה: קטגוריה קבועה · סיבה קצרה. שם הארגון מוצג בגדול מתחת.
+function whatOf(n, lecturer) {
   switch (n.kind) {
-    case "new_inquiry":
-      return { icon: Inbox, title: "פנייה חדשה" };
-    case "lecturer_answered":
-      return n.answer === "available"
-        ? { icon: UserCheck, title: "מרצה ענה: זמין" }
-        : { icon: UserX, title: "מרצה ענה: לא זמין" };
-    case "lecturer_withdrew":
-      return { icon: UserX, title: "מרצה חזר בו", danger: true };
-    case "lecture_ended":
-      return { icon: CircleCheck, title: "ההרצאה הסתיימה" };
-    case "reminder":
-      return { icon: Bell, title: "תזכורת שלך" };
     case "assignment_at_risk":
-      return { icon: AlertTriangle, title: "שיבוץ בסיכון" };
-    case "no_answer":
-      return { icon: AlertTriangle, title: "48 שעות בלי תשובה" };
+      return { icon: AlertTriangle, tone: "danger", title: "שיבוץ בסיכון", reason: "המרצה ביטל" };
     case "no_lecturer_soon":
-      return { icon: AlertTriangle, title: "בעוד 3 ימים, אין מרצה" };
+      return { icon: CalendarClock, tone: "danger", title: "אין מרצה", reason: n.note ? `ההרצאה ב-${ddmm(n.note)}` : "ההרצאה בעוד 3 ימים" };
+    case "lecturer_answered":
+      return { icon: UserCheck, tone: "success", title: "מרצה אישר", reason: lecturer ? `${lecturer} · אפשר לשבץ` : "אפשר לשבץ" };
+    case "lecture_ended":
+      return { icon: PartyPopper, tone: "success", title: "ההרצאה הסתיימה", reason: "התקיימה?" };
+    case "reminder":
+      return { icon: Bell, tone: "accent", title: "תזכורת", reason: n.note };
     case "all_unavailable":
-      return { icon: Users, title: n.note === "0" ? "אין בקשות פתוחות למרצים" : "כל המרצים לא זמינים" };
+      return { icon: AlertCircle, tone: "neutral", title: "הפנייה נתקעה", reason: n.note === "0" ? "כל הבקשות נסגרו" : "כל המרצים סירבו" };
+    case "no_answer":
+      return { icon: Clock, tone: "neutral", title: "אין תשובה", reason: `${count(n.note, "מרצה אחד", "מרצים")}, 48 שעות` };
     case "untouched":
-      return { icon: Clock, title: "פנייה ממתינה 24 שעות" };
+      return { icon: Inbox, tone: "neutral", title: "פנייה לא טופלה", reason: "24 שעות" };
+    case "lecturer_withdrew":
+      return { icon: UserX, tone: "neutral", title: "מרצה חזר בו", reason: lecturer };
     default:
-      return { icon: Bell, title: "עדכון" };
+      return { icon: Bell, tone: "neutral", title: "עדכון", reason: "" };
   }
 }
-
-// דחופה שעוד לא טופלה — אדום, גם אחרי שנקראה.
-const hot = (n) => n.urgent && !n.resolved;
 
 const dayOf = (at) => String(at).slice(0, 10);
 const shiftDay = (day, d) => new Date(Date.parse(`${day}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
@@ -87,16 +82,7 @@ export default function NotificationBell() {
       const opp = oppOf.get(n.opportunityId);
       const lecturer = nameOf.get(n.lecturerId) || "";
       const client = opp?.org || opp?.title || "פנייה";
-      const second =
-        n.kind === "reminder" ? [client, n.note]
-        : n.kind.startsWith("lecturer") ? [client, lecturer]
-        : n.kind === "assignment_at_risk" ? [client, lecturer && `${lecturer} ביטל`]
-        : n.kind === "no_answer" ? [client, `${n.note} ממתינים`]
-        : n.kind === "no_lecturer_soon" ? [client, n.note && ddmm(n.note)]
-        : n.kind === "all_unavailable" ? [client, n.note === "0" ? "צריך לשלוח למרצים" : `${n.note} מרצים`]
-        : n.kind === "untouched" ? [client, "עוד לא התקשרו"]
-        : [client];
-      return { ...n, ...whatOf(n), group: groupOf(opp?.status), second: second.filter(Boolean).join(" · "), search: `${client} ${lecturer} ${n.note}` };
+      return { ...n, ...whatOf(n, lecturer), client, search: `${client} ${lecturer} ${n.note}` };
     });
   }, [rows, opportunities, lecturers]);
 
@@ -145,7 +131,10 @@ export default function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={8} dir="rtl" className="w-[360px] max-w-[calc(100vw-1.5rem)] p-0">
         <div className="flex items-baseline justify-between px-4 pb-1 pt-3">
-          <h2 className="text-[17px] font-bold text-foreground">התראות</h2>
+          <h2 className="text-[17px] font-bold text-foreground">
+            התראות
+            {unread.length > 0 && <span className="ms-1.5 text-[12.5px] font-normal text-muted-foreground">· {unread.length} לא נקראו</span>}
+          </h2>
           {unread.length > 0 && (
             <button type="button" onClick={() => mark(unread.map((n) => n.id))} className="text-[12.5px] font-semibold text-primary hover:opacity-75">
               סמן הכול כנקרא
@@ -196,29 +185,29 @@ export default function NotificationBell() {
                 <ul>
                   {s.rows.map((n) => {
                     const Icon = n.icon;
+                    const t = n.read ? READ : TONE[n.tone];
                     return (
                       <li key={n.id} className="border-t border-border/70">
                         <button
                           type="button"
                           onClick={() => openItem(n)}
-                          className={cn(
-                            "flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60",
-                            hot(n) ? "bg-destructive/[0.07] hover:bg-destructive/[0.1]" : !n.read && "bg-primary/[0.06]",
-                          )}
+                          className={cn("flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60", t.row)}
                         >
-                          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", hot(n) ? "bg-destructive/10 text-destructive" : n.urgent ? "bg-muted text-muted-foreground" : CIRCLE[n.group])}>
+                          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", t.circle)}>
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1 leading-snug">
-                            <span className={cn("block text-[13.5px] font-bold", hot(n) || (n.danger && !n.resolved) ? "text-destructive" : n.resolved ? "text-muted-foreground" : "text-foreground")}>{n.title}</span>
-                            <span className={cn("block truncate text-[12.5px]", n.read || n.resolved ? "text-muted-foreground" : "text-foreground")}>
-                              {n.second}
-                              {n.resolved && <span className="text-board-ops"> · טופל ✓</span>}
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className={cn("truncate text-[12px]", t.text)}>
+                                {[n.title, n.reason].filter(Boolean).join(" · ")}
+                              </span>
+                              <span dir="ltr" className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+                                {s.label === "מוקדם יותר" ? ddmm(n.at) : hhmm(n.at)}
+                              </span>
                             </span>
-                          </span>
-                          <span className="flex shrink-0 flex-col items-end gap-1 text-[11.5px] tabular-nums text-muted-foreground">
-                            <span dir="ltr">{s.label === "מוקדם יותר" ? `${ddmm(n.at)} · ${hhmm(n.at)}` : hhmm(n.at)}</span>
-                            {!n.read && <span className="h-2 w-2 rounded-full bg-primary" aria-label="לא נקראה" />}
+                            <span className={cn("mt-0.5 block truncate text-[15px] font-bold", n.read ? "text-muted-foreground" : "text-foreground")}>
+                              {n.client}
+                            </span>
                           </span>
                         </button>
                       </li>
