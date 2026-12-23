@@ -148,7 +148,7 @@ export const PROCESS = {
   async LecturerTopic({ rec, err, changed, db, id, isCreate }) {
     if (!rec.is_active || !(isCreate || anyChanged(changed, ["is_active", "lecturer_id"]))) return;
     const active = await db.find("LecturerTopic", { lecturer_id: rec.lecturer_id, is_active: true }, 4);
-    if (active.filter((t) => t.id !== id).length >= 3) err("value_id", "לכל מרצה אפשר לשייך עד 3 ערכים");
+    if (active.filter((t) => t.id !== id).length >= 5) err("value_id", "לכל מרצה אפשר לשייך עד 5 ערכים");
   },
 
   async AvailabilityCheck({ rec, before, err, changed, db, isCreate, actor }) {
