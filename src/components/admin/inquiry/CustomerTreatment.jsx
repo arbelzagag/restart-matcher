@@ -14,7 +14,7 @@ import ActivityEditor from "./ActivityEditor";
 const wasEdited = (a) => toDate(a.updated_date) - toDate(a.created_date) > 60_000;
 
 // כותרת: תוצאת הטיפול. הערה פנימית — ״הערה פנימית״; פעולה בלי שינוי במצב — סוג הפעולה עצמו.
-// שורת משנה: סוג הפעולה (כשאינו הכותרת) ומי תיעד.
+// שורת משנה: מי תיעד, ו״נערך״ כשתוקן.
 const activityEvent = (a) => {
   const note = a.activity_type === "internal_note";
   const outcome = changesState(a) ? labelOf(OUTCOMES, a.outcome) : "";
@@ -24,10 +24,11 @@ const activityEvent = (a) => {
     at: a.created_date,
     when: fmtDateTime(a.created_date),
     title: note ? "הערה פנימית" : outcome || type,
-    meta: [outcome && type, a.author_name, wasEdited(a) && "נערך"].filter(Boolean).join(" · "),
+    meta: [a.author_name, wasEdited(a) && "נערך"].filter(Boolean).join(" · "),
     activity: a,
     detail: a.summary,
-    followup: a.followup_at ? `נקבע מעקב · ${fmtNaive(a.followup_at)}${a.followup_action ? ` · ${a.followup_action}` : ""}` : "",
+    // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
+    followup: a.followup_at ? `נקבע מעקב · ${fmtNaive(a.followup_at)}${a.followup_action && !(a.summary || "").startsWith(a.followup_action) ? ` · ${a.followup_action}` : ""}` : "",
   };
 };
 

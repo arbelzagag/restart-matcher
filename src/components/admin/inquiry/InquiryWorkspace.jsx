@@ -39,7 +39,6 @@ import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
-import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 // הבחירה בלשונית המרצים נשמרת לפנייה בזיכרון הכרטיסייה (sessionStorage) — נמחקת כשהכרטיסייה נסגרת.
@@ -562,7 +561,6 @@ export default function InquiryWorkspace({ opportunity }) {
           {!isNew && !completed && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
 
           {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
-          {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
 
           {!completed && (
             <ActionBar
