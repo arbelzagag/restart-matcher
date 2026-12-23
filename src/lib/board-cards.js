@@ -205,11 +205,13 @@ export function cardAlert(o) {
 // מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
 const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
 
-// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: נשלחו · סירבו · ממתינים.
+// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: אישרו · סירבו · ממתינים.
+// הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
 const SENT_COUNTERS = (a) => [
-  { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
+  { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
   { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+  ...(a.interested ? [{ kind: "counter", label: "מועד חלופי", value: String(a.interested), tone: "alt" }] : []),
 ];
 
 // שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.

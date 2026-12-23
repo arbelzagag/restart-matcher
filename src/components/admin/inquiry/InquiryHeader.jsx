@@ -28,7 +28,8 @@ export default function InquiryHeader({ opportunityId, title, topic, date, time,
             >
               <ArrowRight className="h-3.5 w-3.5" /> ללוח הראשי
             </Link>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום */}
+            <div className="flex flex-wrap items-center gap-2 lg:me-12">
               {/* טופס האתר עם תשובות — התגית נלחצת ופותחת את כל התשובות בלוח צד */}
               {source && fromSite && formAnswers.length > 0 ? (
                 <FormAnswersPanel

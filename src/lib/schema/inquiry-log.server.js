@@ -28,6 +28,8 @@ const FIELDS = {
   client_payment_status: ["תשלום לקוח", (v) => labelOf("payment_status", v)],
   lecturer_payment_status: ["תשלום למרצה", (v) => labelOf("payment_status", v, "lecturer")],
   actual_attendees: ["משתתפים בפועל"],
+  loss_reason: ["סיבת סגירה", (v) => labelOf("loss_reason", v)],
+  not_held_reason: ["סיבה שההרצאה לא התקיימה", (v) => labelOf("not_held_reason", v)],
 };
 const NOTE_ONLY = { internal_notes: "ההערות עודכנו", client_notes: "בקשות הלקוח עודכנו" };
 const SOURCE = { website: "מטופס האתר", phone: "טלפונית" };
@@ -43,6 +45,7 @@ const stageLabel = (o) => {
 
 export async function logInquiryChange({ db, isCreate, before, rec, patch, changed, record, actor }) {
   try {
+    if (actor?.noLog) return; // הקורא רושם שורה משלו (למשל החלפת איש קשר ראשי)
     const opportunity_id = record?.id || rec.id;
     if (!opportunity_id) return;
     const rows = [];

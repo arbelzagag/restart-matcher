@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Loader2 } from "lucide-react";
+import { Bell, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { normalizePhone } from "@/lib/summons";
 import { openAvailabilityWhatsApp } from "@/lib/availability-whatsapp";
@@ -33,8 +33,9 @@ export function WhatsAppIcon({ lecturer, details }) {
 // תזכורת במערכת — נשלחת רק למרצה של השורה הזו, כהודעה באזור המרצים שלו. מצב הטעינה של כל כפתור נפרד.
 export function ReminderBell({ lecturer, opportunityId }) {
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const inApp = !!lecturer?.user_id;
-  const label = inApp ? `תזכורת במערכת ל${lecturer.name}` : "למרצה אין משתמש באפליקציה";
+  const label = !inApp ? "למרצה אין משתמש באפליקציה" : sent ? `נשלחה תזכורת ל${lecturer.name}` : `תזכורת במערכת ל${lecturer.name}`;
   const nudge = async (e) => {
     e.stopPropagation();
     setBusy(true);
@@ -42,11 +43,12 @@ export function ReminderBell({ lecturer, opportunityId }) {
       .catch((err) => ({ ok: false, errors: { _form: err.message } }))
       .finally(() => setBusy(false));
     if (res?.ok === false) return toast.error("התזכורת לא נשלחה", { description: Object.values(res.errors || {})[0] });
+    setSent(true);
     toast.success(`התזכורת נשלחה ל${res.name}`, { description: "ההודעה מופיעה באזור המרצים" });
   };
   return (
-    <button type="button" onClick={nudge} disabled={!inApp || busy || !opportunityId} title={label} aria-label={label} className={`${ICON_BTN} text-signal-wait`}>
-      {busy ? <Loader2 className="h-[17px] w-[17px] animate-spin" aria-hidden="true" /> : <Bell className="h-[17px] w-[17px]" strokeWidth={2.2} aria-hidden="true" />}
+    <button type="button" onClick={nudge} disabled={!inApp || busy || sent || !opportunityId} title={label} aria-label={label} className={`${ICON_BTN} ${sent ? "text-signal-ok" : "text-signal-wait"}`}>
+      {busy ? <Loader2 className="h-[17px] w-[17px] animate-spin" aria-hidden="true" /> : sent ? <Check className="h-[17px] w-[17px]" strokeWidth={2.4} aria-hidden="true" /> : <Bell className="h-[17px] w-[17px]" strokeWidth={2.2} aria-hidden="true" />}
     </button>
   );
 }

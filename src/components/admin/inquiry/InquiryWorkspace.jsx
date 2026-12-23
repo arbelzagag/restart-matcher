@@ -24,6 +24,7 @@ import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
 import CustomerTreatment from "./CustomerTreatment";
 import CustomerContactActions from "./CustomerContactActions";
+import ContactsList from "./ContactsList";
 import WorkspaceHeading from "./WorkspaceHeading";
 import MissingFieldsHint from "./MissingFieldsHint";
 import CompletedLectureSummary from "./CompletedLectureSummary";
@@ -97,7 +98,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const [editRequest, setEditRequest] = useState(null);
   // רגע השיבוץ: תוצאת שיבוץ שהושלם עכשיו — מציגה את כרטיס ההצלחה עד היציאה מהפנייה.
   const [celebration, setCelebration] = useState(null);
-  const { lecturers } = useOpportunityStore();
+  const { lecturers, reload } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
   const valueNames = useMemo(() => {
@@ -383,6 +384,7 @@ export default function InquiryWorkspace({ opportunity }) {
         <ChecklistGroup
           {...groupProps(groupOf(GROUP_TITLES.client))}
           actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
+          footer={!isNew && opportunity?.id ? <ContactsList opportunityId={opportunity.id} onChanged={reload} /> : null}
         />
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
       </div>

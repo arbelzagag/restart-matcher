@@ -42,6 +42,7 @@ const ROWS = {
   positive: (o) => live(o).filter((r) => r.status === "approved" && !r.openDate),
   negative: (o) => live(o).filter((r) => r.status === "declined"),
   waiting: (o) => live(o).filter((r) => r.status === "pending"),
+  alt: (o) => live(o).filter((r) => r.status === "approved" && r.openDate),
 };
 
 export default function CardCounters({ counters, o, lecturerOf, onAssign }) {

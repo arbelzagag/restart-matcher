@@ -10,6 +10,7 @@ import { sendBlockersOf } from "@/lib/availability-rule";
 import { resendTargets } from "@/lib/date-resend";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
 
+const NUDGE_COOLDOWN_HOURS = 6;
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -502,6 +503,15 @@ export const adminNudgeLecturer = createServerFn({ method: "POST" })
     const existing = rowsOf(await service.entities.LecturerNotification.filter(
       { lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "availability_nudge" }, { limit: 1 },
     ))[0];
+    // לא מציפים: תזכורת חוזרת לאותו מרצה באותה פנייה רק אחרי כמה שעות.
+    if (existing) {
+      const last = existing.updated_date || existing.created_date;
+      const ageH = last ? (Date.now() - new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(last) ? last : `${last}Z`).getTime()) / 3600000 : 99;
+      if (ageH < NUDGE_COOLDOWN_HOURS) {
+        const h = Math.max(1, Math.round(ageH));
+        return fail(`כבר נשלחה תזכורת ל${lecturer.full_name || "מרצה"} לפני ${h === 1 ? "כשעה" : `${h} שעות`}. אפשר שוב בעוד כמה שעות`);
+      }
+    }
     const res = existing
       ? await save("LecturerNotification", existing.id, { title, message, read_at: null })
       : await save("LecturerNotification", undefined, { lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "availability_nudge", title, message });
