@@ -149,10 +149,18 @@ export const applyMondayPush = createServerFn({ method: "POST" })
 
     const results = [];
     let stopped = false;
+    // השורה הראשונה תמיד נכתבת; משם, שורה חדשה מתחילה רק בתוך זמן הכתיבה.
+    const deadline = Date.now() + MONDAY_PUSH.timeBudgetMs;
+    let outOfTime = 0;
     for (const row of accepted) {
       const out = { key: row.key, kind: row.kind, itemId: row.itemId, recordId: row.recordId, name: row.name, fields: [], skipped: [] };
       if (stopped) {
         results.push({ ...out, status: "not_attempted" });
+        continue;
+      }
+      if (results.length > 0 && Date.now() >= deadline) {
+        results.push({ ...out, status: "not_attempted", reason: "time_budget" });
+        outOfTime += 1;
         continue;
       }
       try {
@@ -181,5 +189,5 @@ export const applyMondayPush = createServerFn({ method: "POST" })
       }
     }
     const verify = await verifyPush(context, target, results);
-    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results, verify };
+    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results, verify, outOfTime, timeBudgetMs: MONDAY_PUSH.timeBudgetMs };
   });

@@ -248,12 +248,18 @@ export function MondayPushCard() {
               <p className="font-medium">
                 נכתבו {applied.written} מתוך {applied.results.length} ({applied.board.name}).
               </p>
+              {applied.outOfTime > 0 && (
+                <p className="text-xs text-amber-800">
+                  הכתיבה נעצרה אחרי {Math.round(applied.timeBudgetMs / 1000)} שניות, כדי שהתשובה תגיע בזמן. {count(applied.outOfTime, "שורה אחת לא נוסתה", "שורות לא נוסו")}: הן מופיעות ברשימה המעודכנת, ואפשר לדחוף אותן עכשיו.
+                </p>
+              )}
               <VerifyLine verify={applied.verify} />
               <ul className="space-y-1">
                 {applied.results.map((r) => {
                   const st = RESULT[r.status];
                   const Icon = st.icon;
                   if (r.status === "written" && !r.skipped.length) return null;
+                  if (r.reason === "time_budget") return null;
                   return (
                     <li key={r.key} className="flex flex-wrap items-start gap-1.5 text-xs">
                       <Icon className={`mt-0.5 size-3.5 shrink-0 ${st.tone}`} aria-hidden />
