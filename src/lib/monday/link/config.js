@@ -1,0 +1,26 @@
+// ── שלב הקישור הראשוני: הגדרות. ──
+// הקישור נכתב רק בצד של Monday, בעמודת "base44" של הפריט: כתובת לרשומה ב-Base44.
+// ב-Base44 לא נכתב כלום בשלב הזה: המסד משותף, וב-main עדיין רץ סנכרון מרצים לפי monday_item_id מול הבורד הקודם.
+// ההגדרות כנתונים, כדי שפאנל השליטה יוכל להחליף אותן בהמשך בלי לשנות את הלוגיקה.
+export const MONDAY_LINK = {
+  // כתובת הבסיס בקישור. ריק = הכתובת של העמוד שממנו לוחצים (https בלבד).
+  baseUrl: null,
+  // הטקסט שמוצג בתא ב-Monday.
+  text: "Base44",
+  maxPerRun: 200,
+  // רק בורדי test_sync, ורק עמודת base44 שלהם. אלה הבורדים והעמודות היחידים שמותר לכתוב אליהם.
+  // בורד נפתח לכתיבה (enabled) רק אחרי שהקישור בבורד הקודם נבדק.
+  boards: [
+    { key: "lecturers", boardId: "18445214507", column: "link_mma9y5ft", route: "lecturers", nameField: "full_name", detailField: "email", enabled: true },
+    { key: "customers", boardId: "18445214542", column: "link_mma97cwe", route: "accounts", nameField: "account_name", detailField: "registration_number", enabled: false },
+    { key: "sales", boardId: "18445214468", column: "link_mma998hp", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: false },
+    { key: "lectures", boardId: "18445214577", column: "link_mma92g6a", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: false },
+  ],
+};
+
+export const LINK_BOARD_KEYS = MONDAY_LINK.boards.map((b) => b.key);
+export const linkTarget = (key, config = MONDAY_LINK) => config.boards.find((b) => b.key === key) || null;
+
+// הבדיקה היחידה לפני כתיבה ל-Monday: בורד פתוח לכתיבה, ועמודת הקישור שלו בלבד.
+export const isLinkTarget = (boardId, columnId, config = MONDAY_LINK) =>
+  config.boards.some((b) => b.enabled && b.boardId === String(boardId ?? "") && b.column === String(columnId ?? ""));

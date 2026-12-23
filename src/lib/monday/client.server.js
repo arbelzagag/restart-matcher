@@ -3,6 +3,7 @@
 import { secrets } from "base44:runtime";
 import { isAllowedBoard } from "@/lib/monday/boards";
 import { isStructureBoard } from "@/lib/monday/structure-boards";
+import { isLinkTarget } from "@/lib/monday/link/config";
 
 const API_URL = "https://api.monday.com/v2";
 const API_VERSION = "2024-10";
@@ -174,4 +175,22 @@ export async function updateBoardItem(boardId, itemId, columnValues = {}) {
     { board, item: String(itemId), values: JSON.stringify(columnValues) }
   );
   return String(data.change_multiple_column_values.id);
+}
+
+// ── שלב הקישור הראשוני: כתיבה לעמודת base44 בלבד, בבורדי test_sync שנפתחו לכתיבה. ──
+// הבורד והעמודה נבדקים מול רשימה סגורה (link/config) לפני שיוצאת בקשה. השאילתה קבועה; משתנים רק הערכים.
+const LINK_MUTATION = `mutation ($board: ID!, $item: ID!, $column: String!, $value: JSON!) {
+  change_column_value(board_id: $board, item_id: $item, column_id: $column, value: $value) { id }
+}`;
+
+export async function writeLinkColumn(boardId, itemId, columnId, link) {
+  if (!isLinkTarget(boardId, columnId)) throw Object.assign(new Error("אסור לכתוב לבורד או לעמודה האלה"), { status: 403 });
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  const value = { url: String(link?.url ?? ""), text: String(link?.text ?? "") };
+  if (!/^https:\/\/[^\s]+$/.test(value.url)) throw Object.assign(new Error("כתובת קישור לא תקינה"), { status: 400 });
+  const data = await request(LINK_MUTATION, { board: String(boardId), item, column: String(columnId), value: JSON.stringify(value) });
+  const written = String(data?.change_column_value?.id ?? "");
+  if (written !== item) throw new Error("Monday לא אישר את הכתיבה");
+  return written;
 }
