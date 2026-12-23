@@ -158,8 +158,6 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
         {/* אזור המיתוג — על הרקע הלבן של הסרגל; במצב מכווץ נשאר רק כפתור ההרחבה */}
         <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "flex-col justify-center gap-2 px-2 py-3" : "justify-between gap-2 px-5 py-4"}`}>
           {!collapsed && <BrandMark />}
-          {!collapsed && <span className="mr-auto">{bell}</span>}
-          {collapsed && bell}
           <button
             onClick={() => setCollapsed((c) => !c)}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -209,6 +207,11 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
           <BrandMark size="sm" />
           {bell && <span className="mr-auto">{bell}</span>}
         </header>
+
+        {/* פעמון ההתראות במחשב — צף בפינה השמאלית העליונה, כמו בטלפון */}
+        {bell && (
+          <div className="fixed left-4 top-3 z-40 hidden rounded-[10px] border border-border bg-card shadow-sm lg:block">{bell}</div>
+        )}
 
         <main className="flex-1 overflow-x-hidden">{children}</main>
       </div>
