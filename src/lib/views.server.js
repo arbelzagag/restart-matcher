@@ -178,6 +178,9 @@ export async function listOpportunityViews(service, query = {}) {
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
       createdDate: o.created_date || "",
+      // מעקב שנקבע בתיעוד הטיפול (מועד בשעון ישראל בלי אזור זמן, ומה לעשות).
+      followupAt: o.next_followup_at || "",
+      followupAction: o.next_action || "",
       accountId: o.account_id,
       // בלי איש קשר מקושר — הפרטים שהפונה הקליד בטופס, כדי שתמיד יהיה ברור למי לחזור.
       contact: contact?.full_name || o.requester_name || "",

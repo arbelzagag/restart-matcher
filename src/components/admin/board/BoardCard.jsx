@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { stopProps } from "./BoardPopover";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
+import { cardLines, cardAlert, followupOf, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
 import CardCounters from "./CardCounters";
 import CardDate from "./CardDate";
 import CardIndicators from "./CardIndicators";
@@ -43,7 +43,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   const namesFirst = !history && o.status === "מרצה נבחר" && alert?.tone === "ready";
   // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
-  const indicators = <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />;
+  const indicators = <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} followup={history ? null : followupOf(o)} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();

@@ -1,6 +1,6 @@
-import { Hand, AlertCircle, LayoutGrid, AlertTriangle } from "lucide-react";
+import { Hand, AlertCircle, LayoutGrid, AlertTriangle, BellRing } from "lucide-react";
 import { nextActionOf } from "@/lib/next-action";
-import { isUrgentCard, URGENT_DAYS } from "@/lib/board-cards";
+import { isUrgentCard, isFollowupDue, URGENT_DAYS } from "@/lib/board-cards";
 import { BOARD_GROUPS } from "@/lib/board-groups";
 
 // מסנני המיקוד בלוח — תצוגה בלבד: אינם שלבים ואינם משנים סטטוס, ופנייה יכולה להתאים ליותר ממסנן אחד.
@@ -15,6 +15,10 @@ export const FILTERS = [
   {
     key: "mine", label: "דורשות טיפול", icon: Hand, test: needsNir, empty: "אין כרגע פניות שדורשות טיפול",
     tip: "הצעד הבא אצלך: חזרה ללקוח בפנייה חדשה, שליחת בקשות זמינות בבירור, שיבוץ כשמרצה אישר זמינות, בחירת מרצים נוספים כשאף מרצה לא אישר, תיעוד ביצוע כשמועד ההרצאה הגיע, או שיבוץ בסיכון",
+  },
+  {
+    key: "followup", label: "מעקבים להיום", icon: BellRing, test: isFollowupDue, empty: "אין כרגע מעקבים להיום",
+    tip: "פניות שקבעת להן מעקב בתיעוד הטיפול, והמועד שלו הגיע או עבר. המעקב מופיע בכרטיס, ואפשר לסגור או לקבוע חדש מתוך הפנייה",
   },
   {
     key: "urgent", label: "דחופות", icon: AlertCircle, test: isUrgentCard, empty: "אין כרגע פניות דחופות",

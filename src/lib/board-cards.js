@@ -56,6 +56,20 @@ export function maxWaitOf(o) {
   return times.length ? daysSince(Math.min(...times)) : null;
 }
 
+// מעקב שנקבע בתיעוד הטיפול: מתי חוזרים ללקוח. המועד נשמר בשעון ישראל בלי אזור זמן, ולכן משווים לפי יום קלנדרי בישראל.
+// אפור = בעתיד, כחול = היום, ענבר = עבר המועד. בלי מעקב — null.
+export function followupOf(o) {
+  if (!o.followupAt) return null;
+  const at = String(o.followupAt);
+  const diff = Math.round((Date.parse(at.slice(0, 10)) - Date.parse(dayIL(Date.now()))) / 864e5);
+  if (!Number.isFinite(diff)) return null;
+  const what = o.followupAction ? `${o.followupAction} · ` : "";
+  if (diff < 0) return { tone: "pending", due: true, text: `מעקב: ${what}עבר ${daysText(-diff)}` };
+  if (diff === 0) return { tone: "action", due: true, text: `מעקב: ${what}היום ${at.slice(11, 16)}` };
+  return { tone: "neutral", due: false, text: `מעקב: ${what}${diff === 1 ? "מחר" : fmtDate(at)}` };
+}
+export const isFollowupDue = (o) => !!followupOf(o)?.due;
+
 const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
 
 // מתי נשלחה בקשת זמינות — לשורה הקטנה בחלונית ״ממתינים״. late = ממתינה 3 ימים ומעלה (אותו סף של ״ממתינות 3 ימים ומעלה״).
