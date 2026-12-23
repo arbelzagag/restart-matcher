@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { makeDb } from "@/lib/schema/db.server";
-import { findNotice, noticeTime, notifyLecturer } from "@/lib/schema/notify.server";
+import { findNotice, noticeTime, notifyLecturer, retireNotice } from "@/lib/schema/notify.server";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { assignmentValuesOf } from "@/lib/assignment-template";
@@ -82,6 +82,8 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
 
     // 3. הודעה למרצה בתוך המערכת — בנוסח שניר ראה ואישר.
     const assignedNotice = await findNotice(db, lecturerId, opp.id, "lecture_assigned");
+    // ״מחכה לך הרצאה חדשה״ כבר לא נכונה — יורדת מהמסך לפני הודעת הביטול.
+    await retireNotice({ db, save, lecturerId, opportunityId: opp.id, kind: "lecture_assigned" });
     const notice = await notifyLecturer({
       db, save, lecturerId, opportunityId: opp.id, kind: "assignment_released",
       title: data.title, message: data.message, since: noticeTime(assignedNotice),

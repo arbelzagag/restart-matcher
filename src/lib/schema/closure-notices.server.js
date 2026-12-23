@@ -1,7 +1,7 @@
 // הודעות "הזימון נסגר" — הודעה אישית לכל מרצה שקיבל זימון, כשנבחר מרצה אחר או כשההרצאה בוטלה.
 // הודעה אחת לכל מרצה + הזדמנות + סוג (מתחדשת רק אחרי בקשה חדשה), ואינה מזכירה מרצים אחרים.
 import { isEmpty } from "@/lib/schema/fields";
-import { findNotice, noticeTime, notifyLecturer, toMs } from "@/lib/schema/notify.server";
+import { findNotice, noticeTime, notifyLecturer, retireNotice, toMs } from "@/lib/schema/notify.server";
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -51,6 +51,8 @@ export async function sendClosureNotices({ record, kind, db, save }) {
       ]);
       if ((selected || released) && Math.max(noticeTime(selected), noticeTime(released)) >= since) continue;
     }
+    // ההרצאה בוטלה: ״מחכה לך הרצאה חדשה״ של המרצה המשובץ כבר לא נכונה — יורדת מהמסך לפני הודעת הביטול.
+    if (kind === "lecture_cancelled") await retireNotice({ db, save, lecturerId, opportunityId: record.id, kind: "lecture_assigned" });
     const res = await notifyLecturer({ db, save, lecturerId, opportunityId: record.id, kind, ...text, since });
     if (res && !res.ok) return { ok: false, errors: { _form: "חלק מההודעות למרצים לא נשלחו" } };
   }

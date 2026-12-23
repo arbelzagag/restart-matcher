@@ -24,3 +24,11 @@ export async function notifyLecturer({ db, save, lecturerId, opportunityId, kind
   if (!since || noticeTime(existing) >= since) return null;
   return save({ entity: "LecturerNotification", id: existing.id, data: { title, message, read_at: null } });
 }
+
+// הודעה שכבר לא נכונה (למשל ״מחכה לך הרצאה חדשה״ אחרי שהשיבוץ בוטל) מסומנת כנקראה ולא מוצגת עוד — לא נמחקת.
+// לקרוא לפני שליחת ההודעה החדשה, כדי שמועד ההודעה החדשה יהיה מאוחר יותר (חשוב לשיבוץ מחדש).
+export async function retireNotice({ db, save, lecturerId, opportunityId, kind }) {
+  const existing = await findNotice(db, lecturerId, opportunityId, kind);
+  if (!existing || existing.read_at) return;
+  await save({ entity: "LecturerNotification", id: existing.id, data: { read_at: new Date().toISOString() } }).catch(() => null);
+}
