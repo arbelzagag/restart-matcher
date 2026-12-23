@@ -61,12 +61,14 @@ export const adminLogActivity = createServerFn({ method: "POST" })
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
     const comeBack = data.outcome === "come_back_later" && data.activity_type !== "internal_note";
     const notRelevant = data.outcome === "not_relevant" && data.activity_type !== "internal_note";
-    // שתי התוצאות שמוציאות את הפנייה מהלוח: רק לפני שהוזמנה (שלבים 1–2). מועד חזרה — לא חובה.
+    // שתי התוצאות שמוציאות את הפנייה מהלוח: רק לפני שהוזמנה (שלבים 1–2). דחייה — חובה מועד חזרה.
     if (comeBack || notRelevant) {
       if (["approved", "did_not_happen", "future_opportunity"].includes(opp.sales_status) || (opp.operational_status && !["not_started", "awaiting_assignment"].includes(opp.operational_status))) {
         return { ok: false, errors: { outcome: "אפשר לסגור או לדחות רק פנייה שעדיין בשלב הבירור" } };
       }
     }
+    // דחייה בלי מועד חזרה — הפנייה הייתה יוצאת מהלוח בלי שום תזכורת, ונשכחת.
+    if (comeBack && !followupAt) return { ok: false, errors: { outcome: "כדי לדחות, יש לבחור מתי לחזור ללקוח (תזכורת)" } };
     if (followupAt && opp.next_followup_at && !data.replaceFollowup && !comeBack) {
       return { ok: false, conflict: { at: opp.next_followup_at, action: opp.next_action || "" } };
     }

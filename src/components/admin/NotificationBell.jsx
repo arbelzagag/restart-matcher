@@ -45,7 +45,7 @@ function whatOf(n) {
     case "no_lecturer_soon":
       return { icon: AlertTriangle, title: "בעוד 3 ימים, אין מרצה" };
     case "all_unavailable":
-      return { icon: Users, title: "כל המרצים לא זמינים" };
+      return { icon: Users, title: n.note === "0" ? "אין בקשות פתוחות למרצים" : "כל המרצים לא זמינים" };
     case "untouched":
       return { icon: Clock, title: "פנייה ממתינה 24 שעות" };
     default:
@@ -93,7 +93,7 @@ export default function NotificationBell() {
         : n.kind === "assignment_at_risk" ? [client, lecturer && `${lecturer} ביטל`]
         : n.kind === "no_answer" ? [client, `${n.note} ממתינים`]
         : n.kind === "no_lecturer_soon" ? [client, n.note && ddmm(n.note)]
-        : n.kind === "all_unavailable" ? [client, `${n.note} מרצים`]
+        : n.kind === "all_unavailable" ? [client, n.note === "0" ? "צריך לשלוח למרצים" : `${n.note} מרצים`]
         : n.kind === "untouched" ? [client, "עוד לא התקשרו"]
         : [client];
       return { ...n, ...whatOf(n), group: groupOf(opp?.status), second: second.filter(Boolean).join(" · "), search: `${client} ${lecturer} ${n.note}` };

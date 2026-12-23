@@ -1,4 +1,6 @@
 // פונקציות שרת לעמוד הפנייה: שמירת פרטים, מעבר שלב ושליחת בקשות זמינות — הכל דרך שכבת השמירה.
+import { FROZEN_MARK, unfreezeChecks } from "@/lib/schema/pipeline-sync.server";
+import { makeDb } from "@/lib/schema/db.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -14,6 +16,7 @@ const NUDGE_COOLDOWN_HOURS = 6;
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
+const MARKED_CANCELLED = "ניר סימן מהלוח: המרצה ביטל";
 
 function adminCtx(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -176,7 +179,11 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
-    const { opp, sent, complete } = await loadInquiry(service, data.id);
+    const { opp, sent: activeSent, complete } = await loadInquiry(service, data.id);
+    // בקשות שהוקפאו כשהפנייה חזרה לבירור נחשבות כנשלחו — הן נפתחות שוב במעבר להמתנה לתשובות.
+    const frozen = rowsOf(await service.entities.AvailabilityCheck.filter({ opportunity_id: opp.id, availability_request_status: "cancelled" }, { limit: 200 }))
+      .filter((c) => (c.response_note || "").includes(FROZEN_MARK));
+    const sent = [...activeSent, ...frozen];
     const current = stageByStatus(stageOf(opp)).num;
 
     const patch = {};
@@ -192,8 +199,10 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
     if (current === 6 && stage < 6) patch.actual_attendees = null;
     if (data.action === "call_done") {
       if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
-      patch.call_completed_at = new Date().toISOString();
-      stage = complete && sent.length ? 3 : 2;
+      // סימון חוזר לא דורס את מועד השיחה המקורי, ופנייה שכבר עברה את הבירור לא חוזרת אחורה.
+      if (!opp.call_completed_at) patch.call_completed_at = new Date().toISOString();
+      stage = current >= 3 ? current : complete && sent.length ? 3 : 2;
+      if (!Object.keys(patch).length && stage === current) return { ok: true, stage };
     } else if (stage > current && stage > 3) {
       return fail("ההתקדמות לשיבוץ נעשית מאזור השיבוץ, לפי תשובות המרצים");
     }
@@ -208,9 +217,14 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש להשלים את פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
     }
-    Object.assign(patch, STAGE_PATCH[stage]);
-    const res = await save("Opportunity", opp.id, patch);
-    return res.ok ? { ok: true, stage } : res;
+    // שלבים 3–4 נקבעים לפי התשובות (ממתינה לתשובות / ממתינה לשיבוץ) — לא נדרסים כשכבר נמצאים ביניהם.
+    if (stage === 3 && current === 4) Object.assign(patch, { operational_status: "coordinating" });
+    else if (!(stage === 3 && current === 3)) Object.assign(patch, STAGE_PATCH[stage]);
+    const res = Object.keys(patch).length ? await save("Opportunity", opp.id, patch) : { ok: true };
+    if (!res.ok) return res;
+    // השלב בפועל אחרי החישוב לפי התשובות (למשל: יש מרצה שאישר → ממתינה לשיבוץ).
+    const after = await service.entities.Opportunity.get(opp.id);
+    return { ok: true, stage: stageByStatus(stageOf(after)).num };
   });
 
 // ביטול הרצאה בכל שלב. הזמנה שאושרה → בוטלה; שעוד לא אושרה → לא יצאה לפועל.
@@ -264,10 +278,52 @@ export const adminMarkLecturerCancelled = createServerFn({ method: "POST" })
     ));
     const check = checks.find((c) => c.availability_request_status === "available");
     if (!check) return checks.some((c) => c.availability_request_status === "unavailable") ? { ok: true } : fail("לא נמצאה תשובת הזמינות של המרצה המשובץ");
-    const note = [check.response_note, "ניר סימן מהלוח: המרצה ביטל"].filter(Boolean).join(" · ");
+    const note = [check.response_note, MARKED_CANCELLED].filter(Boolean).join(" · ");
     const res = await save("AvailabilityCheck", check.id, {
       availability_request_status: "unavailable", responded_at: new Date().toISOString(), response_note: note.slice(0, 1000),
     });
+    return res.ok ? { ok: true } : res;
+  });
+
+// פתיחה מחדש של פנייה שנסגרה בטעות (בוטלה / לא יצאה לפועל / לא רלוונטי / לא התקיימה) — חוזרת למקום שבו הייתה.
+// בקשות שנסגרו יחד עם הפנייה נפתחות שוב, והמרצה המשובץ (אם היה) חוזר להיות משובץ.
+export const adminReopenInquiry = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id).catch(() => null);
+    if (!opp) return fail("הפנייה לא נמצאה");
+    let patch;
+    if (opp.operational_status === "not_held") patch = { operational_status: "assigned", not_held_reason: null };
+    else if (opp.operational_status === "cancelled") patch = { operational_status: opp.assigned_lecturer_id ? "assigned" : "coordinating", loss_reason: null };
+    else if (opp.sales_status === "did_not_happen") patch = { sales_status: opp.call_completed_at ? "in_review" : "new", loss_reason: null };
+    else return fail("הפנייה לא סגורה — אין מה לפתוח מחדש");
+    const res = await save("Opportunity", opp.id, patch);
+    if (!res.ok) return res;
+    // הרצאה מתוכננת שחזרה: הבקשה של המרצה המשובץ (שנסגרה עם הביטול) חוזרת להיות ״זמין״.
+    if (patch.operational_status === "assigned") {
+      const db = makeDb(service);
+      const sys = (args) => saveRecord({ service, mode: "app", actor: { system: true }, ...args });
+      await unfreezeChecks({ db, save: sys, opp: await service.entities.Opportunity.get(opp.id) }).catch(() => null);
+    }
+    const after = await service.entities.Opportunity.get(opp.id);
+    return { ok: true, stage: stageByStatus(stageOf(after)).num };
+  });
+
+// ביטול הסימון ״המרצה ביטל״ שניר עשה בטעות מהלוח — המרצה חוזר להיות משובץ ומאשר, והשיבוץ כבר לא בסיכון.
+export const adminUnmarkLecturerCancelled = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id);
+    if (opp.operational_status !== "assigned" || !opp.assigned_lecturer_id) return fail("אין בפנייה הרצאה מתוכננת עם מרצה משובץ");
+    const checks = rowsOf(await service.entities.AvailabilityCheck.filter({ opportunity_id: opp.id, lecturer_id: opp.assigned_lecturer_id }, { limit: 20 }));
+    const check = checks.find((c) => c.availability_request_status === "unavailable" && (c.response_note || "").includes(MARKED_CANCELLED));
+    if (!check) return fail("לא נמצא סימון ״המרצה ביטל״ שאפשר לבטל");
+    const note = (check.response_note || "").split(" · ").filter((p) => p !== MARKED_CANCELLED).join(" · ") || null;
+    const res = await save("AvailabilityCheck", check.id, { availability_request_status: "available", response_note: note, responded_at: new Date().toISOString() });
     return res.ok ? { ok: true } : res;
   });
 
@@ -301,7 +357,7 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
     }
     if (!data.date || !data.time) return fail("יש לבחור תאריך ושעה למועד הנגדי");
     const res = await save("AvailabilityCheck", check.id, {
-      availability_request_status: "pending", proposed_datetime: `${data.date}T${data.time}:00`,
+      availability_request_status: "pending", proposed_datetime: `${data.date}T${data.time}:00`, previous_answer: "unavailable",
       alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
     });
     return res.ok ? { ok: true } : res;
@@ -316,6 +372,8 @@ export const adminResendDate = createServerFn({ method: "POST" })
     const { service, save } = adminCtx(context);
     const { opp, checks } = await loadInquiry(service, data.id);
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+    if (["cancelled", "not_held", "completed"].includes(opp.operational_status) || ["did_not_happen", "future_opportunity"].includes(opp.sales_status))
+      return fail("הפנייה סגורה — אין למי לשלוח את המועד");
     const date = opp.requested_date || "";
     const time = opp.requested_time || "";
     if (!date || !time) return fail("יש לקבוע תאריך ושעה בפרטי ההזמנה לפני שליחת המועד לאישור");
@@ -360,6 +418,8 @@ export const adminReaskLecturers = createServerFn({ method: "POST" })
     const opp = await service.entities.Opportunity.get(data.id).catch(() => null);
     if (!opp) return fail("הפנייה לא נמצאה");
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+    if (["cancelled", "not_held", "completed"].includes(opp.operational_status) || ["did_not_happen", "future_opportunity"].includes(opp.sales_status))
+      return fail("הפנייה סגורה — כדי לשאול שוב, פתחו אותה מחדש");
     const date = opp.requested_date || "";
     const time = opp.requested_time || "";
     if (!date || !time) return fail("יש לקבוע תאריך ושעה לפני ששואלים שוב");

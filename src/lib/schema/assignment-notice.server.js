@@ -53,11 +53,14 @@ export async function reconfirmAssignedDate({ record, changed, db, save, actor }
   const date = (record.confirmed_datetime || "").slice(0, 10) || record.requested_date || "";
   const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";
   if (!date || !time) return;
-  const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, lecturer_id: record.assigned_lecturer_id, availability_request_status: "available" }, 5);
+  // גם בקשה שעוד ממתינה לאישור מועד קודם (שינוי שני) או שהמרצה כבר סירב לה — נשאלת על המועד האחרון.
+  const when = `${date}T${time.slice(0, 5)}:00`;
+  const checks = (await db.find("AvailabilityCheck", { opportunity_id: record.id, lecturer_id: record.assigned_lecturer_id, availability_request_status: { $in: ["available", "pending", "unavailable"] } }, 5))
+    .filter((c) => String(c.proposed_datetime || "").slice(0, 16) !== when.slice(0, 16));
   for (const c of checks) {
     await save({ entity: "AvailabilityCheck", id: c.id, data: {
-      availability_request_status: "pending", previous_answer: "available",
-      proposed_datetime: `${date}T${time.slice(0, 5)}:00`, alt_datetime: null, response_note: null, responded_at: null,
+      availability_request_status: "pending", previous_answer: c.availability_request_status === "pending" ? (c.previous_answer || "available") : c.availability_request_status,
+      proposed_datetime: when, alt_datetime: null, response_note: null, responded_at: null,
       sent_at: new Date().toISOString(),
     } }).catch(() => null);
   }

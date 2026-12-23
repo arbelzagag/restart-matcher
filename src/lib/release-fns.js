@@ -123,12 +123,29 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     const closedRows = closedIds.length ? rowsOf(await E.Lecturer.filter({ id: { $in: closedIds } }, { limit: 100 })) : [];
     const closed = closedRows.map((l) => ({ id: l.id, name: l.full_name || "" }));
 
+    // מרצים שאמרו ״זמין״ לפני השיבוץ שבוטל — נשאלים שוב אוטומטית על המועד הנוכחי, כדי שהפנייה לא תיתקע בלי בקשות.
+    const when = opp.requested_date && opp.requested_time ? `${opp.requested_date}T${String(opp.requested_time).slice(0, 5)}:00` : "";
+    const reasked = [];
+    if (when) {
+      // מי שאישר, וגם מי שעוד לא ענה כשהשיבוץ סגר את הבקשה שלו (לא מי שסירב, ולא מי שניר הסיר ידנית).
+      const live = new Set(all.filter((c) => c.availability_request_status !== "cancelled").map((c) => c.lecturer_id));
+      const targets = all.filter((c) => c.availability_request_status === "cancelled" && ["available", "pending"].includes(c.previous_answer) &&
+        c.lecturer_id !== lecturerId && !live.has(c.lecturer_id) && !(c.response_note || "").includes("הבקשה הוקפאה"));
+      for (const c of [...new Map(targets.map((c) => [c.lecturer_id, c])).values()]) {
+        const r = await saveRecord({ service, entity: "AvailabilityCheck", id: c.id, actor: system, data: {
+          availability_request_status: "pending", proposed_datetime: when, alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
+        } }).catch(() => ({ ok: false }));
+        if (r.ok) reasked.push(c.lecturer_id);
+      }
+    }
+    const reaskedNames = closed.filter((l) => reasked.includes(l.id)).map((l) => l.name);
+
     // 5. תיעוד בפנייה: מי, מתי ולמה (הערה פנימית — לא משנה את מצב הטיפול מול הלקוח).
     const name = lecturer?.full_name || "המרצה";
     const summary = [
       `השיבוץ של ${name} בוטל. סיבה: ${releaseReasonLabel(data.reason)}${data.note ? ` — ${data.note}` : ""}`,
       `נשלחה למרצה הודעה במערכת${mailed ? " ומייל ביטול ליומן" : ""}`,
-      closed.length ? `בקשות שנסגרו בשיבוץ הקודם: ${closed.map((l) => l.name).join(", ")}` : "",
+      reaskedNames.length ? `נשאלו שוב אוטומטית: ${reaskedNames.join(", ")}` : closed.length ? `בקשות שנסגרו בשיבוץ הקודם: ${closed.map((l) => l.name).join(", ")}` : "",
     ].filter(Boolean).join("\n");
     const logged = await saveRecord({
       service, entity: "CustomerActivity", actor,
@@ -139,5 +156,6 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     }).catch(() => ({ ok: false }));
     if (!logged.ok) warnings.push("התיעוד בפנייה לא נשמר");
 
-    return { ok: true, stage: stageByStatus(stageOf(released.record)).num, closed, warnings };
+    const fresh = await E.Opportunity.get(opp.id).catch(() => released.record);
+    return { ok: true, stage: stageByStatus(stageOf(fresh)).num, closed: closed.filter((l) => !reasked.includes(l.id)), reasked: reaskedNames, warnings };
   });

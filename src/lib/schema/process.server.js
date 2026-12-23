@@ -71,8 +71,12 @@ export const PROCESS = {
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system && !actor.correction) {
       const answers = id ? await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 5) : [];
       // ״מעוניין/ת״ בבקשה עם מועד פתוח אינו אישור זמינות — קודם קובעים מועד והמרצה מאשר אותו.
-      const ok = answers.some((c) => !isEmpty(c.proposed_datetime));
-      if (!ok) err("assigned_lecturer_id", answers.length
+      const dated = answers.filter((c) => !isEmpty(c.proposed_datetime));
+      // האישור חייב להיות למועד הנוכחי של הפנייה — אישור למועד קודם כבר לא תקף.
+      const day0 = (rec.requested_date || rec.confirmed_datetime || "").slice(0, 10);
+      const ok = dated.some((c) => !day0 || String(c.proposed_datetime).slice(0, 10) === day0);
+      if (!ok && dated.length) err("assigned_lecturer_id", "המרצה אישר מועד אחר מהמועד הנוכחי של הפנייה — המועד החדש נשלח אליו לאישור");
+      else if (!ok) err("assigned_lecturer_id", answers.length
         ? "המרצה סימן עניין במועד פתוח — יש לקבוע מועד ולקבל ממנו אישור זמינות לפני השיבוץ"
         : "אפשר לשבץ רק מרצה שענה שהוא זמין");
       else if (!(await eligibleLecturer(db, rec.assigned_lecturer_id))) err("assigned_lecturer_id", "המרצה אינו פעיל ולכן אי אפשר לשבץ אותו");
@@ -83,6 +87,14 @@ export const PROCESS = {
         if (others.some((o) => o.id !== id && (o.confirmed_datetime || o.requested_date || "").slice(0, 10) === day))
           err("assigned_lecturer_id", "המרצה כבר משובץ להרצאה אחרת באותו יום");
       }
+    }
+
+    // מועד שהשתנה אחרי שיבוץ: המרצה המשובץ לא יכול להיות משובץ להרצאה אחרת באותו יום.
+    if (!changed("assigned_lecturer_id") && anyChanged(changed, ["requested_date", "confirmed_datetime"]) && !isEmpty(rec.assigned_lecturer_id) && rec.operational_status === "assigned") {
+      const day = (rec.confirmed_datetime || rec.requested_date || "").slice(0, 10);
+      const others = day ? await db.find("Opportunity", { assigned_lecturer_id: rec.assigned_lecturer_id, operational_status: "assigned" }, 200) : [];
+      if (others.some((o) => o.id !== id && (o.confirmed_datetime || o.requested_date || "").slice(0, 10) === day))
+        err("requested_date", "המרצה המשובץ כבר מלמד הרצאה אחרת ביום הזה. בחרו יום אחר, או החליפו מרצה קודם");
     }
 
     // מרצה משובץ ⇔ הסטטוס התפעולי כבר לא בשלב שלפני השיבוץ.
@@ -195,6 +207,11 @@ export const PROCESS = {
       const opp = await db.get("Opportunity", rec.opportunity_id);
       if (isAnswerLocked(opp, rec.lecturer_id))
         err("availability_request_status", "השיבוץ להזדמנות הזו נסגר — אי אפשר לשנות תשובה");
+      // מועד שכבר עבר: המרצה לא יכול לאשר זמינות אליו (ניר יכול לתעד בדיעבד).
+      const day = String(rec.proposed_datetime || "").slice(0, 10);
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+      if (!actor.isAdmin && rec.availability_request_status === "available" && day && day < today)
+        err("availability_request_status", "מועד ההרצאה כבר עבר — אי אפשר לאשר אליו זמינות");
     }
   },
 };

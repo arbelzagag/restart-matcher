@@ -172,7 +172,9 @@ export async function listOpportunityViews(service, query = {}) {
       answers[r.status === "approved" && r.openDate ? "interested" : r.status === "declined" && r.altDate ? "alt" : r.status] += 1;
     });
     // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
-    const assignedCheck = invited.find((r) => r.lecturerId === o.assigned_lecturer_id);
+    // הבקשה הפעילה של המרצה המשובץ (אחרי החלפה ייתכן שיש לו גם בקשה ישנה שבוטלה — היא לא קובעת).
+    const mineAll = invited.filter((r) => r.lecturerId === o.assigned_lecturer_id);
+    const assignedCheck = mineAll.find((r) => r.status === "approved") || mineAll.find((r) => r.status !== "cancelled") || mineAll[0];
     const assignedAnswer = assignedCheck?.status;
     // המרצה המשובץ התבקש לאשר מועד חדש ועוד לא ענה — לא ״בסיכון״, אלא ממתינים לאישורו.
     const awaitingReconfirm = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&

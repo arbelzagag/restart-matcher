@@ -1,8 +1,14 @@
-import { Ban } from "lucide-react";
+import { useState } from "react";
+import { Ban, RotateCcw } from "lucide-react";
 import { labelOf } from "@/lib/enum-labels";
+import { useBoardActions } from "@/components/admin/board/useBoardActions";
 
 // פנייה שנסגרה: מה קרה וסיבת הביטול הקיימת. הפנייה וכל פרטיה נשמרים, ונגישים גם מכרטיס הלקוח.
 export default function ClosedInquiryNotice({ opportunity }) {
+  const { reopen } = useBoardActions();
+  const [busy, setBusy] = useState(false);
+  // נסגרה בטעות (בוטלה / לא יצאה לפועל / לא רלוונטי / לא התקיימה) — אפשר לפתוח מחדש. ״לחזור אליהם״ חוזרת מהמאגר.
+  const canReopen = ["cancelled", "not_held"].includes(opportunity.opStatus) || opportunity.salesStatus === "did_not_happen";
   const cancelled = opportunity.opStatus === "cancelled" || opportunity.salesStatus === "did_not_happen";
   const title = cancelled
     ? opportunity.lecturer ? "ההרצאה בוטלה" : "הפנייה בוטלה"
@@ -22,6 +28,16 @@ export default function ClosedInquiryNotice({ opportunity }) {
         </span>
       )}
       <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
+      {canReopen && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => { setBusy(true); await reopen(opportunity); setBusy(false); }}
+          className="ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-[13px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+        >
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> פתיחה מחדש
+        </button>
+      )}
     </div>
   );
 }

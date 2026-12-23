@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminMarkNotHeld, adminMarkLecturerCancelled } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminMarkNotHeld, adminMarkLecturerCancelled, adminUnmarkLecturerCancelled, adminReopenInquiry } from "@/lib/inquiry-fns";
 
 const firstError = (errors) => Object.values(errors || {})[0];
 
@@ -8,14 +8,14 @@ const firstError = (errors) => Object.values(errors || {})[0];
 // ואחריה הלוח נטען מחדש — כך הכרטיס עובר עמודה (או יוצא מהלוח) והפנייה מציגה את המצב החדש.
 export function useBoardActions() {
   const { reload } = useOpportunityStore();
-  const run = async (call, ok, failTitle) => {
+  const run = async (call, ok, failTitle, toastOptions) => {
     const res = await call().catch(() => ({ ok: false, errors: { _form: "בדקו את החיבור ונסו שוב" } }));
     if (res?.ok === false) {
       const error = firstError(res.errors);
       toast.error(failTitle, { description: error });
       return { ok: false, error, errors: res.errors };
     }
-    toast.success(ok);
+    toast.success(ok, toastOptions);
     await reload();
     return { ok: true };
   };
@@ -29,7 +29,15 @@ export function useBoardActions() {
         "ההרצאה סומנה כהתקיימה", "ההרצאה לא סומנה כהתקיימה"),
     markNotHeld: (o, reason) =>
       run(() => adminMarkNotHeld({ data: { id: String(o.id), reason } }), "ההרצאה סומנה כלא התקיימה", "הסימון לא נשמר"),
+    // סומן בטעות? ״ביטול״ בהודעה מחזיר את המרצה למצב משובץ ומאשר.
     markLecturerCancelled: (o) =>
-      run(() => adminMarkLecturerCancelled({ data: { id: String(o.id) } }), "סומן שהמרצה ביטל · השיבוץ בסיכון", "הסימון לא נשמר"),
+      run(() => adminMarkLecturerCancelled({ data: { id: String(o.id) } }), "סומן שהמרצה ביטל · השיבוץ בסיכון", "הסימון לא נשמר", {
+        duration: 10000,
+        action: { label: "ביטול", onClick: () => run(() => adminUnmarkLecturerCancelled({ data: { id: String(o.id) } }), "הסימון בוטל", "ביטול הסימון נכשל") },
+      }),
+    unmarkLecturerCancelled: (o) =>
+      run(() => adminUnmarkLecturerCancelled({ data: { id: String(o.id) } }), "הסימון בוטל · המרצה משובץ", "ביטול הסימון נכשל"),
+    // פנייה שנסגרה בטעות — חוזרת למקום שבו הייתה.
+    reopen: (o) => run(() => adminReopenInquiry({ data: { id: String(o.id) } }), "הפנייה נפתחה מחדש", "הפתיחה מחדש נכשלה"),
   };
 }

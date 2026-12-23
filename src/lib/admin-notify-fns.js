@@ -15,6 +15,10 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const LECTURE_HOURS = 2;
 // לא יוצרים התראות על אירועים ישנים מזה (למשל בהפעלה הראשונה).
 const LOOKBACK_DAYS = 14;
+// תזכורות מעקב שהמועד שלהן עבר — עד חודשיים אחורה (למשל אחרי חופשה).
+const REMINDER_LOOKBACK_DAYS = 60;
+// הרצאה שהסתיימה ולא סומנה — תזכורת חוזרת כל כמה ימים.
+const ENDED_REPEAT_DAYS = 3;
 const HISTORY_LIMIT = 200;
 // ספים — מועמדים למסך ההגדרות בעתיד.
 const NO_ANSWER_HOURS = 48;
@@ -42,6 +46,13 @@ function conditionsOf(v, now, touched) {
     const due = addHoursIL(pendingSent[0], NO_ANSWER_HOURS);
     if (due <= now) out.push({ kind: "no_answer", key: `noans:${v.id}:${pendingSent[0].slice(0, 16)}`, at: due, note: `${pendingSent.length}` });
   }
+  // המרצה המשובץ התבקש לאשר מועד חדש ולא ענה 48 שעות — דחוף (ההרצאה מתוכננת, והמועד לא מאושר).
+  if (v.awaitingReconfirm) {
+    const mine = (v.invited || []).find((r) => r.lecturerId === v.lecturer && r.status === "pending");
+    const sent = mine?.sentAt ? toIL(mine.sentAt) : null;
+    const due = sent ? addHoursIL(sent, NO_ANSWER_HOURS) : null;
+    if (due && due <= now) out.push({ kind: "no_answer", key: `reconf:${v.id}:${sent.slice(0, 16)}`, at: due, lecturerId: v.lecturer, note: "1" });
+  }
   // הרצאה בעוד 3 ימים (או פחות) ועדיין אין מרצה משובץ.
   if (!v.lecturer && v.status !== "אושרה" && v.date) {
     const lectureDay = v.date.slice(0, 10);
@@ -50,7 +61,8 @@ function conditionsOf(v, now, touched) {
     if (lectureDay >= today && from <= now) out.push({ kind: "no_lecturer_soon", key: `soon:${v.id}:${lectureDay}`, at: later(from, created), note: lectureDay });
   }
   // כל המרצים שנשאלו לא זמינים.
-  if (["ממתין לתשובות", "מרצה נבחר"].includes(v.status) && !a.approved && !a.interested && !a.alt && !a.pending && a.declined > 0) {
+  // (כולל מצב שבו לא נשארה אף בקשה פתוחה — למשל המרצים הועברו ללא פעילים או שהבקשות בוטלו — כדי שהפנייה לא תיתקע בשקט.)
+  if (["ממתין לתשובות", "מרצה נבחר"].includes(v.status) && !a.approved && !a.interested && !a.alt && !a.pending) {
     out.push({ kind: "all_unavailable", key: `allno:${v.id}:${a.declined}`, at: now, note: `${a.declined}` });
   }
   // פנייה חדשה שלא טופלה 24 שעות: אין תיעוד טיפול ואין מעקב.
@@ -87,18 +99,27 @@ async function createDueNotices(service, known, conds) {
   const since = addHoursIL(now, -24 * LOOKBACK_DAYS);
   const save = (args) => saveRecord({ service, mode: "app", actor: { system: true }, ...args });
   const opps = rowsOf(await service.entities.Opportunity.filter({}, { sort: "-updated_date", limit: 1000 }));
+  const reminderSince = addHoursIL(now, -24 * REMINDER_LOOKBACK_DAYS);
   for (const o of opps) {
+    // הרצאה שהסתיימה ולא סומנה (התקיימה / לא התקיימה): תזכורת, ושוב כל 3 ימים עד שמסמנים.
     if (o.operational_status === "assigned" && o.confirmed_datetime) {
       const endAt = addHoursIL(o.confirmed_datetime, LECTURE_HOURS);
-      const key = `ended:${o.id}:${String(o.confirmed_datetime).slice(0, 16)}`;
-      if (endAt && endAt <= now && endAt >= since && !known.has(key)) {
-        await notifyAdmins(save, { kind: "lecture_ended", opportunityId: o.id, lecturerId: o.assigned_lecturer_id, eventAt: endAt, key });
+      if (endAt && endAt <= now) {
+        const base = `ended:${o.id}:${String(o.confirmed_datetime).slice(0, 16)}`;
+        const round = Math.min(10, Math.floor((Date.parse(`${now}Z`) - Date.parse(`${endAt}Z`)) / (ENDED_REPEAT_DAYS * 864e5)));
+        const key = round > 0 ? `${base}:r${round}` : base;
+        const at = round > 0 ? addHoursIL(endAt, 24 * ENDED_REPEAT_DAYS * round) : endAt;
+        if (!known.has(key) && (round > 0 || endAt >= since)) {
+          await notifyAdmins(save, { kind: "lecture_ended", opportunityId: o.id, lecturerId: o.assigned_lecturer_id, eventAt: at, key });
+        }
       }
     }
-    if (o.next_followup_at) {
+    // תזכורת מעקב — רק בפנייה פתוחה.
+    const closed = ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen";
+    if (o.next_followup_at && !closed) {
       const at = String(o.next_followup_at).slice(0, 19);
       const key = `rem:${o.id}:${at.slice(0, 16)}`;
-      if (at <= now && at >= since && !known.has(key)) {
+      if (at <= now && at >= reminderSince && !known.has(key)) {
         await notifyAdmins(save, { kind: "reminder", opportunityId: o.id, note: o.next_action, eventAt: at, key });
       }
     }
@@ -109,6 +130,7 @@ async function createDueNotices(service, known, conds) {
     if (c.kind === "assignment_at_risk" && known.has(`riskopp:${c.opportunityId}`)) continue;
     await notifyAdmins(save, { kind: c.kind, opportunityId: c.opportunityId, lecturerId: c.lecturerId, note: c.note, eventAt: c.at, key: c.key });
   }
+  return opps;
 }
 
 const listNotices = async (service) =>
@@ -123,13 +145,23 @@ export const listAdminNotifications = createServerFn({ method: "GET" })
     const known = new Set(rows.map((n) => n.event_key));
     // התראת ״שיבוץ בסיכון״ שכבר נוצרה מעדכון המרצה מכסה את הפנייה.
     rows.filter((n) => n.kind === "assignment_at_risk").forEach((n) => known.add(`riskopp:${n.opportunity_id}`));
-    await createDueNotices(service, known, conds);
+    const opps = await createDueNotices(service, known, conds);
+    const oppById = new Map(opps.map((o) => [o.id, o]));
     rows = await listNotices(service);
     const seen = new Set();
     // ״טופל״: התראה על מצב שכבר לא קיים בפנייה.
     const resolved = (n) => {
       if (n.kind === "assignment_at_risk") return !riskOpps.has(n.opportunity_id);
       if (["no_answer", "no_lecturer_soon", "all_unavailable", "untouched"].includes(n.kind)) return !live.has(n.event_key);
+      const o = oppById.get(n.opportunity_id);
+      // ״ההרצאה הסתיימה״ — טופל כשסימנו התקיימה / לא התקיימה / בוטלה.
+      if (n.kind === "lecture_ended") return !!o && o.operational_status !== "assigned";
+      // תזכורת מעקב — טופל כשהפנייה נסגרה או שהמעקב סומן ״בוצע״ / הוחלף.
+      if (n.kind === "reminder") {
+        if (!o) return false;
+        const closedO = ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen";
+        return closedO || !o.next_followup_at || !String(n.event_key).endsWith(String(o.next_followup_at).slice(0, 16));
+      }
       return false;
     };
     return rows
