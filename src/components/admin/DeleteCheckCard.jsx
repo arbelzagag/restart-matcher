@@ -43,6 +43,14 @@ function boardText(b) {
   return { on: true, text: group ? `בלוח הראשי: ${group.title}, ${lane.label}` : `בלוח הראשי: ${b.stage}` };
 }
 
+// סינון רשימת התוצאות לפי הלוח הראשי. לקוח או מזהה שלא נמצא נחשבים "לא בלוח".
+const onBoard = (row) => Boolean(row.board && boardText(row.board).on);
+const BOARD_FILTERS = [
+  { key: "all", label: "הכל", test: () => true },
+  { key: "on", label: "בלוח הראשי", test: onBoard },
+  { key: "off", label: "לא בלוח הראשי", test: (r) => !onBoard(r) },
+];
+
 function downloadJson(value, fileName) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
@@ -136,12 +144,14 @@ export function DeleteCheckCard() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteRes, setDeleteRes] = useState(null);
+  const [boardFilter, setBoardFilter] = useState("all");
   const ids = parseIds(text);
 
   const run = async () => {
     setBusy(true);
     setError(null);
     setDeleteRes(null);
+    setBoardFilter("all");
     try {
       setResult(await checkBeforeDelete({ data: { ids } }));
       setChecked(ids);
@@ -225,8 +235,18 @@ export function DeleteCheckCard() {
               </span>
             </div>
           )}
+          {/* הסינון משפיע רק על התצוגה. המחיקה תמיד על כל הרשימה שנבדקה. */}
+          <div role="group" aria-label="סינון לפי הלוח הראשי" className="flex flex-wrap items-center gap-1">
+            <LayoutDashboard className="size-4 text-muted-foreground" aria-hidden />
+            {BOARD_FILTERS.map((f) => (
+              <Button key={f.key} size="sm" variant={boardFilter === f.key ? "default" : "outline"} aria-pressed={boardFilter === f.key} onClick={() => setBoardFilter(f.key)}>
+                {f.label} ({rows.filter(f.test).length})
+              </Button>
+            ))}
+          </div>
           <ul className="space-y-2">
-            {[...rows]
+            {rows
+              .filter(BOARD_FILTERS.find((f) => f.key === boardFilter).test)
               .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))
               .map((r) => (
                 <CheckRow key={r.id} row={r} />
