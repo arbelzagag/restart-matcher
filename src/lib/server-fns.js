@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
+import { noticeTime } from "@/lib/schema/notify.server";
 
 const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
 
@@ -230,11 +231,18 @@ export const listMyNotifications = createServerFn({ method: "GET" })
     const me = await findMyLecturer(context);
     if (!me) return [];
     // תזכורות נדנוד אינן מוצגות — הפיצ׳ר כבוי בשלב זה.
+    // ״לא נקראה״ = read_at ריק. השמירה כותבת null (לא משאירה את השדה חסר), ולכן $exists:false לא מצא אף הודעה —
+    // הסינון נעשה כאן, אחרי השליפה, ולא בשאילתה.
     const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
-      { lecturer_id: me.id, read_at: { $exists: false }, kind: { $ne: "availability_nudge" } },
-      { sort: "-created_date", limit: 20 }
+      { lecturer_id: me.id, kind: { $ne: "availability_nudge" } },
+      { sort: "-created_date", limit: 100 }
     );
-    return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
+    // רק מ-14 הימים האחרונים: הודעות ישנות שלא הוצגו בגלל הבאג לא קופצות עכשיו בבת אחת.
+    const since = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    return (Array.isArray(rows) ? rows : rows?.items || [])
+      .filter((n) => !n.read_at && noticeTime(n) >= since)
+      .slice(0, 20)
+      .map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
   });
 
 // סימון הודעה כנקראה — רק הודעה של המרצה המחובר.
