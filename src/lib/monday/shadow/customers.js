@@ -56,7 +56,11 @@ export const CUSTOMERS_SPEC = {
     }),
     // תוויות נוספות ב-Monday (שאין להן ערך ב-Base44) מותרות, ולא נחשבות הבדל.
     multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY),
-    locationField("address", "כתובת", C.address, (a) => a.address),
+    // בדחיפה: עמודת המיקום ב-Monday דורשת קואורדינטות, וללקוח ב-Base44 יש רק טקסט. ממתין להחלטה.
+    locationField("address", "כתובת", C.address, (a) => a.address, {
+      push: false,
+      pushNote: "ב-Monday זו עמודת מיקום, שדורשת קואורדינטות. ללקוח ב-Base44 יש רק טקסט.",
+    }),
     textField("contact_name", "שם מלא (איש קשר ראשי)", C.contactName, (a, ctx) => primaryOf(a, ctx)?.full_name),
     phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone || a.phone),
     emailField("contact_email", "מייל", C.email, (a, ctx) => primaryOf(a, ctx)?.email || a.email),

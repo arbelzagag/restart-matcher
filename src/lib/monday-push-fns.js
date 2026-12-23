@@ -14,9 +14,10 @@ import { MONDAY_PUSH, PUSH_BOARD_KEYS, pushTarget } from "@/lib/monday/push/conf
 import { checkPush, pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
+import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 
-const SPECS = { lecturers: LECTURERS_SPEC };
+const SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC };
 const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -32,8 +33,8 @@ function enabledTarget(key) {
 }
 
 async function freshPlan(context, target) {
-  const { board, report } = await buildShadowReport(context.getBase44().asServiceRole, target.key);
-  return { board, report, plan: pushPlan({ report }), truncated: report.truncated };
+  const { board, report, server } = await buildShadowReport(context.getBase44().asServiceRole, target.key);
+  return { board, report, server, plan: pushPlan({ report, spec: SPECS[target.key] }), truncated: report.truncated };
 }
 
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
@@ -91,7 +92,7 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const spec = SPECS[target.key];
     const base = linkBase(MONDAY_LINK, data.origin);
     if (!base) throw fail("כתובת הבסיס לקישור לא תקינה (רק https)", 400);
-    const { board, plan, truncated } = await freshPlan(context, target);
+    const { board, plan, truncated, server } = await freshPlan(context, target);
     // קריאה חלקית יכולה להסתיר פריט קיים, ואז היה נוצר פריט כפול — לא כותבים.
     if (truncated?.monday || truncated?.base44) throw fail("הקריאה נעצרה במגבלה, ולכן לא נכתב כלום", 409);
     const { accepted, rejected } = checkPush(plan, data.picks);
@@ -102,8 +103,9 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const service = context.getBase44().asServiceRole;
     const ids = [...new Set(accepted.map((r) => r.recordId))];
     const full = new Map(rowsOf(await service.entities[target.entity].filter({ id: { $in: ids } }, { limit: ids.length })).map((r) => [String(r.id), r]));
+    // ההקשר שהדוח חושב לפיו (למשל איש הקשר הראשי של לקוח). בורד בלי הקשר — רק התוויות.
     const labelCols = spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
-    const ctx = { labels: labelCols.length ? await readLabels(target.boardId, labelCols) : new Map() };
+    const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(target.boardId, labelCols) : new Map() };
     const fieldsOf = new Map(spec.fields.map((f) => [f.field, f]));
 
     const results = [];
@@ -117,7 +119,8 @@ export const applyMondayPush = createServerFn({ method: "POST" })
       try {
         const record = full.get(row.recordId);
         if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
-        const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, ctx);
+        const current = Object.fromEntries(row.fields.map((f) => [f.field, f.from]));
+        const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, ctx, current);
         out.skipped = skipped;
         out.fields = row.fields.map((f) => f.field).filter((f) => !skipped.some((s) => s.field === f));
         if (row.kind === "update") {

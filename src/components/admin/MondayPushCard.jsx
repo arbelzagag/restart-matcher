@@ -37,6 +37,8 @@ const SKIPS = {
   label_missing: "אין ב-Monday תווית בשם הזה",
   label_inactive: "התווית מושבתת ב-Monday",
   unsupported: "סוג עמודה שעוד לא נתמך",
+  no_coordinates: "אין קואורדינטות",
+  not_pushed: "לא נדחף בשלב הזה",
 };
 const RESULT = {
   written: { icon: CircleCheck, tone: "text-emerald-700", text: "נכתב" },
@@ -53,7 +55,12 @@ function downloadJson(value, fileName) {
 }
 
 const BANK = "bank_details";
-const shown = (f, v) => (f.field === BANK && v ? "מולא (התוכן לא מוצג)" : v || "ריק");
+const shown = (f, v) => {
+  if (f.field === BANK && v) return "מולא (התוכן לא מוצג)";
+  if (Array.isArray(v)) return v.length ? v.join(", ") : "ריק";
+  return v || "ריק";
+};
+const MAX = MONDAY_PUSH.maxPerRun;
 
 function PushRow({ row, boardId, route, selectable, checked, onToggle }) {
   return (
@@ -136,7 +143,8 @@ export function MondayPushCard() {
     try {
       const res = await previewMondayPush({ data: { board: key } });
       setPlan(res);
-      setSelected(new Set(res.rows.filter((r) => r.status === "ready").map((r) => r.key)));
+      // מסומנות מראש עד MAX שורות (המגבלה של דחיפה אחת).
+      setSelected(new Set(res.rows.filter((r) => r.status === "ready").slice(0, MAX).map((r) => r.key)));
       return res;
     } catch (e) {
       setError(e?.message || "הקריאה נכשלה");
@@ -259,18 +267,28 @@ export function MondayPushCard() {
             {s.held > 0 && ` ${s.held} מוחזקים בגלל כפילות.`}
             {s.clearMonday > 0 && ` ${s.clearMonday} שדות "יימחקו ב-Monday" לא נכללים בשלב הזה.`}
           </p>
+          {s.notPushed?.length > 0 && (
+            <ul className="space-y-0.5 text-xs text-amber-800">
+              {s.notPushed.map((f) => (
+                <li key={f.field}>
+                  {f.label}: לא נדחף בשלב הזה ({count(f.count, "שדה אחד", "שדות")}).{f.note && ` ${f.note}`}
+                </li>
+              ))}
+            </ul>
+          )}
           {(plan.truncated?.monday || plan.truncated?.base44) && <p className="text-sm text-amber-800">הקריאה נעצרה במגבלה, ולכן אי אפשר לכתוב.</p>}
 
           {ready.length > 0 && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => setSelected(new Set(ready.map((r) => r.key)))} disabled={writing}>
-                  סימון הכל
+                <Button size="sm" variant="outline" onClick={() => setSelected(new Set(ready.slice(0, MAX).map((r) => r.key)))} disabled={writing}>
+                  {ready.length > MAX ? `סימון ${MAX} הראשונות` : "סימון הכל"}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setSelected(new Set())} disabled={writing}>
                   ניקוי
                 </Button>
-                <Button className="ms-auto" onClick={() => setConfirmOpen(true)} disabled={!chosen.length || writing || busy || plan.truncated?.monday || plan.truncated?.base44}>
+                {chosen.length > MAX && <span className="text-xs text-amber-800">עד {MAX} שורות בכל דחיפה</span>}
+                <Button className="ms-auto" onClick={() => setConfirmOpen(true)} disabled={!chosen.length || chosen.length > MAX || writing || busy || plan.truncated?.monday || plan.truncated?.base44}>
                   {writing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
                   דחיפת {count(chosen.length, "שורה אחת", "שורות")} ל-Monday
                 </Button>

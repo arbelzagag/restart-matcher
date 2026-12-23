@@ -178,7 +178,8 @@ export function runShadow({ spec, items, records, ctx = {} }) {
       if (f.when && !f.when(rec, ctx)) continue;
       const bv = f.base44(rec, ctx) || {};
       for (const p of bv.problems || []) problems.push({ ...p, field: f.field, label: f.label });
-      if (blank(bv.value) && !bv.shown) continue;
+      // רק שדה שיש בו ערך לכתוב (write או value). ערך שמוצג בלבד (למשל סוג לקוח בלי קטגוריה) לא נכתב, ולכן לא מופיע.
+      if (blank(bv.write ?? bv.value)) continue;
       fields.push({ field: f.field, label: f.label, monday: bv.write ?? bv.shown ?? null, base44: bv.shown ?? null, action: f.direction === "undecided" ? "undecided" : "create_monday" });
     }
     rows.push({ kind: "base44_only", mondayItemId: null, base44Id: id, base44Url: urlOf(id), group: null, name: spec.nameOf(rec) || "(בלי שם)", match: null, actions: [held ? "hold_create" : "create_monday"], fields, problems });

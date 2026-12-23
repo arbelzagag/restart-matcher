@@ -152,6 +152,8 @@ async function customersReport(service, board) {
   const ctx = { labels, contacts: byId(d.Contact), oppsByAccount: groupBy(d.Opportunity, (o) => String(o.account_id)) };
   return {
     ...customersShadow({ items: monday.items, accounts: d.Account, ctx }),
+    // לשרת בלבד (שלב הדחיפה): אותו הקשר שהדוח חושב לפיו. לא חוזר לדפדפן.
+    __server: { ctx },
     columnLabels: labelsOut(labels),
     source: { mondayItems: monday.items, base44Records: d.Account, base44Related: { Contact: d.Contact, Opportunity: d.Opportunity } },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
@@ -240,5 +242,7 @@ export async function buildShadowReport(service, key) {
   const board = shadowBoard(key);
   const build = REPORTS[board?.key];
   if (!board?.ready || !build) throw Object.assign(new Error("הבורד הזה עוד לא נכנס לדוח הצל"), { status: 400 });
-  return { board, report: await build(service, board) };
+  // __server: נתונים לשימוש השרת בלבד. מוצאים מהדוח, כדי שלא יחזרו לדפדפן.
+  const { __server, ...report } = await build(service, board);
+  return { board, report, server: __server || null };
 }

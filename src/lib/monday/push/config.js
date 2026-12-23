@@ -15,6 +15,17 @@ export const MONDAY_PUSH = {
       columns: ["name", "color_mm1ag645", "email_mm15yz7y", "phonevwhqmkrh", "text_mm15z74", "link_mma9y5ft"],
       enabled: true,
     },
+    {
+      key: "customers",
+      boardId: "18445214542",
+      entity: "Account",
+      route: "accounts",
+      group: "topics",
+      linkColumn: "link_mma97cwe",
+      // הכתובת (location_mknytdr5) לא ברשימה: היא לא נדחפת בשלב הזה (customers.js).
+      columns: ["name", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6", "link_mma97cwe"],
+      enabled: true,
+    },
   ],
 };
 

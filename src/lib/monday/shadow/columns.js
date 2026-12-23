@@ -2,6 +2,7 @@
 // כל שדה: איך קוראים את העמודה ב-Monday (read), מה הערך המקביל ב-Base44 (base44), ואיך משווים (same).
 // direction: "both" — שני הצדדים עורכים · "to_monday" — Base44 קובע ונדחף ל-Monday.
 // type: סוג העמודה ב-Monday, כדי ששלב הדחיפה (push/values.js) יידע איך לכתוב את הערך.
+// push: false — השדה לא נדחף ל-Monday (pushNote: למה). pushValue — ערך לדחיפה שונה מהערך שבדוח.
 import { labelOf, valuesOf } from "@/lib/enum-labels";
 import {
   blank,
@@ -195,6 +196,8 @@ export const multiField = (field, label, col, get, known, opts = {}) => ({
   col,
   type: "dropdown",
   direction: "both",
+  // בדחיפה: תוויות ב-Monday שאין להן ערך ב-Base44 נשמרות (החלטה 15).
+  known,
   read: (m, ctx) => {
     const d = readDropdown(m.cols[col], ctx?.labels?.get(col)?.names);
     return { value: d.labels.length ? d.labels : null, shown: d.shown };
