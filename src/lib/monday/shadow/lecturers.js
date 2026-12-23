@@ -25,8 +25,8 @@ const STAGE_HE = { active: "פעיל", onboarding: "בקליטה", inactive: "ל
 const KNOWN = new Set(Object.values(STAGE_LABELS).flat());
 
 const mondayEmail = (m) => emailKey(m.values.email?.value) || null;
-// התאמה לפי טלפון או שם חלשה כשבשני הצדדים יש מייל והוא שונה.
-const sameEmailOrMissing = (m, r) => !mondayEmail(m) || !r.email || mondayEmail(m) === emailKey(r.email);
+// ייחודיות מרצה (המסמך): המייל הוא המפתח בשני הצדדים. התאמה לפי טלפון או שם היא תמיד רק הצעה לקישור,
+// גם כשבאחד הצדדים אין מייל: מרצה בלי מייל לא מותאם אוטומטית.
 
 export const LECTURERS_SPEC = {
   key: "lecturers",
@@ -57,8 +57,8 @@ export const LECTURERS_SPEC = {
   // סדר ההתאמה אחרי עמודת base44 ומזהה Monday: מייל, טלפון, שם ייחודי.
   matchers: [
     { key: "email", strong: true, item: mondayEmail, record: (r) => emailKey(r.email) || null },
-    { key: "phone", strong: sameEmailOrMissing, item: (m) => m.values.phone?.value || null, record: (r) => toE164(r.phone) || null },
-    { key: "name", strong: sameEmailOrMissing, item: (m) => m.name, record: (r) => nameKey(r.full_name) || null },
+    { key: "phone", strong: false, item: (m) => m.values.phone?.value || null, record: (r) => toE164(r.phone) || null },
+    { key: "name", strong: false, item: (m) => m.name, record: (r) => nameKey(r.full_name) || null },
   ],
   // רק ב-Monday: נוצר מרצה ב-Base44 רק עם שם ומייל תקין.
   createRule: (m) => ({ missing: [!m.name && "full_name", !m.values.email?.value && "email"].filter(Boolean) }),

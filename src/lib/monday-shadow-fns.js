@@ -18,6 +18,7 @@ import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
 import { blank, labelSets } from "@/lib/monday/shadow/values";
 import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
+import { bankText } from "@/lib/monday/sync/bank-text";
 import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -46,7 +47,8 @@ const FIELDS = {
 const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, Value: 500, OpportunityValue: 2000 };
 // שדות מחושבים בשרת, במקום שדות רגישים: רק אם מולאו פרטי בנק (החלטה 7), בלי התוכן.
 const DERIVED = {
-  Lecturer: { bank_filled: (r) => ["account_holder", "bank_name", "bank_branch", "bank_account_number"].some((k) => !blank(r[k])) },
+  // מולא = יש שורה לכתוב ל-Monday (אותה הגדרה שהסנכרון יכתוב לפיה). התוכן עצמו לא יוצא מהשרת.
+  Lecturer: { bank_filled: (r) => bankText(r) !== null },
 };
 
 // קריאת ישויות מ-Base44, עם סימון אם הקריאה נעצרה במגבלה.
