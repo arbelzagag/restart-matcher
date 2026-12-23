@@ -3,12 +3,13 @@
 // כל ההגדרות כאן, כדי שפאנל השליטה יוכל להחליף אותן בהמשך בלי לשנות את הלוגיקה.
 // הריפו ציבורי, ולכן המפתחות וכתובת ההעברה לא בקוד: הם נשמרים כסודות ב-Base44.
 export const MONDAY_WEBHOOK = {
-  path: "/api/monday/webhook",
-  // המפתח מגיע בכתובת (?token=...), כי ב-webhook שנוצר בממשק של Monday אי אפשר להוסיף כותרות.
-  tokenParam: "token",
+  // תחת /api/public-routes/: רק שם התצוגה המקדימה של Base44 מקבלת קריאות מבחוץ.
+  path: "/api/public-routes/monday-webhook",
+  // המפתח מגיע בכותרת, ולא בכתובת: כך הוא לא נרשם ביומני הבקשות.
+  tokenHeader: "x-api-key",
   // סוד עם מפתח אחד או כמה מפתחות מופרדים בפסיק. כמה מפתחות = החלפת מפתח בלי הפסקה:
-  // מוסיפים חדש, מעדכנים את הכתובת ב-Monday, ומוחקים את הישן.
-  keysSecret: "MondayWebhookToken",
+  // מוסיפים חדש, מעדכנים את הכותרת אצל השולח, ומוחקים את הישן.
+  keysSecret: "MondayWebhookKey",
   minKeyLength: 32,
   // סוד עם הכתובת שאליה מועבר ה-JSON (https בלבד).
   forwardSecret: "MondayWebhookForwardUrl",

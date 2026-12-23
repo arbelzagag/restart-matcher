@@ -1,5 +1,6 @@
 // החיבור של הטיפול בהתראה לשרת: קריאת הסודות, קריאת הבקשה, והעברה ברשת.
-// לא מעבירים, לא שומרים ולא מחזירים כותרות של הבקשה הנכנסת (הן כוללות הרשאה של האפליקציה).
+// מהכותרות נקראות רק כותרת המפתח והגודל. לא מעבירים, לא שומרים ולא מחזירים כותרות של הבקשה הנכנסת
+// (הן כוללות הרשאה של האפליקציה).
 import { secrets } from "base44:runtime";
 import { MONDAY_WEBHOOK } from "@/lib/monday/webhook/config";
 import { handleWebhook } from "@/lib/monday/webhook/handle";
@@ -28,12 +29,11 @@ async function forwardJson(url, text, timeoutMs) {
 }
 
 export async function mondayWebhook(request, config = MONDAY_WEBHOOK) {
-  const url = new URL(request.url);
   const declaredLength = request.headers.get("content-length");
   const tooLarge = Number(declaredLength) > config.maxBodyBytes;
   const bodyText = tooLarge ? "" : await request.text();
   const { status, body } = await handleWebhook(
-    { token: url.searchParams.get(config.tokenParam), bodyText, declaredLength },
+    { token: request.headers.get(config.tokenHeader), bodyText, declaredLength },
     webhookSetup(config),
     config,
     (to, text) => forwardJson(to, text, config.forwardTimeoutMs),

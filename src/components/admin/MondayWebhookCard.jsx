@@ -1,5 +1,5 @@
 // ── ה-webhook מ-Monday: מצב, ויצירת מפתח. למנהל בלבד. ──
-// המפתח נוצר בדפדפן ולא נשמר בשום מקום: שומרים אותו בסוד ב-Base44, ומדביקים את הכתובת ב-Monday.
+// המפתח נוצר בדפדפן ולא נשמר בשום מקום: שומרים אותו בסוד ב-Base44, ואצל השולח בכותרת x-api-key.
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleAlert, Copy, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -62,7 +62,7 @@ export function MondayWebhookCard() {
     load();
   }, []);
 
-  const url = key ? `${origin}${MONDAY_WEBHOOK.path}?${MONDAY_WEBHOOK.tokenParam}=${key}` : null;
+  const url = `${origin}${MONDAY_WEBHOOK.path}`;
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-3 p-4">
@@ -70,7 +70,7 @@ export function MondayWebhookCard() {
         <h2 className="text-lg font-semibold">Webhook מ-Monday</h2>
         <p className="text-sm text-muted-foreground">
           הכתובת מקבלת התראות מבורדי test_sync, ומעבירה את ה-JSON שהתקבל לכתובת ההעברה. היא לא עושה שום פעולה על סמך ההתראה. ערכים בעמודות פרטי הבנק
-          מוחלפים ב"(מולא)".
+          מוחלפים ב"(מולא)". המפתח נשלח בכותרת <code dir="ltr">{MONDAY_WEBHOOK.tokenHeader}</code>.
         </p>
       </header>
 
@@ -79,6 +79,8 @@ export function MondayWebhookCard() {
           {error}
         </p>
       )}
+      {origin && <CopyField label="הכתובת (POST)" value={url} />}
+
       {status && (
         <ul className="space-y-1 text-sm">
           <StatusLine ok={status.keys > 0}>
@@ -112,11 +114,10 @@ export function MondayWebhookCard() {
 
       {key && (
         <div className="space-y-3 rounded-lg border p-3">
-          <CopyField label={`המפתח, לשמירה בסוד ${MONDAY_WEBHOOK.keysSecret}`} value={key} />
-          <CopyField label="הכתובת להדבקה ב-Monday" value={url} />
+          <CopyField label={`המפתח: לשמירה בסוד ${MONDAY_WEBHOOK.keysSecret}, ואצל השולח בכותרת ${MONDAY_WEBHOOK.tokenHeader}`} value={key} />
           <p className="text-xs text-muted-foreground">
-            המפתח לא נשמר בשום מקום, ונעלם ברענון העמוד. כדי להחליף מפתח בלי הפסקה: שומרים בסוד את החדש ואת הישן מופרדים בפסיק, מעדכנים את הכתובת ב-Monday,
-            ואז מוחקים את הישן מהסוד.
+            המפתח לא נשמר בשום מקום, ונעלם ברענון העמוד. כדי להחליף מפתח בלי הפסקה: שומרים בסוד את החדש ואת הישן מופרדים בפסיק, מעדכנים את הכותרת אצל
+            השולח, ואז מוחקים את הישן מהסוד.
           </p>
         </div>
       )}
