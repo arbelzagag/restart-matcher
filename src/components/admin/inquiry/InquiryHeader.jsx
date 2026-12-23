@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, ChevronLeft, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import FormAnswersPanel from "./FormAnswersPanel";
+import { InquiryMenu, PhoneSourceTag } from "./InquiryMenu";
 import { cn } from "@/lib/utils";
 
 const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
@@ -10,7 +11,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ title, topic, date, time, format, location, source, formAnswers = [], submittedAt, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+export default function InquiryHeader({ opportunityId, title, topic, date, time, format, location, source, formAnswers = [], submittedAt, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const { pathname } = useLocation();
   const fromSite = source === "website";
   const virtual = format === "virtual";
@@ -39,6 +40,8 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
                     </button>
                   }
                 />
+              ) : source && !fromSite && opportunityId ? (
+                <PhoneSourceTag opportunityId={opportunityId} />
               ) : source && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground">
                   {fromSite ? <Globe className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
@@ -60,6 +63,7 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
                   <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
                 </Link>
               )}
+              {opportunityId && <InquiryMenu opportunityId={opportunityId} />}
             </div>
           </div>
 

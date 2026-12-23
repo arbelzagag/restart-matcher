@@ -1,6 +1,7 @@
 // נקודת הכתיבה היחידה לישויות הסכמה. כל יצירה, עדכון ומחיקה עוברים כאן.
 // mode "app": כללי שלמות + כללי תהליך + השלמות אוטומטיות. mode "import": כללי שלמות בלבד.
 import { SPECS, RESTRICT, CASCADE, ENTITY_LABELS } from "@/lib/schema/specs";
+import { logInquiryChange } from "@/lib/schema/inquiry-log.server";
 import { isEmpty, normalizePhone } from "@/lib/schema/fields";
 import { makeDb } from "@/lib/schema/db.server";
 import { checkIntegrity } from "@/lib/schema/integrity.server";
@@ -67,6 +68,8 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   } else {
     record = await db.update(entity, id, patch);
   }
+
+  if (mode === "app" && entity === "Opportunity") await logInquiryChange({ ...ctx, record });
 
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
   if (mode === "app" && AFTER[entity]) {

@@ -506,6 +506,7 @@ export default function InquiryWorkspace({ opportunity }) {
   return (
     <div className="mx-auto max-w-[1440px] px-5 py-5 md:px-8">
       <InquiryHeader
+        opportunityId={isNew ? undefined : opportunity?.id}
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
         topic={form.topic}
         date={form.date}

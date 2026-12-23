@@ -1,0 +1,43 @@
+{
+  "name": "InquiryLog",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string",
+      "description": "קישור → Opportunity"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["created", "stage", "field"],
+      "description": "נפתחה · מעבר שלב · שינוי שדה"
+    },
+    "text": {
+      "type": "string",
+      "description": "מה קרה, בעברית, כפי שמוצג ביומן"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "מי עשה את זה (User). ריק — טופס האתר או המערכת"
+    },
+    "actor_name": {
+      "type": "string",
+      "description": "שם המשתמש ברגע הפעולה"
+    },
+    "event_at": {
+      "type": "string",
+      "description": "מתי — שעון ישראל, בלי אזור זמן",
+      "format": "date-time"
+    }
+  },
+  "required": ["opportunity_id", "kind", "text", "event_at"],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
