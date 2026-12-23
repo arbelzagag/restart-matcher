@@ -7,13 +7,13 @@ import { adminLogActivity } from "@/lib/activity-fns";
 import { OUTCOMES, CLOSING_OUTCOMES } from "@/lib/customer-activity";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import OutcomeChips from "./OutcomeChips";
-import FollowupChips, { followupDate } from "./FollowupChips";
+import ReminderButton, { followupDate } from "./ReminderButton";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
 
 const NO_FOLLOWUP = { choice: "none", date: "", time: "09:00" };
 
 // ״כתוב עדכון…״ — שורה אחת סגורה; בלחיצה נפתח לכתיבה, ומתחת: מה המצב עכשיו (המצב הנוכחי מסומן מראש)
-// ומעקב בלחיצה אחת. העדכון עצמו הוא גם תיאור המעקב. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
+// ותזכורת (פעמון קטן ליד השמירה, לא חובה). העדכון עצמו הוא גם תיאור המעקב. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
 export default function ActivityForm({ opportunityId, activeFollowup, canClose = false, currentOutcome = "" }) {
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState("");
@@ -33,11 +33,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
     setOpen(false); setOutcome(""); setSummary(""); setFollowup(NO_FOLLOWUP); setConflict(null); setError("");
   };
   const comeBack = outcome === "come_back_later";
-  // לחזור מאוחר יותר: חייבים מועד חזרה, ולכן ״ללא״ מתחלף ב״שבוע הבא״. מעבר למצב אחר משאיר את המעקב שנבחר.
-  const chooseOutcome = (key) => {
-    setOutcome(key);
-    if (key === "come_back_later") setFollowup((f) => (f.choice === "none" ? { ...f, choice: "7" } : f));
-  };
+  const chooseOutcome = setOutcome;
 
   // mode: undefined (ניסיון ראשון) · "replace" (אישור החלפת המעקב) · "keep" (שמירה בלי מעקב חדש).
   const submit = async (mode) => {
@@ -46,8 +42,6 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
     if (!text) return setError("יש לכתוב את העדכון");
     if (!outcome) return setError("יש לבחור מה המצב עכשיו");
     const when = followupDate(followup);
-    if (followup.choice === "pick" && !when) return setError("יש לבחור תאריך ושעה למעקב");
-    if (comeBack && !when) return setError("יש לבחור מתי לחזור");
     const sendFollowup = !!when && mode !== "keep";
     if (sendFollowup && activeFollowup && mode !== "replace" && !comeBack) return setConflict(activeFollowup);
     setBusy(true);
@@ -98,16 +92,17 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
       />
       <div className="space-y-2.5 border-t border-border/70 px-3 py-2.5">
         <OutcomeChips options={outcomes} value={outcome} onChange={chooseOutcome} />
-        <FollowupChips value={followup} onChange={setFollowup} required={comeBack} />
-
         {conflict ? (
           <FollowupReplaceConfirm current={conflict} busy={busy} onReplace={() => submit("replace")} onKeep={() => submit("keep")} onBack={() => setConflict(null)} />
         ) : (
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <ReminderButton value={followup} onChange={setFollowup} />
+            <div className="flex items-center gap-1.5">
             <button type="button" disabled={busy} onClick={close} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
             <button type="button" disabled={busy} onClick={() => submit()} className="btn-primary !h-8 !px-4 !text-[13px]">
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} שמירה
             </button>
+            </div>
           </div>
         )}
         {error && <p className="text-[12.5px] font-medium text-destructive">{error}</p>}

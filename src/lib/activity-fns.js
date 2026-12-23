@@ -61,12 +61,11 @@ export const adminLogActivity = createServerFn({ method: "POST" })
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
     const comeBack = data.outcome === "come_back_later" && data.activity_type !== "internal_note";
     const notRelevant = data.outcome === "not_relevant" && data.activity_type !== "internal_note";
-    // שתי התוצאות שמוציאות את הפנייה מהלוח: רק לפני שהוזמנה (שלבים 1–2), ולחזור מאוחר יותר דורש מועד חזרה.
+    // שתי התוצאות שמוציאות את הפנייה מהלוח: רק לפני שהוזמנה (שלבים 1–2). מועד חזרה — לא חובה.
     if (comeBack || notRelevant) {
       if (["approved", "did_not_happen", "future_opportunity"].includes(opp.sales_status) || (opp.operational_status && !["not_started", "awaiting_assignment"].includes(opp.operational_status))) {
         return { ok: false, errors: { outcome: "אפשר לסגור או לדחות רק פנייה שעדיין בשלב הבירור" } };
       }
-      if (comeBack && !followupAt) return { ok: false, errors: { followup: "כדי לחזור מאוחר יותר יש לבחור מתי לחזור" } };
     }
     if (followupAt && opp.next_followup_at && !data.replaceFollowup && !comeBack) {
       return { ok: false, conflict: { at: opp.next_followup_at, action: opp.next_action || "" } };
@@ -89,7 +88,7 @@ export const adminLogActivity = createServerFn({ method: "POST" })
     }
     if (comeBack) {
       // ״הזדמנות עתידית״ (סטטוס קיים) יוצאת מהלוח; מועד החזרה נשמר כמעקב ומופיע במאגר ״לחזור אליהם״.
-      const c = await save("Opportunity", opp.id, { sales_status: "future_opportunity", next_followup_at: followupAt, next_action: data.followup.action });
+      const c = await save("Opportunity", opp.id, { sales_status: "future_opportunity", next_followup_at: followupAt, next_action: data.followup?.action || null });
       return c.ok ? { ok: true } : { ok: false, saved: true, errors: { _form: "התיעוד נשמר, אך הפנייה לא נדחתה" } };
     }
     if (followupAt) {
