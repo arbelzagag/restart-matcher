@@ -158,6 +158,8 @@ export const SPECS = {
     answered_by: en("answered_by"),
     answer_channel: en("answer_channel"),
     alt_datetime: dt,
+    previous_proposed_datetime: dt,
+    previous_answer: en("availability_request_status"),
   },
   LecturerContent: {
     monday_item_id: mid,

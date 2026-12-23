@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate, adminReaskLecturers } from "@/lib/inquiry-fns";
 import { adminReleaseAssignment } from "@/lib/release-fns";
 import { adminRecordAnswer, adminClearRecordedAnswer } from "@/lib/answer-fns";
 import { createInquiry } from "@/lib/create-inquiry";
@@ -209,6 +209,18 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // לשאול שוב את מי שאמר ״זמין״ לפני שיבוץ שבוטל — הבקשה שלהם נפתחת מחדש עם המועד הנוכחי.
+  const reask = () => run("reask", async () => {
+    const res = await adminReaskLecturers({ data: { id } });
+    if (res?.ok === false) return failWith("הבקשה לא נשלחה", res.errors);
+    res.failed.forEach((f) => toast.error(f.message));
+    toast.success(res.sent === 1 ? "נשאל מרצה אחד אם עדיין זמין" : `נשאלו ${res.sent} מרצים אם עדיין זמינים`, {
+      description: "הבקשה חוזרת אצלם לראש הרשימה עם התווית ״חיפוש מחדש״",
+    });
+    await reload();
+    return true;
+  });
+
   // ביטול שיבוץ / החלפת מרצה — עם סיבה והודעה למרצה. מחזיר { ok, closed } לחלון.
   const releaseAssignment = (payload) => run("release", async () => {
     const res = await adminReleaseAssignment({ data: { id, ...payload } });
@@ -241,5 +253,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { reask, releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

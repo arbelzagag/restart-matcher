@@ -10,7 +10,7 @@ import LecturerThumb from "./LecturerThumb";
 
 // החלפת מרצה — כפתור אחד. ניר בוחר: (1) כבר סגר עם מרצה אחר — ההרצאה עוברת אליו באותו שלב,
 // או (2) לבטל ולחזור להתאמה ושיבוץ (החלון הקיים). הודעות למרצים — לפי סימון של ניר.
-export default function SwapLecturerDialog({ open, onClose, opportunityId, currentId, currentName, past, canRelease, onRelease, invited = [] }) {
+export default function SwapLecturerDialog({ open, fromStage, onClose, opportunityId, currentId, currentName, past, canRelease, onRelease, invited = [] }) {
   const [q, setQ] = useState("");
   // הרשימה נפתחת רק בלחיצה על תיבת החיפוש — פחות עומס בפתיחת החלון.
   const [listOpen, setListOpen] = useState(false);
@@ -74,7 +74,7 @@ export default function SwapLecturerDialog({ open, onClose, opportunityId, curre
     <Dialog open={open} onOpenChange={(v) => !busy && !v && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} dir="rtl" className="max-w-[460px] gap-3 [&>button:last-child]:left-4 [&>button:last-child]:right-auto">
         <DialogHeader className="pe-8 text-right sm:text-right">
-          <DialogTitle className="text-[18px] font-bold">החלפת מרצה</DialogTitle>
+          <DialogTitle className="text-[18px] font-bold">{fromStage ? `יש מרצה משובץ: ${currentName || "מרצה"}` : "החלפת מרצה"}</DialogTitle>
         </DialogHeader>
         <p className="text-[13.5px] text-muted-foreground">מרצה משובץ: <span className="font-semibold text-foreground">{currentName || "מרצה"}</span></p>
 

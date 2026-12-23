@@ -229,7 +229,8 @@ export default function InquiryWorkspace({ opportunity }) {
       return setNotice("המעבר לשלב הבא נפתח אחרי סימון «השיחה התקיימה»");
     }
     // חזרה אחורה עם מרצה משובץ: קודם ביטול שיבוץ מפורש (סיבה והודעה למרצה), ומשם אפשר להמשיך אחורה.
-    if (n < stageNum && opportunity.lecturer && n <= 4) return setReleasing(true);
+    // חזרה לשלב לפני השיבוץ כשיש מרצה משובץ: שואלים מה קרה (סגרתי עם מרצה אחר / עדיין לא) — הפנייה לא זזה מעצמה.
+    if (n < stageNum && opportunity.lecturer && n <= 4) return setSwapping("stage");
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
@@ -427,6 +428,7 @@ export default function InquiryWorkspace({ opportunity }) {
       onRecordAnswer={actions.recordAnswer}
       onClearAnswer={actions.clearRecordedAnswer}
       onResendDate={actions.resendDate}
+      onReask={actions.reask}
       canSend={canSend}
       blockers={sendReasonsShort}
       override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: !isFilled(form, "date") || !isFilled(form, "time") }}
@@ -452,7 +454,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
   // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
-  const replaceLecturer = () => setSwapping(true);
+  const replaceLecturer = () => setSwapping("button");
   // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
   const pickAgain = (ids) => {
     setCelebration(null);
@@ -608,7 +610,8 @@ export default function InquiryWorkspace({ opportunity }) {
       <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
       {!isNew && opportunity.lecturer && (
         <SwapLecturerDialog
-          open={swapping}
+          open={!!swapping}
+          fromStage={swapping === "stage"}
           onClose={() => setSwapping(false)}
           opportunityId={opportunity.id}
           currentId={opportunity.lecturer}

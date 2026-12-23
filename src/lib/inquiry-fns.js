@@ -343,6 +343,44 @@ export const adminResendDate = createServerFn({ method: "POST" })
     return { ok: true, sent: sent.length, failed };
   });
 
+// לשאול שוב: מרצים שאמרו ״זמין״ לפני שיבוץ שבוטל אחר כך. הבקשה שלהם (שנסגרה בשיבוץ) נפתחת מחדש
+// כממתינה לתשובה עם המועד הנוכחי — אצל המרצה היא חוזרת לראש הבקשות עם התווית ״חיפוש מחדש״. רק ניר יוזם.
+export const reaskTargetsOf = (checks) => {
+  const live = new Set(checks.filter((c) => c.availability_request_status !== "cancelled").map((c) => c.lecturer_id));
+  return checks.filter((c) => c.availability_request_status === "cancelled" && c.previous_answer === "available" &&
+    c.delivery_status !== "draft" && !live.has(c.lecturer_id));
+};
+
+export const adminReaskLecturers = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id).catch(() => null);
+    if (!opp) return fail("הפנייה לא נמצאה");
+    if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
+    const date = opp.requested_date || "";
+    const time = opp.requested_time || "";
+    if (!date || !time) return fail("יש לקבוע תאריך ושעה לפני ששואלים שוב");
+    // כולל בקשות שבוטלו — loadInquiry מחזיר רק פעילות.
+    const checks = rowsOf(await service.entities.AvailabilityCheck.filter({ opportunity_id: opp.id }, { limit: 500 }));
+    const targets = reaskTargetsOf(checks);
+    if (!targets.length) return fail("אין מרצים לשאול שוב");
+    const sent = [];
+    const failed = [];
+    for (const check of targets) {
+      // פתיחה מחדש של בקשה שבוטלה — פעולת מערכת (מנהל אינו ״עונה״ כאן בשם המרצה).
+      const res = await save("AvailabilityCheck", check.id, {
+        availability_request_status: "pending", proposed_datetime: `${date}T${time}:00`,
+        alt_datetime: null, response_note: null, responded_at: null, sent_at: new Date().toISOString(),
+      }, { system: true });
+      if (res.ok) sent.push(check.lecturer_id);
+      else failed.push({ lecturerId: check.lecturer_id, message: Object.values(res.errors || {})[0] || "השליחה נכשלה" });
+    }
+    if (!sent.length) return fail(failed[0]?.message || "הבקשה לא נשלחה");
+    return { ok: true, sent: sent.length, failed };
+  });
+
 // ביטול בקשת זמינות למרצה אחד בלבד — ההזדמנות ובקשות שאר המרצים לא משתנות. הבקשה נעלמת מתצוגת המרצה.
 export const adminCancelInvite = createServerFn({ method: "POST" })
   .middleware([requireUser])

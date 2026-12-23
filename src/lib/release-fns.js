@@ -51,7 +51,8 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
       const res = await saveRecord({
         service, entity: "AvailabilityCheck", id: c.id, actor: system,
         // בלי responded_at: בקשה שבוטלה לא יכולה לשאת מועד תשובה, והוא נמחק אוטומטית בשמירה.
-        data: { availability_request_status: "cancelled" },
+        // המרצה ששחררו את השיבוץ שלו אינו ״אמר כן בפעם הקודמת״ — לא יוצע לשאול אותו שוב.
+        data: { availability_request_status: "cancelled", previous_answer: null, previous_proposed_datetime: null },
       }).catch((e) => fail(e.message));
       if (!res.ok) {
         await undo();

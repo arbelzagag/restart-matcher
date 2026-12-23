@@ -161,6 +161,8 @@ export async function listOpportunityViews(service, query = {}) {
         answerChannel: c.answer_channel || null,
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״.
         openDate: !c.proposed_datetime,
+        // התשובה לפני העדכון האחרון (בוטלה בשיבוץ / מועד חדש) — ״אמר כן בפעם הקודמת״.
+        previousAnswer: c.previous_answer || null,
       }));
     const answers = { approved: 0, declined: 0, pending: 0, interested: 0 };
     // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות. ״מעוניין/ת״ במועד פתוח אינו אישור זמינות.
@@ -294,6 +296,15 @@ export async function listRequestCards(service, lecturerId) {
         note: c.response_note || "",
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״: המרצה מתבקש לסמן עניין או להציע מועדים.
         openDate: !c.proposed_datetime,
+        // בקשה שעודכנה וממתינה שוב לתשובה: מועד חדש (״המועד עודכן״) או אותו מועד אחרי שיבוץ שבוטל (״חיפוש מחדש״).
+        update: c.availability_request_status === "pending" && c.previous_answer
+          ? {
+              kind: c.previous_proposed_datetime && c.previous_proposed_datetime !== c.proposed_datetime ? "date" : "reopen",
+              answer: c.previous_answer,
+              date: datePart(c.previous_proposed_datetime),
+              time: timePart(c.previous_proposed_datetime),
+            }
+          : null,
         awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,
