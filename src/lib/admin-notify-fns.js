@@ -61,8 +61,9 @@ function conditionsOf(v, now, touched) {
     if (lectureDay >= today && from <= now) out.push({ kind: "no_lecturer_soon", key: `soon:${v.id}:${lectureDay}`, at: later(from, created), note: lectureDay });
   }
   // כל המרצים שנשאלו לא זמינים.
-  // (כולל מצב שבו לא נשארה אף בקשה פתוחה — למשל המרצים הועברו ללא פעילים או שהבקשות בוטלו — כדי שהפנייה לא תיתקע בשקט.)
-  if (["ממתין לתשובות", "מרצה נבחר"].includes(v.status) && !a.approved && !a.interested && !a.alt && !a.pending) {
+  // (כולל מצב שבו כבר נשלחו בקשות ולא נשארה אף אחת פתוחה — למשל המרצים הועברו ללא פעילים או שהבקשות בוטלו —
+  // כדי שהפנייה לא תיתקע בשקט. פנייה שעוד לא שלחו בה לאף מרצה — לא מתריעים; הלוח כבר מראה אותה.)
+  if (["ממתין לתשובות", "מרצה נבחר"].includes(v.status) && (v.invited || []).length > 0 && !a.approved && !a.interested && !a.alt && !a.pending) {
     out.push({ kind: "all_unavailable", key: `allno:${v.id}:${a.declined}`, at: now, note: `${a.declined}` });
   }
   // פנייה חדשה שלא טופלה 24 שעות: אין תיעוד טיפול ואין מעקב.
