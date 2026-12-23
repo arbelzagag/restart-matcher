@@ -25,7 +25,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone, ca
   const { reload } = useOpportunityStore();
   const isNote = type === "internal_note";
   // ״לחזור מאוחר יותר״ ו״לא רלוונטי״ מוצעות רק בשלבי הבירור, לפני שהפנייה הוזמנה.
-  const outcomes = canClose ? OUTCOMES : OUTCOMES.filter((o) => !CLOSING_OUTCOMES.includes(o.key));
+  const outcomes = OUTCOMES.filter((o) => !o.retired && (canClose || !CLOSING_OUTCOMES.includes(o.key)));
   const comeBack = outcome === "come_back_later";
   const notRelevant = outcome === "not_relevant";
   const chooseOutcome = (key) => {

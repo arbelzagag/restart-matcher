@@ -10,8 +10,9 @@ export const OUTCOMES = [
   { key: "no_answer", label: "אין מענה" },
   { key: "in_progress", label: "בטיפול" },
   { key: "awaiting_client", label: "ממתין לתשובת לקוח" },
-  { key: "no_open_treatment", label: "אין טיפול פתוח" },
-  { key: "no_change", label: "ללא שינוי במצב" },
+  // שתי תוצאות ישנות: לא מוצעות עוד בטופס, נשארות רק כדי להציג רשומות עבר.
+  { key: "no_open_treatment", label: "אין טיפול פתוח", retired: true },
+  { key: "no_change", label: "ללא שינוי במצב", retired: true },
   // שתי תוצאות שמוציאות את הפנייה מהלוח: נדחתה לתאריך מאוחר (מאגר ״לחזור אליהם״), או נסגרה כלא רלוונטית.
   { key: "come_back_later", label: "לחזור מאוחר יותר" },
   { key: "not_relevant", label: "לא רלוונטי" },
