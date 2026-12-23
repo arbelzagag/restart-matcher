@@ -2,6 +2,7 @@
 // בוחרים בורד test_sync, מריצים, ורואים: מה הותאם, איפה יש הבדלים, מה היה נוצר ומה נדחה.
 // הורדת JSON מלאה: הדוח והנתונים כפי שנקראו (בבורדי test_sync הפרטים פיקטיביים).
 // יש גם הורדה בלי פרטים אישיים (מזהים, שדות, פעולות וקודי בעיה בלבד) — לשימוש בבורדים האמיתיים.
+// בבורדים של Monday (תשלומים, גבייה) ובמשובים (mode: "linked") הדוח מראה קישורים ומראות, לא התאמה ויצירה.
 import { useState } from "react";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, Loader2, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ const ACTION_TONE = {
   create_monday: "bg-emerald-100 text-emerald-800",
   reject_create: "bg-destructive/10 text-destructive",
   hold_create: "bg-amber-100 text-amber-800",
+  via_link: "bg-sky-100 text-sky-800",
 };
 const chip = (action) => ACTION_TONE[action] || "bg-muted text-muted-foreground";
 
@@ -87,6 +89,43 @@ function FieldsTable({ fields }) {
   );
 }
 
+const linkClass = "inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline";
+
+// לאן הפריט מקושר: הפריט בבורד האחר ב-Monday, והרשומה שלו ב-Base44.
+function Links({ links }) {
+  return (
+    <ul className="space-y-1 text-sm" data-links>
+      {links.map((l, i) => (
+        <li key={`${l.key}-${l.mondayItemId || l.base44Id || i}`} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-muted-foreground">
+            <bdi>{l.label}</bdi>:
+          </span>
+          {l.mondayItemId && (
+            <a href={mondayItemUrl(l.mondayBoardId, l.mondayItemId)} target="_blank" rel="noreferrer" className={linkClass}>
+              <ExternalLink className="size-3.5" aria-hidden />
+              <bdi>{l.mondayName || l.mondayItemId}</bdi>
+            </a>
+          )}
+          {l.base44Url ? (
+            <a href={l.base44Url} target="_blank" rel="noreferrer" className={linkClass}>
+              <ExternalLink className="size-3.5" aria-hidden />
+              Base44: <bdi>{l.base44Name || "רשומה"}</bdi>
+            </a>
+          ) : (
+            <span className="text-destructive">לא הותאם ל-Base44</span>
+          )}
+          {l.match && (
+            <span className="text-xs text-muted-foreground">
+              {MATCH_LABELS[l.match] || l.match}
+              {l.confirm ? " · צריך אישור" : ""}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Row({ row, boardId }) {
   return (
     <li className="space-y-2 rounded-lg border bg-card p-3">
@@ -112,6 +151,7 @@ function Row({ row, boardId }) {
           )}
         </div>
       </div>
+      {row.links?.length > 0 && <Links links={row.links} />}
       {row.actions.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {row.actions.map((a) => (
@@ -125,10 +165,10 @@ function Row({ row, boardId }) {
             <li key={`${p.code}-${i}`} className="flex items-start gap-1.5">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
-                {p.field ? `${p.label || FIELD_LABELS[p.field] || p.field}: ` : ""}
+                {p.field || p.label ? `${p.label || FIELD_LABELS[p.field] || p.field}: ` : ""}
                 {problemText(p)}
                 {p.mondayItemId && (
-                  <a href={mondayItemUrl(boardId, p.mondayItemId)} target="_blank" rel="noreferrer" className="ms-2 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline">
+                  <a href={mondayItemUrl(p.mondayBoardId || boardId, p.mondayItemId)} target="_blank" rel="noreferrer" className="ms-2 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline">
                     <ExternalLink className="size-3" aria-hidden />
                     הפריט ב-Monday
                   </a>
@@ -190,6 +230,7 @@ export function MondayShadowView() {
   };
 
   const s = result?.summary;
+  const linked = result?.mode === "linked";
   const rowsOf = (kind, pick = () => true) => (result?.rows || []).filter((r) => r.kind === kind && pick(r));
   const byMatch = s ? Object.entries(s.byMatch).map(([k, n]) => `${n} ${MATCH_LABELS[k] || k}`).join(" · ") : "";
 
@@ -249,6 +290,16 @@ export function MondayShadowView() {
 
       {result && (
         <div className="space-y-4">
+          {linked ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <Tile label="פריטים ב-Monday" value={s.mondayItems} />
+              <Tile label={s.linkedConfirm ? `מקושרים לרשומה ב-Base44 (${s.linkedConfirm} כהצעה)` : "מקושרים לרשומה ב-Base44"} value={s.linked} tone="text-emerald-700" />
+              <Tile label="קישור שלא הותאם ל-Base44" value={s.unresolved} tone={s.unresolved ? "text-destructive" : ""} />
+              <Tile label="בלי קישור" value={s.noLink} tone={s.noLink ? "text-amber-700" : ""} />
+              <Tile label="ישתנו במראה אחרי הסנכרון" value={s.viaLink} />
+              <Tile label="שונים מ-Base44 (לבדיקה בלבד)" value={s.infoDiff ?? 0} />
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Tile label="פריטים ב-Monday" value={s.mondayItems} />
             <Tile label={s.base44OnBoard !== s.base44Records ? `רשומות ב-Base44 (${s.base44OnBoard} שייכות לבורד)` : "רשומות ב-Base44"} value={s.base44Records} />
@@ -259,8 +310,9 @@ export function MondayShadowView() {
             <Tile label="הצעות קישור (צריך אישור)" value={s.needsConfirmation ?? 0} tone={s.needsConfirmation ? "text-amber-700" : ""} />
             {s.mondayOnlyAmbiguous > 0 && <Tile label="מתאימים לכמה רשומות (כפילות ב-Base44)" value={s.mondayOnlyAmbiguous} tone="text-destructive" />}
           </div>
-          {byMatch && <p className="text-sm text-muted-foreground">איך הותאמו: {byMatch}</p>}
-          {s.previousCopyLinks > 0 && (
+          )}
+          {byMatch && <p className="text-sm text-muted-foreground">{linked ? "איך הותאמו הפריטים המקושרים" : "איך הותאמו"}: {byMatch}</p>}
+          {!linked && s.previousCopyLinks > 0 && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
               {s.previousCopyLinks} רשומות ב-Base44 מקושרות היום לפריטים שלא נמצאים בבורד הזה (עותק קודם, או בורד אחר). בסנכרון הן יקושרו לפריטים בבורד ה-test_sync.
             </p>
@@ -303,6 +355,14 @@ export function MondayShadowView() {
             </details>
           )}
 
+          {linked ? (
+            <div className="space-y-2">
+              <Section title="בעיות קישור" hint="אין פריט מקושר, או שהפריט המקושר לא הותאם ל-Base44 (או רק כהצעה)" rows={rowsOf("linked", (r) => r.flagged)} boardId={result.board.id} open />
+              <Section title="ישתנו במראה" hint="המראה יציג את הערך של Base44 אחרי שבורד המקור יתעדכן" rows={rowsOf("linked", (r) => !r.flagged && r.changed)} boardId={result.board.id} />
+              <Section title="שונים מ-Base44, לבדיקה בלבד" hint="הסנכרון לא משנה את הערכים האלה" rows={rowsOf("linked", (r) => !r.flagged && !r.changed && r.infoDiff)} boardId={result.board.id} />
+              <Section title="תקינים" rows={rowsOf("linked", (r) => !r.flagged && !r.changed && !r.infoDiff)} boardId={result.board.id} />
+            </div>
+          ) : (
           <div className="space-y-2">
             <Section title="הותאמו, עם הבדלים" hint="Base44 קובע כשיש סתירה. שדה ששני הצדדים עורכים וריק ב-Base44 — מושלם מ-Monday" rows={rowsOf("pair", (r) => r.changed)} boardId={result.board.id} open />
             <Section title="התאמות כפולות" hint="כמה פריטים מתאימים לאותה רשומה, ולכן אף אחד מהם לא קושר" rows={rowsOf("conflict")} boardId={result.board.id} open />
@@ -310,6 +370,7 @@ export function MondayShadowView() {
             <Section title="רק ב-Base44" hint="רשומה ששייכת לבורד ולא הותאמה — נדחפת ל-Monday כפריט חדש" rows={rowsOf("base44_only")} boardId={result.board.id} />
             <Section title="הותאמו, בלי הבדלים" rows={rowsOf("pair", (r) => !r.changed)} boardId={result.board.id} />
           </div>
+          )}
         </div>
       )}
     </div>

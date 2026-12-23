@@ -2,16 +2,21 @@
 // מהדפדפן מגיע רק שם הבורד מתוך רשימה סגורה. הבורד, העמודות והשאילתה קבועים בקוד.
 // ב-Monday נקראים רק בורדי ה-test_sync. ב-Base44 נקראות הרשומות, וחוזרים לדפדפן רק השדות של הסנכרון.
 // התשובה כוללת גם את הנתונים כפי שנקראו (source), כדי לאתר תקלות בפענוח. בבורדי test_sync הפרטים פיקטיביים.
+// פרטי בנק לא יוצאים: מ-Base44 חוזר רק אם מולאו (bank_filled), ובעמודת הבנק ב-Monday התוכן מוחלף ב"(מולא)".
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { getBoardsStructure, listShadowItems } from "@/lib/monday/client.server";
 import { SHADOW_BOARD_KEYS, shadowBoard } from "@/lib/monday/shadow/boards";
+import { COLLECTION_COLUMN_IDS, COLLECTION_LABEL_COLUMNS, LECTURE_COLLECTION_STATUS, collectionShadow } from "@/lib/monday/shadow/collection";
 import { CUSTOMER_COLUMN_IDS, CUSTOMER_LABEL_COLUMNS, customersShadow } from "@/lib/monday/shadow/customers";
+import { FEEDBACK_COLUMN_IDS, FEEDBACK_LABEL_COLUMNS, feedbackShadow } from "@/lib/monday/shadow/feedback";
 import { LECTURE_COLUMN_IDS, LECTURE_LABEL_COLUMNS, lecturesShadow } from "@/lib/monday/shadow/lectures";
 import { LECTURER_COLUMNS, LECTURER_COLUMN_IDS, lecturersShadow } from "@/lib/monday/shadow/lecturers";
+import { pairInfo, structureChecks } from "@/lib/monday/shadow/linked";
+import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib/monday/shadow/payments";
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
-import { labelSets } from "@/lib/monday/shadow/values";
+import { blank, labelSets } from "@/lib/monday/shadow/values";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
@@ -26,6 +31,7 @@ const FIELDS = {
     "quoted_amount", "lead_source", "loss_reason", "is_volunteer", "is_accessible", "invitation_sent", "next_followup_at",
     "internal_notes", "requested_lecturer_id", "assigned_lecturer_id", "confirmed_datetime", "confirmed_location",
     "lecturer_fee", "actual_attendees", "no_client_charge", "requester_name", "requester_email", "requester_phone",
+    "client_payment_status", "lecturer_payment_status",
   ],
   Account: [
     "id", "monday_item_id", "account_name", "customer_type", "account_category", "industry", "registration_number",
@@ -36,6 +42,10 @@ const FIELDS = {
   OpportunityValue: ["opportunity_id", "value_id"],
 };
 const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, Value: 500, OpportunityValue: 2000 };
+// שדות מחושבים בשרת, במקום שדות רגישים: רק אם מולאו פרטי בנק (החלטה 7), בלי התוכן.
+const DERIVED = {
+  Lecturer: { bank_filled: (r) => ["account_holder", "bank_name", "bank_branch", "bank_account_number"].some((k) => !blank(r[k])) },
+};
 
 // קריאת ישויות מ-Base44, עם סימון אם הקריאה נעצרה במגבלה.
 async function readEntities(service, names) {
@@ -44,7 +54,8 @@ async function readEntities(service, names) {
   const truncated = [];
   names.forEach((n, i) => {
     const rows = rowsOf(lists[i]);
-    data[n] = rows.map((r) => pick(r, FIELDS[n]));
+    const derived = Object.entries(DERIVED[n] || {});
+    data[n] = rows.map((r) => ({ ...pick(r, FIELDS[n]), ...Object.fromEntries(derived.map(([k, fn]) => [k, fn(r)])) }));
     if (rows.length >= LIMITS[n]) truncated.push(n);
   });
   return { data, truncated };
@@ -60,6 +71,17 @@ async function readLabels(boardId, columnIds) {
 // ids: שם התווית לפי המזהה שלה, כדי שאפשר יהיה לשחזר את הדוח מקובץ ה-JSON.
 const labelsOut = (labels) =>
   Object.fromEntries([...labels].map(([id, l]) => [id, { active: [...l.active], inactive: [...l.inactive], ids: Object.fromEntries(l.names) }]));
+// מבנה כמה בורדים ← עמודות לפי מזהה בורד, ותוויות לעמודות שביקשו.
+const columnsByBoard = (structure) => new Map((structure.boards || []).map((b) => [String(b.id), b.columns || []]));
+const labelsFrom = (columns, ids) => new Map((columns || []).filter((c) => ids.includes(c.id)).map((c) => [c.id, labelSets(c)]));
+// עמודה רגישה בפריטים שחוזרים לדפדפן: התוכן מוחלף ב"(מולא)". הדוח עצמו קורא אותה רק כדי לדעת אם מולאה.
+const redact = (items, columnIds) =>
+  items.map((item) => ({
+    ...item,
+    column_values: (item.column_values || []).map((c) =>
+      columnIds.includes(c.id) ? { ...c, text: blank(c.text) ? c.text : "(מולא)", value: blank(c.text) ? c.value : null } : c
+    ),
+  }));
 const groupBy = (rows, keyOf) => {
   const map = new Map();
   for (const r of rows) map.set(keyOf(r), [...(map.get(keyOf(r)) || []), r]);
@@ -77,7 +99,7 @@ async function lecturersReport(service, board) {
   const report = lecturersShadow({ items: monday.items, lecturers, stageColumn: columns.find((c) => c.id === LECTURER_COLUMNS.stage) });
   return {
     ...report,
-    source: { mondayItems: monday.items, base44Records: lecturers },
+    source: { mondayItems: redact(monday.items, [LECTURER_COLUMNS.bank]), base44Records: lecturers },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
   };
 }
@@ -137,7 +159,82 @@ async function customersReport(service, board) {
   };
 }
 
-const REPORTS = { lecturers: lecturersReport, sales: salesReport, lectures: lecturesReport, customers: customersReport };
+// ── בורדים של Monday (תשלומים, גבייה) ובורד שבצד (משובים): קישורים ומראות בלבד. ──
+// הקישורים נפתרים דרך הדוח של בורד המקור (מרצים / הרצאות), כדי לדעת לאיזו רשומה ב-Base44 כל פריט מקושר שייך.
+
+async function paymentsReport(service, board) {
+  const lect = shadowBoard("lecturers");
+  const [structure, monday, linked, base44] = await Promise.all([
+    getBoardsStructure([board.id, lect.id]),
+    listShadowItems(board.id, PAYMENT_COLUMN_IDS),
+    listShadowItems(lect.id, LECTURER_COLUMN_IDS),
+    readEntities(service, ["Lecturer", "Opportunity"]),
+  ]);
+  const cols = columnsByBoard(structure);
+  const d = base44.data;
+  const source = lecturersShadow({ items: linked.items, lecturers: d.Lecturer, stageColumn: (cols.get(lect.id) || []).find((c) => c.id === LECTURER_COLUMNS.stage) });
+  const labels = labelsFrom(cols.get(board.id), PAYMENT_LABEL_COLUMNS);
+  const { checks, brokenMirrors } = structureChecks(board.id, cols);
+  const ctx = { labels, checks, brokenMirrors, lecturerPairs: pairInfo(source), lecturers: byId(d.Lecturer), opportunityList: d.Opportunity, sourceItems: byId(linked.items) };
+  return {
+    ...paymentsShadow({ items: monday.items, ctx }),
+    columnLabels: labelsOut(labels),
+    source: { mondayItems: monday.items, linkedBoardItems: redact(linked.items, [LECTURER_COLUMNS.bank]), base44Records: d.Lecturer, base44Related: { Opportunity: d.Opportunity } },
+    truncated: { monday: monday.truncated || linked.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated, relationsBasic: !!(monday.basic || linked.basic) },
+  };
+}
+
+async function collectionReport(service, board) {
+  const lec = shadowBoard("lectures");
+  const [structure, monday, linked, base44] = await Promise.all([
+    getBoardsStructure([board.id, lec.id]),
+    listShadowItems(board.id, COLLECTION_COLUMN_IDS),
+    listShadowItems(lec.id, [...LECTURE_COLUMN_IDS, LECTURE_COLLECTION_STATUS]),
+    readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer"]),
+  ]);
+  const cols = columnsByBoard(structure);
+  const d = base44.data;
+  const source = lecturesShadow({
+    items: linked.items,
+    opportunities: d.Opportunity,
+    ctx: { labels: labelsFrom(cols.get(lec.id), LECTURE_LABEL_COLUMNS), accounts: byId(d.Account), contacts: byId(d.Contact), lecturers: byId(d.Lecturer) },
+  });
+  const labels = labelsFrom(cols.get(board.id), COLLECTION_LABEL_COLUMNS);
+  const { checks, brokenMirrors } = structureChecks(board.id, cols);
+  const ctx = { labels, checks, brokenMirrors, lecturePairs: pairInfo(source), opportunities: byId(d.Opportunity), sourceItems: byId(linked.items) };
+  return {
+    ...collectionShadow({ items: monday.items, ctx }),
+    columnLabels: labelsOut(labels),
+    source: { mondayItems: monday.items, linkedBoardItems: linked.items, base44Records: d.Opportunity, base44Related: { Account: d.Account, Lecturer: d.Lecturer } },
+    truncated: { monday: monday.truncated || linked.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated, relationsBasic: !!(monday.basic || linked.basic) },
+  };
+}
+
+async function feedbackReport(service, board) {
+  const [labels, monday, base44] = await Promise.all([
+    readLabels(board.id, FEEDBACK_LABEL_COLUMNS),
+    listShadowItems(board.id, FEEDBACK_COLUMN_IDS),
+    readEntities(service, ["Lecturer", "Opportunity", "Account"]),
+  ]);
+  const d = base44.data;
+  const ctx = { labels, lecturers: byId(d.Lecturer), accounts: byId(d.Account), opportunities: byId(d.Opportunity), opportunityList: d.Opportunity };
+  return {
+    ...feedbackShadow({ items: monday.items, ctx }),
+    columnLabels: labelsOut(labels),
+    source: { mondayItems: monday.items, base44Records: d.Opportunity, base44Related: { Lecturer: d.Lecturer, Account: d.Account } },
+    truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
+  };
+}
+
+const REPORTS = {
+  lecturers: lecturersReport,
+  sales: salesReport,
+  lectures: lecturesReport,
+  customers: customersReport,
+  payments: paymentsReport,
+  collection: collectionReport,
+  feedback: feedbackReport,
+};
 
 export const readMondayShadow = createServerFn({ method: "POST" })
   .middleware([requireUser])

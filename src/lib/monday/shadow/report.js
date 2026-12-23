@@ -27,6 +27,7 @@ export const MATCH_LABELS = {
   email_name: "לפי מייל איש הקשר ושם",
   account_date: "לפי לקוח ותאריך",
   requester_email: "לפי מייל איש הקשר",
+  lecturer_date: "לפי מרצה ותאריך",
 };
 
 export const ACTION_LABELS = {
@@ -41,6 +42,14 @@ export const ACTION_LABELS = {
   hold_create: "לא ייווצר ב-Monday עד שהכפילות תתברר",
   undecided: "עוד לא הוחלט איך מסנכרנים",
   none: "ללא שינוי",
+  // בורדים של Monday ובורד שבצד (linked.js)
+  monday_board: "הבורד של Monday: הסנכרון לא כותב בו",
+  aside: "בצד בשלב הראשון (החלטה 8): הסנכרון לא נוגע",
+  monday_owned: "של Monday, ללא שינוי",
+  via_link: "ישתנה במראה, כשבורד המקור יתעדכן לפי Base44",
+  mirror_broken: "המראה שבור, ולכן לא יתעדכן",
+  info: "שונה (לבדיקה בלבד)",
+  unresolved: "אין השוואה: הקישור לא הותאם ל-Base44",
 };
 
 export const PROBLEM_LABELS = {
@@ -61,6 +70,16 @@ export const PROBLEM_LABELS = {
   previous_copy: "מקושר היום לפריט שלא נמצא בבורד הזה (עותק קודם, או פריט בבורד אחר)",
   ambiguous_match: "מתאים לכמה רשומות ב-Base44 (כנראה כפילות), ולכן לא קושר ולא נפתחת רשומה חדשה",
   ambiguous_record: "אחת מכמה רשומות שמתאימות לאותו פריט ב-Monday (כנראה כפילות), ולכן לא נוצר לה פריט",
+  // בורדים של Monday ובורד שבצד (linked.js)
+  no_link: "אין פריט מקושר",
+  many_links: "מקושרים כמה פריטים, וצפוי אחד",
+  link_unmatched: "הפריט המקושר לא הותאם לרשומה ב-Base44",
+  link_needs_confirmation: "הפריט המקושר הותאם ל-Base44 רק כהצעה, שמישהו צריך לאשר",
+  link_conflict: "הפריט המקושר הוא אחד מכמה פריטים שמתאימים לאותה רשומה ב-Base44, ולכן לא קושר",
+  label_no_lecturer: "אין ב-Base44 מרצה בשם הזה",
+  label_many_lecturers: "יש ב-Base44 כמה מרצים בשם הזה",
+  feedback_no_lecture: "לא נמצאה ב-Base44 הרצאה לפי המרצה והתאריך, או לפי שם המוסד והתאריך",
+  feedback_many_lectures: "נמצאו ב-Base44 כמה הרצאות מתאימות, ולכן אין הצעה",
 };
 
 export const problemText = (p) => {
@@ -74,18 +93,20 @@ export function exportableReport(report) {
   return {
     readAt: report.readAt,
     board: report.board,
+    ...(report.mode ? { mode: report.mode } : {}),
     truncated: report.truncated,
     summary: report.summary,
     checks: (report.checks || []).map((c) => ({ code: c.code })),
     rows: report.rows.map((r) => ({
       kind: r.kind,
       mondayItemId: r.mondayItemId,
-      base44Id: r.base44Id,
-      match: r.match,
+      base44Id: r.base44Id ?? null,
+      match: r.match ?? null,
+      ...(r.links ? { links: r.links.map((l) => ({ key: l.key, mondayItemId: l.mondayItemId, base44Id: l.base44Id, match: l.match, ...(l.confirm ? { confirm: true } : {}) })) } : {}),
       ...(r.confirm ? { confirm: true } : {}),
       actions: r.actions,
       fields: r.fields.map((f) => ({ field: f.field, action: f.action, ...(f.mondayDefault ? { mondayDefault: true } : {}) })),
-      problems: r.problems.map((p) => ({ code: p.code, ...(p.field ? { field: p.field } : {}), ...(p.fields ? { fields: p.fields } : {}), ...(p.ids ? { ids: p.ids } : {}), ...(p.mondayItemId ? { mondayItemId: p.mondayItemId } : {}) })),
+      problems: r.problems.map((p) => ({ code: p.code, ...(p.field ? { field: p.field } : {}), ...(p.fields ? { fields: p.fields } : {}), ...(p.ids ? { ids: p.ids } : {}), ...(p.mondayItemId ? { mondayItemId: p.mondayItemId } : {}), ...(p.mondayBoardId ? { mondayBoardId: p.mondayBoardId } : {}) })),
     })),
   };
 }

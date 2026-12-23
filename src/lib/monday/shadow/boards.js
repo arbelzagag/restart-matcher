@@ -1,5 +1,7 @@
 // ── כלי פיתוח: דוח צל. קריאה בלבד — לא כותב לא ל-Monday ולא ל-Base44. ──
-// ארבעת בורדי ה-test_sync שהסנכרון משתמש בהם. בורד נכנס לדוח רק כשהלוגיקה שלו נבנתה (ready).
+// בורדי ה-test_sync. בורד נכנס לדוח רק כשהלוגיקה שלו נבנתה (ready).
+// ארבעת הראשונים מסונכרנים מול רשומות ב-Base44. תשלומים וגבייה של Monday, ומשובים בצד (החלטה 8):
+// בהם הדוח בודק רק קישורים ומראות (linked.js).
 // המזהים לקוחים מרשימת הקריאה של test_sync, ולכן אין כאן דרך לפנות לבורד אחר.
 import { STRUCTURE_BOARDS } from "@/lib/monday/structure-boards";
 
@@ -10,6 +12,9 @@ export const SHADOW_BOARDS = [
   { key: "sales", id: "18445214468", ready: true },
   { key: "lectures", id: "18445214577", ready: true },
   { key: "customers", id: "18445214542", ready: true },
+  { key: "payments", id: "18445214612", ready: true },
+  { key: "collection", id: "18445214602", ready: true },
+  { key: "feedback", id: "18445214495", ready: true },
 ].map((b) => ({ ...b, name: nameOf(b.id) }));
 
 export const SHADOW_BOARD_KEYS = SHADOW_BOARDS.map((b) => b.key);

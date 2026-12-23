@@ -3,13 +3,14 @@
 // Base44 קובע כשיש סתירה, ותווית מושבתת נקראת כריקה.
 import { emailField, nameField, phoneField, statusField } from "@/lib/monday/shadow/columns";
 import { runShadow } from "@/lib/monday/shadow/engine";
-import { emailKey, labelSets, nameKey, toE164 } from "@/lib/monday/shadow/values";
+import { emailKey, labelSets, nameKey, readText, toE164 } from "@/lib/monday/shadow/values";
 
 export const LECTURER_COLUMNS = {
   stage: "color_mm1ag645",
   email: "email_mm15yz7y",
   phone: "phonevwhqmkrh",
   link: "link_mma9y5ft",
+  bank: "text_mm15z74",
 };
 export const LECTURER_COLUMN_IDS = Object.values(LECTURER_COLUMNS);
 
@@ -40,6 +41,16 @@ export const LECTURERS_SPEC = {
       known: KNOWN,
       shownOf: (r) => STAGE_HE[r.lecturer_stage] || r.lecturer_stage || null,
     }),
+    // החלטה 7: פרטי הבנק נדחפים מ-Base44 ל-Monday, ורק המרצה משנה אותם. איך לכתוב אותם בעמודת הטקסט עוד לא הוחלט,
+    // ולכן מוצג רק אם מולא בכל צד. התוכן לא נקרא לדוח (ב-Base44 השרת מחזיר רק bank_filled).
+    {
+      field: "bank_details",
+      label: "פרטי חשבון בנק (רק אם מולא)",
+      col: LECTURER_COLUMNS.bank,
+      direction: "undecided",
+      read: (m) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
+      base44: (r) => (r.bank_filled ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
+    },
   ],
   // סדר ההתאמה אחרי עמודת base44 ומזהה Monday: מייל, טלפון, שם ייחודי.
   matchers: [
