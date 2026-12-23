@@ -115,6 +115,7 @@ function PushRow({ row, boardId, route, selectable, checked, onToggle }) {
 function VerifyLine({ verify }) {
   if (!verify) return null;
   if (verify.error) return <p className="text-xs text-amber-800">האימות אחרי הכתיבה לא הצליח ({verify.error}). לחצו "רענון" ובדקו.</p>;
+  if (verify.skipped) return <p className="text-xs text-amber-800">בהרצה הזו לא נעשה אימות, כדי שהתשובה תגיע בזמן. הרשימה המעודכנת למטה היא האימות: מה שנכתב כבר לא מופיע בה.</p>;
   const ok = verify.ok === verify.checked && !verify.truncated;
   const s = verify.summary;
   return (
@@ -250,7 +251,7 @@ export function MondayPushCard() {
               </p>
               {applied.outOfTime > 0 && (
                 <p className="text-xs text-amber-800">
-                  הכתיבה נעצרה אחרי {Math.round(applied.timeBudgetMs / 1000)} שניות, כדי שהתשובה תגיע בזמן. {count(applied.outOfTime, "שורה אחת לא נוסתה", "שורות לא נוסו")}: הן מופיעות ברשימה המעודכנת, ואפשר לדחוף אותן עכשיו.
+                  הכתיבה נעצרה אחרי כ-{Math.round(applied.timeBudgetMs / 1000)} שניות, כדי שהתשובה תגיע בזמן. {count(applied.outOfTime, "שורה אחת לא נוסתה", "שורות לא נוסו")}: הן מופיעות ברשימה המעודכנת, ואפשר לדחוף אותן עכשיו.
                 </p>
               )}
               <VerifyLine verify={applied.verify} />

@@ -121,6 +121,7 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ context, data }) => {
+    const started = Date.now();
     adminOnly(context);
     const target = enabledTarget(data.board);
     const spec = SPECS[target.key];
@@ -149,8 +150,9 @@ export const applyMondayPush = createServerFn({ method: "POST" })
 
     const results = [];
     let stopped = false;
-    // השורה הראשונה תמיד נכתבת; משם, שורה חדשה מתחילה רק בתוך זמן הכתיבה.
-    const deadline = Date.now() + MONDAY_PUSH.timeBudgetMs;
+    // השורה הראשונה תמיד נכתבת; משם, שורה חדשה מתחילה רק בתוך זמן הכתיבה (מתחילת הבקשה).
+    const deadline = started + MONDAY_PUSH.timeBudgetMs;
+    const planMs = Date.now() - started;
     let outOfTime = 0;
     for (const row of accepted) {
       const out = { key: row.key, kind: row.kind, itemId: row.itemId, recordId: row.recordId, name: row.name, fields: [], skipped: [] };
@@ -188,6 +190,9 @@ export const applyMondayPush = createServerFn({ method: "POST" })
         stopped = true;
       }
     }
-    const verify = await verifyPush(context, target, results);
-    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results, verify, outOfTime, timeBudgetMs: MONDAY_PUSH.timeBudgetMs };
+    const writeMs = Date.now() - started - planMs;
+    const verify = Date.now() - started < MONDAY_PUSH.verifyBeforeMs ? await verifyPush(context, target, results) : { skipped: "time" };
+    // הזמנים נשמרים בקובץ התוצאה, כדי לכוון את זמן הכתיבה לפי מה שקורה בפועל.
+    const timing = { planMs, writeMs, totalMs: Date.now() - started };
+    return { ...head, written: results.filter((r) => r.status === "written").length, rejected: [], results, verify, outOfTime, timeBudgetMs: MONDAY_PUSH.timeBudgetMs, timing };
   });
