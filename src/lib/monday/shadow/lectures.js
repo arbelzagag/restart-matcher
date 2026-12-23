@@ -45,6 +45,7 @@ export const LECTURE_COLUMNS = {
   fee: "numeric_mm8cgwbs",
   attendees: "numeric_mkvty2vf",
   leadSource: "color_mknywps0",
+  project: "single_selected0mf8l",
   link: "link_mma92g6a",
 };
 export const LECTURE_COLUMN_IDS = Object.values(LECTURE_COLUMNS);
@@ -54,6 +55,7 @@ export const LECTURE_LABEL_COLUMNS = [
   LECTURE_COLUMNS.accessible,
   LECTURE_COLUMNS.volunteer,
   LECTURE_COLUMNS.leadSource,
+  LECTURE_COLUMNS.project,
 ];
 
 // "סטטוס" ← לפי מצב ההרצאה ב-Base44. "שיחה ראשונית" ו"עוד לא קורה בוודאות" מושבתות ונקראות כריקות.
@@ -91,17 +93,24 @@ export const LECTURES_SPEC = {
   nameOf: (o) => o.opportunity_title,
   onBoard: lectureOnBoard,
   fields: [
-    // שם הפריט: עוד אין מוסכמה (שם הלקוח או נושא ההרצאה) — מוצג בלבד.
-    nameField("opportunity_title", "שם (Name)", (o) => o.opportunity_title, { direction: "undecided" }),
+    // שם הפריט: שם הפנייה, כמו בפריטים הקיימים בבורד. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.
+    nameField("opportunity_title", "שם (Name)", (o) => o.opportunity_title, { direction: "create_only" }),
     statusField("operational_status", "סטטוס", C.status, lectureLabels, {
       direction: "to_monday",
       known: LECTURE_STATUS_LABELS,
       shownOf: (o) => (o.sales_status === "approved" ? labelOf("operational_status", o.operational_status) : labelOf("sales_status", o.sales_status)) || null,
     }),
     dateField("confirmed_datetime", "תאריך ושעה", C.datetime, (o) => base44Instant(o.confirmed_datetime), { direction: "to_monday" }),
-    relationField("assigned_lecturer", "מרצה (Duplicate of רשימת מרצים)", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id, ctx)),
+    // בדחיפה: הפריט בבורד המרצים שעמודת base44 שלו מצביעה על המרצה המשובץ (לפי מזהה, לא לפי שם).
+    relationField("assigned_lecturer", "מרצה (Duplicate of רשימת מרצים)", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id, ctx), {
+      relationBoard: "lecturers",
+      pushValue: (o) => o.assigned_lecturer_id || null,
+    }),
     textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday" }),
-    relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name),
+    relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
+      relationBoard: "customers",
+      pushValue: (o) => o.account_id || null,
+    }),
     textField("requester_name", "איש קשר", C.contactName, contactName, { direction: "to_monday" }),
     phoneField("requester_phone", "מספר איש קשר", C.phone, contactPhone, { direction: "to_monday" }),
     emailField("requester_email", "מייל איש קשר", C.email, contactEmail, { direction: "to_monday" }),
@@ -113,6 +122,11 @@ export const LECTURES_SPEC = {
     numberField("lecturer_fee", "שכר מרצה", C.fee, (o) => o.lecturer_fee, { direction: "to_monday" }),
     numberField("actual_attendees", "כמות משתתפים", C.attendees, (o) => o.actual_attendees),
     enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { direction: "to_monday" }),
+    // "פרויקט": פריט ש-Base44 יוצר מקבל "עצמאי ריסטארט". בפריט קיים לא מושווה.
+    statusField("project", "פרויקט", C.project, () => ["עצמאי ריסטארט"], {
+      direction: "create_only",
+      known: new Set(["עצמאי ריסטארט", "מוקד חינוך", "בית ברל", "יד לבנים"]),
+    }),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם (פנייה או לקוח) + יום, או מייל איש הקשר.
   matchers: [
@@ -145,9 +159,9 @@ export const LECTURES_SPEC = {
     };
   },
   notes: [
-    "שם הפריט מוצג בלבד: עוד אין מוסכמה אם הוא שם הלקוח או נושא ההרצאה.",
+    "שם הפריט: שם הפנייה. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.",
     "שולם שכר מרצה, סוג קבלה, סטטוס גבייה ותאריך גבייה: של Monday אחרי ההרצאה, ועוד אין להם מיפוי. לא מושווים.",
-    "\"פרויקט\" מקבל \"עצמאי ריסטארט\" רק בפריט ש-Base44 יוצר. לא מושווה.",
+    "\"פרויקט\" מקבל \"עצמאי ריסטארט\" רק בפריט ש-Base44 יוצר. בפריט קיים לא מושווה.",
     "פריט ב-Base44 שאמור להיות בבורד: פנייה מאושרת עם מרצה משובץ (שובץ, התקיימה, לא התקיימה, או בוטלה אחרי שיבוץ).",
   ],
 };

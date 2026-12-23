@@ -19,9 +19,10 @@ import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.serve
 import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
+import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 
-const SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, sales: SALES_SPEC };
+const SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
 const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });

@@ -138,6 +138,8 @@ async function lecturesReport(service, board) {
   const ctx = { labels, accounts: byId(d.Account), contacts: byId(d.Contact), lecturers: byId(d.Lecturer) };
   return {
     ...lecturesShadow({ items: monday.items, opportunities: d.Opportunity, ctx }),
+    // לשרת בלבד (שלב הדחיפה): אותו הקשר שהדוח חושב לפיו. לא חוזר לדפדפן.
+    __server: { ctx },
     columnLabels: labelsOut(labels),
     source: { mondayItems: monday.items, base44Records: d.Opportunity, base44Related: { Account: d.Account, Contact: d.Contact, Lecturer: d.Lecturer } },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated, relationsBasic: !!monday.basic },
