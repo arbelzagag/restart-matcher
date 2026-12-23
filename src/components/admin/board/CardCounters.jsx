@@ -121,7 +121,7 @@ function LecturerRows({ o, kind, lecturerOf, onAssign }) {
         {kind === "waiting" && (
           <span className="flex items-center">
             <WhatsAppIcon lecturer={lecturer} details={waDetailsOf(o)} />
-            <ReminderBell lecturer={lecturer} />
+            <ReminderBell lecturer={lecturer} opportunityId={o.id} />
           </span>
         )}
       </PopoverRow>

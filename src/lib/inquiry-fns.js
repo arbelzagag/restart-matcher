@@ -478,3 +478,32 @@ export const adminSendInquiryRequests = createServerFn({ method: "POST" })
     }
     return { ok: true, sent, failed };
   });
+
+// תזכורת למרצה אחד שלא ענה על בקשת הזמינות — הודעה באזור המרצים של אותו מרצה בלבד.
+// תזכורת חוזרת מחדשת את אותה הודעה (מוצגת שוב כלא נקראה) ולא יוצרת כפילות.
+export const adminNudgeLecturer = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64), lecturerId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const { opp, account, checks } = await loadInquiry(service, data.id);
+    if (opp.assigned_lecturer_id || ["completed", "cancelled", "not_held"].includes(opp.operational_status) || opp.sales_status === "did_not_happen")
+      return fail("השיבוץ בפנייה הזו כבר נסגר");
+    const check = checks.find((c) => c.lecturer_id === data.lecturerId && c.availability_request_status === "pending" && !["draft", "failed"].includes(c.delivery_status));
+    if (!check) return fail("למרצה הזה אין בקשת זמינות שממתינה לתשובה");
+    const lecturer = await service.entities.Lecturer.get(data.lecturerId);
+    if (!lecturer.user_id) return fail("למרצה אין משתמש באפליקציה, אפשר להזכיר בוואטסאפ");
+
+    const date = (opp.confirmed_datetime || opp.requested_date || "").slice(0, 10);
+    const pretty = date ? date.split("-").reverse().join("/") : "";
+    const org = account?.account_name || "";
+    const title = "תזכורת מניר";
+    const message = `ניר מחכה לתשובתך על בקשת הזמינות${org ? ` להרצאה ב${org}` : ""}${pretty ? ` בתאריך ${pretty}` : ""}. אפשר לענות עכשיו באזור המרצים.`;
+    const existing = rowsOf(await service.entities.LecturerNotification.filter(
+      { lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "availability_nudge" }, { limit: 1 },
+    ))[0];
+    const res = existing
+      ? await save("LecturerNotification", existing.id, { title, message, read_at: null })
+      : await save("LecturerNotification", undefined, { lecturer_id: data.lecturerId, opportunity_id: opp.id, kind: "availability_nudge", title, message });
+    return res.ok ? { ok: true, name: lecturer.full_name || "מרצה" } : res;
+  });
