@@ -6,7 +6,7 @@
 // שדה שה-spec מסמן push: false לא נכלל, ורק נספר (notPushed).
 
 // חתימה קצרה של מה שייכתב, כדי לזהות שינוי בין התצוגה המקדימה לכתיבה.
-function signature(parts) {
+export function signature(parts) {
   const text = JSON.stringify(parts);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
