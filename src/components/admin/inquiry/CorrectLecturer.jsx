@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, UserCog } from "lucide-react";
+import { Check, Loader2, Search, UserCog } from "lucide-react";
+import LecturerThumb from "./LecturerThumb";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminCorrectLecturer } from "@/lib/correct-lecturer-fns";
@@ -12,6 +13,7 @@ export default function CorrectLecturer({ opportunityId, currentId, currentName 
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const [note, setNote] = useState("");
+  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fix = useServerFn(adminCorrectLecturer);
@@ -22,6 +24,8 @@ export default function CorrectLecturer({ opportunityId, currentId, currentName 
     [lecturers, currentId],
   );
   const chosen = options.find((l) => l.id === pick);
+  const term = q.trim();
+  const shown = term ? options.filter((l) => String(l.name || "").includes(term)).slice(0, 6) : [];
 
   const save = async () => {
     if (!pick) return setError("יש לבחור את המרצה שהעביר את ההרצאה");
@@ -40,7 +44,7 @@ export default function CorrectLecturer({ opportunityId, currentId, currentName 
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); setPick(""); setNote(""); setError(""); }} className="btn-ghost h-[38px] px-3 text-[13px]">
+      <button type="button" onClick={() => { setOpen(true); setPick(""); setNote(""); setQ(""); setError(""); }} className="btn-ghost h-[38px] px-3 text-[13px]">
         <UserCog className="h-4 w-4" aria-hidden="true" /> תיקון מרצה
       </button>
       <Dialog open={open} onOpenChange={(v) => !busy && setOpen(v)}>
@@ -49,10 +53,24 @@ export default function CorrectLecturer({ opportunityId, currentId, currentName 
             <DialogTitle className="text-[18px] font-bold">מי העביר את ההרצאה?</DialogTitle>
           </DialogHeader>
           <p className="text-[13.5px] text-muted-foreground">רשום היום: <span className="font-semibold text-foreground">{currentName || "מרצה"}</span></p>
-          <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-card px-2.5 text-[14px]">
-            <option value="">בחירת המרצה</option>
-            {options.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input value={q} onChange={(e) => { setQ(e.target.value); setPick(""); }} placeholder="חיפוש מרצה לפי שם" aria-label="חיפוש מרצה" className="h-10 w-full rounded-lg border border-border bg-card ps-8 pe-2.5 text-[14px]" />
+          </div>
+          {term && !chosen && (
+            <ul className="max-h-56 overflow-auto rounded-lg border border-border">
+              {shown.length ? shown.map((l) => (
+                <li key={l.id}>
+                  <button type="button" onClick={() => { setPick(l.id); setQ(l.name); }} className="flex w-full items-center gap-2 px-2.5 py-2 text-start text-[14px] hover:bg-accent">
+                    <LecturerThumb lecturer={l} size="sm" /> {l.name}
+                  </button>
+                </li>
+              )) : <li className="px-2.5 py-2 text-[13px] text-muted-foreground">לא נמצא מרצה בשם הזה</li>}
+            </ul>
+          )}
+          {chosen && (
+            <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-signal-ok"><Check className="h-4 w-4" aria-hidden="true" /> {chosen.name}</p>
+          )}
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="הערה (לא חובה)" className="h-10 w-full rounded-lg border border-border bg-card px-2.5 text-[14px]" />
           {chosen && <p className="text-[13px] text-muted-foreground">ההרצאה תירשם על שם {chosen.name}. לא תישלח הודעה לאף אחד.</p>}
           {error && <p role="alert" className="text-[13px] font-semibold text-destructive">{error}</p>}
