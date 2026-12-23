@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, Inbox, UserCheck, UserX, CircleCheck, Search } from "lucide-react";
+import { AlertTriangle, Bell, Clock, Inbox, UserCheck, UserX, Users, CircleCheck, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -23,7 +23,7 @@ const CIRCLE = {
 };
 const groupOf = (status) => BOARD_GROUPS.find((g) => g.lanes.some((l) => l.status === status))?.key || "none";
 
-// מה קרה — שורה מודגשת אחת, ואייקון. רק ״מרצה חזר בו״ באדום.
+// מה קרה — שורה מודגשת אחת, ואייקון. דחופות (משולש) באדום עד שמטפלים; ״מרצה חזר בו״ באדום.
 function whatOf(n) {
   switch (n.kind) {
     case "new_inquiry":
@@ -38,10 +38,23 @@ function whatOf(n) {
       return { icon: CircleCheck, title: "ההרצאה הסתיימה" };
     case "reminder":
       return { icon: Bell, title: "תזכורת שלך" };
+    case "assignment_at_risk":
+      return { icon: AlertTriangle, title: "שיבוץ בסיכון" };
+    case "no_answer":
+      return { icon: AlertTriangle, title: "48 שעות בלי תשובה" };
+    case "no_lecturer_soon":
+      return { icon: AlertTriangle, title: "בעוד 3 ימים, אין מרצה" };
+    case "all_unavailable":
+      return { icon: Users, title: "כל המרצים לא זמינים" };
+    case "untouched":
+      return { icon: Clock, title: "פנייה ממתינה 24 שעות" };
     default:
       return { icon: Bell, title: "עדכון" };
   }
 }
+
+// דחופה שעוד לא טופלה — אדום, גם אחרי שנקראה.
+const hot = (n) => n.urgent && !n.resolved;
 
 const dayOf = (at) => String(at).slice(0, 10);
 const shiftDay = (day, d) => new Date(Date.parse(`${day}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
@@ -74,7 +87,15 @@ export default function NotificationBell() {
       const opp = oppOf.get(n.opportunityId);
       const lecturer = nameOf.get(n.lecturerId) || "";
       const client = opp?.org || opp?.title || "פנייה";
-      const second = n.kind === "reminder" ? [client, n.note] : n.kind.startsWith("lecturer") ? [client, lecturer] : [client];
+      const second =
+        n.kind === "reminder" ? [client, n.note]
+        : n.kind.startsWith("lecturer") ? [client, lecturer]
+        : n.kind === "assignment_at_risk" ? [client, lecturer && `${lecturer} ביטל`]
+        : n.kind === "no_answer" ? [client, `${n.note} ממתינים`]
+        : n.kind === "no_lecturer_soon" ? [client, n.note && ddmm(n.note)]
+        : n.kind === "all_unavailable" ? [client, `${n.note} מרצים`]
+        : n.kind === "untouched" ? [client, "עוד לא התקשרו"]
+        : [client];
       return { ...n, ...whatOf(n), group: groupOf(opp?.status), second: second.filter(Boolean).join(" · "), search: `${client} ${lecturer} ${n.note}` };
     });
   }, [rows, opportunities, lecturers]);
@@ -180,14 +201,20 @@ export default function NotificationBell() {
                         <button
                           type="button"
                           onClick={() => openItem(n)}
-                          className={cn("flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60", !n.read && "bg-primary/[0.06]")}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 px-4 py-2.5 text-right transition-colors hover:bg-accent/60",
+                            hot(n) ? "bg-destructive/[0.07] hover:bg-destructive/[0.1]" : !n.read && "bg-primary/[0.06]",
+                          )}
                         >
-                          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", CIRCLE[n.group])}>
+                          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", hot(n) ? "bg-destructive/10 text-destructive" : n.urgent ? "bg-muted text-muted-foreground" : CIRCLE[n.group])}>
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1 leading-snug">
-                            <span className={cn("block text-[13.5px] font-bold", n.danger ? "text-destructive" : "text-foreground")}>{n.title}</span>
-                            <span className={cn("block truncate text-[12.5px]", n.read ? "text-muted-foreground" : "text-foreground")}>{n.second}</span>
+                            <span className={cn("block text-[13.5px] font-bold", hot(n) || (n.danger && !n.resolved) ? "text-destructive" : n.resolved ? "text-muted-foreground" : "text-foreground")}>{n.title}</span>
+                            <span className={cn("block truncate text-[12.5px]", n.read || n.resolved ? "text-muted-foreground" : "text-foreground")}>
+                              {n.second}
+                              {n.resolved && <span className="text-board-ops"> · טופל ✓</span>}
+                            </span>
                           </span>
                           <span className="flex shrink-0 flex-col items-end gap-1 text-[11.5px] tabular-nums text-muted-foreground">
                             <span dir="ltr">{s.label === "מוקדם יותר" ? `${ddmm(n.at)} · ${hhmm(n.at)}` : hhmm(n.at)}</span>

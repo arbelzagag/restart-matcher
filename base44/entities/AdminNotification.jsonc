@@ -9,7 +9,12 @@
         "lecturer_answered",
         "lecturer_withdrew",
         "lecture_ended",
-        "reminder"
+        "reminder",
+        "assignment_at_risk",
+        "no_answer",
+        "no_lecturer_soon",
+        "all_unavailable",
+        "untouched"
       ]
     },
     "opportunity_id": {

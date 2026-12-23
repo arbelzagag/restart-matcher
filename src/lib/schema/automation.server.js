@@ -100,7 +100,9 @@ export const AFTER = {
     const answered = lecturerAnswerEvent(ctx);
     if (answered) {
       const at = nowIL();
-      await notifyAdmins(save, { ...answered, opportunityId: opp.id, lecturerId: record.lecturer_id, eventAt: at, key: `ans:${record.id}:${at}` });
+      // המרצה המשובץ חזר בו — ״שיבוץ בסיכון״ (דחוף), במקום ״מרצה חזר בו״.
+      const atRisk = answered.kind === "lecturer_withdrew" && opp.operational_status === "assigned" && opp.assigned_lecturer_id === record.lecturer_id;
+      await notifyAdmins(save, { ...answered, kind: atRisk ? "assignment_at_risk" : answered.kind, opportunityId: opp.id, lecturerId: record.lecturer_id, eventAt: at, key: `${atRisk ? "risk" : "ans"}:${record.id}:${at}` });
     }
     // בקשה חדשה או בקשה שנפתחה מחדש (מועד חדש / ״לשאול אם עדיין זמינים״): הודעות הסגירה הישנות של המרצה
     // על ההרצאה הזו (״הפעם זה לא הסתדר״, ״עדכון לגבי ההרצאה״, ״ההרצאה בוטלה״) כבר לא נכונות ויורדות מהמסך.
