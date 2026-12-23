@@ -54,6 +54,8 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                   title={onSelect && s.num >= lockBefore && (s.num <= 3 || s.num < current) && s.num !== current ? `מעבר ל״${s.label}״` : undefined}
                   className="flex flex-col items-center gap-1 disabled:cursor-default"
                 >
+                  {/* תיבה בגובה קבוע — כל הכיתובים יושבים באותו קו, גם כשהעיגול הנוכחי גדול יותר */}
+                  <span className="flex h-8 items-center justify-center">
                   <span
                     className={cn(
                       "flex items-center justify-center rounded-full font-bold tabular-nums transition-all",
@@ -66,12 +68,12 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                   >
                     {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : s.num}
                   </span>
+                  </span>
                   <span
                     className={cn(
                       "max-w-[9rem] text-center text-[11px] leading-tight md:text-[12px]",
-                      state === "now" && "font-bold text-foreground",
-                      state === "done" && "font-semibold text-foreground/55",
-                      state === "next" && "text-muted-foreground",
+                      // השלב הנוכחי שחור ומודגש; כל השאר בהיר מאוד.
+                      state === "now" ? "font-bold text-foreground" : "font-medium text-muted-foreground/55",
                       state === "now" ? "block" : "hidden md:block"
                     )}
                   >
