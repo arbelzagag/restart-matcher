@@ -205,10 +205,10 @@ export function cardAlert(o) {
 // מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
 const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
 
-// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: אישרו · סירבו · ממתינים.
+// סרגל המונים של אזור ״התאמה ושיבוץ״: סירבו · ממתינים, ובשלב ״ממתינה לשיבוץ״ גם אישרו (בשלב התשובות הוא תמיד 0, לכן מוסתר).
 // הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
-const SENT_COUNTERS = (a) => [
-  { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
+const SENT_COUNTERS = (a, withApproved = true) => [
+  ...(withApproved ? [{ kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" }] : []),
   { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
   ...(a.alt ? [{ kind: "counter", label: "מועד חלופי", value: String(a.alt), tone: "alt" }] : []),
@@ -239,7 +239,7 @@ export function cardLines(o, nameOf) {
       return [
         dateLine(o, "מועד מבוקש"),
         // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
-        ...SENT_COUNTERS(a),
+        ...SENT_COUNTERS(a, false),
       ];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
