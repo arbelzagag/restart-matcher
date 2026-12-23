@@ -4,7 +4,7 @@ import { secrets } from "base44:runtime";
 import { isAllowedBoard } from "@/lib/monday/boards";
 import { isStructureBoard } from "@/lib/monday/structure-boards";
 import { isLinkTarget } from "@/lib/monday/link/config";
-import { MONDAY_PUSH, isPushTarget } from "@/lib/monday/push/config";
+import { MONDAY_PUSH, isPushTarget, pushGroups } from "@/lib/monday/push/config";
 
 const API_URL = "https://api.monday.com/v2";
 const API_VERSION = "2024-10";
@@ -232,13 +232,13 @@ export async function pushUpdateItem(boardId, itemId, values) {
 
 export async function pushCreateItem(boardId, groupId, name, values) {
   const board = pushBoard(boardId, ["name", ...Object.keys(values || {})]);
-  if (String(groupId) !== board.group) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });
+  if (!pushGroups(board).includes(String(groupId))) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });
   const itemName = String(name ?? "").trim();
   if (!itemName || itemName.length > 255) throw Object.assign(new Error("שם פריט לא תקין"), { status: 400 });
   // פריט חדש נוצר תמיד עם עמודת base44, כדי שכתיבה חוזרת תזהה אותו ולא תיצור אותו שוב.
   if (!(board.linkColumn in values)) throw Object.assign(new Error("פריט חדש חייב קישור ל-Base44"), { status: 400 });
   assertLinkValue(board, values);
-  const data = await request(PUSH_CREATE, { board: board.boardId, group: board.group, name: itemName, values: JSON.stringify(values) });
+  const data = await request(PUSH_CREATE, { board: board.boardId, group: String(groupId), name: itemName, values: JSON.stringify(values) });
   const id = String(data?.create_item?.id ?? "");
   if (!/^\d{1,20}$/.test(id)) throw new Error("Monday לא החזיר מזהה לפריט החדש");
   return id;

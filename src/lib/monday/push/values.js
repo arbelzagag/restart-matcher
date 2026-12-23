@@ -2,10 +2,26 @@
 // הערך מחושב מהרשומה המלאה ב-Base44 (בשרת), ולא מהדוח: למשל פרטי בנק, שבדוח מופיעים רק כ"מולא".
 // סוג שעוד לא נתמך לא נכתב, ומסומן (skip), כדי שלא ייכתב ערך בפורמט שגוי.
 // current: הערך שיש היום ב-Monday (מהדוח), למשל כדי לשמור תוויות נוספות בעמודת dropdown.
-import { blank, toE164 } from "@/lib/monday/shadow/values";
+import { blank, israelParts, toE164 } from "@/lib/monday/shadow/values";
 import { resolveLabels } from "@/lib/monday/sync/labels";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const STAMP = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/;
+
+// מועד בשעון ישראל ("YYYY-MM-DD HH:MM") ← תאריך ושעה ב-UTC, כמו ש-Monday שומר. ההיסט (שעתיים או שלוש) נקבע לפי אותו יום.
+// שעה שלא קיימת בשעון ישראל (המעבר לשעון קיץ) ← null.
+export function israelToUtc(stamp) {
+  const m = String(stamp ?? "").match(STAMP);
+  if (!m) return null;
+  const local = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  for (const hours of [3, 2]) {
+    const d = new Date(local - hours * 3600e3);
+    const back = israelParts(d.toISOString());
+    if (back && `${back.date} ${back.time}` === stamp) return { date: d.toISOString().slice(0, 10), time: `${d.toISOString().slice(11, 16)}:00` };
+  }
+  return null;
+}
 
 // field: הגדרת השדה מה-spec. record: הרשומה המלאה. ctx: כמו בדוח (labels לפי עמודה).
 // מחזיר { column, value } או { column, skip }.
@@ -44,6 +60,30 @@ export function fieldValue(field, record, ctx = {}, current = null) {
       const known = typeof field.known === "function" ? field.known(ctx) : null;
       const keep = known ? [current].flat().filter((x) => x && !known.has(x)) : [];
       return { column, value: { labels: [...new Set([...r.names, ...keep])] } };
+    }
+    case "long_text": {
+      const text = String(raw).trim();
+      return text ? { column, value: { text } } : { column, skip: "empty" };
+    }
+    case "numbers": {
+      const n = Number(raw);
+      return Number.isFinite(n) ? { column, value: String(n) } : { column, skip: "invalid_number" };
+    }
+    case "date": {
+      // תאריך בלבד נכתב כמו שהוא. תאריך עם שעה (שעון ישראל) נכתב ב-UTC.
+      const text = String(raw).trim();
+      if (DAY.test(text)) return { column, value: { date: text } };
+      const utc = israelToUtc(text);
+      return utc ? { column, value: utc } : { column, skip: "invalid_date" };
+    }
+    case "board_relation": {
+      // הפריט המקושר נמצא לפי עמודת base44 בבורד השני (ctx.linkedItems), ולא לפי שם.
+      const items = ctx.linkedItems?.[field.relationBoard];
+      if (!items) return { column, skip: "relation_unread" };
+      const hit = items.get(String(raw));
+      if (hit === undefined) return { column, skip: "no_linked_item" };
+      if (hit === null) return { column, skip: "ambiguous_linked_item" };
+      return { column, value: { item_ids: [Number(hit)] } };
     }
     case "location": {
       // Monday דורש קואורדינטות. כתובת בלי קואורדינטות לא נכתבת.

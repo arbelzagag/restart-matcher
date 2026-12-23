@@ -26,7 +26,7 @@ const FIELDS = {
   Lecturer: ["id", "full_name", "email", "phone", "lecturer_stage", "monday_item_id"],
   Opportunity: [
     "id", "monday_item_id", "account_id", "requester_contact_id", "opportunity_title", "sales_status", "operational_status",
-    "requested_date", "requested_time", "requested_location", "event_purpose", "audience_description", "attendees_range",
+    "requested_date", "requested_time", "requested_location", "requested_location_lat", "requested_location_lng", "event_purpose", "audience_description", "attendees_range",
     "quoted_amount", "lead_source", "loss_reason", "is_volunteer", "is_accessible", "invitation_sent", "next_followup_at",
     "internal_notes", "requested_lecturer_id", "assigned_lecturer_id", "confirmed_datetime", "confirmed_location",
     "lecturer_fee", "actual_attendees", "no_client_charge", "requester_name", "requester_email", "requester_phone",
@@ -116,6 +116,8 @@ async function salesReport(service, board) {
   const ctx = { labels, accounts: byId(d.Account), contacts: byId(d.Contact), lecturers: byId(d.Lecturer), values: d.Value, valuesByOpp };
   return {
     ...salesShadow({ items: monday.items, opportunities: d.Opportunity, ctx }),
+    // לשרת בלבד (הדחיפה): אותו הקשר שהדוח חושב לפיו. מוצא מהדוח לפני שהוא חוזר לדפדפן.
+    __server: { ctx },
     columnLabels: labelsOut(labels),
     source: {
       mondayItems: monday.items,

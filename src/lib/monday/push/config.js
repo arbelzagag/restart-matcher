@@ -1,7 +1,7 @@
 // ── שלב הדחיפה מ-Base44 ל-Monday: ההגדרות כנתונים, כדי שאפשר יהיה לנהל אותן בהמשך מפאנל שליטה. ──
 // רק בורדי test_sync. בורד נפתח לדחיפה (enabled) אחרי שהבורד הקודם נבדק.
 // columns: העמודות היחידות שמותר לכתוב אליהן בבורד ("name" = שם הפריט). עמודת base44 נכתבת רק ביצירת פריט.
-// group: הקבוצה שבה נוצר פריט חדש.
+// group: הקבוצה שבה נוצר פריט חדש. groupBy (לא חובה): הקבוצה לפי התווית שנכתבת בעמודת סטטוס; בלי התאמה — group.
 export const MONDAY_PUSH = {
   maxPerRun: 100,
   boards: [
@@ -26,8 +26,53 @@ export const MONDAY_PUSH = {
       columns: ["name", "text_mmaa2jd9", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6", "link_mma97cwe"],
       enabled: true,
     },
+    {
+      key: "sales",
+      boardId: "18445214468",
+      entity: "Opportunity",
+      route: "opportunities",
+      // "עסקאות פעילות". פריט שנוצר כבר סגור עובר לקבוצה של הסגירה (לפי "סטטוס ליד").
+      group: "group_mkzynz9p",
+      groupBy: { column: "color_mm4ejcfb", groups: { "נסגר ניצחון": "group_mm4rkzgr", "נסגר הפסד": "group_title" } },
+      linkColumn: "link_mma998hp",
+      // "רשימת מרצים - הרצאות" (board_relation_mm30jj2k) לא ברשימה: עוד לא הוחלט אם זה המרצה המבוקש או המשובץ.
+      columns: [
+        "name",
+        "color_mm4ejcfb",
+        "color_mm90azdf",
+        "text_mm82t57y",
+        "phone_mm4dy10j",
+        "email_mm82b4x8",
+        "color_mm4a4dck",
+        "text_mm4hd9fj",
+        "date_mm05sqtg",
+        "location_mm25dmff",
+        "text_mm3wa21r",
+        "text_mm3wt601",
+        "color_mm4cczwp",
+        "dropdown_mm4dpygd",
+        "number8ux47qea",
+        "color_mm4dk8z9",
+        "single_selecthw4nvsy",
+        "color_mma9dpvb",
+        "date_mm4mgqee",
+        "long_text91jw4j1f",
+        "board_relation_mm839djy",
+        "link_mma998hp",
+      ],
+      enabled: true,
+    },
   ],
 };
+
+// כל הקבוצות שמותר ליצור בהן פריט בבורד.
+export const pushGroups = (board) => [...new Set([board.group, ...Object.values(board.groupBy?.groups || {})])];
+
+// הקבוצה לפריט חדש, לפי הערכים שנכתבים בו.
+export function groupFor(board, values) {
+  const label = board.groupBy ? values?.[board.groupBy.column]?.label : null;
+  return (label && board.groupBy.groups[label]) || board.group;
+}
 
 export const PUSH_BOARD_KEYS = MONDAY_PUSH.boards.map((b) => b.key);
 export const pushTarget = (key, config = MONDAY_PUSH) => config.boards.find((b) => b.key === key) || null;

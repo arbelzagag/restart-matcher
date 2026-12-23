@@ -41,6 +41,11 @@ const SKIPS = {
   unsupported: "סוג עמודה שעוד לא נתמך",
   no_coordinates: "אין קואורדינטות",
   not_pushed: "לא נדחף בשלב הזה",
+  invalid_number: "מספר לא תקין",
+  invalid_date: "מועד לא תקין",
+  relation_unread: "לא נקראו הפריטים בבורד המקושר",
+  no_linked_item: "אין בבורד המקושר פריט עם קישור לרשומה הזו",
+  ambiguous_linked_item: "יותר מפריט אחד בבורד המקושר מצביע על הרשומה הזו",
 };
 const RESULT = {
   written: { icon: CircleCheck, tone: "text-emerald-700", text: "נכתב" },

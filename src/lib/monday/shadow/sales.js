@@ -98,6 +98,7 @@ const valuesField = {
   field: "values",
   label: "ערכים",
   col: C.values,
+  type: "dropdown",
   direction: "both",
   read: (m, ctx) => {
     const d = readDropdown(m.cols[C.values], ctx.labels?.get(C.values)?.names);
@@ -115,6 +116,8 @@ const valuesField = {
     return { value: names.length ? names : null, shown, write: w.names.join(", ") || null, problems };
   },
   same: (a, b) => (blank(a) && blank(b)) || sameSet(a, b),
+  // בדחיפה: כל השמות. אם לאחד אין תווית פעילה — השדה כולו לא נכתב (push/values.js), כדי לא לכתוב רשימה חלקית.
+  pushValue: (o, ctx) => (ctx.valuesByOpp?.get(String(o.id)) || []).map(nameKey).filter(Boolean),
 };
 
 export const SALES_SPEC = {
@@ -134,7 +137,10 @@ export const SALES_SPEC = {
     enumField("job_title", "תפקיד בחברה", C.jobTitle, "job_title", (o, ctx) => contactOf(o, ctx)?.job_title),
     textField("registration_number", "חפ", C.registration, (o, ctx) => accountOf(o, ctx)?.registration_number),
     dateField("requested_date", "תאריך מבוקש להרצאה", C.requestedDate, (o) => base44DateTime(o.requested_date, o.requested_time)),
-    locationField("requested_location", "מיקום", C.location, (o) => o.requested_location),
+    // בדחיפה: עם הקואורדינטות של הפנייה (נשמרות כשהכתובת נבחרת מהרשימה). בלי קואורדינטות — לא נכתב, ומסומן.
+    locationField("requested_location", "מיקום", C.location, (o) => o.requested_location, {
+      pushValue: (o) => ({ address: o.requested_location, lat: o.requested_location_lat, lng: o.requested_location_lng }),
+    }),
     textField("event_purpose", "מטרת האירוע", C.purpose, (o) => o.event_purpose),
     textField("audience_description", "קהל", C.audience, (o) => o.audience_description),
     enumField("attendees_range", "כמות משתתפים", C.attendees, "attendees_range", (o) => o.attendees_range, { emptyLabel: "לא נקבע" }),
@@ -148,11 +154,17 @@ export const SALES_SPEC = {
       ...dateField("next_followup_at", "תאריך לפולואפ", C.followup, (o) => dayOf(base44Instant(o.next_followup_at))),
       read: (m) => dateOnly(readDate(m.cols[C.followup])),
     },
-    textField("internal_notes", "הערות", C.notes, (o) => o.internal_notes),
-    relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name),
+    textField("internal_notes", "הערות", C.notes, (o) => o.internal_notes, { type: "long_text" }),
+    // בדחיפה: הפריט בבורד הלקוחות שעמודת base44 שלו מצביעה על הלקוח של הפנייה (לפי מזהה, לא לפי שם).
+    relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
+      relationBoard: "customers",
+      pushValue: (o) => o.account_id || null,
+    }),
     // לא הוחלט אם העמודה היא המרצה המבוקש או המשובץ — רק מוצג.
     relationField("lecturer", "רשימת מרצים - הרצאות", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id || o.requested_lecturer_id, ctx), {
       direction: "undecided",
+      push: false,
+      pushNote: "עוד לא הוחלט אם זה המרצה המבוקש או המשובץ.",
     }),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור). שם הפריט מושווה גם לשם הפנייה וגם לשם הלקוח,

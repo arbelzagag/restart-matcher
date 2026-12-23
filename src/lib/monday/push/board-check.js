@@ -3,6 +3,8 @@
 // וקבוצת הפריטים החדשים צריכה להתקיים. מספיקה בעיה אחת כדי לחסום את הכתיבה, עוד לפני השורה הראשונה.
 // הבדיקה גם תופסת שדה שנדחף בלי שעמודתו ברשימת העמודות המורשות של הבורד: Monday היה דוחה אותו באמצע הכתיבה.
 
+import { pushGroups } from "@/lib/monday/push/config";
+
 const isArchived = (x) => x?.archived === true || x?.deleted === true;
 
 // target: הבורד מ-push/config. spec: הגדרת השדות (shadow). board: מבנה הבורד כפי ש-Monday החזיר (columns, groups).
@@ -25,9 +27,11 @@ export function checkBoard({ target, spec, board }) {
   for (const f of spec.fields) {
     if (f.col && f.push !== false && !target.columns.includes(f.col)) problems.push({ kind: "not_allowed", column: f.col, label: f.label });
   }
-  // מבנה בסיסי (בלי archived) — מספיק שהקבוצה קיימת.
+  // מבנה בסיסי (בלי archived) — מספיק שהקבוצה קיימת. כל קבוצה שאפשר ליצור בה פריט נבדקת.
   const groups = board.groups || [];
-  if (target.group && !groups.some((g) => String(g.id) === target.group && !isArchived(g))) problems.push({ kind: "group_missing", group: target.group });
+  for (const id of target.group ? pushGroups(target) : []) {
+    if (!groups.some((g) => String(g.id) === id && !isArchived(g))) problems.push({ kind: "group_missing", group: id });
+  }
   return problems;
 }
 

@@ -8,18 +8,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { getBoardsStructure, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructure, listShadowItems, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
-import { MONDAY_PUSH, PUSH_BOARD_KEYS, pushTarget } from "@/lib/monday/push/config";
+import { MONDAY_PUSH, PUSH_BOARD_KEYS, groupFor, pushTarget } from "@/lib/monday/push/config";
 import { checkPush, pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
+import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
+import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 
-const SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC };
+const SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, sales: SALES_SPEC };
 const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -50,6 +52,26 @@ async function freshPlan(context, target, { structure = false } = {}) {
 }
 
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
+
+// עמודת קישור לבורד אחר (למשל הלקוח של פנייה): מזהה רשומה ב-Base44 ← הפריט בבורד השני שעמודת base44 שלו מצביעה עליה.
+// קריאה בלבד, רק של עמודת base44. רשומה ששני פריטים מצביעים עליה ← null (לא בוחרים ביניהם).
+async function readLinkedItems(spec, fields) {
+  const keys = [...new Set(fields.filter((f) => f.type === "board_relation" && f.relationBoard && f.push !== false).map((f) => f.relationBoard))];
+  const out = {};
+  for (const key of keys) {
+    const other = pushTarget(key);
+    if (!other) continue;
+    const { items, truncated } = await listShadowItems(other.boardId, [other.linkColumn]);
+    if (truncated) continue;
+    const map = new Map();
+    for (const item of items) {
+      const id = recordIdFromLink((item.column_values || []).find((c) => c.id === other.linkColumn), other.route);
+      if (id) map.set(id, map.has(id) ? null : String(item.id));
+    }
+    out[key] = map;
+  }
+  return out;
+}
 
 export const previewMondayPush = createServerFn({ method: "POST" })
   .middleware([requireUser])
@@ -120,6 +142,10 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const labelCols = spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
     const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(target.boardId, labelCols) : new Map() };
     const fieldsOf = new Map(spec.fields.map((f) => [f.field, f]));
+    // רק לשדות שנבחרו: הפריטים המקושרים בבורד השני.
+    const chosenFields = [...new Set(accepted.flatMap((r) => r.fields.map((f) => f.field)))].map((f) => fieldsOf.get(f)).filter(Boolean);
+    const linkedItems = await readLinkedItems(spec, chosenFields);
+    const writeCtx = Object.keys(linkedItems).length ? { ...ctx, linkedItems } : ctx;
 
     const results = [];
     let stopped = false;
@@ -133,7 +159,7 @@ export const applyMondayPush = createServerFn({ method: "POST" })
         const record = full.get(row.recordId);
         if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
         const current = Object.fromEntries(row.fields.map((f) => [f.field, f.from]));
-        const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, ctx, current);
+        const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
         out.skipped = skipped;
         out.fields = row.fields.map((f) => f.field).filter((f) => !skipped.some((s) => s.field === f));
         if (row.kind === "update") {
@@ -146,7 +172,7 @@ export const applyMondayPush = createServerFn({ method: "POST" })
         } else {
           if (!name) throw new Error("אין שם לפריט החדש");
           values[target.linkColumn] = linkValue(base, target, row.recordId, MONDAY_LINK.text);
-          out.itemId = await pushCreateItem(target.boardId, target.group, name, values);
+          out.itemId = await pushCreateItem(target.boardId, groupFor(target, values), name, values);
         }
         results.push({ ...out, status: "written" });
       } catch (error) {

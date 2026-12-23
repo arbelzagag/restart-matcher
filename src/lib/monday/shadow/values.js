@@ -85,7 +85,9 @@ export function readDropdown(cv, names) {
 export function readRelation(cv) {
   const ids = Array.isArray(cv?.linked_item_ids) ? cv.linked_item_ids : (parseJson(cv?.value)?.linkedPulseIds || []).map((x) => x.linkedPulseId);
   const shownText = nameKey(cv?.display_value ?? cv?.text);
-  return { ids: ids.map(String), names: shownText ? shownText.split(",").map(nameKey).filter(Boolean) : [], shown: shownText || null };
+  // פריט מקושר אחד: כל הטקסט הוא השם שלו, גם אם יש בו פסיק ("תיכון מקיף אלונים, נתניה"). כמה פריטים — מפרידים בפסיקים.
+  const names = !shownText ? [] : ids.length === 1 ? [shownText] : shownText.split(",").map(nameKey).filter(Boolean);
+  return { ids: ids.map(String), names, shown: shownText || null };
 }
 
 // עמודת link: מזהה הרשומה ב-Base44 מתוך הכתובת (…/<route>/<id>).
