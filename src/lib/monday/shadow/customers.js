@@ -15,9 +15,9 @@ import { categoryLabels } from "@/lib/monday/shadow/opportunity";
 import { nameKey } from "@/lib/monday/shadow/values";
 
 export const CUSTOMER_COLUMNS = {
-  // "כתובת - טקסט" (הוחלט 23.12): עמודת טקסט. עמודת המיקום ("מיקום", location_mknytdr5) לא מסונכרנת:
+  // "כתובת (טקסט חופשי)" (הוחלט 23.12): עמודת טקסט. עמודת המיקום ("מיקום", location_mknytdr5) לא מסונכרנת:
   // היא דורשת קואורדינטות, וללקוח ב-Base44 יש רק טקסט. כשיהיו קואורדינטות — לחבר בחזרה.
-  address: "text_mmaam2r8",
+  address: "text_mmaa2jd9",
   category: "color_mknzgba9",
   industry: "dropdown_mknzbkh4",
   contactName: "text_mm847med",

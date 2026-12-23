@@ -22,8 +22,8 @@ export const MONDAY_PUSH = {
       route: "accounts",
       group: "topics",
       linkColumn: "link_mma97cwe",
-      // הכתובת: עמודת הטקסט "כתובת - טקסט". עמודת המיקום (location_mknytdr5) לא ברשימה.
-      columns: ["name", "text_mmaam2r8", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6", "link_mma97cwe"],
+      // הכתובת: עמודת הטקסט "כתובת (טקסט חופשי)". עמודת המיקום (location_mknytdr5) לא ברשימה.
+      columns: ["name", "text_mmaa2jd9", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6", "link_mma97cwe"],
       enabled: true,
     },
   ],
