@@ -1,0 +1,61 @@
+{
+  "name": "AdminNotification",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "new_inquiry",
+        "lecturer_answered",
+        "lecturer_withdrew",
+        "lecture_ended",
+        "reminder"
+      ]
+    },
+    "opportunity_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Opportunity"
+    },
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "answer": {
+      "type": "string",
+      "description": "\u05ea\u05e9\u05d5\u05d1\u05ea \u05d4\u05de\u05e8\u05e6\u05d4 (available / unavailable / pending)"
+    },
+    "note": {
+      "type": "string",
+      "description": "\u05de\u05d4 \u05e0\u05db\u05ea\u05d1 \u05d1\u05de\u05e2\u05e7\u05d1 \u2014 \u05dc\u05ea\u05d6\u05db\u05d5\u05e8\u05ea \u05d1\u05dc\u05d1\u05d3"
+    },
+    "event_at": {
+      "type": "string",
+      "description": "\u05de\u05ea\u05d9 \u05d6\u05d4 \u05e7\u05e8\u05d4 \u2014 \u05e9\u05e2\u05d5\u05df \u05d9\u05e9\u05e8\u05d0\u05dc, \u05d1\u05dc\u05d9 \u05d0\u05d6\u05d5\u05e8 \u05d6\u05de\u05df",
+      "format": "date-time"
+    },
+    "event_key": {
+      "type": "string",
+      "description": "\u05de\u05d6\u05d4\u05d4 \u05d4\u05d0\u05d9\u05e8\u05d5\u05e2 \u2014 \u05de\u05d5\u05e0\u05e2 \u05db\u05e4\u05d9\u05dc\u05d5\u05ea"
+    },
+    "read_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "kind",
+    "opportunity_id",
+    "event_at",
+    "event_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
