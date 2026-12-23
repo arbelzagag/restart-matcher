@@ -25,6 +25,14 @@ export async function notifyLecturer({ db, save, lecturerId, opportunityId, kind
   return save({ entity: "LecturerNotification", id: existing.id, data: { title, message, read_at: null } });
 }
 
+// הודעות סגירה (״הפעם זה לא הסתדר״, ״עדכון לגבי ההרצאה״, ״ההרצאה בוטלה״) של מרצה שההרצאה חזרה אליו —
+// כבר לא נכונות, ויורדות מהמסך לפני ההודעה החדשה.
+export const CLOSURE_KINDS = ["lecturer_selected", "assignment_released", "lecture_cancelled"];
+
+export async function retireClosureNotices({ db, save, lecturerId, opportunityId }) {
+  for (const kind of CLOSURE_KINDS) await retireNotice({ db, save, lecturerId, opportunityId, kind });
+}
+
 // הודעה שכבר לא נכונה (למשל ״מחכה לך הרצאה חדשה״ אחרי שהשיבוץ בוטל) מסומנת כנקראה ולא מוצגת עוד — לא נמחקת.
 // לקרוא לפני שליחת ההודעה החדשה, כדי שמועד ההודעה החדשה יהיה מאוחר יותר (חשוב לשיבוץ מחדש).
 export async function retireNotice({ db, save, lecturerId, opportunityId, kind }) {

@@ -1,7 +1,7 @@
 // הודעה בתוך המערכת למרצה שנבחר: מחכה לו הרצאה חדשה.
 // מרצה ששובץ, השיבוץ שלו בוטל ושובץ שוב — מקבל את ההודעה מחדש.
 import { isEmpty } from "@/lib/schema/fields";
-import { findNotice, noticeTime, notifyLecturer } from "@/lib/schema/notify.server";
+import { findNotice, noticeTime, notifyLecturer, retireClosureNotices } from "@/lib/schema/notify.server";
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -13,10 +13,8 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
   const org = account?.account_name || "";
   const date = fmtDate(record.confirmed_datetime || record.requested_date);
   const what = `הרצאה${org ? ` ב${org}` : ""}${date ? ` בתאריך ${date}` : ""}`;
-  // שובץ מחדש אחרי ביטול: הודעת הביטול הישנה מסומנת כנקראה ולא מוצגת עוד (לא נמחקת).
-  if (released && !released.read_at) {
-    await save({ entity: "LecturerNotification", id: released.id, data: { read_at: new Date().toISOString() } }).catch(() => null);
-  }
+  // שובץ אחרי שנאמר לו ״הפעם זה לא הסתדר״ / ״השיבוץ בוטל״ / ״ההרצאה בוטלה״: ההודעות ההן כבר לא נכונות ויורדות מהמסך.
+  await retireClosureNotices({ db, save, lecturerId, opportunityId: record.id });
   return notifyLecturer({
     db, save, lecturerId, opportunityId: record.id, kind: "lecture_assigned",
     title: "מחכה לך הרצאה חדשה",

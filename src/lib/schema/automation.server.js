@@ -4,6 +4,7 @@ import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
 import { sendAssignedNotice, sendScheduleNotice } from "@/lib/schema/assignment-notice.server";
+import { retireClosureNotices } from "@/lib/schema/notify.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
@@ -90,6 +91,12 @@ export const AFTER = {
     const { record, changed, db, save } = ctx;
     const opp = await db.get("Opportunity", record.opportunity_id);
     if (!opp) return;
+    // בקשה חדשה או בקשה שנפתחה מחדש (מועד חדש / ״לשאול אם עדיין זמינים״): הודעות הסגירה הישנות של המרצה
+    // על ההרצאה הזו (״הפעם זה לא הסתדר״, ״עדכון לגבי ההרצאה״, ״ההרצאה בוטלה״) כבר לא נכונות ויורדות מהמסך.
+    if (record.availability_request_status === "pending" && record.delivery_status !== "draft" &&
+        (isSending(ctx) || changed("availability_request_status") || changed("sent_at"))) {
+      await retireClosureNotices({ db, save, lecturerId: record.lecturer_id, opportunityId: opp.id }).catch(() => null);
+    }
     // שליחת בקשת זמינות = תחילת תיאום מרצים: לקוח ״בהקמה״ עובר ל״פעיל״.
     if (isSending(ctx) && opp.account_id) {
       const account = await db.get("Account", opp.account_id);
