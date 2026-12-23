@@ -67,6 +67,8 @@ export const AFTER = {
         if (!activated.ok) return activated;
       }
     }
+    // תיקון מרצה בהרצאה שעברה: רישום בלבד — בלי הודעות לאף מרצה.
+    if (ctx.actor?.correction) return;
     // הודעה למרצה שנבחר. כשל בהודעה לא מבטל את השיבוץ — מוחזר כאזהרה.
     const assigned = await sendAssignedNotice(ctx).catch(() => ({ ok: false }));
     if (assigned?.ok === false) return { ok: false, errors: { _form: "ההודעה למרצה שנבחר לא נשמרה" } };

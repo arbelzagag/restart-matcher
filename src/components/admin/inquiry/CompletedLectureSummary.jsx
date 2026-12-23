@@ -5,6 +5,7 @@ import { FORMATS } from "@/lib/inquiry";
 import LecturerThumb from "./LecturerThumb";
 import LectureSummaryRow from "./LectureSummaryRow";
 import SummaryItem from "./SummaryItem";
+import CorrectLecturer from "./CorrectLecturer";
 
 const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const NONE = <span className="font-medium text-muted-foreground">לא צוין</span>;
@@ -33,6 +34,11 @@ export default function CompletedLectureSummary({ opportunity: o, form, lecturer
             <p className="text-[14px] text-muted-foreground">לא שובץ מרצה</p>
           )}
         </div>
+        {o.lecturer && (
+          <div className="ms-auto shrink-0">
+            <CorrectLecturer opportunityId={o.id} currentId={o.lecturer} currentName={lecturer?.name} />
+          </div>
+        )}
       </div>
 
       <dl className="grid gap-x-6 gap-y-3.5 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-3">

@@ -67,7 +67,8 @@ export const PROCESS = {
     }
 
     // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
-    if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
+    // תיקון מרצה בהרצאה שעברה (actor.correction) — רישום של מי שבאמת העביר, בלי דרישת אישור זמינות.
+    if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system && !actor.correction) {
       const answers = id ? await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 5) : [];
       // ״מעוניין/ת״ בבקשה עם מועד פתוח אינו אישור זמינות — קודם קובעים מועד והמרצה מאשר אותו.
       const ok = answers.some((c) => !isEmpty(c.proposed_datetime));
