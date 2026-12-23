@@ -109,10 +109,7 @@ export const AFTER = {
   },
 
   async Opportunity(ctx) {
-    // פנייה חדשה מהטופס באתר — התראה בפעמון.
-    if (ctx.isCreate && ctx.record.inquiry_source === "website") {
-      await notifyAdmins(ctx.save, { kind: "new_inquiry", opportunityId: ctx.record.id, key: `new:${ctx.record.id}` });
-    }
+    // פנייה חדשה — בלי התראה בפעמון (היא מופיעה בלוח). אם לא טופלה 24 שעות — מגיעה התראה ״פנייה ממתינה״.
     const res = await cancelOtherChecks(ctx);
     if (res) return res;
     // הזמנה שאושרה (approved): לקוח ״בהקמה״ עובר ל״פעיל״.
@@ -153,7 +150,9 @@ export const AFTER = {
       // המרצה המשובץ חזר בו — ״שיבוץ בסיכון״ (דחוף), במקום ״מרצה חזר בו״.
       // כולל תשובת ״לא זמין״ לבקשת אישור מועד חדש אחרי שיבוץ.
       const atRisk = (answered.kind === "lecturer_withdrew" || record.availability_request_status === "unavailable") && opp.operational_status === "assigned" && opp.assigned_lecturer_id === record.lecturer_id;
-      await notifyAdmins(save, { ...answered, kind: atRisk ? "assignment_at_risk" : answered.kind, opportunityId: opp.id, lecturerId: record.lecturer_id, eventAt: at, key: `${atRisk ? "risk" : "ans"}:${record.id}:${at}` });
+      // ״לא זמין״ לפני שיבוץ לא דורש פעולה — בלי התראה (אם כולם סירבו, מגיעה ״הפנייה תקועה״).
+      const quiet = !atRisk && answered.kind === "lecturer_answered" && answered.answer === "unavailable";
+      if (!quiet) await notifyAdmins(save, { ...answered, kind: atRisk ? "assignment_at_risk" : answered.kind, opportunityId: opp.id, lecturerId: record.lecturer_id, eventAt: at, key: `${atRisk ? "risk" : "ans"}:${record.id}:${at}` });
     }
     // בקשה חדשה או בקשה שנפתחה מחדש (מועד חדש / ״לשאול אם עדיין זמינים״): הודעות הסגירה הישנות של המרצה
     // על ההרצאה הזו (״הפעם זה לא הסתדר״, ״עדכון לגבי ההרצאה״, ״ההרצאה בוטלה״) כבר לא נכונות ויורדות מהמסך.

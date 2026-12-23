@@ -166,6 +166,8 @@ export const listAdminNotifications = createServerFn({ method: "GET" })
       return false;
     };
     return rows
+      // סוגים שכבר לא מופיעים בפעמון (רק דברים קריטיים): גם התראות ישנות מהסוג הזה לא מוצגות.
+      .filter((n) => n.kind !== "new_inquiry" && !(n.kind === "lecturer_answered" && n.answer === "unavailable"))
       .filter((n) => !seen.has(n.event_key) && seen.add(n.event_key))
       .sort((a, b) => String(b.event_at).localeCompare(String(a.event_at)))
       .map((n) => ({
