@@ -85,6 +85,38 @@ export async function getBoardsStructure(boardIds) {
   return { boards, basic, apiVersion: API_VERSION };
 }
 
+// ── דוח צל: פריטי בורד test_sync, קריאה בלבד. ──
+// רק העמודות שהסנכרון משתמש בהן נקראות (למשל לא פרטי בנק וקבצים). הבורד נבדק מול רשימת הקריאה של test_sync.
+const COLUMN_ID = /^[a-z0-9_]{1,64}$/i;
+const shadowItemsQuery = `query ($board: ID!, $cursor: String, $cols: [String!]) {
+  boards(ids: [$board]) {
+    items_page(limit: ${PAGE_SIZE}, cursor: $cursor) {
+      cursor
+      items { id name group { id title } column_values(ids: $cols) { id type text value } }
+    }
+  }
+}`;
+
+export async function listShadowItems(boardId, columnIds) {
+  const board = assertStructureBoard(boardId);
+  const cols = (columnIds || []).map(String);
+  if (!cols.length || !cols.every((c) => COLUMN_ID.test(c))) {
+    throw Object.assign(new Error("רשימת עמודות לא תקינה"), { status: 400 });
+  }
+  const query = assertReadOnly(shadowItemsQuery);
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await request(query, { board, cursor, cols });
+    const result = data?.boards?.[0]?.items_page;
+    if (!result) break;
+    items.push(...(result.items || []));
+    cursor = result.cursor;
+    if (!cursor) break;
+  }
+  return { items, truncated: !!cursor };
+}
+
 // כל פריטי הבורד, בעמודים — כל פריט עם ערכי העמודות שלו כטקסט.
 export async function listBoardItems(boardId) {
   const board = assertBoard(boardId);
