@@ -1,12 +1,15 @@
 // ── כלי פיתוח: דוח צל. קריאה בלבד — מראה מה הסנכרון היה עושה, בלי לכתוב לאף צד. ──
 // בוחרים בורד test_sync, מריצים, ורואים: מה הותאם, איפה יש הבדלים, מה היה נוצר ומה נדחה.
-// ה-JSON להורדה בלי פרטים אישיים (מזהים, שדות, פעולות וקודי בעיה בלבד).
+// הורדת JSON מלאה: הדוח והנתונים כפי שנקראו (בבורדי test_sync הפרטים פיקטיביים).
+// יש גם הורדה בלי פרטים אישיים (מזהים, שדות, פעולות וקודי בעיה בלבד) — לשימוש בבורדים האמיתיים.
 import { useState } from "react";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, Loader2, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readMondayShadow } from "@/lib/monday-shadow-fns";
 import { SHADOW_BOARDS, mondayItemUrl } from "@/lib/monday/shadow/boards";
 import { ACTION_LABELS, FIELD_LABELS, MATCH_LABELS, exportableReport, problemText } from "@/lib/monday/shadow/report";
+
+const fileBase = (result) => `monday-shadow-${result.board.key}-${result.readAt.slice(0, 10)}`;
 
 function downloadJson(value, fileName) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
@@ -204,10 +207,15 @@ export function MondayShadowView() {
           {result ? "הרצה מחדש" : "הרצת דוח צל"}
         </Button>
         {result && (
-          <Button variant="outline" onClick={() => downloadJson(exportableReport(result), `monday-shadow-${result.board.key}-${result.readAt.slice(0, 10)}.json`)}>
-            <Download className="size-4" aria-hidden />
-            הורדת JSON (בלי פרטים אישיים)
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => downloadJson(result, `${fileBase(result)}.json`)}>
+              <Download className="size-4" aria-hidden />
+              הורדת JSON
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => downloadJson(exportableReport(result), `${fileBase(result)}-no-personal.json`)}>
+              בלי פרטים אישיים
+            </Button>
+          </>
         )}
       </div>
 

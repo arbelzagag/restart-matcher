@@ -1,6 +1,7 @@
 // ── כלי פיתוח: דוח צל. למנהל בלבד, קריאה בלבד — לא כותב לא ל-Monday ולא ל-Base44. ──
 // מהדפדפן מגיע רק שם הבורד מתוך רשימה סגורה. הבורד, העמודות והשאילתה קבועים בקוד.
 // ב-Monday נקראים רק בורדי ה-test_sync. ב-Base44 נקראות הרשומות, וחוזרים לדפדפן רק השדות של הסנכרון.
+// התשובה כוללת גם את הנתונים כפי שנקראו (source), כדי לאתר תקלות בפענוח. בבורדי test_sync הפרטים פיקטיביים.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -28,7 +29,11 @@ async function lecturersReport(service, board) {
     monday_item_id: l.monday_item_id,
   }));
   const report = lecturersShadow({ items, lecturers, stageColumn: columns.find((c) => c.id === LECTURER_COLUMNS.stage) });
-  return { ...report, truncated: { monday: truncated, base44: lecturers.length >= BASE44_LIMIT } };
+  return {
+    ...report,
+    source: { mondayItems: items, base44Records: lecturers },
+    truncated: { monday: truncated, base44: lecturers.length >= BASE44_LIMIT },
+  };
 }
 
 const REPORTS = { lecturers: lecturersReport };

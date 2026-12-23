@@ -262,6 +262,7 @@ export function lecturersShadow({ items, lecturers, stageColumn }) {
   const mondayOnly = rows.filter((r) => r.kind === "monday_only");
   const problemList = rows.flatMap((r) => r.problems);
   return {
+    stageLabels: labels ? { active: [...labels.active], inactive: [...labels.inactive] } : null,
     summary: {
       mondayItems: read.length,
       base44Records: lecturers.length,
