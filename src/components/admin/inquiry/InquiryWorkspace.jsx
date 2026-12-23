@@ -614,6 +614,7 @@ export default function InquiryWorkspace({ opportunity }) {
           currentId={opportunity.lecturer}
           currentName={lecturerOf(opportunity.lecturer)?.name}
           past={completed || !!pastDateError(form.date)}
+          invited={opportunity.invited || []}
           canRelease={!completed}
           onRelease={() => setReleasing(true)}
         />

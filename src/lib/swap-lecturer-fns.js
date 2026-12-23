@@ -95,6 +95,20 @@ export const adminSwapLecturer = createServerFn({ method: "POST" })
       if (gone?.ok === false || came?.ok === false) warnings.push("ההחלפה נשמרה, אבל חלק מההודעות למרצים לא נשמרו");
     }
 
+    // למרצה החדש אין בקשה פעילה על הפנייה — נרשמת תשובה ״זמין״ שניר תיעד בשיחה, כמו בשיבוץ ישיר (תגית ״שובץ ישירות״).
+    const mine = rowsOf(await E.AvailabilityCheck.filter({ opportunity_id: opp.id, lecturer_id: data.lecturerId }, { limit: 20 }));
+    if (!mine.some((c) => c.availability_request_status !== "cancelled") && res.record?.confirmed_datetime) {
+      const direct = await saveRecord({
+        service, entity: "AvailabilityCheck", actor: { userId: context.user.id, isAdmin: true, directEntry: true },
+        data: {
+          opportunity_id: opp.id, lecturer_id: data.lecturerId, delivery_status: "sent", delivery_channel: "phone",
+          availability_request_status: "available", answered_by: "admin", answer_channel: "phone",
+          proposed_datetime: res.record.confirmed_datetime,
+        },
+      }).catch(() => ({ ok: false }));
+      if (!direct.ok) warnings.push("ההחלפה נשמרה, אבל לא נרשמה תשובת זמינות למרצה החדש");
+    }
+
     const from = before?.full_name || "המרצה הקודם";
     const to = after.full_name || "המרצה";
     const summary = [
