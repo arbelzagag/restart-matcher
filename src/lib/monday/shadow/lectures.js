@@ -93,8 +93,9 @@ export const LECTURES_SPEC = {
   nameOf: (o) => o.opportunity_title,
   onBoard: lectureOnBoard,
   fields: [
-    // שם הפריט: שם הפנייה, כמו בפריטים הקיימים בבורד. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.
-    nameField("opportunity_title", "שם (Name)", (o) => o.opportunity_title, { direction: "create_only" }),
+    // שם הפריט (הוחלט, כמו במכירות): שם הלקוח, ולקוח בלי שם מקבל את שם הפנייה. נכתב רק כשנוצר פריט חדש ב-Monday,
+    // ובפריט קיים לא מסונכרן.
+    nameField("opportunity_title", "שם (Name)", (o, ctx) => accountOf(o, ctx)?.account_name || o.opportunity_title, { direction: "create_only" }),
     statusField("operational_status", "סטטוס", C.status, lectureLabels, {
       direction: "to_monday",
       known: LECTURE_STATUS_LABELS,
@@ -159,7 +160,7 @@ export const LECTURES_SPEC = {
     };
   },
   notes: [
-    "שם הפריט: שם הפנייה. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.",
+    "שם הפריט: שם הלקוח, ולקוח בלי שם מקבל את שם הפנייה. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.",
     "שולם שכר מרצה, סוג קבלה, סטטוס גבייה ותאריך גבייה: של Monday אחרי ההרצאה, ועוד אין להם מיפוי. לא מושווים.",
     "\"פרויקט\" מקבל \"עצמאי ריסטארט\" רק בפריט ש-Base44 יוצר. בפריט קיים לא מושווה.",
     "פריט ב-Base44 שאמור להיות בבורד: פנייה מאושרת עם מרצה משובץ (שובץ, התקיימה, לא התקיימה, או בוטלה אחרי שיבוץ).",
