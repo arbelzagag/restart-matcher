@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronLeft, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
+import FormAnswersPanel from "./FormAnswersPanel";
 import { cn } from "@/lib/utils";
 
 const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
@@ -9,7 +10,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+export default function InquiryHeader({ title, topic, date, time, format, location, source, formAnswers = [], accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const { pathname } = useLocation();
   const fromSite = source === "website";
   const virtual = format === "virtual";
@@ -27,7 +28,17 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
               <ArrowRight className="h-3.5 w-3.5" /> ללוח הראשי
             </Link>
             <div className="flex flex-wrap items-center gap-2">
-              {source && (
+              {/* טופס האתר עם תשובות — התגית נלחצת ופותחת את כל התשובות בלוח צד */}
+              {source && fromSite && formAnswers.length > 0 ? (
+                <FormAnswersPanel
+                  answers={formAnswers}
+                  trigger={
+                    <button type="button" title="כל התשובות מהטופס" className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-primary">
+                      <Globe className="h-3 w-3" /> טופס האתר <ChevronLeft className="h-3 w-3" />
+                    </button>
+                  }
+                />
+              ) : source && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground">
                   {fromSite ? <Globe className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
                   {fromSite ? "טופס האתר" : "פנייה טלפונית"}

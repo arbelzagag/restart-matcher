@@ -10,7 +10,6 @@ import SwapLecturerDialog from "./SwapLecturerDialog";
 import { pastDateError } from "@/lib/assign-gate";
 import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
-import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
@@ -512,6 +511,7 @@ export default function InquiryWorkspace({ opportunity }) {
         date={form.date}
         time={form.time}
         source={opportunity?.source}
+        formAnswers={opportunity?.formAnswers || []}
         accountId={opportunity?.accountId}
         stageNum={stageNum}
         onSelectStage={!isNew && !closed ? goTo : undefined}
@@ -558,7 +558,6 @@ export default function InquiryWorkspace({ opportunity }) {
           )}
 
           {/* בהרצאה שהתקיימה הטופס המקורי נפתח מהקישור שליד ״פרטי ההזמנה״. */}
-          {!isNew && !completed && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
 
           {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
 
