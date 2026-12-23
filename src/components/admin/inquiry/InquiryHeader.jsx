@@ -10,7 +10,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ title, topic, date, time, format, location, source, formAnswers = [], accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+export default function InquiryHeader({ title, topic, date, time, format, location, source, formAnswers = [], submittedAt, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const { pathname } = useLocation();
   const fromSite = source === "website";
   const virtual = format === "virtual";
@@ -32,6 +32,7 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
               {source && fromSite && formAnswers.length > 0 ? (
                 <FormAnswersPanel
                   answers={formAnswers}
+                  submittedAt={submittedAt}
                   trigger={
                     <button type="button" title="כל התשובות מהטופס" className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-primary">
                       <Globe className="h-3 w-3" /> טופס האתר <ChevronLeft className="h-3 w-3" />

@@ -512,6 +512,7 @@ export default function InquiryWorkspace({ opportunity }) {
         time={form.time}
         source={opportunity?.source}
         formAnswers={opportunity?.formAnswers || []}
+        submittedAt={opportunity?.createdDate}
         accountId={opportunity?.accountId}
         stageNum={stageNum}
         onSelectStage={!isNew && !closed ? goTo : undefined}
