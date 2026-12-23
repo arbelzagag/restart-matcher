@@ -196,7 +196,7 @@ export function cardAlert(o) {
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
-      return null;
+      return o.awaitingReconfirm ? { text: "ממתין לאישור המרצה למועד החדש", tone: "wait" } : null;
     default:
       return null;
   }
@@ -211,7 +211,8 @@ const SENT_COUNTERS = (a) => [
   { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
   { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
-  ...(a.interested ? [{ kind: "counter", label: "מועד חלופי", value: String(a.interested), tone: "alt" }] : []),
+  ...(a.alt ? [{ kind: "counter", label: "מועד חלופי", value: String(a.alt), tone: "alt" }] : []),
+  ...(a.interested ? [{ kind: "counter", label: "מעוניינים", value: String(a.interested), tone: "alt" }] : []),
 ];
 
 // שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.

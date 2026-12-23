@@ -164,16 +164,21 @@ export async function listOpportunityViews(service, query = {}) {
         // התשובה לפני העדכון האחרון (בוטלה בשיבוץ / מועד חדש) — ״אמר כן בפעם הקודמת״.
         previousAnswer: c.previous_answer || null,
       }));
-    const answers = { approved: 0, declined: 0, pending: 0, interested: 0 };
+    const answers = { approved: 0, declined: 0, pending: 0, interested: 0, alt: 0 };
     // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות. ״מעוניין/ת״ במועד פתוח אינו אישור זמינות.
     invited.forEach((r) => {
       if (r.sendStatus === "draft" || answers[r.status] === undefined) return;
-      answers[r.status === "approved" && r.openDate ? "interested" : r.status] += 1;
+      // הצעת מועד חלופי (לא זמין למועד המקורי + מועד מוצע) נספרת בנפרד — היא התאמה אפשרית, לא סירוב.
+      answers[r.status === "approved" && r.openDate ? "interested" : r.status === "declined" && r.altDate ? "alt" : r.status] += 1;
     });
     // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
-    const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
+    const assignedCheck = invited.find((r) => r.lecturerId === o.assigned_lecturer_id);
+    const assignedAnswer = assignedCheck?.status;
+    // המרצה המשובץ התבקש לאשר מועד חדש ועוד לא ענה — לא ״בסיכון״, אלא ממתינים לאישורו.
+    const awaitingReconfirm = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
+      assignedAnswer === "pending" && assignedCheck?.previousAnswer === "available";
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
-      !!assignedAnswer && assignedAnswer !== "approved";
+      !!assignedAnswer && assignedAnswer !== "approved" && !awaitingReconfirm;
     const contact = con.get(o.requester_contact_id);
     return {
       id: o.id,
@@ -217,6 +222,7 @@ export async function listOpportunityViews(service, query = {}) {
       invited,
       answers,
       assignmentAtRisk,
+      awaitingReconfirm,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,

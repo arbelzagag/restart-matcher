@@ -19,8 +19,10 @@ export function nextActionOf(o) {
   const pending = a.pending || 0;
   // ״מעוניין/ת״ במועד פתוח — יש עניין, אבל עוד אין מועד לשבץ אליו.
   const interested = a.interested || 0;
-  const answered = approved + interested + (a.declined || 0);
-  const noneAvailable = approved === 0 && interested === 0 && pending === 0 && answered > 0;
+  // הצעת מועד חלופי: מרצה שלא יכול במועד המקורי אבל הציע אחר — ניר מחליט.
+  const alt = a.alt || 0;
+  const answered = approved + interested + alt + (a.declined || 0);
+  const noneAvailable = approved === 0 && interested === 0 && alt === 0 && pending === 0 && answered > 0;
   const more = { action: "בחירת מועמדים נוספים", desc: "אף מרצה לא אישר זמינות", waiting: NIR, needsNir: true, icon: Users };
 
   switch (o.status) {
@@ -31,10 +33,12 @@ export function nextActionOf(o) {
     case "ממתין לתשובות":
       if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved} אישרו זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
       if (interested > 0) return { action: "קביעת מועד", desc: `${interested} מעוניינים במועד פתוח`, waiting: NIR, needsNir: true, icon: CalendarClock };
+      if (alt > 0) return { action: "החלטה על מועד חלופי", desc: `${alt} הציעו מועד אחר`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (noneAvailable) return more;
       return { action: "מעקב תשובות", desc: `${answered} השיבו · ${pending} ממתינים`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
     case "מרצה נבחר":
       if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved} אישרו זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
+      if (alt > 0) return { action: "החלטה על מועד חלופי", desc: `${alt} הציעו מועד אחר`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (pending > 0) return { action: "מעקב תשובות", desc: `${pending} מרצים טרם השיבו`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
       return more;
     case "אושרה":

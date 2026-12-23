@@ -43,3 +43,22 @@ export async function sendScheduleNotice({ record, changed, db, save }) {
     since: Date.now(),
   });
 }
+
+// מועד ההרצאה השתנה אחרי השיבוץ: המרצה המשובץ מתבקש לאשר את המועד החדש (בקשת הזמינות שלו חוזרת ל״ממתינה״).
+// אם לא יאשר — השיבוץ מסומן בסיכון והחלטה על החלפה אצל ניר. המרצה נשאר משובץ עד אז.
+export async function reconfirmAssignedDate({ record, changed, db, save, actor }) {
+  if (isEmpty(record.assigned_lecturer_id) || changed("assigned_lecturer_id") || record.operational_status !== "assigned") return;
+  if (!["requested_date", "requested_time", "confirmed_datetime"].some((f) => changed(f))) return;
+  if (actor?.correction) return;
+  const date = (record.confirmed_datetime || "").slice(0, 10) || record.requested_date || "";
+  const time = fmtTime(record.confirmed_datetime) || record.requested_time || "";
+  if (!date || !time) return;
+  const checks = await db.find("AvailabilityCheck", { opportunity_id: record.id, lecturer_id: record.assigned_lecturer_id, availability_request_status: "available" }, 5);
+  for (const c of checks) {
+    await save({ entity: "AvailabilityCheck", id: c.id, data: {
+      availability_request_status: "pending", previous_answer: "available",
+      proposed_datetime: `${date}T${time.slice(0, 5)}:00`, alt_datetime: null, response_note: null, responded_at: null,
+      sent_at: new Date().toISOString(),
+    } }).catch(() => null);
+  }
+}

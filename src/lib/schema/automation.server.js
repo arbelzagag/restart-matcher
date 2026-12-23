@@ -3,7 +3,7 @@
 import { isEmpty } from "@/lib/schema/fields";
 import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
-import { sendAssignedNotice, sendScheduleNotice } from "@/lib/schema/assignment-notice.server";
+import { sendAssignedNotice, sendScheduleNotice, reconfirmAssignedDate } from "@/lib/schema/assignment-notice.server";
 import { retireClosureNotices } from "@/lib/schema/notify.server";
 import { notifyAdmins, lecturerAnswerEvent, nowIL } from "@/lib/schema/admin-notify.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
@@ -50,7 +50,9 @@ export const AFTER = {
 
   // מאגר המרצים מסונכרן עם הבורד במאנדי: שינוי בפרטי הזהות נכתב לפריט הבורד.
   // כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה. הכתיבה מהסנכרון עצמו אינה מפעילה את זה (מצב ייבוא).
-  async Lecturer({ record, isCreate, changed, service }) {
+  async Lecturer({ record, isCreate, changed, service, db, save }) {
+    // מרצה שהפך ללא פעיל: בקשות זמינות פתוחות שלו נסגרות, ושיבוץ עתידי שלו עובר ל״בסיכון״ (ניר מחליט על החלפה).
+    if (!isCreate && changed("lecturer_stage") && record.lecturer_stage === "inactive") await closeInactiveLecturerWork({ record, db, save }).catch(() => null);
     const touched = isCreate || SYNCED_FIELDS.some((field) => changed(field));
     if (!touched || !service) return;
     const { pushLecturer } = await import("@/lib/monday/lecturer-sync.server");
@@ -81,6 +83,7 @@ export const AFTER = {
     // מועד או מקום השתנו אחרי השיבוץ — הודעה למרצה המשובץ. כשל בהודעה לא מבטל את השמירה.
     const rescheduled = await sendScheduleNotice(ctx).catch(() => ({ ok: false }));
     if (rescheduled?.ok === false) return { ok: false, errors: { _form: "הפרטים נשמרו, אבל ההודעה למרצה על השינוי לא נשמרה" } };
+    await reconfirmAssignedDate(ctx).catch(() => null);
     // הודעה אישית לכל מי שקיבל זימון: נבחר מרצה או שההרצאה בוטלה. כשל בהודעות לא מבטל את השמירה.
     const kind = closureKind(ctx);
     // ביטול: כל בקשות הזמינות הפתוחות נסגרות, כדי שהמרצים לא יוכלו להשיב עליהן.
@@ -135,3 +138,20 @@ export const AFTER = {
     }
   },
 };
+// השפעת ״לא פעיל״ על עבודה פתוחה. בקשות ממתינות נסגרות (המרצה לא יכול עוד להשיב עליהן);
+// הרצאות מתוכננות שלו נשארות משובצות אבל נרשם שהמרצה לא זמין — ״שיבוץ בסיכון״ בלוח ובפעמון, וניר מחליט.
+async function closeInactiveLecturerWork({ record, db, save }) {
+  const checks = await db.find("AvailabilityCheck", { lecturer_id: record.id }, 500);
+  for (const c of checks) {
+    const st = c.availability_request_status;
+    if (st === "cancelled" || st === "unavailable") continue;
+    const opp = await db.get("Opportunity", c.opportunity_id);
+    if (!opp || ["did_not_happen"].includes(opp.sales_status) || opp.operational_status === "completed") continue;
+    const isAssigned = opp.assigned_lecturer_id === record.id && opp.operational_status === "assigned";
+    if (isAssigned) {
+      await save({ entity: "AvailabilityCheck", id: c.id, data: { availability_request_status: "unavailable", previous_answer: st, response_note: "המרצה הועבר ללא פעיל", responded_at: new Date().toISOString() } });
+    } else if (st === "pending") {
+      await save({ entity: "AvailabilityCheck", id: c.id, data: { availability_request_status: "cancelled" } });
+    }
+  }
+}
