@@ -20,6 +20,7 @@ function downloadJson(value, fileName) {
 
 const ACTION_TONE = {
   update_monday: "bg-sky-100 text-sky-800",
+  clear_monday: "bg-sky-100 text-sky-800",
   fill_base44: "bg-violet-100 text-violet-800",
   create_base44: "bg-emerald-100 text-emerald-800",
   create_monday: "bg-emerald-100 text-emerald-800",
@@ -59,17 +60,25 @@ function FieldsTable({ fields }) {
       <ul>
         {fields.map((f) => (
           <li key={f.field} data-field={f.field} className={`border-t py-1.5 ${GRID}`}>
-            <span className="font-medium sm:font-normal">{FIELD_LABELS[f.field] || f.field}</span>
+            <span className="font-medium break-words sm:font-normal">{f.label || FIELD_LABELS[f.field] || f.field}</span>
             <span className="block break-words [overflow-wrap:anywhere]">
               <Side label="ב-Monday" />
               {f.monday == null ? <Empty /> : <bdi>{f.monday}</bdi>}
+              {f.mondayDefault && <span className="text-xs text-muted-foreground"> (ברירת מחדל, לא נבחר)</span>}
             </span>
             <span className="block break-words [overflow-wrap:anywhere]">
               <Side label="ב-Base44" />
               {f.base44 == null ? <Empty /> : <bdi>{f.base44}</bdi>}
               {f.defaulted && <span className="text-xs text-muted-foreground"> (ברירת מחדל)</span>}
             </span>
-            <span className="block text-muted-foreground">{ACTION_LABELS[f.action] || f.action}</span>
+            <span className="block text-muted-foreground">
+              {ACTION_LABELS[f.action] || f.action}
+              {f.write && (
+                <span className="block text-xs">
+                  ייכתב: <bdi>{f.write}</bdi>
+                </span>
+              )}
+            </span>
           </li>
         ))}
       </ul>
@@ -94,8 +103,8 @@ function Row({ row, boardId }) {
               Monday
             </a>
           )}
-          {row.base44Id && (
-            <a href={`/lecturers/${row.base44Id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline">
+          {row.base44Url && (
+            <a href={row.base44Url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline">
               <ExternalLink className="size-3.5" aria-hidden />
               Base44
             </a>
@@ -115,7 +124,7 @@ function Row({ row, boardId }) {
             <li key={`${p.code}-${i}`} className="flex items-start gap-1.5">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
-                {p.field ? `${FIELD_LABELS[p.field] || p.field}: ` : ""}
+                {p.field ? `${p.label || FIELD_LABELS[p.field] || p.field}: ` : ""}
                 {problemText(p)}
               </span>
             </li>
@@ -229,29 +238,56 @@ export function MondayShadowView() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Tile label="פריטים ב-Monday" value={s.mondayItems} />
-            <Tile label="רשומות ב-Base44" value={s.base44Records} />
+            <Tile label={s.base44OnBoard !== s.base44Records ? `רשומות ב-Base44 (${s.base44OnBoard} שייכות לבורד)` : "רשומות ב-Base44"} value={s.base44Records} />
             <Tile label={`הותאמו (${s.matchedChanged} עם הבדלים)`} value={s.matched} tone="text-emerald-700" />
             <Tile label="התאמות כפולות" value={s.conflicts} tone={s.conflicts ? "text-destructive" : ""} />
             <Tile label={`רק ב-Monday (${s.mondayOnlyRejected} לא ייווצרו)`} value={s.mondayOnly} />
             <Tile label="רק ב-Base44" value={s.base44Only} />
+            <Tile label="הצעות קישור (צריך אישור)" value={s.needsConfirmation ?? 0} tone={s.needsConfirmation ? "text-amber-700" : ""} />
           </div>
           {byMatch && <p className="text-sm text-muted-foreground">איך הותאמו: {byMatch}</p>}
           {s.previousCopyLinks > 0 && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-              {s.previousCopyLinks} רשומות ב-Base44 מקושרות היום לפריטים בעותק הקודם. בסנכרון הן יקושרו מחדש לבורד ה-test_sync.
+              {s.previousCopyLinks} רשומות ב-Base44 מקושרות היום לפריטים שלא נמצאים בבורד הזה (עותק קודם, או בורד אחר). בסנכרון הן יקושרו לפריטים בבורד ה-test_sync.
             </p>
           )}
           {(result.truncated?.monday || result.truncated?.base44) && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
-              הקריאה נעצרה במגבלת הכמות{result.truncated.monday ? " ב-Monday" : ""}{result.truncated.base44 ? " ב-Base44" : ""}, ולכן ייתכן שחסרות שורות בדוח.
+              הקריאה נעצרה במגבלת הכמות{result.truncated.monday ? " ב-Monday" : ""}
+              {result.truncated.base44 ? ` ב-Base44 (${(result.truncated.base44Entities || []).join(", ")})` : ""}, ולכן ייתכן שחסרות שורות בדוח.
             </p>
+          )}
+          {result.truncated?.relationsBasic && (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              Monday לא החזיר את שמות הפריטים המקושרים, ולכן עמודות הקישור הושוו לפי מזהה בלבד.
+            </p>
+          )}
+          {result.checks?.length > 0 && (
+            <ul className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              {result.checks.map((c, i) => (
+                <li key={`${c.code}-${i}`} className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>{c.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {result.notes?.length > 0 && (
+            <details className="rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer text-muted-foreground">מה הדוח לא בודק בבורד הזה ({result.notes.length})</summary>
+              <ul className="mt-2 list-disc space-y-1 ps-5">
+                {result.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </details>
           )}
 
           <div className="space-y-2">
-            <Section title="הותאמו, עם הבדלים" hint="Base44 קובע כשיש סתירה. שדה ריק ב-Base44 מושלם מ-Monday" rows={rowsOf("pair", (r) => r.changed)} boardId={result.board.id} open />
+            <Section title="הותאמו, עם הבדלים" hint="Base44 קובע כשיש סתירה. שדה ששני הצדדים עורכים וריק ב-Base44 — מושלם מ-Monday" rows={rowsOf("pair", (r) => r.changed)} boardId={result.board.id} open />
             <Section title="התאמות כפולות" hint="כמה פריטים מתאימים לאותה רשומה, ולכן אף אחד מהם לא קושר" rows={rowsOf("conflict")} boardId={result.board.id} open />
-            <Section title="רק ב-Monday" hint="נוצר ב-Base44 רק אם יש שם ומייל תקין" rows={rowsOf("monday_only")} boardId={result.board.id} />
-            <Section title="רק ב-Base44" hint="נדחף ל-Monday כפריט חדש" rows={rowsOf("base44_only")} boardId={result.board.id} />
+            <Section title="רק ב-Monday" hint="נוצר ב-Base44 רק כשיש את שדות החובה, ובסטטוס שמותר לפי המסמך" rows={rowsOf("monday_only")} boardId={result.board.id} />
+            <Section title="רק ב-Base44" hint="רשומה ששייכת לבורד ולא הותאמה — נדחפת ל-Monday כפריט חדש" rows={rowsOf("base44_only")} boardId={result.board.id} />
             <Section title="הותאמו, בלי הבדלים" rows={rowsOf("pair", (r) => !r.changed)} boardId={result.board.id} />
           </div>
         </div>

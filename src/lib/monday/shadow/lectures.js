@@ -1,0 +1,154 @@
+// ── כלי פיתוח: דוח צל לבורד "הרצאות test_sync" מול הפניות ב-Base44. קריאה בלבד. ──
+// הכללים מהמסמך: החלטה 4 (Base44 יוצר את פריט ההרצאה בשיבוץ), 5 (הרצאה שנפתחת ישר בבורד), 9 (קהל יעד),
+// 10 (מחיר), וטבלת הבעלות: מהשיחה והלאה Base44 קובע ונדחף ל-Monday.
+import { labelOf } from "@/lib/enum-labels";
+import {
+  boolField,
+  dateField,
+  emailField,
+  enumField,
+  nameField,
+  numberField,
+  phoneField,
+  relationField,
+  statusField,
+  textField,
+} from "@/lib/monday/shadow/columns";
+import { runShadow } from "@/lib/monday/shadow/engine";
+import {
+  accountOf,
+  confirmedDay,
+  contactEmail,
+  contactName,
+  contactPhone,
+  dayOf,
+  joinKey,
+  lecturerName,
+  requesterEmailKey,
+} from "@/lib/monday/shadow/opportunity";
+import { base44Instant, emailKey, readRelation } from "@/lib/monday/shadow/values";
+
+export const LECTURE_COLUMNS = {
+  status: "color_mknyjkac",
+  datetime: "date_mknyd0fd",
+  lecturer: "board_relation_mm1zq15n",
+  address: "text_mm452s90",
+  invitation: "color_mm0nga5b",
+  accessible: "color_mm0f3eqm",
+  audience: "text_mkxrceae",
+  contactName: "text_mkny4y1m",
+  phone: "phone_mm4s19h8",
+  email: "email_mknytzh6",
+  customer: "board_relation_mknybj5j",
+  volunteer: "color_mkv4yqrp",
+  price: "numeric_mkny11qr",
+  fee: "numeric_mm8cgwbs",
+  attendees: "numeric_mkvty2vf",
+  leadSource: "color_mknywps0",
+  link: "link_mma92g6a",
+};
+export const LECTURE_COLUMN_IDS = Object.values(LECTURE_COLUMNS);
+export const LECTURE_LABEL_COLUMNS = [
+  LECTURE_COLUMNS.status,
+  LECTURE_COLUMNS.invitation,
+  LECTURE_COLUMNS.accessible,
+  LECTURE_COLUMNS.volunteer,
+  LECTURE_COLUMNS.leadSource,
+];
+
+// "סטטוס" ← לפי מצב ההרצאה ב-Base44. "שיחה ראשונית" ו"עוד לא קורה בוודאות" מושבתות ונקראות כריקות.
+const BY_OPERATIONAL = {
+  not_started: ["ממתין"],
+  awaiting_assignment: ["ממתין"],
+  coordinating: ["ממתין"],
+  availability_received: ["Match"],
+  assigned: ["נסגר"],
+  completed: ["התקיימה"],
+  not_held: ["לא התקיימה"],
+  cancelled: ["בוטל"],
+};
+export function lectureLabels(o) {
+  if (o.sales_status === "approved") return BY_OPERATIONAL[o.operational_status] || [];
+  // פנייה ששוחזרה חוזרת ל"ממתין" (החלטה 4). פנייה שלא יצאה לפועל ← "בוטל".
+  return o.sales_status === "did_not_happen" ? ["בוטל"] : ["ממתין"];
+}
+export const LECTURE_STATUS_LABELS = new Set(Object.values(BY_OPERATIONAL).flat());
+// סטטוסים שתלויים בלוגיקה של Base44 (זמינות, שיבוץ, מחיר מאושר) — פריט כזה לא פותח פנייה (החלטה 5).
+const NEEDS_BASE44 = new Set(["Match", "נסגר", "התקיימה"]);
+
+// פריט הרצאה נוצר ב-Base44 בשיבוץ (החלטה 4). פנייה שבוטלה אחרי שיבוץ — הפריט נשאר עם "בוטל".
+export const lectureOnBoard = (o) =>
+  o.sales_status === "approved" &&
+  (["assigned", "completed", "not_held"].includes(o.operational_status) || (o.operational_status === "cancelled" && !!o.assigned_lecturer_id));
+
+const C = LECTURE_COLUMNS;
+const customerName = (m) => readRelation(m.cols[C.customer]).names[0] || null;
+
+export const LECTURES_SPEC = {
+  key: "lectures",
+  route: "opportunities",
+  linkColumn: C.link,
+  nameOf: (o) => o.opportunity_title,
+  onBoard: lectureOnBoard,
+  fields: [
+    // שם הפריט: עוד אין מוסכמה (שם הלקוח או נושא ההרצאה) — מוצג בלבד.
+    nameField("opportunity_title", "שם (Name)", (o) => o.opportunity_title, { direction: "undecided" }),
+    statusField("operational_status", "סטטוס", C.status, lectureLabels, {
+      direction: "to_monday",
+      known: LECTURE_STATUS_LABELS,
+      shownOf: (o) => (o.sales_status === "approved" ? labelOf("operational_status", o.operational_status) : labelOf("sales_status", o.sales_status)) || null,
+    }),
+    dateField("confirmed_datetime", "תאריך ושעה", C.datetime, (o) => base44Instant(o.confirmed_datetime), { direction: "to_monday" }),
+    relationField("assigned_lecturer", "מרצה (Duplicate of רשימת מרצים)", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id, ctx)),
+    textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday" }),
+    relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name),
+    textField("requester_name", "איש קשר", C.contactName, contactName, { direction: "to_monday" }),
+    phoneField("requester_phone", "מספר איש קשר", C.phone, contactPhone, { direction: "to_monday" }),
+    emailField("requester_email", "מייל איש קשר", C.email, contactEmail, { direction: "to_monday" }),
+    textField("audience_description", "קהל היעד", C.audience, (o) => o.audience_description, { direction: "to_monday" }),
+    boolField("invitation_sent", "האם נשלח זימון", C.invitation, (o) => o.invitation_sent, "v", null, { direction: "to_monday" }),
+    boolField("is_accessible", "נגישות", C.accessible, (o) => o.is_accessible, "נגיש", "לא נגיש", { direction: "to_monday" }),
+    boolField("is_volunteer", "הרצאה בהתנדבות", C.volunteer, (o) => o.is_volunteer, "בהתנדבות", "בתשלום", { direction: "to_monday", nullAs: false }),
+    numberField("quoted_amount", "עלות הרצאה", C.price, (o) => o.quoted_amount, { direction: "to_monday" }),
+    numberField("lecturer_fee", "שכר מרצה", C.fee, (o) => o.lecturer_fee, { direction: "to_monday" }),
+    numberField("actual_attendees", "כמות משתתפים", C.attendees, (o) => o.actual_attendees),
+    enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { direction: "to_monday" }),
+  ],
+  // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם + יום, או מייל איש הקשר.
+  matchers: [
+    {
+      key: "account_date",
+      strong: false,
+      item: (m) => joinKey(customerName(m), dayOf(m.values.confirmed_datetime?.value)),
+      record: (o, ctx) => joinKey(accountOf(o, ctx)?.account_name, confirmedDay(o)),
+    },
+    {
+      key: "title_date",
+      strong: false,
+      item: (m) => joinKey(m.name, dayOf(m.values.confirmed_datetime?.value)),
+      record: (o) => joinKey(o.opportunity_title, confirmedDay(o)),
+    },
+    { key: "requester_email", strong: false, item: (m) => emailKey(m.values.requester_email?.value) || null, record: requesterEmailKey },
+  ],
+  // רק ב-Monday ← פנייה (החלטה 5): רק בסטטוס "ממתין", עם איש קשר, טלפון, מייל ולקוח מקושר (ממנו סוג הלקוח).
+  createRule: (m) => {
+    const status = m.values.operational_status?.value;
+    return {
+      missing: [
+        !m.values.requester_name?.value && "requester_name",
+        !m.values.requester_phone?.value && "requester_phone",
+        !m.values.requester_email?.value && "requester_email",
+        !customerName(m) && "account",
+      ].filter(Boolean),
+      blocked: status === "ממתין" ? null : NEEDS_BASE44.has(status) ? "status_needs_base44" : "status_not_pre_assignment",
+    };
+  },
+  notes: [
+    "שם הפריט מוצג בלבד: עוד אין מוסכמה אם הוא שם הלקוח או נושא ההרצאה.",
+    "שולם שכר מרצה, סוג קבלה, סטטוס גבייה ותאריך גבייה: של Monday אחרי ההרצאה, ועוד אין להם מיפוי. לא מושווים.",
+    "\"פרויקט\" מקבל \"עצמאי ריסטארט\" רק בפריט ש-Base44 יוצר. לא מושווה.",
+    "פריט ב-Base44 שאמור להיות בבורד: פנייה מאושרת עם מרצה משובץ (שובץ, התקיימה, לא התקיימה, או בוטלה אחרי שיבוץ).",
+  ],
+};
+
+export const lecturesShadow = ({ items, opportunities, ctx }) => runShadow({ spec: LECTURES_SPEC, items, records: opportunities, ctx });

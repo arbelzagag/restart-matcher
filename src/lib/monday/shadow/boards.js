@@ -7,9 +7,9 @@ const nameOf = (id) => STRUCTURE_BOARDS.find((b) => b.id === id)?.name || id;
 
 export const SHADOW_BOARDS = [
   { key: "lecturers", id: "18445214507", ready: true },
-  { key: "sales", id: "18445214468", ready: false },
-  { key: "lectures", id: "18445214577", ready: false },
-  { key: "customers", id: "18445214542", ready: false },
+  { key: "sales", id: "18445214468", ready: true },
+  { key: "lectures", id: "18445214577", ready: true },
+  { key: "customers", id: "18445214542", ready: true },
 ].map((b) => ({ ...b, name: nameOf(b.id) }));
 
 export const SHADOW_BOARD_KEYS = SHADOW_BOARDS.map((b) => b.key);

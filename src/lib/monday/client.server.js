@@ -88,26 +88,22 @@ export async function getBoardsStructure(boardIds) {
 // ── דוח צל: פריטי בורד test_sync, קריאה בלבד. ──
 // רק העמודות שהסנכרון משתמש בהן נקראות (למשל לא פרטי בנק וקבצים). הבורד נבדק מול רשימת הקריאה של test_sync.
 const COLUMN_ID = /^[a-z0-9_]{1,64}$/i;
-const shadowItemsQuery = `query ($board: ID!, $cursor: String, $cols: [String!]) {
+// עמודת קישור לבורד אחר: גם מזהי הפריטים המקושרים ושמותיהם (ב-API הזה הטקסט שלה ריק).
+const RELATION_FIELDS = "... on BoardRelationValue { linked_item_ids display_value }";
+const shadowItemsQuery = (extra) => `query ($board: ID!, $cursor: String, $cols: [String!]) {
   boards(ids: [$board]) {
     items_page(limit: ${PAGE_SIZE}, cursor: $cursor) {
       cursor
-      items { id name group { id title } column_values(ids: $cols) { id type text value } }
+      items { id name group { id title } column_values(ids: $cols) { id type text value ${extra} } }
     }
   }
 }`;
 
-export async function listShadowItems(boardId, columnIds) {
-  const board = assertStructureBoard(boardId);
-  const cols = (columnIds || []).map(String);
-  if (!cols.length || !cols.every((c) => COLUMN_ID.test(c))) {
-    throw Object.assign(new Error("רשימת עמודות לא תקינה"), { status: 400 });
-  }
-  const query = assertReadOnly(shadowItemsQuery);
+async function readShadowPages(query, vars) {
   const items = [];
   let cursor = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const data = await request(query, { board, cursor, cols });
+    const data = await request(query, { ...vars, cursor });
     const result = data?.boards?.[0]?.items_page;
     if (!result) break;
     items.push(...(result.items || []));
@@ -115,6 +111,21 @@ export async function listShadowItems(boardId, columnIds) {
     if (!cursor) break;
   }
   return { items, truncated: !!cursor };
+}
+
+export async function listShadowItems(boardId, columnIds) {
+  const board = assertStructureBoard(boardId);
+  const cols = (columnIds || []).map(String);
+  if (!cols.length || !cols.every((c) => COLUMN_ID.test(c))) {
+    throw Object.assign(new Error("רשימת עמודות לא תקינה"), { status: 400 });
+  }
+  try {
+    return await readShadowPages(assertReadOnly(shadowItemsQuery(RELATION_FIELDS)), { board, cols });
+  } catch (error) {
+    // אם ה-API לא מכיר את שדות הקישור — קוראים בלעדיהם, והקישור נקרא מהערך הגולמי.
+    if (!/field|fragment|type|cannot query|parse/i.test(error?.message || "")) throw error;
+    return { ...(await readShadowPages(assertReadOnly(shadowItemsQuery("")), { board, cols })), basic: true };
+  }
 }
 
 // כל פריטי הבורד, בעמודים — כל פריט עם ערכי העמודות שלו כטקסט.
