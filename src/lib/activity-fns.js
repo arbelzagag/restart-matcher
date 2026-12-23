@@ -1,4 +1,4 @@
-// תיעוד הקשר עם הלקוח: כל פעילות נשמרת כרשומה חדשה (אין עריכה או מחיקה של היסטוריה).
+// תיעוד הקשר עם הלקוח: כל פעילות נשמרת כרשומה חדשה. תיקון אפשרי לתוכן, לסוג ולמצב (לא לסגירה או דחייה).
 // מעקב יחיד לפנייה — בשדות הקיימים next_followup_at / next_action. מעקב פעיל אינו מוחלף בלי אישור מפורש.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -33,6 +33,7 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
         summary: a.summary || "",
         author_name: a.author_name || "",
         created_date: a.created_date,
+        updated_date: a.updated_date || a.created_date,
         followup_at: a.followup_at || null,
         followup_action: a.followup_action || "",
       })),
@@ -96,6 +97,34 @@ export const adminLogActivity = createServerFn({ method: "POST" })
       if (!f.ok) return { ok: false, saved: true, errors: { _form: "התיעוד נשמר, אך המעקב לא נשמר" } };
     }
     return { ok: true };
+  });
+
+// תיקון תיעוד שנשמר: התוכן, סוג הפעילות והמצב. סגירה או דחייה אינן משתנות כאן, כי הן הוציאו את הפנייה מהלוח.
+const CLOSING = ["come_back_later", "not_relevant"];
+export const adminEditActivity = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    activityId: idSchema,
+    activity_type: z.enum(["phone", "whatsapp", "email", "internal_note"]),
+    outcome: z.enum(["no_answer", "in_progress", "awaiting_client", "no_open_treatment", "no_change", "come_back_later", "not_relevant"]),
+    summary: z.string().trim().min(1).max(4000),
+  }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const a = await service.entities.CustomerActivity.get(data.activityId);
+    const wasClosing = CLOSING.includes(a.outcome) && a.activity_type !== "internal_note";
+    if (wasClosing && (data.outcome !== a.outcome || data.activity_type === "internal_note")) {
+      return { ok: false, errors: { outcome: "את המצב של סגירה או דחייה לא משנים כאן" } };
+    }
+    if (!wasClosing && CLOSING.includes(data.outcome) && data.activity_type !== "internal_note") {
+      return { ok: false, errors: { outcome: "סגירה או דחייה נעשות בעדכון חדש" } };
+    }
+    const res = await save("CustomerActivity", a.id, {
+      activity_type: data.activity_type,
+      outcome: data.activity_type === "internal_note" ? "no_change" : data.outcome,
+      summary: data.summary,
+    });
+    return res.ok ? { ok: true } : res;
   });
 
 // סיום המעקב הפעיל — התיעוד שבו נקבע נשאר בהיסטוריה.
