@@ -97,16 +97,17 @@ export const adminSwapLecturer = createServerFn({ method: "POST" })
 
     // למרצה החדש אין בקשה פעילה על הפנייה — נרשמת תשובה ״זמין״ שניר תיעד בשיחה, כמו בשיבוץ ישיר (תגית ״שובץ ישירות״).
     const mine = rowsOf(await E.AvailabilityCheck.filter({ opportunity_id: opp.id, lecturer_id: data.lecturerId }, { limit: 20 }));
-    if (!mine.some((c) => c.availability_request_status !== "cancelled") && res.record?.confirmed_datetime) {
+    const slot = opp.confirmed_datetime || res.record?.confirmed_datetime;
+    if (!mine.some((c) => c.availability_request_status !== "cancelled") && slot) {
       const direct = await saveRecord({
         service, entity: "AvailabilityCheck", actor: { userId: context.user.id, isAdmin: true, directEntry: true },
         data: {
           opportunity_id: opp.id, lecturer_id: data.lecturerId, delivery_status: "sent", delivery_channel: "phone",
           availability_request_status: "available", answered_by: "admin", answer_channel: "phone",
-          proposed_datetime: res.record.confirmed_datetime,
+          proposed_datetime: slot,
         },
-      }).catch(() => ({ ok: false }));
-      if (!direct.ok) warnings.push("ההחלפה נשמרה, אבל לא נרשמה תשובת זמינות למרצה החדש");
+      }).catch((e) => ({ ok: false, errors: { _form: e?.message } }));
+      if (!direct.ok) warnings.push(`ההחלפה נשמרה, אבל לא נרשמה תשובת זמינות למרצה החדש: ${Object.values(direct.errors || {})[0] || ""}`);
     }
 
     const from = before?.full_name || "המרצה הקודם";
