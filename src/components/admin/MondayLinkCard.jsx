@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { applyMondayLinks, previewMondayLinks } from "@/lib/monday-link-fns";
+import { errorText, lostResponse } from "@/lib/monday/ui-errors";
 import { MATCH_LABELS } from "@/lib/monday/shadow/report";
 import { SHADOW_BOARDS, mondayItemUrl } from "@/lib/monday/shadow/boards";
 
@@ -120,7 +121,7 @@ export function MondayLinkCard() {
       setSelected(new Set(res.rows.filter((r) => r.status === "ready" && r.certain).map((r) => r.itemId)));
       return res;
     } catch (e) {
-      setError(e?.message || "הקריאה נכשלה");
+      setError(errorText(e, { fallback: "הקריאה נכשלה" }));
       return null;
     } finally {
       setBusy(false);
@@ -156,7 +157,13 @@ export function MondayLinkCard() {
       setApplied(res);
       await load(plan.board.key);
     } catch (e) {
-      setError(e?.message || "הכתיבה נכשלה");
+      // תשובה שלא הגיעה: התוכנית הישנה כבר לא נכונה, ולכן מסתירים אותה עד תצוגה מקדימה חדשה.
+      if (lostResponse(e)) {
+        setPlan(null);
+        setSelected(new Set());
+        setApplied(null);
+      }
+      setError(errorText(e, { write: true, fallback: "הכתיבה נכשלה" }));
     } finally {
       setWriting(false);
     }

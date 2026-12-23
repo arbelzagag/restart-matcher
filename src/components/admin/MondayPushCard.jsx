@@ -18,6 +18,8 @@ import {
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { MONDAY_PUSH } from "@/lib/monday/push/config";
 import { applyMondayPush, previewMondayPush } from "@/lib/monday-push-fns";
+import { boardProblemText } from "@/lib/monday/push/board-check";
+import { errorText, lostResponse } from "@/lib/monday/ui-errors";
 import { SHADOW_BOARDS, mondayItemUrl } from "@/lib/monday/shadow/boards";
 
 const boardName = (key) => SHADOW_BOARDS.find((b) => b.key === key)?.name || key;
@@ -147,7 +149,7 @@ export function MondayPushCard() {
       setSelected(new Set(res.rows.filter((r) => r.status === "ready").slice(0, MAX).map((r) => r.key)));
       return res;
     } catch (e) {
-      setError(e?.message || "הקריאה נכשלה");
+      setError(errorText(e, { fallback: "הקריאה נכשלה" }));
       return null;
     } finally {
       setBusy(false);
@@ -182,13 +184,20 @@ export function MondayPushCard() {
       setApplied(res);
       await load(plan.board.key);
     } catch (e) {
-      setError(e?.message || "הכתיבה נכשלה");
+      // תשובה שלא הגיעה: התוכנית הישנה כבר לא נכונה, ולכן מסתירים אותה עד תצוגה מקדימה חדשה.
+      if (lostResponse(e)) {
+        setPlan(null);
+        setSelected(new Set());
+        setApplied(null);
+      }
+      setError(errorText(e, { write: true, fallback: "הכתיבה נכשלה" }));
     } finally {
       setWriting(false);
     }
   };
 
   const s = plan?.summary;
+  const problems = plan?.boardCheck || [];
   const updates = chosen.filter((r) => r.kind === "update").length;
   const creates = chosen.filter((r) => r.kind === "create").length;
   return (
@@ -277,6 +286,16 @@ export function MondayPushCard() {
             </ul>
           )}
           {(plan.truncated?.monday || plan.truncated?.base44) && <p className="text-sm text-amber-800">הקריאה נעצרה במגבלה, ולכן אי אפשר לכתוב.</p>}
+          {problems.length > 0 && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              <p className="font-medium">מבנה הבורד לא מתאים, ולכן אי אפשר לכתוב:</p>
+              <ul className="list-disc ps-5 text-xs">
+                {problems.map((p, i) => (
+                  <li key={i}>{boardProblemText(p)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {ready.length > 0 && (
             <>
@@ -288,7 +307,7 @@ export function MondayPushCard() {
                   ניקוי
                 </Button>
                 {chosen.length > MAX && <span className="text-xs text-amber-800">עד {MAX} שורות בכל דחיפה</span>}
-                <Button className="ms-auto" onClick={() => setConfirmOpen(true)} disabled={!chosen.length || chosen.length > MAX || writing || busy || plan.truncated?.monday || plan.truncated?.base44}>
+                <Button className="ms-auto" onClick={() => setConfirmOpen(true)} disabled={!chosen.length || chosen.length > MAX || writing || busy || problems.length > 0 || plan.truncated?.monday || plan.truncated?.base44}>
                   {writing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
                   דחיפת {count(chosen.length, "שורה אחת", "שורות")} ל-Monday
                 </Button>

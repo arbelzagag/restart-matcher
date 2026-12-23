@@ -4,12 +4,14 @@
 // הערכים מחושבים בשרת מהרשומה המלאה ב-Base44. פרטי בנק נכתבים ל-Monday ולא חוזרים לדפדפן.
 // נכתבות רק העמודות שברשימה של הבורד (push/config), ורק בבורדי test_sync שנפתחו לדחיפה. ב-Base44 לא נכתב כלום.
 // הכתיבה לפי הסדר, ועוצרת בשגיאה הראשונה. אחריה: קריאה חוזרת של הבורד ובדיקה שהשינויים נקלטו.
+// לפני הכתיבה (וכבר בתצוגה המקדימה) נקרא מבנה הבורד: עמודה חסרה, בארכיון או מסוג אחר חוסמת את הכתיבה (push/board-check).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructure, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
+import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
 import { MONDAY_PUSH, PUSH_BOARD_KEYS, pushTarget } from "@/lib/monday/push/config";
 import { checkPush, pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
@@ -32,9 +34,19 @@ function enabledTarget(key) {
   return target;
 }
 
-async function freshPlan(context, target) {
-  const { board, report, server } = await buildShadowReport(context.getBase44().asServiceRole, target.key);
-  return { board, report, server, plan: pushPlan({ report, spec: SPECS[target.key] }), truncated: report.truncated };
+// מבנה הבורד (קריאה בלבד) ← רשימת בעיות. רשימה ריקה = אפשר לכתוב.
+async function readBoardCheck(target) {
+  const { boards } = await getBoardsStructure([target.boardId]);
+  const board = (boards || []).find((b) => String(b.id) === target.boardId) || null;
+  return checkBoard({ target, spec: SPECS[target.key], board });
+}
+
+async function freshPlan(context, target, { structure = false } = {}) {
+  const [{ board, report, server }, boardCheck] = await Promise.all([
+    buildShadowReport(context.getBase44().asServiceRole, target.key),
+    structure ? readBoardCheck(target) : null,
+  ]);
+  return { board, report, server, plan: pushPlan({ report, spec: SPECS[target.key] }), truncated: report.truncated, boardCheck };
 }
 
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
@@ -45,8 +57,8 @@ export const previewMondayPush = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     adminOnly(context);
     const target = enabledTarget(data.board);
-    const { board, plan, truncated } = await freshPlan(context, target);
-    return { readAt: new Date().toISOString(), board: boardOut(board), route: target.route, ...plan, truncated };
+    const { board, plan, truncated, boardCheck } = await freshPlan(context, target, { structure: true });
+    return { readAt: new Date().toISOString(), board: boardOut(board), route: target.route, ...plan, truncated, boardCheck };
   });
 
 // אימות אחרי כתיבה (קריאה בלבד). כשל בקריאה לא מבטל את מה שנכתב — רק מדווח.
@@ -92,7 +104,8 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const spec = SPECS[target.key];
     const base = linkBase(MONDAY_LINK, data.origin);
     if (!base) throw fail("כתובת הבסיס לקישור לא תקינה (רק https)", 400);
-    const { board, plan, truncated, server } = await freshPlan(context, target);
+    const { board, plan, truncated, server, boardCheck } = await freshPlan(context, target, { structure: true });
+    if (boardCheck.length) throw fail(`מבנה הבורד לא מתאים, ולכן לא נכתב כלום: ${boardCheck.map(boardProblemText).join("; ")}`, 409);
     // קריאה חלקית יכולה להסתיר פריט קיים, ואז היה נוצר פריט כפול — לא כותבים.
     if (truncated?.monday || truncated?.base44) throw fail("הקריאה נעצרה במגבלה, ולכן לא נכתב כלום", 409);
     const { accepted, rejected } = checkPush(plan, data.picks);
