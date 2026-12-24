@@ -81,7 +81,8 @@ export default function NotificationBell() {
       const opp = oppOf.get(n.opportunityId);
       const lecturer = nameOf.get(n.lecturerId) || "";
       const client = opp?.org || opp?.title || "פנייה";
-      return { ...n, ...whatOf(n, lecturer), client, search: `${client} ${lecturer} ${n.note}` };
+      const number = opp?.number || null;
+      return { ...n, ...whatOf(n, lecturer), client, number, search: `${client} ${number || ""} ${lecturer} ${n.note}` };
     });
   }, [rows, opportunities, lecturers]);
 
@@ -162,7 +163,7 @@ export default function NotificationBell() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="חיפוש לפי לקוח או מרצה"
+              placeholder="חיפוש לפי לקוח, מספר פנייה או מרצה"
               className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -206,6 +207,7 @@ export default function NotificationBell() {
                             </span>
                             <span className={cn("mt-0.5 block truncate text-[15px] font-bold", n.read ? "text-muted-foreground" : "text-foreground")}>
                               {n.client}
+                              {n.number && <span className="ms-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">פנייה {n.number}</span>}
                             </span>
                           </span>
                         </button>

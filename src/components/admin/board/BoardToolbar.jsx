@@ -21,7 +21,7 @@ export default function BoardToolbar({ counts, totals, filter, setFilter, catego
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="חיפוש לקוח או נושא"
+              placeholder="חיפוש לקוח, נושא או מספר פנייה"
               className="h-9 w-48 rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary"
             />
           </div>

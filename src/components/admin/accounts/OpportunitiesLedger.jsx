@@ -38,6 +38,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
       id: o.id,
       // הכותרת הראשית — תמיד שם הארגון; הנושא מוצג מתחתיו כדי להבדיל בין הפניות של אותו לקוח.
       title: accountName || o.opportunity_title,
+      number: o.inquiry_number || null,
       topic: o.requested_topic || "",
       location: o.confirmed_location || o.requested_location || "",
       contactName: contact?.full_name || o.requester_name || "",
@@ -108,7 +109,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
                   <td className="px-7 py-5">
                     <Link to="/opportunities/$id" params={{ id: r.id }} className="block">
                       <b className="block text-lg font-bold text-[#1c2c31] hover:underline">{r.title}</b>
-                      <small className="block text-sm text-[#4d646b]">{topicLine(r.topic)}</small>
+                      <small className="block text-sm text-[#4d646b]">{[r.number && `פנייה ${r.number}`, topicLine(r.topic)].filter(Boolean).join(" · ")}</small>
                       {r.location && <small className="block text-sm font-light text-[#4d646b]">{r.location}</small>}
                     </Link>
                   </td>

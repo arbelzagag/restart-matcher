@@ -186,6 +186,8 @@ export async function listOpportunityViews(service, query = {}) {
       id: o.id,
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
+      // מספר פנייה קבוע — מבדיל בין כמה פניות של אותו ארגון.
+      number: o.inquiry_number || null,
       createdDate: o.created_date || "",
       // מעקב שנקבע בתיעוד הטיפול (מועד בשעון ישראל בלי אזור זמן, ומה לעשות).
       followupAt: o.next_followup_at || "",

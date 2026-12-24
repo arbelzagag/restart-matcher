@@ -11,7 +11,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ opportunityId, title, topic, date, time, format, location, source, formAnswers = [], submittedAt, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+export default function InquiryHeader({ opportunityId, title, number, topic, date, time, format, location, source, formAnswers = [], submittedAt, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const { pathname } = useLocation();
   const fromSite = source === "website";
   const virtual = format === "virtual";
@@ -69,6 +69,7 @@ export default function InquiryHeader({ opportunityId, title, topic, date, time,
           </div>
 
           <h1 className="mt-2 text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
+          {number && <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">פנייה {number}</p>}
 
           {(topic || date || format || place) && (
             <div className="mt-2 flex flex-wrap items-start gap-x-9 gap-y-2">

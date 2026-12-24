@@ -91,7 +91,7 @@ export function AdminHome() {
   // הקטגוריה והחיפוש חלים על הכל — גם על מוני המסננים, כך שהמונה על כל מסנן תואם למה שיוצג בלחיצה עליו.
   const scoped = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const keep = (o) => inCategory(o, category) && (!q || [o.org, o.contact, o.topic].some((v) => String(v || "").toLowerCase().includes(q)));
+    const keep = (o) => inCategory(o, category) && (!q || [o.org, o.contact, o.topic, o.number].some((v) => String(v || "").toLowerCase().includes(q)));
     return { open: opps.filter(keep), done: done.filter(keep) };
   }, [opps, done, category, query]);
 

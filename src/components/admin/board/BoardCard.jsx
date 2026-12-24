@@ -62,6 +62,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className={`truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
+          {o.number && <div className="mt-0.5 text-[12px] leading-tight text-muted-foreground tabular-nums">פנייה {o.number}</div>}
           {o.status === "חדשה" && o.org && o.contact && (
             <Line label="איש קשר" value={o.contact} className="mt-0.5" />
           )}

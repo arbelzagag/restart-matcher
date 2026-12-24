@@ -510,6 +510,7 @@ export default function InquiryWorkspace({ opportunity }) {
       <InquiryHeader
         opportunityId={isNew ? undefined : opportunity?.id}
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
+        number={isNew ? null : opportunity?.number}
         topic={form.topic}
         date={form.date}
         time={form.time}
