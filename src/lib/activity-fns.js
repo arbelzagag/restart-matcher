@@ -221,6 +221,29 @@ export const adminSetActivityFollowup = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// הסרת התזכורת מתיעוד. אם זו התזכורת הפעילה של הפנייה — גם היא יורדת (לא תקפוץ בפעמון).
+// פנייה דחויה (״לחזור אליהם״) חייבת מועד חזרה — את התזכורת שלה משנים, לא מוחקים.
+export const adminClearActivityFollowup = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ activityId: idSchema }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const a = await service.entities.CustomerActivity.get(data.activityId);
+    if (!a?.followup_at) return { ok: true };
+    const opp = await service.entities.Opportunity.get(a.opportunity_id);
+    const active = opp.next_followup_at && String(opp.next_followup_at).slice(0, 16) === String(a.followup_at).slice(0, 16);
+    if (active && opp.sales_status === "future_opportunity") {
+      return { ok: false, errors: { _form: "לפנייה דחויה חייב להיות מועד חזרה. אפשר לקבוע מועד אחר בפעמון" } };
+    }
+    const r = await save("CustomerActivity", a.id, { followup_at: null, followup_action: null });
+    if (!r.ok) return r;
+    if (active) {
+      const f = await save("Opportunity", opp.id, { next_followup_at: null, next_action: null });
+      if (!f.ok) return f;
+    }
+    return { ok: true };
+  });
+
 // סיום המעקב הפעיל — התיעוד שבו נקבע נשאר בהיסטוריה.
 export const adminClearFollowup = createServerFn({ method: "POST" })
   .middleware([requireUser])

@@ -8,6 +8,7 @@ import { OUTCOMES, CLOSING_OUTCOMES, labelOf } from "@/lib/customer-activity";
 import OutcomeChips from "./OutcomeChips";
 import ReminderButton, { followupDate } from "./ReminderButton";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import { useRemoveReminder } from "./EntryReminder";
 
 // תיקון תיעוד ישר בשורה: התוכן והמצב. סגירה או דחייה — המצב שלהן נשאר.
 export default function ActivityEditor({ activity, opportunityId, onDone }) {
@@ -25,6 +26,7 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
   const [followup, setFollowup] = useState({ choice: "none", date: "", time: "09:00" });
   const { reload } = useOpportunityStore();
   const toClosing = !closing && CLOSING_OUTCOMES.includes(outcome);
+  const removeReminder = useRemoveReminder(opportunityId);
 
   const submit = async () => {
     setError("");
@@ -75,6 +77,12 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
           </div>
         )}
         <div className="flex items-center justify-end gap-1.5">
+          {activity.followup_at && (
+            <button type="button" disabled={busy} onClick={async () => { setBusy(true); const ok = await removeReminder(activity); setBusy(false); if (ok) onDone(); }}
+              className="me-auto text-[12px] font-medium text-muted-foreground underline-offset-2 hover:text-destructive hover:underline">
+              הסרת התזכורת
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={onDone} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
           <button type="button" disabled={busy} onClick={submit} className="btn-primary !h-8 !px-4 !text-[13px]">
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} שמירה

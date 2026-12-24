@@ -64,7 +64,7 @@ export default function ReminderButton({ value, onChange, trigger, compact = fal
         </span>
       ) : (
         <PopoverTrigger asChild>
-          <button type="button" className={cn("inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-full border border-signal-pending/30 bg-signal-pending/10 text-[12px] font-medium text-signal-pending transition-colors hover:bg-signal-pending/15", compact ? "w-7" : "px-2.5")} aria-label="הוספת תזכורת" title="תזכורת">
+          <button type="button" className={cn("inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-full border border-primary/30 bg-primary/10 text-[12px] font-medium text-primary transition-colors hover:bg-primary/15", compact ? "w-7" : "px-2.5")} aria-label="הוספת תזכורת" title="תזכורת">
             <Bell className="h-[15px] w-[15px]" aria-hidden="true" />{!compact && " תזכורת"}
           </button>
         </PopoverTrigger>

@@ -9,7 +9,7 @@ import TreatmentStatus from "./TreatmentStatus";
 import FollowupRow from "./FollowupRow";
 import ActivityForm from "./ActivityForm";
 import ActivityEditor from "./ActivityEditor";
-import EntryReminder from "./EntryReminder";
+import EntryReminder, { useRemoveReminder } from "./EntryReminder";
 
 // תיעוד שתוקן אחרי שנשמר — יותר מדקה בין היצירה לעדכון האחרון.
 const wasEdited = (a) => toDate(a.updated_date) - toDate(a.created_date) > 60_000;
@@ -24,11 +24,15 @@ const activityEvent = (a) => {
     key: a.id,
     at: a.created_date,
     // שעה · שם רק כשכתב מישהו אחר · ״נערך״. ריחוף על השורה — מי כתב, מתי, ומי ערך.
-    when: [fmtDateTime(a.created_date), !a.mine && a.author_name].filter(Boolean).join(" · "),
+    when: fmtDateTime(a.created_date),
+    author: a.author_name || "",
+    authorMine: a.mine,
     whenTitle: [a.author_name, fmtDateTime(a.created_date), a.edited && `נערך ע״י ${a.edited.by || "—"} · ${fmtNaive(a.edited.at)}`].filter(Boolean).join(" · "),
     title: note ? "הערה פנימית" : outcome || type,
     // נערך — עם השם רק כשערך מישהו אחר. תיקון ישן בלי רישום ביומן — רק ״נערך״.
-    edited: a.edited ? ["נערך", !a.edited.mine && a.edited.by].filter(Boolean).join(" · ") : wasEdited(a) ? "נערך" : "",
+    edited: a.edited || wasEdited(a) ? "נערך" : "",
+    editedBy: a.edited?.by || "",
+    editedMine: !!a.edited?.mine,
     activity: a,
     detail: a.summary,
     // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
@@ -39,6 +43,7 @@ const activityEvent = (a) => {
 // קשר עם הלקוח: מצב הטיפול, המעקב הפעיל, היסטוריית הטיפול עם תיעוד חדש, וסיכום השיחה הקיים.
 export default function CustomerTreatment({ opportunityId, stage = 1, events = [], children }) {
   const [editingKey, setEditingKey] = useState(null);
+  const removeReminder = useRemoveReminder(opportunityId);
   const listFn = useServerFn(listInquiryActivities);
   const { data, isLoading } = useQuery({
     queryKey: ["inquiry-activities", opportunityId],
@@ -66,6 +71,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
           onEdit={setEditingKey}
           renderEditor={(e) => <ActivityEditor activity={e.activity} opportunityId={opportunityId} onDone={() => setEditingKey(null)} />}
           renderReminder={(e, trigger) => <EntryReminder activity={e.activity} opportunityId={opportunityId} trigger={trigger} />}
+          onRemoveReminder={(e) => removeReminder(e.activity)}
         />
       </div>
 

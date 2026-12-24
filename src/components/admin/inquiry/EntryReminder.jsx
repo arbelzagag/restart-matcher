@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { adminSetActivityFollowup } from "@/lib/activity-fns";
+import { adminSetActivityFollowup, adminClearActivityFollowup } from "@/lib/activity-fns";
 import { fmtNaive } from "@/lib/customer-activity";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import ReminderButton, { followupDate } from "./ReminderButton";
@@ -36,4 +36,19 @@ export default function EntryReminder({ activity, opportunityId, trigger }) {
   };
 
   return <ReminderButton value={value} onChange={onChange} trigger={trigger} />;
+}
+
+// הסרת התזכורת מתיעוד — ה-✕ על התגית ו״הסרת התזכורת״ בעריכה.
+export function useRemoveReminder(opportunityId) {
+  const clearFn = useServerFn(adminClearActivityFollowup);
+  const qc = useQueryClient();
+  const { reload } = useOpportunityStore();
+  return async (activity) => {
+    const res = await clearFn({ data: { activityId: activity.id } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
+    if (!res?.ok) { toast.error(Object.values(res?.errors || {})[0] || "התזכורת לא הוסרה"); return false; }
+    await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
+    reload?.();
+    toast.success("התזכורת הוסרה");
+    return true;
+  };
 }
