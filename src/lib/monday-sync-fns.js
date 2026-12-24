@@ -126,11 +126,11 @@ export const runMondaySync = createServerFn({ method: "POST" })
           // לפי רשומת היעד: הרשומה עצמה, או איש הקשר שלה. רק השדות שבהגדרות.
           const byTarget = new Map();
           for (const p of row.pull) {
-            if (!writable[p.entity]?.has(p.to)) throw fail(`אסור לכתוב לשדה הזה: ${p.entity}.${p.to}`, 403);
+            for (const field of Object.keys(p.data)) if (!writable[p.entity]?.has(field)) throw fail(`אסור לכתוב לשדה הזה: ${p.entity}.${field}`, 403);
             if (p.entity === target.entity && p.id !== row.recordId) throw fail("רשומת יעד לא צפויה", 403);
             const k = `${p.entity}:${p.id}`;
             if (!byTarget.has(k)) byTarget.set(k, { entity: p.entity, id: p.id, data: {} });
-            byTarget.get(k).data[p.to] = p.value;
+            Object.assign(byTarget.get(k).data, p.data);
           }
           for (const w of byTarget.values()) {
             const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", actor: { system: true, source: "monday_sync" } });

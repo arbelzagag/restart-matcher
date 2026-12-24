@@ -9,6 +9,7 @@ import { pairStates } from "@/lib/monday/shadow/engine";
 import { blank } from "@/lib/monday/shadow/values";
 import { signature } from "@/lib/monday/push/plan";
 import { fieldValue } from "@/lib/monday/push/values";
+import { enumKeyOf } from "@/lib/monday/pull/plan";
 
 // ערך ← צורה קבועה (רשימה ממוינת, מפתחות ממוינים), ואז טביעה של 6 תווים. ריק ← "".
 const canon = (v) => {
@@ -52,14 +53,39 @@ export const bothFields = (spec) => spec.fields.filter((f) => f.direction === "b
 // ערך מ-Monday ← ערך לשדה ב-Base44, לפי הגדרת המשיכה (sync/config).
 export function syncPullValue(def, value) {
   if (blank(value)) return { skip: "empty" };
-  if (def.labels) {
+  // תווית: labels (תווית ← ערך, גם true/false) או enumName (תווית ← מפתח ברשימה של Base44). רק התאמה אחת בדיוק.
+  if (def.labels || def.enumName) {
     const list = Array.isArray(value) ? value : [value];
     if (list.length !== 1) return { skip: "label_unknown" };
-    const key = def.labels[String(list[0]).trim()];
+    const label = String(list[0]).trim();
+    if (def.labels) return Object.hasOwn(def.labels, label) ? { value: def.labels[label] } : { skip: "label_unknown" };
+    const key = enumKeyOf(def.enumName, label);
     return key ? { value: key } : { skip: "label_unknown" };
+  }
+  // תאריך ושעה בשעון ישראל ("YYYY-MM-DD" או "YYYY-MM-DD HH:MM") ← שדה תאריך ושדה שעה. בלי שעה ב-Monday — השעה מתרוקנת.
+  if (def.split === "date_time") {
+    const v = String(value);
+    if (!/^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(v)) return { skip: "unsupported" };
+    return { value: v, data: { [def.field]: v.slice(0, 10), [def.timeField]: v.length > 10 ? v.slice(11, 16) : null } };
   }
   if (Array.isArray(value) || (typeof value === "object" && value !== null)) return { skip: "unsupported" };
   return { value: typeof value === "string" ? value.trim() : value };
+}
+
+const hasCoords = (r) => [r?.requested_location_lat, r?.requested_location_lng].every((v) => !blank(v) && Number.isFinite(Number(v)));
+
+// לאן נכתב ערך שנמשך: הרשומה עצמה, איש הקשר שלה (to: "contact") או הלקוח שלה (to: "account").
+// בלי איש קשר: orRecord — השדה ברשומה עצמה (למשל שם הפונה בפנייה בלי איש קשר). אחרת — מוחזק.
+function destOf(def, target, record, recordId, ctx) {
+  if (def.to === "contact" || def.to === "account") {
+    const isContact = def.to === "contact";
+    const id = record[isContact ? target.contactKey : target.accountKey];
+    if (blank(id)) return def.orRecord ? { entity: target.entity, id: recordId, field: def.orRecord } : { reason: isContact ? "no_contact" : "no_account" };
+    const known = isContact ? ctx.contacts : ctx.accounts;
+    if (known && !known.get(String(id))) return { reason: isContact ? "contact_missing" : "account_missing" };
+    return { entity: isContact ? "Contact" : "Account", id: String(id), field: def.field };
+  }
+  return { entity: target.entity, id: recordId, field: def.field };
 }
 
 // ערך ב-Base44 שאי אפשר לכתוב ל-Monday (טלפון, מייל, מספר או תאריך לא תקינים). שדות קשר ושדות שנבנים מהרשומה המלאה נבדקים רק בכתיבה.
@@ -109,11 +135,12 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         const def = target.pull?.[f.field];
         const v = def ? syncPullValue(def, s.monday.value) : { skip: "not_pullable" };
         if (v.skip) return hold.push({ ...out, reason: v.skip });
-        if (def.to !== "contact") return pull.push({ ...out, value: v.value, entity: target.entity, id: r.base44Id, to: def.field });
-        const contactId = record[target.contactKey];
-        if (blank(contactId)) hold.push({ ...out, reason: "no_contact" });
-        else if (ctx.contacts && !ctx.contacts.get(String(contactId))) hold.push({ ...out, reason: "contact_missing" });
-        else pull.push({ ...out, value: v.value, entity: "Contact", id: String(contactId), to: def.field });
+        // כתובת בטקסט כשיש לפנייה קואורדינטות: הן היו נשארות של הכתובת הקודמת. מוחזק עד שיש בחירת כתובת עם מיקום.
+        if (def.unlessCoords && hasCoords(record)) return hold.push({ ...out, reason: "has_coordinates" });
+        const dest = destOf(def, target, record, r.base44Id, ctx);
+        if (dest.reason) return hold.push({ ...out, reason: dest.reason });
+        const data = v.data && dest.field === def.field ? v.data : { [dest.field]: v.value };
+        pull.push({ ...out, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data });
       };
       if (f.direction === "create_only") continue;
       // ערך לא תקין ב-Monday (למשל טלפון) נקרא כריק: לא נחשב מחיקה ולא נדרס — מוחזק עד שמתקנים.
@@ -154,7 +181,7 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
 // חתימות וסיכום. נקרא גם אחרי holdRejected.
 function finishPlan(rows, states, notLinked) {
   for (const row of rows)
-    row.sig = signature([row.itemId, row.recordId, row.push, row.pull.map(({ field, value, entity, id }) => [field, value, entity, id]), row.hold.map(({ field, reason }) => [field, reason])]);
+    row.sig = signature([row.itemId, row.recordId, row.push, row.pull.map(({ field, entity, id, data }) => [field, entity, id, data]), row.hold.map(({ field, reason }) => [field, reason])]);
   const count = (key) => rows.reduce((n, r) => n + r[key].length, 0);
   const reasons = {};
   for (const r of rows) for (const h of r.hold) reasons[h.reason] = (reasons[h.reason] || 0) + 1;
@@ -197,7 +224,7 @@ export function pullTargets(rows) {
     for (const p of row.pull) {
       const k = `${p.entity}:${p.id}`;
       if (!byTarget.has(k)) byTarget.set(k, { key: k, entity: p.entity, id: p.id, data: {} });
-      byTarget.get(k).data[p.to] = p.value;
+      Object.assign(byTarget.get(k).data, p.data);
     }
   return [...byTarget.values()];
 }

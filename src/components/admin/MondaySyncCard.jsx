@@ -40,6 +40,10 @@ const HOLD = {
   no_contact: "השתנה ב-Monday, ואין איש קשר מקושר ב-Base44 שאפשר לכתוב אליו",
   contact_missing: "איש הקשר המקושר לא נמצא ב-Base44",
   base44_rule: "Base44 לא מקבל את הערך",
+  no_account: "השתנה ב-Monday, ואין לקוח מקושר ב-Base44 שאפשר לכתוב אליו",
+  account_missing: "הלקוח המקושר לא נמצא ב-Base44",
+  has_coordinates: "לפנייה יש מיקום במפה, והכתובת החדשה לא תתאים לו. מעדכנים ב-Base44",
+  empty: "התרוקן ב-Monday",
 };
 const RESULT = {
   written: { icon: CircleCheck, tone: "text-emerald-700", text: "נכתב" },
