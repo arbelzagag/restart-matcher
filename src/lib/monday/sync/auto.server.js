@@ -109,15 +109,17 @@ function kick(config) {
 
 // נקרא מ-saveRecord אחרי שמירה במצב app. ברקע: מחזיר null מיד. בלי רקע: מחכה, ומחזיר הודעה אם הסנכרון נכשל.
 export async function queueMondaySync(service, event, config = MONDAY_AUTO) {
-  if (!event || !service) return null;
+  // אירוע אחד, או כמה יחד (למשל כל השמירות של טופס אחד).
+  const events = (Array.isArray(event) ? event : [event]).filter(Boolean);
+  if (!events.length || !service) return null;
   if (!Object.values(config.onSave).some(Boolean)) return null;
   if (!config.background) {
-    const results = await runEvents(service, [event], config).catch((error) => [{ error: errText(error), records: [] }]);
+    const results = await runEvents(service, events, config).catch((error) => [{ error: errText(error), records: [] }]);
     const failed = results.flatMap((r) => (r.records || []).filter((x) => x.status === "failed").map((x) => x.error || r.error)).filter(Boolean);
     if (results.some((r) => r.error && !r.records?.length)) failed.push(results.find((r) => r.error).error);
     return failed.length ? `נשמר, אבל העדכון ב-Monday נכשל: ${failed[0]}` : null;
   }
-  Q.events.push(event);
+  Q.events.push(...events);
   Q.service = service;
   const running = kick(config);
   try {

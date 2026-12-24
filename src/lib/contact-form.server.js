@@ -1,5 +1,5 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
-import { saveRecord } from "@/lib/schema/writer.server";
+import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
@@ -37,11 +37,14 @@ export async function loadFormValues(service) {
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
 // אם שלב כלשהו נכשל — כל מה שנוצר בשליחה הזו נמחק (כולל לקוח חדש), ומוחזרת שגיאת השליחה.
+// הסנכרון עם Monday יוצא רק אחרי שכל הפנייה נשמרה. בכשל לא נשלח כלום, כדי שלא יישאר ב-Monday פריט בלי רשומה.
 export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
   const { track, rollback } = createRollback(service);
+  const mondayHold = [];
   try {
-    const res = await buildInquiry(service, track, allFields, answers, lecturers, values);
+    const res = await buildInquiry(service, track, allFields, answers, lecturers, values, mondayHold);
     if (!res.ok) await rollback();
+    else await releaseMondaySync(service, mondayHold);
     return res;
   } catch (err) {
     await rollback();
@@ -49,7 +52,7 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   }
 }
 
-async function buildInquiry(service, track, allFields, answers, lecturers, values) {
+async function buildInquiry(service, track, allFields, answers, lecturers, values, mondayHold = null) {
   const fields = activeFields(allFields, answers);
   const mapped = {};
   const notes = [];
@@ -108,7 +111,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   if (Object.keys(scheduleErrors).length) return { ok: false, errors: scheduleErrors };
 
   const actor = { system: true, isAdmin: true };
-  const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor }));
+  const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor, mondayHold }));
   const name = mapped.full_name || mapped.org_name || "פונה מהאתר";
   const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
 
@@ -146,7 +149,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       }
       const old = existingCon && (await linkOf(service, id, accountId));
       const link = old
-        ? await saveRecord({ service, entity: "ContactAccount", id: old.id, data: { contact_account_status: "current" }, mode: "app", actor })
+        ? await saveRecord({ service, entity: "ContactAccount", id: old.id, data: { contact_account_status: "current" }, mode: "app", actor, mondayHold })
         : await save("ContactAccount", { contact_id: id, account_id: accountId, contact_account_status: "current" });
       if (link.ok) contactId = id;
       else review = "השיוך של איש הקשר לארגון לא נשמר — יש לבדוק את איש הקשר";
