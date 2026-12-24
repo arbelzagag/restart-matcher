@@ -109,6 +109,30 @@ export const MONDAY_AUTO = {
   order: ["lecturers", "customers", "sales", "lectures"],
 };
 
+// ריצה מתוזמנת (Workflow של Base44, כל 5 דקות, קורא ל-/api/public-routes/monday-sync-tick).
+// כל ריצה: קריאה אחת ליומן הפעילות של הבורדים ← רק הפריטים שהשתנו ב-Monday נקראים ומסונכרנים, בשני הכיוונים.
+//   minIntervalMs — השרת לא מריץ שוב לפני כן, גם אם קראו לכתובת (היא ציבורית).
+//   overlapMs     — כל ריצה קוראת גם קצת לפני הריצה המוצלחת הקודמת, כדי שלא יפוספס שינוי.
+//   firstWindowMs — בריצה הראשונה: כמה אחורה. maxWindowMs — לכל היותר (אחרי הפסקה ארוכה — הכפתור משלים).
+//   logLimit — אירועים לבורד בקריאה. יותר מזה, או יותר מ-narrowMax רשומות — קריאת הבורד כולו.
+//   retryAfterMs / retryMax — רשומה עם שגיאה נוסית שוב, לכל היותר פעם בזמן הזה.
+//   ignoreOwnEvents — לדלג על שינויים של בעל מפתח ה-API (ההד של הכתיבה שלנו). רק כשיהיה משתמש ייעודי.
+//   keySecret — אם הסוד מוגדר, הקריאה חייבת לשלוח אותו בכותרת x-api-key.
+export const MONDAY_TICK = {
+  enabled: true,
+  boards: { lecturers: true, customers: true, sales: true, lectures: true },
+  minIntervalMs: 4 * 60 * 1000,
+  overlapMs: 2 * 60 * 1000,
+  firstWindowMs: 15 * 60 * 1000,
+  maxWindowMs: 6 * 60 * 60 * 1000,
+  logLimit: 500,
+  narrowMax: 80,
+  retryAfterMs: 60 * 60 * 1000,
+  retryMax: 20,
+  ignoreOwnEvents: false,
+  keySecret: "MondaySyncTickKey",
+};
+
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.
 export const SYNC_RECORD_BOARDS = { Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
 

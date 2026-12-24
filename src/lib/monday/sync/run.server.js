@@ -92,7 +92,8 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
   for (const row of todo) {
     // conflicts: ערכים שנדרסו בגלל כלל ההתנגשות, עם מה שהיה בשני הצדדים.
     const conflicts = [...row.push, ...row.pull].filter((x) => x.conflict).map(({ field, label, monday, base44, conflict }) => ({ field, label, monday, base44, conflict }));
-    const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [], conflicts };
+    // writes: מה נכתב ל-Base44 (ישות, מזהה, שדות, הרשומה אחרי) — כדי שהריצה המתוזמנת תעביר את זה לבורדים האחרים.
+    const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [], conflicts, writes: [] };
     if (stopped) {
       results.push({ ...out, status: "not_attempted" });
       continue;
@@ -116,6 +117,7 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
         for (const w of byTarget.values()) {
           const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", actor: { system: true, source: "monday_sync" } });
           if (!res.ok) throw new Error(`Base44 (${w.entity}): ${errorsText(res.errors)}`);
+          out.writes.push({ entity: w.entity, id: String(w.id), fields: Object.keys(w.data), record: res.record || { id: w.id } });
         }
         out.pulled = row.pull.map((p) => p.field);
       }
@@ -360,7 +362,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
     const { results } = await executeRows(service, t, rows, part.ctx, { deadline, stopOnError: false });
     for (const res of results) {
       const o = outcome.get(res.recordId);
-      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, error: res.error || null });
+      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, writes: res.writes || [], error: res.error || null });
     }
   }
   const createIds = new Set([...outcome.values()].filter((o) => o.status === "to_create").map((o) => o.recordId));

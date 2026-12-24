@@ -137,6 +137,49 @@ const itemsByIdsQuery = (extra) => `query ($ids: [ID!], $cols: [String!]) {
   items(ids: $ids, limit: ${ITEM_IDS_MAX}) { id name board { id } group { id title } column_values(ids: $cols) { id type text value ${extra} } }
 }`;
 
+// יומן הפעילות: אילו פריטים השתנו בבורדים מאז from (ISO, UTC). קריאה אחת לכל הבורדים, קריאה בלבד.
+// מחזיר לכל בורד את מזהי הפריטים, ואילו בורדים הגיעו למגבלה (limit) — שם אי אפשר לדעת שלא פוספס שינוי.
+// withMe: גם המשתמש של המפתח, כדי לדלג על ההד של הכתיבה שלנו.
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+export function activityItemIds(data) {
+  let d = data;
+  if (typeof d === "string") {
+    try {
+      d = JSON.parse(d);
+    } catch {
+      return [];
+    }
+  }
+  const raw = [d?.pulse_id, d?.item_id, ...(Array.isArray(d?.pulse_ids) ? d.pulse_ids : [])];
+  return [...new Set(raw.map((v) => String(v ?? "")).filter((v) => /^\d{1,20}$/.test(v)))];
+}
+
+export async function listChangedItems(boardIds, fromIso, { limit = 500, withMe = false } = {}) {
+  const ids = boardIds.map(assertStructureBoard);
+  if (!ids.length) throw Object.assign(new Error("לא נבחר בורד"), { status: 400 });
+  if (!ISO_UTC.test(String(fromIso))) throw Object.assign(new Error("זמן התחלה לא תקין"), { status: 400 });
+  const n = Number(limit);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) throw Object.assign(new Error("מגבלה לא תקינה"), { status: 400 });
+  const query = `query ($ids: [ID!]) { ${withMe ? "me { id } " : ""}boards(ids: $ids) { id activity_logs(from: "${fromIso}", limit: ${n}) { event data user_id } } }`;
+  const data = await request(assertReadOnly(query), { ids });
+  const me = withMe ? String(data?.me?.id ?? "") : "";
+  const byBoard = new Map(ids.map((id) => [id, new Set()]));
+  const truncated = new Set();
+  let events = 0;
+  for (const b of data?.boards || []) {
+    const id = String(b?.id ?? "");
+    if (!byBoard.has(id)) continue;
+    const logs = Array.isArray(b.activity_logs) ? b.activity_logs : [];
+    if (logs.length >= n) truncated.add(id);
+    for (const log of logs) {
+      if (me && String(log?.user_id ?? "") === me) continue;
+      events += 1;
+      for (const item of activityItemIds(log?.data)) byBoard.get(id).add(item);
+    }
+  }
+  return { byBoard, truncated, events };
+}
+
 export async function listShadowItemsByIds(boardId, itemIds, columnIds) {
   const board = assertStructureBoard(boardId);
   const cols = (columnIds || []).map(String);

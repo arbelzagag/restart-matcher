@@ -1,0 +1,195 @@
+// ── ריצה מתוזמנת: מה שהשתנה ב-Monday מאז הריצה הקודמת עובר ל-Base44, ומשם לבורדים האחרים. ──
+// Workflow של Base44 קורא כל 5 דקות ל-/api/public-routes/monday-sync-tick (tick-route.server).
+// 1. קריאה אחת ליומן הפעילות של כל הבורדים ← אילו פריטים השתנו (client.server listChangedItems).
+// 2. לכל בורד: הרשומות של הפריטים האלה (לפי הזיכרון, ואם אין — לפי עמודת הקישור), ורשומות עם שגיאה שהגיע זמנן לניסיון חוזר.
+//    הן מסונכרנות בשני הכיוונים, לפי אותם כללים של הכפתור (syncRecords). בורד עם יותר מדי שינויים — קריאת הבורד כולו (syncBoard).
+// 3. מה שנכתב ל-Base44 עובר בדחיפה לבורדים האחרים (כמו שמירה בממשק, בלי יצירת פריטים).
+// פריט חדש או לא מקושר ב-Monday לא נוצר ב-Base44 (החלטה פתוחה) — רק נספר.
+// הסימן של הריצה: שורה ב-MondaySyncItem עם board_key "_tick" — מתי התחילה הריצה האחרונה, עד מתי נקרא היומן בהצלחה, ומה יצא.
+import { listChangedItems, listShadowItemsByIds } from "@/lib/monday/client.server";
+import { recordIdFromLink } from "@/lib/monday/shadow/values";
+import { runEvents } from "@/lib/monday/sync/auto.server";
+import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
+import { openItemStore } from "@/lib/monday/sync/items.server";
+import { syncBoard, syncRecords, syncSetup } from "@/lib/monday/sync/run.server";
+
+export const TICK_KEY = "_tick";
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const errText = (error) => String(error?.message || error).slice(0, 300);
+const iso = (ms) => new Date(ms).toISOString();
+
+function readState(row) {
+  try {
+    const s = JSON.parse(row?.memory || "{}");
+    return s && typeof s === "object" ? s : {};
+  } catch {
+    return {};
+  }
+}
+
+// השורה של הריצה. כמה שורות (למשל שתי ריצות ראשונות במקביל) — נשארת העדכנית.
+async function tickRow(E) {
+  const rows = rowsOf(await E.filter({ board_key: TICK_KEY }, { limit: 10 }));
+  rows.sort((a, b) => String(b.synced_at || "").localeCompare(String(a.synced_at || "")));
+  for (const extra of rows.slice(1)) await E.delete(extra.id).catch(() => null);
+  return rows[0] || null;
+}
+
+// מצב הריצה האחרונה, לתצוגה ליד הכפתור.
+export async function tickStatus(service) {
+  const E = service.entities[MONDAY_SYNC.itemEntity];
+  const row = await tickRow(E).catch(() => null);
+  if (!row) return null;
+  const state = readState(row);
+  return { startedAt: row.synced_at || null, okAt: state.okAt || null, status: state.status || null, error: row.last_error || null, summary: state.summary || null };
+}
+
+// הרשומות של הפריטים: מהזיכרון, ואם אין — מעמודת הקישור (קריאה של הפריטים האלה בלבד). פריט בלי קישור — נספר.
+async function recordsOfItems(t, store, itemIds) {
+  const records = new Set();
+  const unknown = [];
+  for (const item of itemIds) {
+    const r = store.byItem.get(item)?.record_id || store.legacy?.memory?.get(item)?.r;
+    if (r) records.add(String(r));
+    else unknown.push(item);
+  }
+  let unlinked = 0;
+  for (let i = 0; i < unknown.length; i += 100) {
+    const part = unknown.slice(i, i + 100);
+    const { items } = await listShadowItemsByIds(t.push.boardId, part, [t.push.linkColumn]);
+    const found = new Set();
+    for (const item of items) {
+      found.add(String(item.id));
+      const id = recordIdFromLink((item.column_values || []).find((c) => c.id === t.push.linkColumn), t.push.route);
+      if (id) records.add(String(id));
+      else unlinked += 1;
+    }
+    // פריט שלא חזר (נמחק, או בבורד אחר) — אין מה לסנכרן ממנו.
+    unlinked += part.filter((id) => !found.has(id)).length;
+  }
+  return { records, unlinked };
+}
+
+// רשומות עם שגיאה פתוחה, שהניסיון האחרון שלהן ישן מ-retryAfterMs.
+function retryRecords(store, now, config) {
+  const due = store.rows
+    .filter((r) => r.last_error && (Date.parse(r.error_at || "") || 0) <= now - config.retryAfterMs)
+    .map((r) => String(r.record_id));
+  return [...new Set(due)].slice(0, config.retryMax);
+}
+
+function boardSummary(out, res) {
+  for (const r of res.records || res.results || []) {
+    const status = r.status === "written" ? "synced" : r.status;
+    if (status === "synced" || status === "created") out.synced += 1;
+    if (status === "failed") out.failed += 1;
+    if (status === "not_attempted") out.notAttempted += 1;
+    out.toBase44 += (r.pulled || []).length;
+    out.toMonday += (r.pushed || []).length;
+  }
+}
+
+export async function runTick(service, { now = Date.now(), config = MONDAY_TICK, auto = MONDAY_AUTO } = {}) {
+  if (!config.enabled) return { status: "off" };
+  const E = service.entities[MONDAY_SYNC.itemEntity];
+  const row = await tickRow(E);
+  const state = readState(row);
+  const last = Date.parse(row?.synced_at || "") || 0;
+  if (row && now - last < config.minIntervalMs) return { status: "too_soon", startedAt: row.synced_at };
+
+  // תפיסת הריצה: זמן ההתחלה נשמר מיד, כך שקריאה נוספת בזמן הריצה נדחית.
+  const startedAt = iso(now);
+  const claim = { board_key: TICK_KEY, record_id: TICK_KEY, synced_at: startedAt };
+  const marker = row ? await E.update(row.id, claim) : await E.create({ ...claim, memory: JSON.stringify({ v: 1 }) });
+  const markerId = marker?.id || row?.id;
+
+  const okAt = Date.parse(state.okAt || "") || 0;
+  let from = okAt ? okAt - config.overlapMs : now - config.firstWindowMs;
+  const capped = from < now - config.maxWindowMs;
+  if (capped) from = now - config.maxWindowMs;
+
+  const keys = auto.order.filter((k) => {
+    if (!config.boards[k]) return false;
+    try {
+      syncSetup(k);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const summary = {};
+  const problems = [];
+  const writes = [];
+  let advance = true;
+  let events = 0;
+  try {
+    const setups = new Map(keys.map((k) => [k, syncSetup(k)]));
+    const changed = keys.length
+      ? await listChangedItems(keys.map((k) => setups.get(k).push.boardId), iso(from), { limit: config.logLimit, withMe: config.ignoreOwnEvents })
+      : { byBoard: new Map(), truncated: new Set(), events: 0 };
+    events = changed.events;
+    for (const key of keys) {
+      const t = setups.get(key);
+      const out = { items: 0, records: 0, synced: 0, failed: 0, notAttempted: 0, toBase44: 0, toMonday: 0, unlinked: 0, full: false };
+      summary[key] = out;
+      try {
+        const itemIds = [...(changed.byBoard.get(t.push.boardId) || [])];
+        out.items = itemIds.length;
+        const store = await openItemStore(service, key);
+        const retry = retryRecords(store, now, config);
+        let res = null;
+        if (changed.truncated.has(t.push.boardId) || itemIds.length > config.narrowMax) {
+          // יותר מדי שינויים: הבורד כולו, בשני הכיוונים, בלי יצירת פריטים.
+          out.full = true;
+          res = await syncBoard(service, key, { creates: false, started: now });
+          out.records = (res.results || []).length;
+        } else {
+          const { records, unlinked } = await recordsOfItems(t, store, itemIds);
+          out.unlinked = unlinked;
+          for (const id of retry) records.add(id);
+          const ids = [...records];
+          out.records = ids.length;
+          if (ids.length > config.narrowMax) {
+            out.full = true;
+            res = await syncBoard(service, key, { creates: false, started: now });
+          } else if (ids.length) {
+            res = await syncRecords(service, key, ids, { pull: true, creates: false, started: now });
+          }
+        }
+        if (res) {
+          boardSummary(out, res);
+          for (const r of res.records || res.results || []) writes.push(...(r.writes || []));
+          if (out.notAttempted) advance = false;
+        }
+      } catch (error) {
+        // היומן כבר נקרא; הבורד הזה ינוסה שוב בריצה הבאה (הזמן לא מתקדם).
+        advance = false;
+        out.error = errText(error);
+        problems.push(`${key}: ${out.error}`);
+      }
+    }
+  } catch (error) {
+    // היומן לא נקרא (למשל Monday לא זמין) — לא נעשה כלום, והריצה הבאה תקרא מאותו זמן.
+    advance = false;
+    problems.push(`יומן הפעילות: ${errText(error)}`);
+  }
+
+  // מה שנמשך ל-Base44 — גם לבורדים האחרים (בבורד שממנו הגיע אין מה לשנות: הזיכרון כבר מעודכן).
+  let propagated = 0;
+  if (writes.length) {
+    const evs = writes.map((w) => ({ entity: w.entity, id: w.id, record: { ...(w.record || {}), id: w.id }, before: {}, isCreate: false, touched: w.fields }));
+    try {
+      const res = await runEvents(service, evs, { ...auto, createsOnSave: false });
+      propagated = res.reduce((n, r) => n + (r.records || []).filter((x) => x.status === "synced").length, 0);
+      for (const r of res) if (r.error) problems.push(`${r.board}: ${r.error}`);
+    } catch (error) {
+      problems.push(`העברה לבורדים האחרים: ${errText(error)}`);
+    }
+  }
+
+  const status = problems.length ? (advance ? "partial" : "failed") : "ok";
+  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, boards: summary } };
+  const patch = { memory: JSON.stringify(next), last_error: problems.length ? problems.join(" · ").slice(0, 1000) : null, error_at: problems.length ? startedAt : null };
+  if (markerId) await E.update(markerId, patch).catch(() => null);
+  return { status, from: iso(from), capped, events, propagated, boards: summary, problems };
+}

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
 import { openErrors } from "@/lib/monday/sync/items.server";
+import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -75,5 +76,7 @@ export const mondaySyncErrors = createServerFn({ method: "POST" })
   .validator(z.object({ boards: z.array(z.enum(SYNC_BOARD_KEYS)).min(1).max(SYNC_BOARD_KEYS.length) }))
   .handler(async ({ context, data }) => {
     const service = adminService(context);
-    return openErrors(service, data.boards);
+    // _tick: מצב הריצה המתוזמנת האחרונה (מתי, ואם נכשלה — למה).
+    const [errors, tick] = await Promise.all([openErrors(service, data.boards), tickStatus(service).catch(() => null)]);
+    return { ...errors, _tick: tick };
   });

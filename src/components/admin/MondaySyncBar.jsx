@@ -3,7 +3,7 @@
 // record: עמוד רשומה — רק הרשומה הזו. ליד הכפתור: כמה רשומות לא סונכרנו בשמירה (שגיאות פתוחות).
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CircleCheck, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mondaySyncErrors, syncBoardWithMonday, syncRecordWithMonday } from "@/lib/monday-auto-fns";
 import { SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
@@ -32,6 +32,15 @@ function boardLine(r) {
   if (r.createError) parts.push(`יצירת פריטים: ${r.createError}`);
   if (r.lostItems) parts.push(`${r.lostItems} רשומות שהפריט שלהן כבר לא מקושר ב-Monday (לא נוצרו מחדש)`);
   return `${BOARD_NAMES[r.board]}: ${parts.length ? parts.join(", ") : "הכול מסונכרן"}`;
+}
+
+// הריצה המתוזמנת האחרונה: לפני כמה דקות, ואם נכשלה — הסיבה.
+function tickLine(tick) {
+  if (!tick?.startedAt) return null;
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(tick.startedAt)) / 60000));
+  const when = minutes < 1 ? "עכשיו" : minutes === 1 ? "לפני דקה" : `לפני ${minutes} דקות`;
+  if (tick.error) return { warn: true, text: `ריצה מתוזמנת (${when}): ${tick.error}` };
+  return { warn: false, text: `ריצה מתוזמנת אחרונה: ${when}` };
 }
 
 function recordLine(b) {
@@ -95,6 +104,7 @@ export function MondaySyncBar({ boards = null, record = null }) {
 
   if (!keys.length) return null;
   const openCount = errors ? keys.reduce((n, k) => n + (errors[k]?.count || 0), 0) : 0;
+  const tick = tickLine(errors?._tick);
   return (
     <div className="flex flex-col gap-1 px-4 pt-3 sm:px-6" dir="rtl">
       <div className="flex flex-wrap items-center gap-2">
@@ -109,6 +119,12 @@ export function MondaySyncBar({ boards = null, record = null }) {
           </button>
         )}
         {lines.length > 0 && !busy && !failed && <CircleCheck className="h-4 w-4 text-emerald-600" aria-hidden />}
+        {tick && (
+          <span className={`inline-flex items-center gap-1 text-xs ${tick.warn ? "text-amber-800" : "text-muted-foreground"}`}>
+            <Clock className="h-3.5 w-3.5" />
+            {tick.text}
+          </span>
+        )}
       </div>
       {lines.length > 0 && (
         <ul className={`text-xs ${failed ? "text-red-700" : "text-muted-foreground"}`}>
