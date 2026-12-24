@@ -6,7 +6,6 @@ import { ACTIVITY_TYPES, OUTCOMES, labelOf, currentStateOf, changesState, fmtNai
 import { fmtDateTime, toDate } from "@/lib/treatment-history";
 import TreatmentTimeline from "./TreatmentTimeline";
 import TreatmentStatus from "./TreatmentStatus";
-import FollowupRow from "./FollowupRow";
 import ActivityForm from "./ActivityForm";
 import ActivityEditor from "./ActivityEditor";
 import EntryReminder, { useRemoveReminder } from "./EntryReminder";
@@ -58,7 +57,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
   return (
     <div className="space-y-3">
       <TreatmentStatus state={currentStateOf(activities)} stage={stage} loading={isLoading} />
-      <FollowupRow opportunityId={opportunityId} followup={data?.followup} />
+      {/* תיבת ״מעקב״ הוסרה — התזכורת מוצגת על התיעוד עצמו, עם ✕ להסרה. */}
 
       <div>
         <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">היסטוריית טיפול</p>
