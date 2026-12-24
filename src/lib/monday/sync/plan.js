@@ -265,6 +265,12 @@ function finishPlan(rows, states, notLinked) {
   };
 }
 
+// בלי משיכה ל-Base44 (סנכרון בשמירה): מה ש-Monday שינה נשאר לסנכרון הבא, והזיכרון שלו לא משתנה.
+export function pushOnly(plan) {
+  const rows = plan.rows.map((row) => ({ ...row, pull: [] })).filter((row) => row.push.length || row.hold.length);
+  return finishPlan(rows, plan.states, plan.summary.notLinked);
+}
+
 // כתיבות שהבדיקה היבשה ב-Base44 דחתה (כללי הישות, למשל "משתתפים בפועל רק אחרי שההרצאה התקיימה"):
 // השדות האלה עוברים ל"מוחזק", עם ההודעה, ולא נוסים בסנכרון. rejected: Map("ישות:מזהה" ← הודעה).
 export function holdRejected(plan, rejected) {

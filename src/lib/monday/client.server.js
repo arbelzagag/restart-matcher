@@ -130,6 +130,47 @@ export async function listShadowItems(boardId, columnIds) {
   }
 }
 
+// ── סנכרון של פריטים בודדים (בשמירה): הפריטים לפי מזהה, באותה צורה כמו listShadowItems. קריאה בלבד. ──
+// הבורד נבדק מול רשימת הקריאה, ופריט שחוזר מבורד אחר לא נכלל.
+const ITEM_IDS_MAX = 100;
+const itemsByIdsQuery = (extra) => `query ($ids: [ID!], $cols: [String!]) {
+  items(ids: $ids, limit: ${ITEM_IDS_MAX}) { id name board { id } group { id title } column_values(ids: $cols) { id type text value ${extra} } }
+}`;
+
+export async function listShadowItemsByIds(boardId, itemIds, columnIds) {
+  const board = assertStructureBoard(boardId);
+  const cols = (columnIds || []).map(String);
+  if (!cols.length || !cols.every((c) => COLUMN_ID.test(c))) {
+    throw Object.assign(new Error("רשימת עמודות לא תקינה"), { status: 400 });
+  }
+  const ids = [...new Set((itemIds || []).map(String))];
+  if (!ids.every((id) => /^\d{1,20}$/.test(id)) || ids.length > ITEM_IDS_MAX) throw Object.assign(new Error("מזהי פריטים לא תקינים"), { status: 400 });
+  if (!ids.length) return { items: [], truncated: false };
+  const run = async (extra) => {
+    const data = await request(assertReadOnly(itemsByIdsQuery(extra)), { ids, cols });
+    // רק פריטים מהבורד שביקשנו. השדה board לא חוזר בתוצאה, כמו ב-listShadowItems.
+    const items = (data?.items || []).filter((i) => String(i.board?.id ?? "") === board).map(({ board: _b, ...rest }) => rest);
+    return { items, truncated: false };
+  };
+  try {
+    return await run(RELATION_FIELDS);
+  } catch (error) {
+    if (!/field|fragment|type|cannot query|parse/i.test(error?.message || "")) throw error;
+    return { ...(await run("")), basic: true };
+  }
+}
+
+// מבנה בורדים מזיכרון קצר (תוויות לסנכרון), כדי לא לקרוא אותו בכל שמירה. ttlMs: 0 — תמיד קריאה חדשה.
+const structureCache = new Map();
+export async function getBoardsStructureCached(boardIds, ttlMs) {
+  const key = [...boardIds].map(String).sort().join(",");
+  const hit = structureCache.get(key);
+  if (ttlMs > 0 && hit && Date.now() - hit.at < ttlMs) return hit.value;
+  const value = await getBoardsStructure(boardIds);
+  if (ttlMs > 0) structureCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
 // כל פריטי הבורד, בעמודים — כל פריט עם ערכי העמודות שלו כטקסט.
 export async function listBoardItems(boardId) {
   const board = assertBoard(boardId);

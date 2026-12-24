@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAdminRoute } from "@/lib/route-guards";
 import { AppLayout } from "@/components/AppLayout";
+import { MondaySyncBar } from "@/components/admin/MondaySyncBar";
 import { AdminHome } from "@/components/admin/AdminHome";
 import { adminNav } from "@/lib/nav";
 
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/_authed/dashboard")({
 function DashboardPage() {
   return (
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
+      <MondaySyncBar boards={["sales", "lectures"]} />
       <AdminHome />
     </AppLayout>
   );

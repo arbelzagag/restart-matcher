@@ -1,6 +1,7 @@
 // ── חלק 4, סנכרון שוטף: ההגדרות. נתונים בלבד, כדי שאפשר יהיה לערוך אותם בעתיד מפאנל השליטה. ──
 // בזוגות המקושרים בלבד: שדה ש-Base44 קובע בו נדחף ל-Monday (כמו בחלק 2). שדה ששני הצדדים עורכים
-// עובר מהצד ששינה לצד השני, לפי זיכרון הסנכרון האחרון (MondaySyncState). שינוי בשני הצדדים — מוחזק להחלטה.
+// עובר מהצד ששינה לצד השני, לפי זיכרון הסנכרון האחרון (MondaySyncItem, שורה לכל זוג; MondaySyncState — הזיכרון הישן, לזוגות בלי שורה).
+// שינוי בשני הצדדים — לפי כלל ההתנגשות (conflict).
 // pull: איך ערך מ-Monday נכתב ל-Base44, לכל שדה ששני הצדדים עורכים. שדה בלי pull לא נמשך, ומוחזק כשהוא השתנה ב-Monday.
 //   field  — השדה שנכתב.
 //   to       — "contact": לאיש הקשר של הרשומה (contactKey של הבורד); "account": ללקוח שלה (accountKey). אחרת — לרשומה עצמה.
@@ -10,7 +11,7 @@
 //   unlessCoords — לא נמשך לפנייה שיש לה קואורדינטות (הן היו נשארות של הכתובת הקודמת).
 // ערך לא תקין (למשל טלפון) לא עובר בשום כיוון: מוחזק עד שמתקנים אותו.
 // מחיקה לא עוברת בשום כיוון בשלב הזה: שדה שהתרוקן בצד אחד מוחזק להחלטה.
-// יצירת פריטים ורשומות חדשים נשארת בכרטיסי הדחיפה והיישור (חלקים 2–3).
+// פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { STAGE_LABELS } from "@/lib/monday/shadow/lecturers";
 
 const labelsToKey = (byKey) => Object.fromEntries(Object.entries(byKey).flatMap(([key, labels]) => labels.map((l) => [l, key])));
@@ -24,8 +25,13 @@ export const MONDAY_SYNC = {
   memoryPartChars: 12000,
   timeBudgetMs: 20000,
   verifyBeforeMs: 25000,
-  // הישות שבה נשמר הזיכרון. אם היא לא קיימת (או נמחקה), הסנכרון רץ בלי זיכרון: ממלא רק שדות ריקים, ומחזיק כל שדה שמלא ושונה.
+  // הזיכרון הישן: שורות לכל בורד (בחלקים). נקרא רק לזוגות שעוד אין להם שורה ב-itemEntity, ונכתב רק כש-itemEntity לא קיימת.
+  // אם שתי הישויות לא קיימות, הסנכרון רץ בלי זיכרון: ממלא רק שדות ריקים, ומחזיק כל שדה שמלא ושונה.
   stateEntity: "MondaySyncState",
+  // הזיכרון לכל זוג (פריט ↔ רשומה): שורה לכל פריט. נכתב גם מהסנכרון בשמירה, בלי לגעת בשורות של זוגות אחרים.
+  itemEntity: "MondaySyncItem",
+  // כמה שורות זיכרון נקראות לבורד. יותר מזה — הזיכרון לא זמין (לא מכריעים לפי זיכרון חלקי).
+  itemRowsMax: 2000,
   boards: [
     {
       key: "lecturers",
@@ -82,6 +88,29 @@ export const MONDAY_SYNC = {
     { key: "lectures", entity: "Opportunity", enabled: true, pull: { actual_attendees: { field: "actual_attendees" } } },
   ],
 };
+
+// ── סנכרון אוטומטי (24.12): בכל שמירה בממשק, ובכפתור בראש כל מסך. בהמשך: ריצה מתוזמנת ו-webhook, על אותה לוגיקה. ──
+// onSave: לכל בורד — האם שמירה בממשק מעדכנת את Monday (Base44 → Monday בלבד, כולל יצירת פריט לרשומה חדשה).
+//   מה ש-Monday שינה לא נמשך בשמירה: הכפתור (ובהמשך הריצה המתוזמנת) מושך אותו, לפי אותם כללים.
+// background: הסנכרון בשמירה רץ ברקע (waitUntil), והשמירה לא מחכה ל-Monday. false — השמירה מחכה, ושגיאה מוצגת כאזהרה.
+// debounceMs: כמה לחכות אחרי שמירה לפני הסנכרון, כדי ששמירות של אותה פעולה (למשל פנייה, לקוח ואיש קשר) יסונכרנו יחד.
+// createsOnSave / createsPerRun: יצירת פריט ב-Monday לרשומה שאין לה פריט. בכפתור — עד createsPerRun בכל לחיצה.
+// structureCacheMs: כמה זמן משתמשים במבנה בורד (תוויות) שכבר נקרא, כדי לחסוך קריאות ל-Monday.
+// fanOutMax: כמה פניות של לקוח או של איש קשר מסונכרנות כשהלקוח או איש הקשר משתנים.
+export const MONDAY_AUTO = {
+  onSave: { lecturers: true, customers: true, sales: true, lectures: true },
+  background: true,
+  debounceMs: 800,
+  createsOnSave: true,
+  createsPerRun: 20,
+  structureCacheMs: 120000,
+  fanOutMax: 50,
+  // הסדר: בורד שאחרים מקשרים אליו (לקוחות, מרצים) קודם, כדי שפריט שנוצר יהיה קיים כשמקשרים אליו.
+  order: ["lecturers", "customers", "sales", "lectures"],
+};
+
+// הבורדים של כל ישות, לכפתור בעמוד רשומה.
+export const SYNC_RECORD_BOARDS = { Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
 
 export const SYNC_BOARD_KEYS = MONDAY_SYNC.boards.map((b) => b.key);
 export const syncTarget = (key, config = MONDAY_SYNC) => config.boards.find((b) => b.key === key) || null;

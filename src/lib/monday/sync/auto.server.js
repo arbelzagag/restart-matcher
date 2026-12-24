@@ -1,0 +1,129 @@
+// ── סנכרון בשמירה: כל שמירה בממשק (מצב app) שמשנה שדה שהסנכרון קורא מעדכנת את Monday, לפי כללי הסנכרון השוטף. ──
+// רק Base44 → Monday: מה שהשתנה ב-Base44 נדחף, ורשומה חדשה מקבלת פריט. מה ש-Monday שינה נמשך בכפתור (ובהמשך בריצה המתוזמנת).
+// הסנכרון רץ ברקע (waitUntil) אחרי השמירה, כך שהשמירה לא מחכה ל-Monday. שמירות של אותה פעולה מסונכרנות יחד (debounceMs).
+// כל השמירות בתהליך עוברות בתור אחד, אחת אחרי השנייה, כדי ששני סנכרונים של אותה רשומה לא ירוצו במקביל (ולא ייווצר פריט כפול).
+// כשל לא מבטל את השמירה: הוא נשמר בשורת הזיכרון של הרשומה, מוצג ליד הכפתור, והכפתור מנסה שוב.
+// שמירה במצב ייבוא (כולל משיכה מ-Monday) לא מגיעה לכאן, ולכן אין לולאה.
+import { waitUntil } from "base44:runtime";
+import { MONDAY_AUTO } from "@/lib/monday/sync/config";
+import { BANK_TEXT } from "@/lib/monday/sync/bank-text";
+import { SYNC_READ_FIELDS } from "@/lib/monday/shadow/reports.server";
+import { openItemStore, saveItemError } from "@/lib/monday/sync/items.server";
+import { syncRecords } from "@/lib/monday/sync/run.server";
+
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const errText = (error) => String(error?.message || error).slice(0, 300);
+
+// השדות שמשפיעים על Monday, לכל ישות. פרטי הבנק של מרצה נכתבים לעמודה אחת (bank-text).
+const BANK_FIELDS = BANK_TEXT.parts.flatMap((p) => [p.field, p.detail]).filter(Boolean);
+export const WATCHED = {
+  Lecturer: [...SYNC_READ_FIELDS.Lecturer, ...BANK_FIELDS],
+  Account: SYNC_READ_FIELDS.Account,
+  Contact: SYNC_READ_FIELDS.Contact,
+  Opportunity: SYNC_READ_FIELDS.Opportunity,
+  OpportunityValue: ["opportunity_id", "value_id"],
+};
+// שינוי בפנייה שמשנה את "לקוח משלם" בבורד הלקוחות (החלטה 6).
+const PAYING_FIELDS = ["account_id", "sales_status", "is_volunteer", "no_client_charge"];
+
+// שמירה ← אירוע לתור, או null כשאין שדה שמשפיע על Monday. רק נתונים (לא פונקציות), כי האירוע מטופל אחרי השמירה.
+export function saveEvent({ entity, record, before = {}, isCreate = false, changed, deleted = false }) {
+  const fields = WATCHED[entity];
+  if (!fields || !record?.id) return null;
+  const touched = deleted || isCreate ? fields.filter((f) => f !== "id") : fields.filter((f) => f !== "id" && changed(f));
+  if (!touched.length) return null;
+  return { entity, id: String(record.id), record: { ...record }, before: { ...(before || {}) }, isCreate, touched };
+}
+
+// אירועים ← הרשומות לסנכרן בכל בורד: Map(בורד ← Set(מזהים)). לקוח ואיש קשר משפיעים גם על הפניות שלהם.
+export async function targetsOf(service, events, config = MONDAY_AUTO) {
+  const out = new Map();
+  const add = (key, id) => id && (out.get(key) || out.set(key, new Set()).get(key)).add(String(id));
+  const find = async (entity, query) => rowsOf(await service.entities[entity].filter(query, { limit: config.fanOutMax }));
+  for (const e of events) {
+    const r = e.record;
+    if (e.entity === "Lecturer") add("lecturers", e.id);
+    else if (e.entity === "Account") {
+      add("customers", e.id);
+      for (const o of await find("Opportunity", { account_id: e.id })) ["sales", "lectures"].forEach((k) => add(k, o.id));
+    } else if (e.entity === "Contact") {
+      for (const a of await find("Account", { primary_contact_id: e.id })) add("customers", a.id);
+      for (const o of await find("Opportunity", { requester_contact_id: e.id })) ["sales", "lectures"].forEach((k) => add(k, o.id));
+    } else if (e.entity === "Opportunity") {
+      add("sales", e.id);
+      add("lectures", e.id);
+      if (e.touched.some((f) => PAYING_FIELDS.includes(f))) {
+        add("customers", r.account_id);
+        if (e.before?.account_id && e.before.account_id !== r.account_id) add("customers", e.before.account_id);
+      }
+    } else if (e.entity === "OpportunityValue") add("sales", r.opportunity_id);
+  }
+  return out;
+}
+
+// כשל לפני שהסנכרון הספיק לרשום שגיאה לכל רשומה (למשל Monday לא זמין): נרשם לכל הרשומות של הבורד.
+async function recordFailure(service, key, ids, error) {
+  const store = await openItemStore(service, key, { recordIds: ids }).catch(() => null);
+  if (!store) return;
+  for (const id of ids) await saveItemError(service, store, { recordId: id, error: errText(error) });
+}
+
+// אירועים ← סנכרון לפי סדר הבורדים. מחזיר את התוצאות לכל בורד.
+export async function runEvents(service, events, config = MONDAY_AUTO) {
+  const targets = await targetsOf(service, events, config);
+  const cache = new Map();
+  const results = [];
+  for (const key of config.order) {
+    const ids = [...(targets.get(key) || [])];
+    if (!ids.length || !config.onSave[key]) continue;
+    try {
+      results.push(await syncRecords(service, key, ids, { pull: false, creates: config.createsOnSave, cache }));
+    } catch (error) {
+      results.push({ board: key, error: errText(error), records: ids.map((id) => ({ recordId: id, status: "failed", error: errText(error) })) });
+      await recordFailure(service, key, ids, error);
+    }
+  }
+  return results;
+}
+
+// התור: אחד לכל תהליך. service: הלקוח (service role) של השמירה האחרונה בתור.
+const Q = { events: [], service: null, running: null };
+function kick(config) {
+  if (Q.running) return Q.running;
+  Q.running = (async () => {
+    try {
+      await sleep(config.debounceMs);
+      while (Q.events.length) {
+        // אותה רשומה כמה פעמים בתור — מסונכרנת פעם אחת (המצב העדכני נקרא מהמסד).
+        const batch = Q.events.splice(0);
+        await runEvents(Q.service, batch, config).catch(() => null);
+      }
+    } finally {
+      Q.running = null;
+      if (Q.events.length) kick(config);
+    }
+  })();
+  return Q.running;
+}
+
+// נקרא מ-saveRecord אחרי שמירה במצב app. ברקע: מחזיר null מיד. בלי רקע: מחכה, ומחזיר הודעה אם הסנכרון נכשל.
+export async function queueMondaySync(service, event, config = MONDAY_AUTO) {
+  if (!event || !service) return null;
+  if (!Object.values(config.onSave).some(Boolean)) return null;
+  if (!config.background) {
+    const results = await runEvents(service, [event], config).catch((error) => [{ error: errText(error), records: [] }]);
+    const failed = results.flatMap((r) => (r.records || []).filter((x) => x.status === "failed").map((x) => x.error || r.error)).filter(Boolean);
+    if (results.some((r) => r.error && !r.records?.length)) failed.push(results.find((r) => r.error).error);
+    return failed.length ? `נשמר, אבל העדכון ב-Monday נכשל: ${failed[0]}` : null;
+  }
+  Q.events.push(event);
+  Q.service = service;
+  const running = kick(config);
+  try {
+    waitUntil(running);
+  } catch {
+    // בלי waitUntil (למשל מחוץ לבקשה): התור ממשיך כל עוד התהליך חי.
+  }
+  return null;
+}

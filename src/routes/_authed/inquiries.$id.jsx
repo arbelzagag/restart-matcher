@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
+import { MondaySyncBar } from "@/components/admin/MondaySyncBar";
 import InquiryWorkspace from "@/components/admin/inquiry/InquiryWorkspace";
 import { useOpportunity } from "@/lib/opportunityStore";
 import { adminNav } from "@/lib/nav";
@@ -18,7 +19,10 @@ function InquiryPage() {
   return (
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       {opportunity ? (
-        <InquiryWorkspace key={opportunity.id} opportunity={opportunity} />
+        <>
+          <MondaySyncBar record={{ entity: "Opportunity", id: opportunity.id }} />
+          <InquiryWorkspace key={opportunity.id} opportunity={opportunity} />
+        </>
       ) : (
         <div className="mx-auto max-w-xl px-6 py-24 text-center">
           <h1 className="text-2xl font-bold text-foreground">הפנייה לא נמצאה</h1>

@@ -1,0 +1,399 @@
+// ── סנכרון שוטף עם Monday: הלוגיקה המשותפת. רץ רק בשרת, ורק על בורדי test_sync שנפתחו (push/config, sync/config). ──
+// משמש את "סנכרון עכשיו" בכרטיס הניהול, את הכפתור בראש כל מסך, ואת הסנכרון בשמירה (auto.server). בהמשך — גם ריצה מתוזמנת ו-webhook.
+// syncBoard   — כל הזוגות המקושרים בבורד, בשני הכיוונים (sync/plan), ויצירת פריטים לרשומות שאין להן (לא חובה).
+// syncRecords — רשומות מסוימות: רק הפריטים שלהן נקראים מ-Monday (לפי הזיכרון). רשומה בלי זיכרון — קריאת הבורד כולו.
+// ל-Monday: רק עמודות הבורד (push/config). ל-Base44: רק השדות שבהגדרות (sync/config), במצב ייבוא, בלי אוטומציות והודעות.
+// אחרי כתיבה: קריאה חוזרת של מה שנכתב, ושמירת הזיכרון מהמצב שנקרא (שורה לכל זוג, items.server).
+import { getBoardsStructureCached, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { MONDAY_LINK } from "@/lib/monday/link/config";
+import { linkBase, linkValue } from "@/lib/monday/link/plan";
+import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
+import { groupFor, pushTarget } from "@/lib/monday/push/config";
+import { readLinkedItems } from "@/lib/monday/push/linked.server";
+import { pushPlan } from "@/lib/monday/push/plan";
+import { itemValues } from "@/lib/monday/push/values";
+import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
+import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
+import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
+import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
+import { SALES_SPEC } from "@/lib/monday/shadow/sales";
+import { MONDAY_AUTO, MONDAY_SYNC, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
+import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
+import { bothFields, holdRejected, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { saveMemory } from "@/lib/monday/sync/state.server";
+import { saveRecord } from "@/lib/schema/writer.server";
+
+export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
+const LABEL_TYPES = new Set(["status", "dropdown"]);
+const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
+const fail = (message, status) => Object.assign(new Error(message), { status });
+const errText = (error) => String(error?.message || error).slice(0, 300);
+const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
+const errorsText = (errors) =>
+  Object.entries(errors || {})
+    .map(([k, v]) => (k === "_form" ? v : `${k}: ${v}`))
+    .join("; ");
+
+// הבורד פתוח לסנכרון שוטף ולדחיפה. אחרת — שגיאה (400).
+export function syncSetup(key) {
+  const target = syncTarget(key);
+  const push = pushTarget(key);
+  if (!target?.enabled || !SYNC_SPECS[key] || !push?.enabled) throw fail("הבורד הזה עוד לא פתוח לסנכרון שוטף", 400);
+  return { key, target, push, spec: SYNC_SPECS[key] };
+}
+
+// בדיקה יבשה של כל כתיבה ל-Base44 (כל כללי הישות, בלי לכתוב). מה שנדחה — מוחזק עם ההודעה, ולא עוצר את הסנכרון.
+async function dryRunPulls(service, rows) {
+  const rejected = new Map();
+  for (const w of pullTargets(rows)) {
+    const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", dryRun: true, actor: { system: true, source: "monday_sync" } });
+    if (!res.ok) rejected.set(w.key, errorsText(res.errors).slice(0, 200));
+  }
+  return rejected;
+}
+
+// הדוח, ההקשר שהוא חושב לפיו, והתוכנית. memory: Map, או null כשאין זיכרון זמין.
+// itemIds: רק הפריטים האלה נקראים מ-Monday. pull: false — בלי משיכה ל-Base44 (סנכרון בשמירה).
+// onlyRecords (Set): רק השורות של הרשומות האלה בתוכנית (המצבים של כל הזוגות נשארים, לזיכרון).
+export async function planSync(service, t, memory, { itemIds = null, cache = null, ttlMs = 0, pull = true, onlyRecords = null } = {}) {
+  const { board, report, server } = await buildShadowReport(service, t.key, { itemIds, cache, ttlMs });
+  const labelCols = t.spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
+  const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(t.push.boardId, labelCols, ttlMs) : new Map() };
+  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target) });
+  if (onlyRecords) raw = { ...raw, rows: raw.rows.filter((r) => onlyRecords.has(r.recordId)) };
+  const plan = pull ? holdRejected(raw, await dryRunPulls(service, raw.rows)) : pushOnly(raw);
+  return { board, report, ctx, plan, truncated: report.truncated };
+}
+
+// הרשומות המלאות (למשל פרטי בנק, שלא יוצאים בדוח) והפריטים המקושרים בבורדים אחרים — למה שנדחף או נוצר.
+async function writeContext(service, t, ctx, recordIds, fieldNames) {
+  const ids = [...new Set(recordIds.map(String))];
+  const full = ids.length
+    ? new Map(rowsOf(await service.entities[t.push.entity].filter({ id: { $in: ids } }, { limit: ids.length })).map((r) => [String(r.id), r]))
+    : new Map();
+  const fieldsOf = new Map(t.spec.fields.map((f) => [f.field, f]));
+  const fields = [...new Set(fieldNames)].map((f) => fieldsOf.get(f)).filter(Boolean);
+  const linkedItems = await readLinkedItems(t.spec, fields);
+  return { full, fieldsOf, writeCtx: Object.keys(linkedItems).length ? { ...ctx, linkedItems } : ctx };
+}
+
+// ביצוע שורות התוכנית, לפי הסדר: משיכה ל-Base44 ואז דחיפה ל-Monday. stopOnError: עוצר בשגיאה הראשונה (סנכרון בורד).
+// deadline: אחריו לא מתחילים שורה חדשה (השורה הראשונה תמיד רצה).
+export async function executeRows(service, t, rows, ctx, { deadline = Infinity, stopOnError = true } = {}) {
+  const todo = rows.filter((r) => r.push.length || r.pull.length);
+  const pushRows = todo.filter((r) => r.push.length);
+  const { full, fieldsOf, writeCtx } = pushRows.length
+    ? await writeContext(service, t, ctx, pushRows.map((r) => r.recordId), pushRows.flatMap((r) => r.push.map((f) => f.field)))
+    : { full: new Map(), fieldsOf: new Map(), writeCtx: ctx };
+  const writable = syncWritable(t.target);
+  const results = [];
+  let stopped = false;
+  let outOfTime = 0;
+  for (const row of todo) {
+    // conflicts: ערכים שנדרסו בגלל כלל ההתנגשות, עם מה שהיה בשני הצדדים.
+    const conflicts = [...row.push, ...row.pull].filter((x) => x.conflict).map(({ field, label, monday, base44, conflict }) => ({ field, label, monday, base44, conflict }));
+    const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [], conflicts };
+    if (stopped) {
+      results.push({ ...out, status: "not_attempted" });
+      continue;
+    }
+    if (results.length > 0 && Date.now() >= deadline) {
+      results.push({ ...out, status: "not_attempted", reason: "time_budget" });
+      outOfTime += 1;
+      continue;
+    }
+    try {
+      if (row.pull.length) {
+        // לפי רשומת היעד: הרשומה עצמה, או איש הקשר / הלקוח שלה. רק השדות שבהגדרות.
+        const byTarget = new Map();
+        for (const p of row.pull) {
+          for (const field of Object.keys(p.data)) if (!writable[p.entity]?.has(field)) throw fail(`אסור לכתוב לשדה הזה: ${p.entity}.${field}`, 403);
+          if (p.entity === t.target.entity && p.id !== row.recordId) throw fail("רשומת יעד לא צפויה", 403);
+          const k = `${p.entity}:${p.id}`;
+          if (!byTarget.has(k)) byTarget.set(k, { entity: p.entity, id: p.id, data: {} });
+          Object.assign(byTarget.get(k).data, p.data);
+        }
+        for (const w of byTarget.values()) {
+          const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", actor: { system: true, source: "monday_sync" } });
+          if (!res.ok) throw new Error(`Base44 (${w.entity}): ${errorsText(res.errors)}`);
+        }
+        out.pulled = row.pull.map((p) => p.field);
+      }
+      if (row.push.length) {
+        const record = full.get(row.recordId);
+        if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
+        const current = Object.fromEntries(row.push.map((f) => [f.field, f.monday]));
+        const { name, values, skipped } = itemValues(row.push.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
+        out.skipped = skipped;
+        if (name !== null) values.name = name;
+        if (Object.keys(values).length) await pushUpdateItem(t.push.boardId, row.itemId, values);
+        out.pushed = row.push.map((f) => f.field).filter((f) => !skipped.some((s) => s.field === f));
+      }
+      results.push({ ...out, status: "written" });
+    } catch (error) {
+      results.push({ ...out, status: "failed", error: errText(error) });
+      if (stopOnError) stopped = true;
+    }
+  }
+  return { results, outOfTime };
+}
+
+// כתובת הבסיס לקישור בפריט חדש: מההגדרות, מהעמוד שממנו לחצו (origin), ואם אין — הכתובת שרוב הקישורים בבורד משתמשים בה.
+export function createBase(origin, items, linkColumn) {
+  const direct = linkBase(MONDAY_LINK, origin);
+  if (direct) return direct;
+  const counts = new Map();
+  for (const item of items || []) {
+    const cell = (item.column_values || []).find((c) => c.id === linkColumn);
+    let url = null;
+    try {
+      url = cell?.value ? JSON.parse(cell.value)?.url : null;
+    } catch {
+      url = null;
+    }
+    let base = null;
+    try {
+      base = url ? linkBase({ baseUrl: null }, new URL(url).origin) : null;
+    } catch {
+      base = null;
+    }
+    if (base) counts.set(base, (counts.get(base) || 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+
+// רשומות שאין להן פריט: יצירת פריט עם קישור, לפי שלב הדחיפה (חלק 2). רק שורות "מוכנות" (לא כפילות ולא מוחזקות).
+// recordIds: רק הרשומות האלה (Set). max: כמה לכל היותר. מחזיר גם כמה מחכות (waiting).
+// exclude (Set): רשומות שהיה להן פריט (בזיכרון) והוא כבר לא מקושר — לא נוצר להן פריט חדש (אולי נמחק ב-Monday בכוונה).
+export async function createMissing(service, t, report, ctx, { recordIds = null, exclude = null, origin = null, max = MONDAY_AUTO.createsPerRun, deadline = Infinity, ttlMs = 0 } = {}) {
+  const plan = pushPlan({ report, spec: t.spec });
+  let rows = plan.rows.filter((r) => r.kind === "create" && r.status === "ready");
+  if (recordIds) rows = rows.filter((r) => recordIds.has(r.recordId));
+  const excluded = exclude ? rows.filter((r) => exclude.has(r.recordId)).length : 0;
+  if (exclude) rows = rows.filter((r) => !exclude.has(r.recordId));
+  const waiting = rows.length;
+  rows = rows.slice(0, Math.max(0, max));
+  if (!rows.length) return { results: [], waiting, excluded };
+  const base = createBase(origin, report.source?.mondayItems, t.push.linkColumn);
+  if (!base) throw fail("אין כתובת בסיס לקישור בפריט חדש (https)", 400);
+  // מבנה הבורד לפני כתיבה: עמודה חסרה, בארכיון או מסוג אחר חוסמת.
+  const { boards } = await getBoardsStructureCached([t.push.boardId], ttlMs);
+  const problems = checkBoard({ target: t.push, spec: t.spec, board: (boards || []).find((b) => String(b.id) === t.push.boardId) || null });
+  if (problems.length) throw fail(`מבנה הבורד לא מתאים, ולכן לא נוצר פריט: ${problems.map(boardProblemText).join("; ")}`, 409);
+  const { full, fieldsOf, writeCtx } = await writeContext(service, t, ctx, rows.map((r) => r.recordId), rows.flatMap((r) => r.fields.map((f) => f.field)));
+  const results = [];
+  for (const row of rows) {
+    const out = { recordId: row.recordId, name: row.name, itemId: null };
+    if (results.length > 0 && Date.now() >= deadline) {
+      results.push({ ...out, status: "not_attempted", reason: "time_budget" });
+      continue;
+    }
+    try {
+      const record = full.get(row.recordId);
+      if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
+      const current = Object.fromEntries(row.fields.map((f) => [f.field, f.from]));
+      const { name, values } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
+      if (!name) throw new Error("אין שם לפריט החדש");
+      values[t.push.linkColumn] = linkValue(base, t.push, row.recordId, MONDAY_LINK.text);
+      out.itemId = await pushCreateItem(t.push.boardId, groupFor(t.push, values), name, values);
+      results.push({ ...out, status: "created" });
+    } catch (error) {
+      results.push({ ...out, status: "failed", error: errText(error) });
+    }
+  }
+  return { results, waiting, excluded };
+}
+
+// הזיכרון לזוגות שנקראו, לשמירה בשורות: [{ itemId, recordId, f }].
+function memoryEntries(spec, states, previous, onlyItems = null) {
+  const next = nextMemory({ spec, states, previous });
+  return [...next].filter(([itemId]) => !onlyItems || onlyItems.has(itemId)).map(([itemId, { r, f }]) => ({ itemId, recordId: r, f }));
+}
+
+// ── סנכרון של בורד שלם: הכרטיס בעמוד הניהול והכפתור בראש המסך. ──
+// sig: חתימת התצוגה המקדימה (בכרטיס). אם התוכנית השתנתה — לא נכתב כלום. creates: גם יצירת פריטים לרשומות שאין להן.
+export async function syncBoard(service, key, { sig = null, creates = false, origin = null, started = Date.now() } = {}) {
+  const t = syncSetup(key);
+  const store = await openItemStore(service, key);
+  const memory = store.memory;
+  const ttlMs = MONDAY_AUTO.structureCacheMs;
+  const { board, plan, ctx, truncated, report } = await planSync(service, t, memory, { ttlMs });
+  // קריאה חלקית יכולה להסתיר שינוי (או פריט קיים) — לא כותבים, וגם לא שומרים זיכרון.
+  if (truncated?.monday || truncated?.base44) throw fail("הקריאה נעצרה במגבלה, ולכן לא נכתב כלום", 409);
+  const head = { at: new Date().toISOString(), board: boardOut(board), memory: storeOut(store) };
+  if (sig && sig !== plan.sig) return { ...head, changed: true, results: [], written: 0 };
+
+  const deadline = started + MONDAY_SYNC.timeBudgetMs;
+  const planMs = Date.now() - started;
+  const { results, outOfTime } = await executeRows(service, t, plan.rows, ctx, { deadline });
+  let created = null;
+  if (creates && !results.some((r) => r.status === "failed")) {
+    try {
+      // רשומה שהייתה מקושרת (יש לה זיכרון) ואין לה עכשיו פריט — לא נוצרת מחדש.
+      const linkedNow = new Set([...plan.states.values()].map((s) => s.recordId));
+      const exclude = new Set([...(memory?.values() || [])].map((m) => m.r).filter((r) => !linkedNow.has(r)));
+      created = await createMissing(service, t, report, ctx, { origin, deadline, ttlMs, exclude });
+    } catch (error) {
+      created = { results: [], waiting: 0, error: errText(error) };
+    }
+  }
+  const writeMs = Date.now() - started - planMs;
+
+  // אימות ושמירת הזיכרון: מדוח חדש אחרי הכתיבה. בלי כתיבה — מהקריאה שכבר נעשתה.
+  const wrote = results.some((r) => r.status === "written") || created?.results?.some((r) => r.status === "created");
+  let verify = null;
+  let after = { plan, truncated };
+  if (wrote) {
+    if (Date.now() - started < MONDAY_SYNC.verifyBeforeMs) {
+      try {
+        after = await planSync(service, t, memory, { ttlMs });
+        const still = new Map(after.plan.rows.map((r) => [r.itemId, new Set([...r.push, ...r.pull].map((f) => f.field))]));
+        const done = results.filter((r) => r.status === "written");
+        const missing = done.filter((r) => [...r.pushed, ...r.pulled].some((f) => still.get(r.itemId)?.has(f)));
+        verify = { checked: done.length, ok: done.length - missing.length, missing: missing.map((r) => ({ key: r.key, name: r.name })), summary: after.plan.summary };
+      } catch (error) {
+        verify = { error: errText(error) };
+        after = null;
+      }
+    } else {
+      verify = { skipped: "time" };
+      after = null;
+    }
+  }
+  // הזיכרון נשמר רק ממצב שנקרא במלואו. כשהאימות לא רץ — לא נשמר, וההרצה הבאה תשמור.
+  if (after?.truncated?.monday || after?.truncated?.base44) after = null;
+  let saved = { saved: false, reason: "no_fresh_read" };
+  if (after && store.ready) {
+    // זוג שסונכרן בשמירה בזמן ההרצה הזו: הזיכרון שלו עדכני יותר, ולא נדרס.
+    saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memory), { skipSince: new Date(started).toISOString() });
+  } else if (after && store.legacyOnly) {
+    saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), bothFields(t.spec));
+  } else if (after) saved = { saved: false, reason: "unavailable" };
+  const timing = { planMs, writeMs, totalMs: Date.now() - started };
+  return {
+    ...head,
+    changed: false,
+    written: results.filter((r) => r.status === "written").length,
+    results,
+    created,
+    verify,
+    outOfTime,
+    timeBudgetMs: MONDAY_SYNC.timeBudgetMs,
+    memorySaved: saved,
+    timing,
+  };
+}
+
+// ── סנכרון של רשומות מסוימות בבורד אחד: בשמירה (pull: false) ובכפתור בעמוד רשומה (pull: true). ──
+// לכל רשומה: הפריט שלה לפי הזיכרון ← קריאה של הפריטים האלה בלבד. רשומה בלי זיכרון, או שהקישור שלה השתנה ← קריאת הבורד כולו:
+//   זוג מקושר — מסונכרן; רשומה בלי פריט — נוצר פריט (creates); התאמה בלי קישור, כפילות — שגיאה לטיפול בכרטיסי הניהול.
+// שגיאה נשמרת בשורת הזיכרון של הרשומה, ומוצגת ליד הכפתור. הכפתור (והריצה המתוזמנת בהמשך) מנסה שוב.
+export async function syncRecords(service, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now() } = {}) {
+  const t = syncSetup(key);
+  const ids = [...new Set((recordIds || []).map(String).filter(Boolean))];
+  const outcome = new Map(ids.map((id) => [id, { recordId: id, status: "unchanged", itemId: null, pushed: [], pulled: [], held: [] }]));
+  if (!ids.length) return { board: key, records: [] };
+  const ttlMs = MONDAY_AUTO.structureCacheMs;
+  const deadline = started + MONDAY_SYNC.timeBudgetMs;
+  const store = await openItemStore(service, key, { recordIds: ids });
+  const memory = store.memory;
+
+  // הפריט של כל רשומה: משורת הזיכרון שלה, ואם אין — מהזיכרון הישן.
+  const itemOf = new Map();
+  for (const [item, row] of store.byItem) itemOf.set(String(row.record_id), item);
+  if (store.legacy?.available) for (const [item, m] of store.legacy.memory) if (outcome.has(m.r) && !itemOf.has(m.r)) itemOf.set(m.r, item);
+
+  let wide = ids.filter((id) => !itemOf.has(id));
+  // רשומות שהיה להן פריט, והוא כבר לא מקושר אליהן (נמחק, או שהקישור שלו השתנה).
+  const lost = new Set();
+  const parts = [];
+  const known = ids.filter((id) => itemOf.has(id));
+  if (known.length) {
+    const narrow = await planSync(service, t, memory, { itemIds: known.map((id) => itemOf.get(id)), cache, ttlMs, pull });
+    // רק זוג שעדיין מקושר לאותו פריט. אחרת (הקישור השתנה, הפריט נמחק) — קריאת הבורד כולו.
+    const linked = new Map((narrow.report.rows || []).filter((r) => r.kind === "pair" && r.match === "link").map((r) => [r.base44Id, r.mondayItemId]));
+    const ok = new Set(known.filter((id) => linked.get(id) === itemOf.get(id)));
+    for (const id of known) if (!ok.has(id)) lost.add(id);
+    wide = [...wide, ...lost];
+    parts.push({ ...narrow, ids: ok });
+  }
+  // הרצאות: רשומה שלא שייכת לבורד ואין לה פריט — לא קוראים את הבורד בשבילה.
+  if (wide.length && t.spec.onBoard) {
+    const recs = rowsOf(await service.entities[t.push.entity].filter({ id: { $in: wide } }, { limit: wide.length }));
+    const on = new Set(recs.filter((r) => t.spec.onBoard(r, {})).map((r) => String(r.id)));
+    for (const id of wide) if (!on.has(id)) outcome.get(id).status = "not_on_board";
+    wide = wide.filter((id) => on.has(id));
+  }
+  let wideRead = null;
+  if (wide.length) {
+    wideRead = await planSync(service, t, memory, { cache, ttlMs, pull, onlyRecords: new Set(wide) });
+    if (wideRead.truncated?.monday || wideRead.truncated?.base44) {
+      for (const id of wide) Object.assign(outcome.get(id), { status: "failed", error: "הקריאה נעצרה במגבלה" });
+      wideRead = null;
+    } else {
+      const ids2 = new Set(wide);
+      parts.push({ ...wideRead, ids: new Set(wide.filter((id) => (wideRead.report.rows || []).some((r) => r.kind === "pair" && r.match === "link" && r.base44Id === id))) });
+      // מה שאינו זוג מקושר: נוצר פריט, או שגיאה לטיפול.
+      for (const r of wideRead.report.rows || []) {
+        if (!ids2.has(String(r.base44Id))) continue;
+        const o = outcome.get(String(r.base44Id));
+        if (r.kind === "pair" && r.match !== "link") Object.assign(o, { status: "failed", itemId: r.mondayItemId, error: "נמצא פריט תואם ב-Monday שעוד לא מקושר — לקשר בכרטיס הקישור" });
+        else if (r.kind === "conflict") Object.assign(o, { status: "failed", itemId: r.mondayItemId, error: "כמה פריטים ב-Monday מתאימים לרשומה הזו" });
+        else if (r.kind === "base44_only" && r.actions?.[0] === "hold_create") Object.assign(o, { status: "failed", error: "לא נוצר פריט: הרשומה נראית כפולה" });
+        else if (r.kind === "base44_only" && lost.has(o.recordId))
+          Object.assign(o, { status: "failed", itemId: itemOf.get(o.recordId) || null, error: "הפריט ב-Monday נמחק או שהקישור שלו השתנה — לא נוצר פריט חדש" });
+        else if (r.kind === "base44_only") o.status = creates ? "to_create" : "not_created";
+      }
+    }
+  }
+
+  // ביצוע: לכל קריאה — רק השורות של הרשומות שלה.
+  const touched = new Set();
+  for (const part of parts) {
+    const rows = part.plan.rows.filter((r) => part.ids.has(r.recordId));
+    for (const r of rows) Object.assign(outcome.get(r.recordId), { itemId: r.itemId, held: r.hold.map((h) => ({ field: h.field, reason: h.reason })) });
+    for (const id of part.ids) {
+      const o = outcome.get(id);
+      o.itemId ||= itemOf.get(id) || [...part.plan.states].find(([, s]) => s.recordId === id)?.[0] || null;
+      if (o.itemId) touched.add(o.itemId);
+    }
+    const { results } = await executeRows(service, t, rows, part.ctx, { deadline, stopOnError: false });
+    for (const res of results) {
+      const o = outcome.get(res.recordId);
+      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, error: res.error || null });
+    }
+  }
+  const createIds = new Set([...outcome.values()].filter((o) => o.status === "to_create").map((o) => o.recordId));
+  if (createIds.size && wideRead) {
+    try {
+      const { results } = await createMissing(service, t, wideRead.report, wideRead.ctx, { recordIds: createIds, origin, max: createIds.size, deadline, ttlMs });
+      for (const res of results) {
+        Object.assign(outcome.get(res.recordId), { status: res.status, itemId: res.itemId, error: res.error || null });
+        if (res.itemId) touched.add(res.itemId);
+      }
+    } catch (error) {
+      for (const id of createIds) Object.assign(outcome.get(id), { status: "failed", error: errText(error) });
+    }
+  }
+
+  // זיכרון: אחרי כתיבה — מקריאה חוזרת של הפריטים שנגעו בהם. בלי כתיבה — ממה שכבר נקרא.
+  const wrote = [...outcome.values()].some((o) => ["synced", "created"].includes(o.status));
+  let states = new Map(parts.flatMap((p) => [...p.plan.states].filter(([, s]) => p.ids.has(s.recordId))));
+  let saved = { saved: false, reason: "nothing" };
+  if (wrote && touched.size) {
+    try {
+      const again = await planSync(service, t, memory, { itemIds: [...touched], ttlMs, pull: false });
+      states = new Map([...again.plan.states].filter(([, s]) => outcome.has(s.recordId)));
+    } catch (error) {
+      states = null;
+      saved = { saved: false, reason: "verify_failed", error: errText(error) };
+    }
+  }
+  if (states && store.ready) {
+    const okIds = new Set([...outcome.values()].filter((o) => !["failed", "not_attempted"].includes(o.status)).map((o) => o.recordId));
+    const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memory);
+    if (entries.length) saved = await saveItemMemory(service, store, entries);
+  }
+  for (const o of outcome.values()) if (o.status === "failed") await saveItemError(service, store, { recordId: o.recordId, itemId: o.itemId, error: o.error });
+  return { board: key, records: [...outcome.values()], memorySaved: saved, memory: storeOut(store) };
+}

@@ -26,6 +26,17 @@ function preparePatch(spec, data, err) {
   return patch;
 }
 
+// סנכרון עם Monday אחרי שמירה בממשק (מצב app בלבד): ברקע, בלי לעכב את השמירה. ראו monday/sync/auto.server.
+// מחזיר הודעה רק כשהסנכרון לא ברקע ונכשל. כשל בטעינה לא מפיל את השמירה.
+async function mondayAfterSave(args) {
+  try {
+    const { saveEvent, queueMondaySync } = await import("@/lib/monday/sync/auto.server");
+    return await queueMondaySync(args.service, saveEvent(args));
+  } catch {
+    return null;
+  }
+}
+
 // db: מסד חלופי (למשל בזיכרון לבדיקה יבשה) · dryRun: מריץ את כל הבדיקות בלי לכתוב.
 export async function saveRecord({ service, entity, id, data, mode = "app", actor = {}, db: injected, dryRun = false }) {
   const spec = SPECS[entity];
@@ -69,19 +80,25 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   }
 
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
+  let warnings = null;
   if (mode === "app" && AFTER[entity]) {
     const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
     const follow = await AFTER[entity]({ ...ctx, record, save });
     if (follow?.ok === false && follow.rollback) return fail(follow.errors);
-    if (follow?.ok === false) return { ok: true, record, warnings: follow.errors };
+    if (follow?.ok === false) warnings = follow.errors;
   }
-  return { ok: true, record };
+  if (mode === "app") {
+    const note = await mondayAfterSave({ service, entity, record, before, isCreate, changed });
+    if (note) warnings = { ...(warnings || {}), _form: warnings?._form ? `${warnings._form} · ${note}` : note };
+  }
+  return warnings ? { ok: true, record, warnings } : { ok: true, record };
 }
 
 export async function deleteRecord({ service, entity, id }) {
   if (!SPECS[entity]) throw new Error(`Unknown entity: ${entity}`);
   const db = makeDb(service);
-  if (!(await db.get(entity, id))) return fail({ _form: "הרשומה לא נמצאה" });
+  const existing = await db.get(entity, id);
+  if (!existing) return fail({ _form: "הרשומה לא נמצאה" });
 
   for (const [child, field] of RESTRICT[entity] || []) {
     if ((await db.find(child, { [field]: id }, 1)).length)
@@ -89,5 +106,7 @@ export async function deleteRecord({ service, entity, id }) {
   }
   for (const [child, field] of CASCADE[entity] || []) await db.removeMany(child, { [field]: id });
   await db.remove(entity, id);
+  // ערך שהוסר מפנייה: עמודת הערכים בבורד המכירות מתעדכנת. מחיקה של רשומות אחרות לא עוברת ל-Monday (החלטה פתוחה).
+  if (entity === "OpportunityValue") await mondayAfterSave({ service, entity, record: existing, deleted: true, changed: () => true });
   return { ok: true };
 }

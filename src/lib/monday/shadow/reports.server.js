@@ -2,7 +2,7 @@
 // משותף לדוח הצל (monday-shadow-fns) ולשלב הקישור (monday-link-fns), כדי ששניהם יחשבו את הזוגות באותה דרך.
 // ב-Monday נקראים רק בורדי ה-test_sync. ב-Base44 נקראות הרשומות, וחוזרים רק השדות של הסנכרון.
 // פרטי בנק לא יוצאים: מ-Base44 חוזר רק אם מולאו (bank_filled), ובעמודת הבנק ב-Monday התוכן מוחלף ב"(מולא)".
-import { getBoardsStructure, listShadowItems } from "@/lib/monday/client.server";
+import { getBoardsStructure, getBoardsStructureCached, listShadowItems, listShadowItemsByIds } from "@/lib/monday/client.server";
 import { shadowBoard } from "@/lib/monday/shadow/boards";
 import { COLLECTION_COLUMN_IDS, COLLECTION_LABEL_COLUMNS, LECTURE_COLLECTION_STATUS, collectionShadow } from "@/lib/monday/shadow/collection";
 import { CUSTOMER_COLUMN_IDS, CUSTOMER_LABEL_COLUMNS, customersShadow } from "@/lib/monday/shadow/customers";
@@ -40,6 +40,8 @@ const FIELDS = {
   Value: ["id", "value_name", "monday_label_id"],
   OpportunityValue: ["opportunity_id", "value_id"],
 };
+// לסנכרון בשמירה: שינוי בשדה שלא ברשימה לא משפיע על Monday, ולכן לא מסונכרן.
+export const SYNC_READ_FIELDS = FIELDS;
 const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, Value: 500, OpportunityValue: 2000 };
 // שדות מחושבים בשרת, במקום שדות רגישים: רק אם מולאו פרטי בנק (החלטה 7), בלי התוכן.
 const DERIVED = {
@@ -48,8 +50,16 @@ const DERIVED = {
 };
 
 // קריאת ישויות מ-Base44, עם סימון אם הקריאה נעצרה במגבלה.
-async function readEntities(service, names) {
-  const lists = await Promise.all(names.map((n) => service.entities[n].filter({}, { limit: LIMITS[n] })));
+// cache (לא חובה): Map משותף לכמה דוחות באותה הרצה, כדי שכל ישות תיקרא פעם אחת.
+async function readEntities(service, names, cache = null) {
+  const readOne = (n) => service.entities[n].filter({}, { limit: LIMITS[n] });
+  const lists = await Promise.all(
+    names.map((n) => {
+      if (!cache) return readOne(n);
+      if (!cache.has(n)) cache.set(n, readOne(n));
+      return cache.get(n);
+    })
+  );
   const data = {};
   const truncated = [];
   names.forEach((n, i) => {
@@ -61,9 +71,9 @@ async function readEntities(service, names) {
   return { data, truncated };
 }
 
-// מבנה הבורד ← תוויות לכל עמודה (פעילות, מושבתות, ושמות לפי מזהה).
-export async function readLabels(boardId, columnIds) {
-  const structure = await getBoardsStructure([boardId]);
+// מבנה הבורד ← תוויות לכל עמודה (פעילות, מושבתות, ושמות לפי מזהה). ttlMs: מבנה שנקרא לאחרונה (סנכרון אוטומטי).
+export async function readLabels(boardId, columnIds, ttlMs = 0) {
+  const structure = await getBoardsStructureCached([boardId], ttlMs);
   const columns = structure.boards?.[0]?.columns || [];
   return new Map(columns.filter((c) => columnIds.includes(c.id)).map((c) => [c.id, labelSets(c)]));
 }
@@ -88,11 +98,14 @@ const groupBy = (rows, keyOf) => {
   return map;
 };
 
-async function lecturersReport(service, board) {
+// opts.itemIds: רק הפריטים האלה מ-Monday (סנכרון של רשומות בודדות). opts.cache: קריאות Base44 משותפות. opts.ttlMs: מבנה מזיכרון.
+const readItems = (board, columns, opts) => (opts.itemIds ? listShadowItemsByIds(board.id, opts.itemIds, columns) : listShadowItems(board.id, columns));
+
+async function lecturersReport(service, board, opts = {}) {
   const [structure, monday, base44] = await Promise.all([
-    getBoardsStructure([board.id]),
-    listShadowItems(board.id, LECTURER_COLUMN_IDS),
-    readEntities(service, ["Lecturer"]),
+    getBoardsStructureCached([board.id], opts.ttlMs || 0),
+    readItems(board, LECTURER_COLUMN_IDS, opts),
+    readEntities(service, ["Lecturer"], opts.cache),
   ]);
   const columns = structure.boards?.[0]?.columns || [];
   const lecturers = base44.data.Lecturer;
@@ -104,11 +117,11 @@ async function lecturersReport(service, board) {
   };
 }
 
-async function salesReport(service, board) {
+async function salesReport(service, board, opts = {}) {
   const [labels, monday, base44] = await Promise.all([
-    readLabels(board.id, SALES_LABEL_COLUMNS),
-    listShadowItems(board.id, SALES_COLUMN_IDS),
-    readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer", "Value", "OpportunityValue"]),
+    readLabels(board.id, SALES_LABEL_COLUMNS, opts.ttlMs || 0),
+    readItems(board, SALES_COLUMN_IDS, opts),
+    readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer", "Value", "OpportunityValue"], opts.cache),
   ]);
   const d = base44.data;
   // שמות הערכים של כל פנייה, לפי הגדרת העמודה (אותה הגדרה שהסנכרון יכתוב לפיה).
@@ -128,11 +141,11 @@ async function salesReport(service, board) {
   };
 }
 
-async function lecturesReport(service, board) {
+async function lecturesReport(service, board, opts = {}) {
   const [labels, monday, base44] = await Promise.all([
-    readLabels(board.id, LECTURE_LABEL_COLUMNS),
-    listShadowItems(board.id, LECTURE_COLUMN_IDS),
-    readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer"]),
+    readLabels(board.id, LECTURE_LABEL_COLUMNS, opts.ttlMs || 0),
+    readItems(board, LECTURE_COLUMN_IDS, opts),
+    readEntities(service, ["Opportunity", "Account", "Contact", "Lecturer"], opts.cache),
   ]);
   const d = base44.data;
   const ctx = { labels, accounts: byId(d.Account), contacts: byId(d.Contact), lecturers: byId(d.Lecturer) };
@@ -146,11 +159,11 @@ async function lecturesReport(service, board) {
   };
 }
 
-async function customersReport(service, board) {
+async function customersReport(service, board, opts = {}) {
   const [labels, monday, base44] = await Promise.all([
-    readLabels(board.id, CUSTOMER_LABEL_COLUMNS),
-    listShadowItems(board.id, CUSTOMER_COLUMN_IDS),
-    readEntities(service, ["Account", "Contact", "Opportunity"]),
+    readLabels(board.id, CUSTOMER_LABEL_COLUMNS, opts.ttlMs || 0),
+    readItems(board, CUSTOMER_COLUMN_IDS, opts),
+    readEntities(service, ["Account", "Contact", "Opportunity"], opts.cache),
   ]);
   const d = base44.data;
   const ctx = { labels, contacts: byId(d.Contact), oppsByAccount: groupBy(d.Opportunity, (o) => String(o.account_id)) };
@@ -242,11 +255,12 @@ export const REPORTS = {
 };
 
 // בניית הדוח לבורד לפי המפתח שלו. בורד שעוד לא נכנס לדוח נדחה.
-export async function buildShadowReport(service, key) {
+// opts (לא חובה, ארבעת הבורדים של הסנכרון בלבד): itemIds — רק הפריטים האלה מ-Monday; cache; ttlMs. ראו readItems.
+export async function buildShadowReport(service, key, opts = {}) {
   const board = shadowBoard(key);
   const build = REPORTS[board?.key];
   if (!board?.ready || !build) throw Object.assign(new Error("הבורד הזה עוד לא נכנס לדוח הצל"), { status: 400 });
   // __server: נתונים לשימוש השרת בלבד. מוצאים מהדוח, כדי שלא יחזרו לדפדפן.
-  const { __server, ...report } = await build(service, board);
+  const { __server, ...report } = await build(service, board, opts);
   return { board, report, server: __server || null };
 }
