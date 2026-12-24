@@ -55,7 +55,7 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         const n = Number(c.value);
         const body = (
           <>
-            <span className="text-[17px] font-bold leading-none tabular-nums">{c.value}</span>
+            <span className={`${TOP_ROW} text-[17px] font-bold leading-none tabular-nums`}>{c.value}</span>
             <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] font-medium leading-none">
               <Icon className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
               <span className="truncate">{c.label}</span>
@@ -94,6 +94,9 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
   );
 }
 
+// שורה עליונה בגובה קבוע לכל המונים — מספר או תמונות — כדי שכל התוויות יישבו על אותו קו.
+const TOP_ROW = "flex h-8 items-center justify-center";
+const FACE_SIZE = 30;
 const MAX_FACES = 3;
 function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   const Icon = tone.icon;
@@ -102,10 +105,10 @@ function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   const more = rows.length - MAX_FACES;
   return (
     <div className={`flex min-w-0 flex-col items-center gap-1 py-0.5 ${tone.cls}`}>
-      <span className="flex items-center">
+      <span className={TOP_ROW}>
         {rows.slice(0, MAX_FACES).map((r, i) => (
-          <span key={r.id} className={`rounded-full ring-2 ring-card ${i ? "-ms-1.5" : ""}`}>
-            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={24} />
+          <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-2" : ""}`}>
+            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={FACE_SIZE} />
           </span>
         ))}
         {more > 0 && <span className="ms-1 text-[12px] font-bold tabular-nums">+{more}</span>}
