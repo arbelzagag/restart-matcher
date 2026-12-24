@@ -2,7 +2,8 @@
 // לכל שדה ששונה בין הצדדים:
 //   Base44 קובע (to_monday)  — נדחף ל-Monday, כמו בחלק 2. ריק ב-Base44 — לא נוגעים (חלק 3 משלים).
 //   שני הצדדים (both)        — לפי הזיכרון: השתנה רק ב-Monday ← נמשך ל-Base44; השתנה רק ב-Base44 ← נדחף ל-Monday;
-//                               השתנה בשניהם ← מוחזק. בלי זיכרון: רק ממלאים צד ריק, ושדה מלא ושונה מוחזק.
+//                               השתנה בשניהם, או אין זיכרון לשדה ושני הצדדים מלאים ← הצד שבכלל ההתנגשות מכריע (ברירת מחדל: Base44).
+//                               זיכרון לא זמין (תקלה) ← רק ממלאים צד ריק, ושדה מלא ושונה מוחזק.
 //   התרוקן בצד אחד           — מוחזק (מחיקה לא עוברת בשלב הזה).
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
 import { pairStates } from "@/lib/monday/shadow/engine";
@@ -98,7 +99,8 @@ function invalidForMonday(f, record, ctx) {
 const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.value));
 
 // התוכנית. report: דוח הצל (לזוגות המקושרים); items/records: המקור שהדוח נבנה ממנו; memory: Map מ-decodeMemory, או null אם אין זיכרון זמין.
-export function syncPlan({ spec, target, report, items, records, ctx = {}, memory }) {
+// conflict: מי מכריע בהתנגשות — "base44" (ברירת המחדל) או "monday". מההגדרות (sync/config).
+export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44" }) {
   const itemById = new Map((items || []).map((i) => [String(i.id), i]));
   const recById = new Map((records || []).map((r) => [String(r.id), r]));
   const rows = [];
@@ -126,12 +128,13 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       const mBlank = blank(s.monday.value);
       const bBlank = blank(s.base44.value);
       const out = { field: f.field, label: f.label, monday: shownOf(s.monday), base44: shownOf(s.base44) };
-      const toMonday = () => {
+      // extra: { conflict } כשהערך עובר בגלל כלל ההתנגשות (והערך בצד השני נדרס).
+      const toMonday = (extra = {}) => {
         if (f.push === false) hold.push({ ...out, reason: "not_pushed" });
         else if (invalidForMonday(f, record, ctx)) hold.push({ ...out, reason: "base44_invalid" });
-        else push.push(out);
+        else push.push({ ...out, ...extra });
       };
-      const toBase44 = () => {
+      const toBase44 = (extra = {}) => {
         const def = target.pull?.[f.field];
         const v = def ? syncPullValue(def, s.monday.value) : { skip: "not_pullable" };
         if (v.skip) return hold.push({ ...out, reason: v.skip });
@@ -140,7 +143,7 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         const dest = destOf(def, target, record, r.base44Id, ctx);
         if (dest.reason) return hold.push({ ...out, reason: dest.reason });
         const data = v.data && dest.field === def.field ? v.data : { [dest.field]: v.value };
-        pull.push({ ...out, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data });
+        pull.push({ ...out, ...extra, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data });
       };
       if (f.direction === "create_only") continue;
       // ערך לא תקין ב-Monday (למשל טלפון) נקרא כריק: לא נחשב מחיקה ולא נדרס — מוחזק עד שמתקנים.
@@ -158,19 +161,27 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         continue;
       }
       // שני הצדדים עורכים.
+      // התנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): הצד שבכלל (conflict) מכריע, וערכו עובר לצד השני.
+      // ערך ריק בצד המכריע לא מוחק — מוחזק (מחיקה לא עוברת בשלב הזה).
+      const resolve = (why) => {
+        if (conflict === "monday") return mBlank ? hold.push({ ...out, reason: "monday_cleared" }) : toBase44({ conflict: why });
+        return bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday({ conflict: why });
+      };
       const snap = known?.[f.field];
       if (!snap) {
         if (bBlank) toBase44();
         else if (mBlank) toMonday();
-        else hold.push({ ...out, reason: memory ? "no_memory" : "memory_unavailable" });
+        // זיכרון לא זמין (תקלה, למשל הטבלה חסרה): לא מכריעים ולא דורסים — מוחזק.
+        else if (!memory) hold.push({ ...out, reason: "memory_unavailable" });
+        else resolve("no_memory");
         continue;
       }
       const mChanged = fingerprint(s.monday.value) !== snap[0];
       const bChanged = fingerprint(s.base44.value) !== snap[1];
-      if (mChanged && bChanged) hold.push({ ...out, reason: "both_changed" });
+      if (mChanged && bChanged) resolve("both_changed");
       else if (mChanged) mBlank ? hold.push({ ...out, reason: "monday_cleared" }) : toBase44();
       else if (bChanged) bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday();
-      else hold.push({ ...out, reason: "no_memory" });
+      else resolve("no_memory");
     }
     if (!push.length && !pull.length && !hold.length) continue;
     rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold });
@@ -196,6 +207,7 @@ function finishPlan(rows, states, notLinked) {
       held: count("hold"),
       reasons,
       rowsToWrite: rows.filter((r) => r.push.length || r.pull.length).length,
+      conflicts: rows.reduce((n, r) => n + [...r.push, ...r.pull].filter((x) => x.conflict).length, 0),
       notLinked,
     },
   };

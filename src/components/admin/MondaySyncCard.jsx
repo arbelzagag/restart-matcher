@@ -22,6 +22,18 @@ import { SHADOW_BOARDS, mondayItemUrl } from "@/lib/monday/shadow/boards";
 const boardName = (key) => SHADOW_BOARDS.find((b) => b.key === key)?.name || key;
 const count = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 const shown = (v) => v || "ריק";
+const WINNER = { base44: "Base44", monday: "Monday" };
+const CONFLICT = { both_changed: "השתנה בשני הצדדים", no_memory: "אין זיכרון לשדה, ושני הצדדים מלאים" };
+
+// ערך שעובר בגלל כלל ההתנגשות: הערך בצד השני נדרס.
+function ConflictTag({ f, winner }) {
+  if (!f.conflict) return null;
+  return (
+    <span className="rounded bg-amber-100 px-1.5 text-amber-900">
+      התנגשות ({CONFLICT[f.conflict] || f.conflict}): {WINNER[winner] || winner} מכריע
+    </span>
+  );
+}
 
 const HOLD = {
   both_changed: "השתנה בשני הצדדים מאז הסנכרון האחרון",
@@ -92,6 +104,7 @@ function SyncRow({ row, boardId, route }) {
             <bdi className="text-muted-foreground">{shown(f.monday)}</bdi>
             <ArrowLeft className="size-3 text-muted-foreground" aria-label="יוחלף ב" />
             <bdi className="font-medium">{shown(f.base44)}</bdi>
+            <ConflictTag f={f} winner="base44" />
           </li>
         ))}
         {row.pull.map((f) => (
@@ -101,6 +114,7 @@ function SyncRow({ row, boardId, route }) {
             <bdi className="text-muted-foreground">{shown(f.base44)}</bdi>
             <ArrowLeft className="size-3 text-muted-foreground" aria-label="יוחלף ב" />
             <bdi className="font-medium">{shown(f.monday)}</bdi>
+            <ConflictTag f={f} winner="monday" />
           </li>
         ))}
         {row.hold.map((f) => (
@@ -186,8 +200,9 @@ export function MondaySyncCard() {
       <header className="space-y-1">
         <h2 className="text-lg font-semibold">סנכרון שוטף (חלק 4)</h2>
         <p className="text-sm text-muted-foreground">
-          בזוגות המקושרים בלבד. שדה ש-Base44 קובע בו נדחף ל-Monday. שדה ששני הצדדים עורכים עובר מהצד ששינה לצד השני, לפי זיכרון הסנכרון האחרון. שינוי בשני הצדדים, ומחיקה בצד
-          אחד, מוחזקים להחלטה. הכתיבה ל-Base44 בלי אוטומציות ובלי הודעות. יצירת פריטים ורשומות נשארת בכרטיסי הדחיפה והיישור. רק בבורדי test_sync.
+          בזוגות המקושרים בלבד. שדה ש-Base44 קובע בו נדחף ל-Monday. שדה ששני הצדדים עורכים עובר מהצד ששינה לצד השני, לפי זיכרון הסנכרון האחרון. בהתנגשות (שינוי בשני
+          הצדדים, או שדה בלי זיכרון ששני צדדיו מלאים) — {WINNER[MONDAY_SYNC.conflict]} מכריע, והערך בצד השני נדרס. מחיקה בצד אחד מוחזקת. הכתיבה ל-Base44 בלי אוטומציות ובלי
+          הודעות. יצירת פריטים ורשומות נשארת בכרטיסי הדחיפה והיישור. רק בבורדי test_sync.
         </p>
       </header>
 
@@ -254,6 +269,11 @@ export function MondaySyncCard() {
             {plan.board.name}: {s.pairs} זוגות מקושרים. {count(s.pushFields, "שדה אחד", "שדות")} ל-Monday, {count(s.pullFields, "שדה אחד", "שדות")} ל-Base44
             {s.held > 0 && `, ${count(s.held, "שדה אחד מוחזק", "שדות מוחזקים")}`}.{s.notLinked > 0 && ` ${s.notLinked} לא מקושרים ולכן לא מסונכרנים.`}
           </p>
+          {s.conflicts > 0 && (
+            <p className="text-sm text-amber-900">
+              {count(s.conflicts, "שדה אחד עובר", "שדות עוברים")} בגלל התנגשות: {WINNER[plan.conflict] || plan.conflict} מכריע, והערך בצד השני יוחלף. מסומנים ברשימה.
+            </p>
+          )}
           <MemoryLine memory={plan.memory} />
           {reasons.length > 0 && (
             <ul className="space-y-0.5 text-xs text-amber-800">
@@ -289,6 +309,11 @@ export function MondaySyncCard() {
                   {count(s?.pushFields || 0, "שדה אחד", "שדות")} ייכתבו ל-Monday ו-{count(s?.pullFields || 0, "שדה אחד", "שדות")} ל-Base44. שדות מוחזקים לא נכתבים. השרת בודק שוב רגע לפני,
                   ואם משהו השתנה לא נכתב כלום.
                 </p>
+                {s?.conflicts > 0 && (
+                  <p>
+                    {count(s.conflicts, "שדה אחד", "שדות")} בהתנגשות: {WINNER[plan.conflict] || plan.conflict} מכריע, והערך בצד השני יוחלף.
+                  </p>
+                )}
                 <p>המסד ב-Base44 משותף לכל הבראנצ׳ים. אחרי הכתיבה נשמר זיכרון הסנכרון.</p>
               </div>
             </AlertDialogDescription>

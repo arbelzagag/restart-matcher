@@ -15,7 +15,7 @@ import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
-import { MONDAY_SYNC, SYNC_BOARD_KEYS, syncTarget, syncWritable } from "@/lib/monday/sync/config";
+import { MONDAY_SYNC, SYNC_BOARD_KEYS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { bothFields, holdRejected, nextMemory, pullTargets, syncPlan } from "@/lib/monday/sync/plan";
 import { loadMemory, saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
@@ -46,7 +46,7 @@ async function freshSync(service, { target, push, spec }, memory) {
   const { board, report, server } = await buildShadowReport(service, target.key);
   const labelCols = spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
   const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(push.boardId, labelCols) : new Map() };
-  const raw = syncPlan({ spec, target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory });
+  const raw = syncPlan({ spec, target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(target) });
   const plan = holdRejected(raw, await dryRunPulls(service, raw.rows));
   return { board, report, ctx, plan, truncated: report.truncated };
 }
@@ -73,7 +73,7 @@ export const previewMondaySync = createServerFn({ method: "POST" })
     const service = context.getBase44().asServiceRole;
     const loaded = await loadMemory(service, t.target.key);
     const { board, plan, truncated } = await freshSync(service, t, loaded.available ? loaded.memory : null);
-    return { readAt: new Date().toISOString(), board: boardOut(board), route: t.push.route, memory: memoryOut(loaded), ...planOut(plan), truncated };
+    return { readAt: new Date().toISOString(), board: boardOut(board), route: t.push.route, conflict: conflictOf(t.target), memory: memoryOut(loaded), ...planOut(plan), truncated };
   });
 
 export const runMondaySync = createServerFn({ method: "POST" })
@@ -111,7 +111,9 @@ export const runMondaySync = createServerFn({ method: "POST" })
     const planMs = Date.now() - started;
     let outOfTime = 0;
     for (const row of todo) {
-      const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [] };
+      // conflicts: ערכים שנדרסו בגלל כלל ההתנגשות, עם מה שהיה בשני הצדדים.
+      const conflicts = [...row.push, ...row.pull].filter((x) => x.conflict).map(({ field, label, monday, base44, conflict }) => ({ field, label, monday, base44, conflict }));
+      const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [], conflicts };
       if (stopped) {
         results.push({ ...out, status: "not_attempted" });
         continue;

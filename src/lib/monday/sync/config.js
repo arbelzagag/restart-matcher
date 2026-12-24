@@ -16,6 +16,10 @@ import { STAGE_LABELS } from "@/lib/monday/shadow/lecturers";
 const labelsToKey = (byKey) => Object.fromEntries(Object.entries(byKey).flatMap(([key, labels]) => labels.map((l) => [l, key])));
 
 export const MONDAY_SYNC = {
+  // מי מכריע בהתנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): "base44" או "monday".
+  // הוחלט 24.12: Base44, כי העבודה השוטפת נעשית בו. אפשר לקבוע אחרת לבורד מסוים (conflict בבורד).
+  // "monday": ערך מ-Monday נכתב רק בשדות שיש להם pull, ורק אם Base44 מקבל אותו. אחרת — מוחזק.
+  conflict: "base44",
   timeBudgetMs: 20000,
   verifyBeforeMs: 25000,
   // הישות שבה נשמר הזיכרון. אם היא לא קיימת (או נמחקה), הסנכרון רץ בלי זיכרון: ממלא רק שדות ריקים, ומחזיק כל שדה שמלא ושונה.
@@ -79,6 +83,7 @@ export const MONDAY_SYNC = {
 
 export const SYNC_BOARD_KEYS = MONDAY_SYNC.boards.map((b) => b.key);
 export const syncTarget = (key, config = MONDAY_SYNC) => config.boards.find((b) => b.key === key) || null;
+export const conflictOf = (target, config = MONDAY_SYNC) => target?.conflict || config.conflict || "base44";
 
 // מה מותר לסנכרון לכתוב ב-Base44 בבורד הזה: { ישות: Set(שדות) }.
 export function syncWritable(target) {
