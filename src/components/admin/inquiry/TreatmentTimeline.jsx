@@ -42,12 +42,12 @@ export default function TreatmentTimeline({ events, editingKey, onEdit, renderEd
               )}
             </div>
             {e.meta && <p className="text-[12px] font-medium leading-snug text-muted-foreground">{e.meta}</p>}
-            <p className="text-[11.5px] leading-snug tabular-nums text-muted-foreground">{e.when}</p>
-            {e.edited && (
-              <p className="flex items-center gap-1 text-[11px] leading-snug text-muted-foreground">
-                <Pencil className="h-3 w-3" aria-hidden="true" /> {e.edited}
-              </p>
-            )}
+            <p title={e.whenTitle || undefined} className="flex flex-wrap items-center gap-x-1 text-[11.5px] leading-snug tabular-nums text-muted-foreground">
+              {e.when}
+              {e.edited && (
+                <span className="inline-flex items-center gap-0.5">· <Pencil className="h-3 w-3" aria-hidden="true" /> {e.edited}</span>
+              )}
+            </p>
             {editingKey === e.key && renderEditor ? renderEditor(e) : e.detail && <p className="mt-0.5 whitespace-pre-line text-[12.5px] leading-snug text-foreground/85">{e.detail}</p>}
             {e.followup && (
               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-signal-pending/10 px-2 py-0.5 text-[11px] font-medium text-signal-pending">

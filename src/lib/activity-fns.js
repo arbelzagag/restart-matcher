@@ -40,7 +40,7 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
     const edits = new Map();
     for (const l of logs) {
       const t = String(l.text || "");
-      if (t.startsWith(EDIT_PREFIX) && !edits.has(t)) edits.set(t, { by: l.actor_name || "", at: l.event_at });
+      if (t.startsWith(EDIT_PREFIX) && !edits.has(t)) edits.set(t, { by: l.actor_name || "", at: l.event_at, mine: l.actor_id === context.user.id });
     }
     return {
       activities: rowsOf(rows).map((a) => ({
@@ -50,6 +50,8 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
         outcome: a.outcome,
         summary: a.summary || "",
         author_name: a.author_name || "",
+        // נכתב על ידי המשתמש המחובר — השם לא מוצג (רק בריחוף).
+        mine: !a.author_id || a.author_id === context.user.id,
         created_date: a.created_date,
         updated_date: a.updated_date || a.created_date,
         followup_at: a.followup_at || null,

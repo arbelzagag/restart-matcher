@@ -23,11 +23,12 @@ const activityEvent = (a) => {
   return {
     key: a.id,
     at: a.created_date,
-    when: fmtDateTime(a.created_date),
+    // שעה · שם רק כשכתב מישהו אחר · ״נערך״. ריחוף על השורה — מי כתב, מתי, ומי ערך.
+    when: [fmtDateTime(a.created_date), !a.mine && a.author_name].filter(Boolean).join(" · "),
+    whenTitle: [a.author_name, fmtDateTime(a.created_date), a.edited && `נערך ע״י ${a.edited.by || "—"} · ${fmtNaive(a.edited.at)}`].filter(Boolean).join(" · "),
     title: note ? "הערה פנימית" : outcome || type,
-    meta: a.author_name,
-    // נערך · מי · מתי (מהיומן). תיקון ישן בלי רישום ביומן — רק ״נערך״.
-    edited: a.edited ? ["נערך", a.edited.by, fmtNaive(a.edited.at)].filter(Boolean).join(" · ") : wasEdited(a) ? "נערך" : "",
+    // נערך — עם השם רק כשערך מישהו אחר. תיקון ישן בלי רישום ביומן — רק ״נערך״.
+    edited: a.edited ? ["נערך", !a.edited.mine && a.edited.by].filter(Boolean).join(" · ") : wasEdited(a) ? "נערך" : "",
     activity: a,
     detail: a.summary,
     // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
