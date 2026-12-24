@@ -100,13 +100,13 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
         {conflict ? (
           <FollowupReplaceConfirm current={conflict} busy={busy} onReplace={() => submit("replace")} onKeep={() => submit("keep")} onBack={() => setConflict(null)} />
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            {/* מצב · תזכורת (ענבר) · שמירה — שורה אחת. */}
+          <div className="space-y-2">
+            {/* שורה אחת: מצב · פעמון עגול. מתחת — ביטול ושמירה בצד שמאל. */}
             <div className="flex flex-wrap items-center gap-1.5">
               <OutcomeChips options={outcomes} value={outcome} onChange={chooseOutcome} />
-              <ReminderButton value={followup} onChange={setFollowup} />
+              <ReminderButton value={followup} onChange={setFollowup} compact />
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-end gap-1.5">
             <button type="button" disabled={busy} onClick={close} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
             <button type="button" disabled={busy} onClick={() => submit()} className="btn-primary !h-8 !px-4 !text-[13px]">
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} שמירה

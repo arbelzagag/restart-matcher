@@ -63,7 +63,7 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
         aria-label="העדכון"
         className="block w-full resize-y rounded-md bg-transparent text-[13.5px] leading-relaxed text-foreground focus:outline-none focus-visible:outline-none"
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-2">
         {closing ? (
           <p className="text-[11.5px] text-muted-foreground">המצב ״{labelOf(OUTCOMES, activity.outcome)}״ נשאר כמו שהוא</p>
         ) : isNote ? (
@@ -71,10 +71,10 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             <OutcomeChips options={options} value={outcome} onChange={setOutcome} />
-            {outcome === "come_back_later" && <ReminderButton value={followup} onChange={setFollowup} />}
+            {outcome === "come_back_later" && <ReminderButton value={followup} onChange={setFollowup} compact />}
           </div>
         )}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-end gap-1.5">
           <button type="button" disabled={busy} onClick={onDone} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
           <button type="button" disabled={busy} onClick={submit} className="btn-primary !h-8 !px-4 !text-[13px]">
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} שמירה
