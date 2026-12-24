@@ -160,7 +160,7 @@ export async function listChangedItems(boardIds, fromIso, { limit = 500, withMe 
   if (!ISO_UTC.test(String(fromIso))) throw Object.assign(new Error("זמן התחלה לא תקין"), { status: 400 });
   const n = Number(limit);
   if (!Number.isInteger(n) || n < 1 || n > 1000) throw Object.assign(new Error("מגבלה לא תקינה"), { status: 400 });
-  const query = `query ($ids: [ID!]) { ${withMe ? "me { id } " : ""}boards(ids: $ids) { id activity_logs(from: "${fromIso}", limit: ${n}) { event data user_id } } }`;
+  const query = `query ($ids: [ID!]) { ${withMe ? "me { id } " : ""}boards(ids: $ids) { id activity_logs(from: "${fromIso}", limit: ${n}) { event entity data user_id } } }`;
   const data = await request(assertReadOnly(query), { ids });
   const me = withMe ? String(data?.me?.id ?? "") : "";
   const byBoard = new Map(ids.map((id) => [id, new Set()]));
@@ -174,7 +174,10 @@ export async function listChangedItems(boardIds, fromIso, { limit = 500, withMe 
     for (const log of logs) {
       if (me && String(log?.user_id ?? "") === me) continue;
       events += 1;
-      for (const item of activityItemIds(log?.data)) byBoard.get(id).add(item);
+      const items = activityItemIds(log?.data);
+      for (const item of items) byBoard.get(id).add(item);
+      // מבנה השדה data לא מתועד. אירוע של פריט שלא הצלחנו לקרוא ממנו מזהה — קוראים את הבורד כולו, כדי לא לפספס.
+      if (!items.length && String(log?.entity ?? "") === "pulse") truncated.add(id);
     }
   }
   return { byBoard, truncated, events };
