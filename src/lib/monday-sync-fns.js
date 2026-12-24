@@ -61,7 +61,14 @@ async function dryRunPulls(service, rows) {
   return rejected;
 }
 
-const memoryOut = (loaded) => ({ available: loaded.available, syncedAt: loaded.syncedAt || null, pairs: loaded.memory?.size ?? 0, error: loaded.error || null });
+const memoryOut = (loaded) => ({
+  available: loaded.available,
+  repairable: !!loaded.repairable,
+  syncedAt: loaded.syncedAt || null,
+  pairs: loaded.memory?.size ?? 0,
+  parts: loaded.parts || 0,
+  error: loaded.error || null,
+});
 const planOut = (plan) => ({ rows: plan.rows, summary: plan.summary, sig: plan.sig });
 
 export const previewMondaySync = createServerFn({ method: "POST" })

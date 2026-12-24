@@ -73,7 +73,11 @@ function downloadJson(value, fileName) {
 function MemoryLine({ memory }) {
   if (!memory) return null;
   if (!memory.available)
-    return <p className="text-xs text-amber-800">זיכרון הסנכרון לא זמין{memory.error ? ` (${memory.error})` : ""}. הסנכרון ממלא רק שדות ריקים, ושדה מלא ושונה מוחזק.</p>;
+    return (
+      <p className="text-xs text-amber-800">
+        זיכרון הסנכרון לא זמין{memory.error ? ` (${memory.error})` : ""}. הסנכרון ממלא רק שדות ריקים, ושדה מלא ושונה מוחזק.{memory.repairable ? " סנכרון שמסתיים בהצלחה שומר זיכרון חדש." : ""}
+      </p>
+    );
   if (!memory.pairs) return <p className="text-xs text-muted-foreground">עוד אין זיכרון לבורד הזה. הסנכרון הראשון ישמור אותו, גם אם אין מה לכתוב.</p>;
   return (
     <p className="text-xs text-muted-foreground">
@@ -231,6 +235,11 @@ export function MondaySyncCard() {
                 סונכרנו {applied.written} מתוך {applied.results.length} פריטים ({applied.board.name}).
                 {applied.memorySaved?.saved ? ` הזיכרון נשמר (${applied.memorySaved.pairs} זוגות).` : " הזיכרון לא נשמר בהרצה הזו."}
               </p>
+              {applied.memorySaved?.reason === "error" && (
+                <p className="text-xs text-destructive">
+                  שמירת הזיכרון נכשלה: {applied.memorySaved.error}. עד שתישמר, שדה מלא ושונה בשני הצדדים יוכרע שוב לפי כלל ההתנגשות.
+                </p>
+              )}
               {applied.outOfTime > 0 && (
                 <p className="text-xs text-amber-800">
                   הכתיבה נעצרה אחרי כ-{Math.round(applied.timeBudgetMs / 1000)} שניות, כדי שהתשובה תגיע בזמן. {count(applied.outOfTime, "פריט אחד לא נוסה", "פריטים לא נוסו")}: הם ברשימה המעודכנת.

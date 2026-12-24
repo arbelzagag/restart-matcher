@@ -43,10 +43,62 @@ export function decodeMemory(text) {
   }
   return out;
 }
+const packOf = (f, fields) => fields.map((k) => (f[k] ? pad(f[k][0]) + pad(f[k][1]) : EMPTY)).join("");
 export function encodeMemory(memory, fields) {
   const p = {};
-  for (const [itemId, { r, f }] of memory) p[itemId] = [r, fields.map((k) => (f[k] ? pad(f[k][0]) + pad(f[k][1]) : EMPTY)).join("")];
+  for (const [itemId, { r, f }] of memory) p[itemId] = [r, packOf(f, fields)];
   return JSON.stringify({ v: 1, k: fields, p });
+}
+
+// הזיכרון נשמר בחלקים (שורה לכל חלק), כי לשדה טקסט ב-Base44 יש גודל מקסימלי. כל חלק הוא זיכרון v:1 בפני עצמו,
+// עם run (מזהה השמירה), part (מספר החלק) ו-of (כמה חלקים בשמירה).
+export function encodeMemoryParts(memory, fields, { maxChars, run }) {
+  const head = (p, part, of) => JSON.stringify({ v: 1, k: fields, run, part, of, p });
+  const base = head({}, 99999, 99999).length;
+  const groups = [[]];
+  let size = base;
+  for (const [itemId, { r, f }] of memory) {
+    const value = [r, packOf(f, fields)];
+    const len = JSON.stringify(String(itemId)).length + JSON.stringify(value).length + 2; // "id":[...],
+    if (groups.at(-1).length && size + len > maxChars) {
+      groups.push([]);
+      size = base;
+    }
+    groups.at(-1).push([String(itemId), value]);
+    size += len;
+  }
+  return groups.map((g, i) => head(Object.fromEntries(g), i, groups.length));
+}
+
+// שורות הזיכרון של בורד ← זיכרון אחד. נבחרת שמירה (run) שכל חלקיה קיימים. שורה ישנה בלי run היא שמירה של חלק אחד.
+// אין שמירה שלמה (שמירה שנקטעה באמצע, או שורה שלא נקראת) ← ok: false: לא מכריעים ולא דורסים, והשמירה הבאה מתקנת.
+export function memoryFromRows(rows) {
+  if (!rows.length) return { ok: true, memory: new Map(), syncedAt: null, parts: 0 };
+  const runs = new Map();
+  for (const row of rows) {
+    let raw = null;
+    try {
+      raw = JSON.parse(row.state);
+    } catch {
+      raw = null;
+    }
+    if (!raw || raw.v !== 1 || !Array.isArray(raw.k) || typeof raw.p !== "object") continue;
+    const single = raw.run == null;
+    const run = single ? `row:${row.id}` : String(raw.run);
+    const of = single ? 1 : Number(raw.of);
+    const part = single ? 0 : Number(raw.part);
+    const g = runs.get(run) || { of, parts: new Map(), syncedAt: "", bad: false };
+    if (g.of !== of || !Number.isInteger(part) || part < 0 || part >= of || g.parts.has(part)) g.bad = true;
+    else g.parts.set(part, row.state);
+    if (String(row.synced_at || "") > g.syncedAt) g.syncedAt = String(row.synced_at || "");
+    runs.set(run, g);
+  }
+  const complete = [...runs.values()].filter((g) => !g.bad && g.parts.size === g.of).sort((a, b) => (a.syncedAt < b.syncedAt ? 1 : -1));
+  if (!complete.length) return { ok: false, error: "הזיכרון שמור חלקית (שמירה שלא הושלמה)" };
+  if (complete.length > 1 && complete[0].syncedAt === complete[1].syncedAt) return { ok: false, error: "יותר משמירה שלמה אחת לבורד הזה" };
+  const memory = new Map();
+  for (const text of complete[0].parts.values()) for (const [k, v] of decodeMemory(text)) memory.set(k, v);
+  return { ok: true, memory, syncedAt: complete[0].syncedAt || null, parts: complete[0].of };
 }
 
 export const bothFields = (spec) => spec.fields.filter((f) => f.direction === "both").map((f) => f.field);
