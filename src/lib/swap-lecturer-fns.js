@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { nowIL } from "@/lib/il-time";
 import { makeDb } from "@/lib/schema/db.server";
 import { findNotice, noticeTime, notifyLecturer, retireNotice } from "@/lib/schema/notify.server";
 import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
@@ -117,13 +118,11 @@ export const adminSwapLecturer = createServerFn({ method: "POST" })
       data.notify ? "נשלחה הודעה לשני המרצים" : "לא נשלחה הודעה למרצים",
       opp.lecturer_payment_status === "paid" ? `שימו לב: התשלום למרצה כבר סומן כשולם (ל${from})` : "",
     ].filter(Boolean).join("\n");
-    const logged = await saveRecord({
-      service, entity: "CustomerActivity", actor: { userId: context.user.id, isAdmin: true },
-      data: {
-        opportunity_id: opp.id, activity_type: "internal_note", outcome: "no_change", summary,
-        author_id: context.user.id, author_name: context.user.full_name || context.user.email || "",
-      },
-    }).catch(() => ({ ok: false }));
-    if (!logged.ok) warnings.push("ההחלפה נשמרה, אבל התיעוד בהיסטוריית הטיפול לא נשמר");
+    // יומן הפעילות (לא היסטוריית הטיפול): הודעת מערכת — מי, מתי ולמה.
+    const logged = await E.InquiryLog.create({
+      opportunity_id: opp.id, kind: "stage", text: summary,
+      actor_id: context.user.id, actor_name: context.user.full_name || context.user.email || "", event_at: nowIL(),
+    }).then(() => ({ ok: true })).catch(() => ({ ok: false }));
+    if (!logged.ok) warnings.push("ההחלפה נשמרה, אבל הרישום ביומן הפעילות לא נשמר");
     return { ok: true, warnings };
   });

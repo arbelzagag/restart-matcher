@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
+import { isSystemNote } from "@/lib/system-notes";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const SOURCE = { website: "מטופס האתר", phone: "טלפונית" };
@@ -18,10 +19,11 @@ export const adminInquiryLog = createServerFn({ method: "GET" })
     if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
     const E = context.getBase44().asServiceRole.entities;
     const id = data.opportunityId;
-    const [opp, logs, checks] = await Promise.all([
+    const [opp, logs, checks, acts] = await Promise.all([
       E.Opportunity.get(id),
       E.InquiryLog.filter({ opportunity_id: id }, { sort: "-event_at", limit: 300 }).then(rowsOf).catch(() => []),
       E.AvailabilityCheck.filter({ opportunity_id: id, delivery_status: { $ne: "draft" } }, { limit: 200 }).then(rowsOf),
+      E.CustomerActivity.filter({ opportunity_id: id, activity_type: "internal_note" }, { limit: 200 }).then(rowsOf).catch(() => []),
     ]);
     const lecturerIds = [...new Set(checks.map((c) => c.lecturer_id).filter(Boolean))];
     const lecturers = lecturerIds.length ? rowsOf(await E.Lecturer.filter({ id: { $in: lecturerIds } }, { limit: 200 })) : [];
@@ -37,6 +39,8 @@ export const adminInquiryLog = createServerFn({ method: "GET" })
       const answer = { available: "זמינות אושרה", unavailable: "אין זמינות" }[c.availability_request_status];
       if (answer && c.responded_at) events.push({ key: `ans:${c.id}`, at: il(c.responded_at), kind: "answer", text: `תשובת ${nameOf(c.lecturer_id)}: ${answer}`, who: nameOf(c.lecturer_id) });
     }
+    // הודעות מערכת ישנות שנשמרו כ״הערה פנימית״ — מוצגות כאן במקום בהיסטוריית הטיפול.
+    for (const a of acts.filter(isSystemNote)) events.push({ key: `act:${a.id}`, at: il(a.created_date), kind: "stage", text: a.summary, who: a.author_name || "" });
     events.sort((a, b) => String(b.at).localeCompare(String(a.at)));
     // מי פתח: רק כשהפתיחה נרשמה ביומן (פניות חדשות). טופס האתר — הלקוח.
     const createdBy = created

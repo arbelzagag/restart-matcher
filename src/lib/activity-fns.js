@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
+import { isSystemNote } from "@/lib/system-notes";
 
 // מי ערך תיעוד ומתי — נרשם ביומן הפנייה (InquiryLog), בלי שדה חדש בנתונים.
 // הטקסט מזהה את התיעוד לפי מועד היצירה שלו: ״נערך תיעוד מ-24/12/2026 12:17״.
@@ -43,7 +44,8 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
       if (t.startsWith(EDIT_PREFIX) && !edits.has(t)) edits.set(t, { by: l.actor_name || "", at: l.event_at, mine: l.actor_id === context.user.id });
     }
     return {
-      activities: rowsOf(rows).map((a) => ({
+      // הודעות מערכת ישנות (ביטול שיבוץ, החלפת מרצה) — ביומן הפעילות, לא כאן.
+      activities: rowsOf(rows).filter((a) => !isSystemNote(a)).map((a) => ({
         edited: edits.get(`${EDIT_PREFIX}${stampOf(a.created_date)}`) || null,
         id: a.id,
         activity_type: a.activity_type,
