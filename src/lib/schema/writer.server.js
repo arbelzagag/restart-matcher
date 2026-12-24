@@ -68,10 +68,11 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
 
   let record;
   if (isCreate) {
-    if (entity === "Opportunity") patch.inquiry_number = await takeInquiryNumber(db);
+    // מספר פנייה: אם המונה לא זמין (למשל לפני שהטבלה נוצרה במסד) — הפנייה נפתחת בלי מספר ולא נכשלת.
+    if (entity === "Opportunity") patch.inquiry_number = await takeInquiryNumber(db).catch(() => null);
     const payload = Object.fromEntries(Object.entries(patch).filter(([, v]) => !isEmpty(v)));
     record = await db.create(entity, payload);
-    if (entity === "Opportunity") record = await settleInquiryNumber(db, record);
+    if (entity === "Opportunity" && record.inquiry_number) record = await settleInquiryNumber(db, record).catch(() => record);
   } else if (!Object.keys(patch).length) {
     return { ok: true, record: before };
   } else {
