@@ -68,17 +68,12 @@ export default function InquiryHeader({ opportunityId, title, number, topic, dat
             </div>
           </div>
 
-          {/* קשר עם הלקוח (וואטסאפ / חיוג / מייל) — ליד השם, בכל השלבים. */}
-          {/* במובייל — שורה משלו מתחת לשם; ממסך בינוני — ליד השם. */}
-          <div className="mt-2 flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-4 md:gap-y-2">
-            <div className="min-w-0">
-              <h1 className="text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
-              {number && <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">פנייה {number}</p>}
-            </div>
-            {contact}
+          <div className="mt-2 min-w-0">
+            <h1 className="text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
+            {number && <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">פנייה {number}</p>}
           </div>
 
-          {(topic || date || format || place) && (
+          {(topic || date || format || place || contact) && (
             <div className="mt-2 flex flex-wrap items-start gap-x-9 gap-y-2">
               {topic && (
                 <div className="min-w-0">
@@ -108,6 +103,8 @@ export default function InquiryHeader({ opportunityId, title, number, topic, dat
                   {place || "טרם נקבע"}
                 </p>
               </div>
+              {/* קשר עם הלקוח (וואטסאפ / חיוג / מייל) — הפריט השמאלי בשורת הפרטים, בכל השלבים. */}
+              {contact && <div className="ms-auto min-w-0">{contact}</div>}
             </div>
           )}
         </div>

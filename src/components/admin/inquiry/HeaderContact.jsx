@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, Mail, Phone, Star } from "lucide-react";
+import { Check, ChevronDown, Mail, Phone, Star, User } from "lucide-react";
 import { normalizePhone } from "@/lib/summons";
 import { adminListContacts } from "@/lib/contacts-fns";
 import { WhatsAppIcon } from "@/components/admin/LecturerContactButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-// במובייל 40px — יעד מגע נוח; ממסך בינוני הגודל הקומפקטי הקיים.
-const ICON = "grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary md:h-8 md:w-8";
+// יעד מגע של 36px, עם שוליים שליליים כדי שהשורה תישאר בגובה של שאר הפרטים.
+const ICON = "-my-2 grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary";
 
 // קשר עם הלקוח בראש הפנייה — בכל השלבים. ברירת המחדל: איש הקשר הראשי (★).
 // כשיש כמה אנשי קשר — לחיצה על השם פותחת את הרשימה, והכפתורים פועלים מול מי שנבחר.
@@ -38,18 +38,22 @@ export default function HeaderContact({ opportunityId, fallback }) {
   ].filter(Boolean);
 
   const name = (
-    <span className="inline-flex min-w-0 items-center gap-1 text-[14px] font-semibold text-foreground md:text-[13px]">
+    <span className="inline-flex min-w-0 items-center gap-1 text-[15px] font-semibold leading-snug text-foreground">
       {current.primary && <Star className="h-3.5 w-3.5 shrink-0 fill-current text-board-pref" aria-label="איש הקשר הראשי" />}
-      <span className="max-w-[220px] truncate md:max-w-[160px]">{current.name || "איש קשר"}</span>
+      <span className="max-w-[160px] truncate">{current.name || "איש קשר"}</span>
     </span>
   );
 
   return (
-    <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-card py-0.5 pe-1 ps-3 md:inline-flex md:w-auto md:shrink-0 md:justify-start md:gap-1 md:rounded-full">
+    <div className="min-w-0">
+      <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
+        <User className="h-3 w-3" /> איש קשר
+      </span>
+      <div className="mt-0.5 flex items-center gap-2">
       {usable.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="בחירת איש קשר" className="inline-flex items-center gap-1 rounded-full py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            <button type="button" aria-label="בחירת איש קשר" className="inline-flex min-w-0 items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               {name}
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             </button>
@@ -65,16 +69,16 @@ export default function HeaderContact({ opportunityId, fallback }) {
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="py-1">{name}</span>
+        name
       )}
-      <span className="flex items-center gap-1">
-        <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden="true" />
+      <span className="flex shrink-0 items-center">
         {items.map((it) => (
           <a key={it.key} href={it.href} title={it.label} aria-label={it.label} {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn(ICON, it.cls)}>
             {it.icon}
           </a>
         ))}
       </span>
+      </div>
     </div>
   );
 }
