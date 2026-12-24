@@ -207,11 +207,11 @@ const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) ||
 
 // סרגל המונים של אזור ״התאמה ושיבוץ״: סירבו · ממתינים, ובשלב ״ממתינה לשיבוץ״ גם אישרו (בשלב התשובות הוא תמיד 0, לכן מוסתר).
 // הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
+// כללי הכרטיס (24/12): בלי מונה ״מועד חלופי״ — מי שהציע מועד אחר נראה בחלונית של ״סירבו״.
 const SENT_COUNTERS = (a, withApproved = true) => [
   ...(withApproved ? [{ kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" }] : []),
-  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
-  ...(a.alt ? [{ kind: "counter", label: "מועד חלופי", value: String(a.alt), tone: "alt" }] : []),
+  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   ...(a.interested ? [{ kind: "counter", label: "מעוניינים", value: String(a.interested), tone: "alt" }] : []),
 ];
 
@@ -242,13 +242,10 @@ export function cardLines(o, nameOf) {
         ...SENT_COUNTERS(a, false),
       ];
     case "מרצה נבחר": {
-      const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [
         dateLine(o, "מועד מבוקש"),
         // אותו סרגל בדיוק כמו בממתינה לתשובות (נשלחו · סירבו · ממתינים), כדי שהלוח ייראה אחיד. מי אישר — בשורת השמות (CardActions).
         ...SENT_COUNTERS(a),
-        // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
-        ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
       ];
     }
     case "אושרה":

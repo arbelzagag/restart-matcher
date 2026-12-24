@@ -4,6 +4,7 @@ import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationS
 import { stopProps } from "./BoardPopover";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { cardLines, cardAlert, followupOf, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
+import { daysUntil } from "@/lib/next-action";
 import CardCounters from "./CardCounters";
 import CardDate from "./CardDate";
 import CardIndicators from "./CardIndicators";
@@ -28,8 +29,12 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   // סיכון מוצג כמצב אחד מלא בתחתית הכרטיס (מי ביטל ומה עושים) — לא כחיווי נוסף.
   const alert = history || risk ? null : cardAlert(o);
   const signals = history ? [] : matchSignals(o);
+  // התאמה ושיבוץ (ממתינה לתשובות / לשיבוץ) — כללי הכרטיס: מונים בלבד, בלי כפתורים ובלי טקסט חופשי.
+  // מועד שעבר — התאריך עצמו באדום עם משולש, בלי שורה נוספת.
+  const matching = !history && !risk && (o.status === "ממתין לתשובות" || o.status === "מרצה נבחר");
+  const late = matching && !!o.date && daysUntil(o.date) < 0;
   // דחיפות מוצגת ליד המועד.
-  const urgent = !history && isUrgentCard(o) ? urgencyText(o) : null;
+  const urgent = !history && !late && isUrgentCard(o) ? urgencyText(o) : null;
   // מסגרת אדומה: שיבוץ בסיכון, או שאף מרצה לא זמין והפנייה תקועה.
   const red = risk || alert?.tone === "risk";
   const lines = cardLines(o, nameOf);
@@ -40,10 +45,11 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
   // מתוכננת: תמונת המרצה המשובץ מתחת למועד. הפעולות עוברות לעמודת הטקסט, כדי שהתמונה תשב לצידן ולא תוסיף גובה.
   // כשהמרצה ביטל (שיבוץ בסיכון) אין תמונה — שלא ייראה כאילו הכל תקין.
   const assigned = !history && !risk && o.status === "אושרה" && o.lecturer ? lecturerOf(o.lecturer) : null;
-  const namesFirst = !history && o.status === "מרצה נבחר" && alert?.tone === "ready";
-  // ממתינה לשיבוץ: העדפות הלקוח מוצגות בשורת השמות (CardActions); המונים — בסרגל, כמו בבדיקת הזמינות.
+  // ממתינה לשיבוץ: מי אישר — תמונות בתוך המונה ״אישרו״ (CardCounters).
   const meta = lines.filter((l) => l.kind === "meta" && o.status !== "מרצה נבחר");
-  const indicators = <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} followup={history ? null : followupOf(o)} />;
+  const indicators = matching
+    ? <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} alert={null} signals={[]} followup={null} />
+    : <CardIndicators o={o} onOpen={onOpen} contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} followup={history ? null : followupOf(o)} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();
@@ -89,7 +95,7 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
           {assigned && indicators}
           {assigned && actions}
         </div>
-        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection}>
+        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} late={late}>
           {assigned && (
             <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${assigned.name || "המרצה"}`} className="block rounded-full">
               <span className="sr-only">לכרטיס של {assigned.name || "המרצה"}</span>
@@ -100,14 +106,11 @@ export default function BoardCard({ o, history, nameOf, lecturerOf, nameTone, on
         {!history && !risk && o.status === "אושרה" && <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />}
       </div>
 
-      {/* ממתינה לשיבוץ עם מי לשבץ: שורת המאשרים (הפעולה העיקרית) לפני המונים. */}
-      {namesFirst && actions}
-
-      {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} />}
+      {counters.length > 0 && <CardCounters counters={counters} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
 
       {!assigned && indicators}
 
-      {!namesFirst && !assigned && actions}
+      {!assigned && !matching && actions}
       {assignId && (
         <span {...stopProps}>
           <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />

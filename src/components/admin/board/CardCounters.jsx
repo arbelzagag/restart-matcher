@@ -5,6 +5,7 @@ import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { ReminderBell, WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import LecturerAvatar from "./LecturerAvatar";
+import ApprovedFace from "./ApprovedFace";
 
 // מוני תשובות הזמינות — צבע רק למה שמשמעותי להחלטה: אישרו ירוק, סירבו אדום מעודן.
 // נשלחו (סך הכול) בצבע הטקסט, ממתינים באפור שקט — המתנה אינה בעיה. מועד חלופי כחול. אפס — אפור בהיר.
@@ -45,7 +46,7 @@ const ROWS = {
   alt: (o) => live(o).filter((r) => r.status === "approved" && r.openDate),
 };
 
-export default function CardCounters({ counters, o, lecturerOf, onAssign }) {
+export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen }) {
   return (
     <div className="mt-2 grid auto-cols-fr grid-flow-col gap-1 rounded-md bg-secondary/50 px-1 py-1" {...stopProps}>
       {counters.map((c) => {
@@ -61,6 +62,8 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign }) {
             </span>
           </>
         );
+        // אישרו — תמונות המרצים במקום המספר (עד 3, ואז +N). ריחוף על תמונה: שם, התאמה ושיבוץ.
+        if (n && o && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
         if (!n || !o || !ROWS[c.tone]) {
           return (
             <div key={c.label} className={`flex min-w-0 flex-col items-center gap-1 py-0.5 ${n ? tone.cls : "text-board-muted/70"}`}>
@@ -87,6 +90,30 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign }) {
           </BoardPopover>
         );
       })}
+    </div>
+  );
+}
+
+const MAX_FACES = 3;
+function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
+  const Icon = tone.icon;
+  const preferred = new Set(o.preferred || []);
+  const rows = ROWS.positive(o).sort((a, b) => Number(preferred.has(b.lecturerId)) - Number(preferred.has(a.lecturerId)));
+  const more = rows.length - MAX_FACES;
+  return (
+    <div className={`flex min-w-0 flex-col items-center gap-1 py-0.5 ${tone.cls}`}>
+      <span className="flex items-center">
+        {rows.slice(0, MAX_FACES).map((r, i) => (
+          <span key={r.id} className={`rounded-full ring-2 ring-card ${i ? "-ms-1.5" : ""}`}>
+            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={24} />
+          </span>
+        ))}
+        {more > 0 && <span className="ms-1 text-[12px] font-bold tabular-nums">+{more}</span>}
+      </span>
+      <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] font-medium leading-none">
+        <Icon className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </span>
     </div>
   );
 }

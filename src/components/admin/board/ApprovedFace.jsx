@@ -10,7 +10,7 @@ import LecturerAvatar from "./LecturerAvatar";
 import { PrefStar } from "./CardCounters";
 
 // מרצה שאישר זמינות — תמונה בלבד. בריחוף (ובמגע או במקלדת: בלחיצה) נפתחת חלונית קטנה עם השם, ההתאמה והשיבוץ.
-export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign, onOpen }) {
+export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign, onOpen, size = 36 }) {
   const [open, setOpen] = useState(false);
   const timer = useRef(null);
   const anchor = useRef(null);
@@ -50,7 +50,7 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
           }}
           className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
         >
-          <LecturerAvatar lecturer={lecturer} size={36} />
+          <LecturerAvatar lecturer={lecturer} size={size} />
           {preferred && (
             <span aria-hidden="true" className="absolute -bottom-1 -end-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-card text-board-pref">
               <Star className="h-3 w-3 fill-current" />
