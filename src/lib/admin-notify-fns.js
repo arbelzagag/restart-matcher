@@ -194,10 +194,11 @@ export const listAdminNotifications = createServerFn({ method: "GET" })
 // סימון התראות כנקראו — אחת (בלחיצה) או כמה (״סמן הכול כנקרא״).
 export const markAdminNotificationsRead = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(HISTORY_LIMIT * 2) }))
+  // unread: true — מחזיר התראה שנקראה ל״לא נקראה״ (מעבר עכבר בפעמון).
+  .validator(z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(HISTORY_LIMIT * 2), unread: z.boolean().optional() }))
   .handler(async ({ data, context }) => {
     const { service, actor } = adminCtx(context);
-    const readAt = new Date().toISOString();
+    const readAt = data.unread ? null : new Date().toISOString();
     let ok = 0;
     for (const id of data.ids) {
       const res = await saveRecord({ service, entity: "AdminNotification", id, data: { read_at: readAt }, actor }).catch(() => null);

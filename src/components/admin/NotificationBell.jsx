@@ -99,10 +99,10 @@ export default function NotificationBell() {
     { label: "מוקדם יותר", rows: shown.filter((n) => dayOf(n.at) < yesterday) },
   ].filter((s) => s.rows.length);
 
-  const mark = async (ids) => {
+  const mark = async (ids, unread = false) => {
     if (!ids.length) return;
-    qc.setQueryData(KEY, (old = []) => old.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)));
-    await markFn({ data: { ids } }).catch(() => null);
+    qc.setQueryData(KEY, (old = []) => old.map((n) => (ids.includes(n.id) ? { ...n, read: !unread } : n)));
+    await markFn({ data: unread ? { ids, unread } : { ids } }).catch(() => null);
     qc.invalidateQueries({ queryKey: KEY });
   };
 
@@ -187,7 +187,7 @@ export default function NotificationBell() {
                     const Icon = n.icon;
                     const t = TONE[n.tone];
                     return (
-                      <li key={n.id} className="border-t border-border/70">
+                      <li key={n.id} className="group relative border-t border-border/70">
                         <button
                           type="button"
                           onClick={() => openItem(n)}
@@ -201,7 +201,7 @@ export default function NotificationBell() {
                               <span className={cn("truncate text-[12px]", t.text)}>
                                 {[n.title, n.reason].filter(Boolean).join(" · ")}
                               </span>
-                              <span dir="ltr" className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+                              <span dir="ltr" className={cn("shrink-0 text-[11.5px] tabular-nums text-muted-foreground", n.read && "group-hover:invisible group-focus-within:invisible")}>
                                 {s.label === "מוקדם יותר" ? ddmm(n.at) : hhmm(n.at)}
                               </span>
                             </span>
@@ -211,6 +211,17 @@ export default function NotificationBell() {
                             </span>
                           </span>
                         </button>
+                        {/* נקראה — רק במעבר עכבר: במקום השעה, החזרה ל״לא נקראה״. */}
+                        {n.read && (
+                          <button
+                            type="button"
+                            onClick={() => mark([n.id], true)}
+                            className="absolute end-4 top-2 hidden items-center gap-1.5 rounded px-1 text-[11.5px] font-medium text-primary hover:underline focus-visible:flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:flex"
+                          >
+                            <span className="h-3 w-3 rounded-full border-[1.5px] border-current" aria-hidden="true" />
+                            סימון כלא נקראה
+                          </button>
+                        )}
                       </li>
                     );
                   })}
