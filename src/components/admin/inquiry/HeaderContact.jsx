@@ -7,7 +7,8 @@ import { WhatsAppIcon } from "@/components/admin/LecturerContactButtons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-const ICON = "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary";
+// במובייל 40px — יעד מגע נוח; ממסך בינוני הגודל הקומפקטי הקיים.
+const ICON = "grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary md:h-8 md:w-8";
 
 // קשר עם הלקוח בראש הפנייה — בכל השלבים. ברירת המחדל: איש הקשר הראשי (★).
 // כשיש כמה אנשי קשר — לחיצה על השם פותחת את הרשימה, והכפתורים פועלים מול מי שנבחר.
@@ -37,14 +38,14 @@ export default function HeaderContact({ opportunityId, fallback }) {
   ].filter(Boolean);
 
   const name = (
-    <span className="inline-flex min-w-0 items-center gap-1 text-[13px] font-semibold text-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1 text-[14px] font-semibold text-foreground md:text-[13px]">
       {current.primary && <Star className="h-3.5 w-3.5 shrink-0 fill-current text-board-pref" aria-label="איש הקשר הראשי" />}
-      <span className="max-w-[160px] truncate">{current.name || "איש קשר"}</span>
+      <span className="max-w-[220px] truncate md:max-w-[160px]">{current.name || "איש קשר"}</span>
     </span>
   );
 
   return (
-    <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card py-0.5 pe-1 ps-3">
+    <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-card py-0.5 pe-1 ps-3 md:inline-flex md:w-auto md:shrink-0 md:justify-start md:gap-1 md:rounded-full">
       {usable.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -66,12 +67,14 @@ export default function HeaderContact({ opportunityId, fallback }) {
       ) : (
         <span className="py-1">{name}</span>
       )}
-      <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-      {items.map((it) => (
-        <a key={it.key} href={it.href} title={it.label} aria-label={it.label} {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn(ICON, it.cls)}>
-          {it.icon}
-        </a>
-      ))}
+      <span className="flex items-center gap-1">
+        <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden="true" />
+        {items.map((it) => (
+          <a key={it.key} href={it.href} title={it.label} aria-label={it.label} {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn(ICON, it.cls)}>
+            {it.icon}
+          </a>
+        ))}
+      </span>
     </div>
   );
 }

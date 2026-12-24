@@ -69,7 +69,8 @@ export default function InquiryHeader({ opportunityId, title, number, topic, dat
           </div>
 
           {/* קשר עם הלקוח (וואטסאפ / חיוג / מייל) — ליד השם, בכל השלבים. */}
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          {/* במובייל — שורה משלו מתחת לשם; ממסך בינוני — ליד השם. */}
+          <div className="mt-2 flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-4 md:gap-y-2">
             <div className="min-w-0">
               <h1 className="text-[27px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{title}</h1>
               {number && <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">פנייה {number}</p>}
