@@ -95,6 +95,21 @@ function compareField(f, m, rec, ctx, firstLink = false) {
   return { row, problems };
 }
 
+// זוג מקושר (פריט ↔ רשומה): המצב של כל שדה בשני הצדדים, גם כשהם זהים. משמש את הסנכרון השוטף (sync/plan),
+// שצריך לדעת מה היה בשני הצדדים בסנכרון האחרון — לא רק מה שונה עכשיו.
+export function pairStates({ spec, item, record, ctx = {} }) {
+  const m = readItem(spec, item, ctx);
+  const out = [];
+  for (const f of spec.fields) {
+    if (f.when && !f.when(record, ctx)) continue;
+    const mv = m.values[f.field] || { value: null, shown: null };
+    const bv = f.base44(record, ctx) || { value: null, shown: null };
+    const same = f.same ? f.same(mv.value, bv.value, record, ctx) : sameValue(mv.value, bv.value);
+    out.push({ f, same: same || Boolean(mv.defaulted && blank(bv.value)), monday: mv, base44: bv });
+  }
+  return out;
+}
+
 export function runShadow({ spec, items, records, ctx = {} }) {
   const read = items.map((item) => readItem(spec, item, ctx));
   const itemIds = new Set(read.map((m) => m.id));

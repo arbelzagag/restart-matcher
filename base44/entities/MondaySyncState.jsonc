@@ -1,0 +1,37 @@
+{
+  "name": "MondaySyncState",
+  "type": "object",
+  "description": "זיכרון הסנכרון השוטף עם Monday: לכל בורד, טביעה (hash) של מה שהיה זהה בשני הצדדים בסנכרון האחרון — בלי הערכים עצמם. כך יודעים איזה צד שינה שדה. שורה אחת לכל בורד. נכתב רק מהשרת.",
+  "properties": {
+    "board_key": {
+      "type": "string",
+      "description": "הבורד: lecturers / customers / sales / lectures"
+    },
+    "state": {
+      "type": "string",
+      "description": "JSON: מפתחות השדות, ולכל פריט מקושר — מזהה הרשומה וטביעות שני הצדדים"
+    },
+    "pairs": {
+      "type": "number",
+      "description": "כמה זוגות מקושרים בזיכרון"
+    },
+    "synced_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "מתי נשמר הזיכרון לאחרונה"
+    }
+  },
+  "required": [
+    "board_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

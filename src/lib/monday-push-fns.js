@@ -8,7 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { getBoardsStructure, listShadowItems, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructure, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
@@ -16,7 +16,7 @@ import { MONDAY_PUSH, PUSH_BOARD_KEYS, groupFor, pushTarget } from "@/lib/monday
 import { checkPush, pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
-import { recordIdFromLink } from "@/lib/monday/shadow/values";
+import { readLinkedItems } from "@/lib/monday/push/linked.server";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
@@ -53,26 +53,6 @@ async function freshPlan(context, target, { structure = false } = {}) {
 }
 
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
-
-// עמודת קישור לבורד אחר (למשל הלקוח של פנייה): מזהה רשומה ב-Base44 ← הפריט בבורד השני שעמודת base44 שלו מצביעה עליה.
-// קריאה בלבד, רק של עמודת base44. רשומה ששני פריטים מצביעים עליה ← null (לא בוחרים ביניהם).
-async function readLinkedItems(spec, fields) {
-  const keys = [...new Set(fields.filter((f) => f.type === "board_relation" && f.relationBoard && f.push !== false).map((f) => f.relationBoard))];
-  const out = {};
-  for (const key of keys) {
-    const other = pushTarget(key);
-    if (!other) continue;
-    const { items, truncated } = await listShadowItems(other.boardId, [other.linkColumn]);
-    if (truncated) continue;
-    const map = new Map();
-    for (const item of items) {
-      const id = recordIdFromLink((item.column_values || []).find((c) => c.id === other.linkColumn), other.route);
-      if (id) map.set(id, map.has(id) ? null : String(item.id));
-    }
-    out[key] = map;
-  }
-  return out;
-}
 
 export const previewMondayPush = createServerFn({ method: "POST" })
   .middleware([requireUser])
