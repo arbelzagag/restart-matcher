@@ -15,8 +15,8 @@ import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
-import { MONDAY_SYNC, SYNC_BOARD_KEYS, syncTarget } from "@/lib/monday/sync/config";
-import { bothFields, nextMemory, syncPlan } from "@/lib/monday/sync/plan";
+import { MONDAY_SYNC, SYNC_BOARD_KEYS, syncTarget, syncWritable } from "@/lib/monday/sync/config";
+import { bothFields, holdRejected, nextMemory, pullTargets, syncPlan } from "@/lib/monday/sync/plan";
 import { loadMemory, saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 
@@ -46,8 +46,19 @@ async function freshSync(service, { target, push, spec }, memory) {
   const { board, report, server } = await buildShadowReport(service, target.key);
   const labelCols = spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
   const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(push.boardId, labelCols) : new Map() };
-  const plan = syncPlan({ spec, target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory });
+  const raw = syncPlan({ spec, target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory });
+  const plan = holdRejected(raw, await dryRunPulls(service, raw.rows));
   return { board, report, ctx, plan, truncated: report.truncated };
+}
+
+// בדיקה יבשה של כל כתיבה ל-Base44 (כל כללי הישות, בלי לכתוב). מה שנדחה — מוחזק עם ההודעה, ולא עוצר את הסנכרון.
+async function dryRunPulls(service, rows) {
+  const rejected = new Map();
+  for (const w of pullTargets(rows)) {
+    const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", dryRun: true, actor: { system: true, source: "monday_sync" } });
+    if (!res.ok) rejected.set(w.key, errorsText(res.errors).slice(0, 200));
+  }
+  return rejected;
 }
 
 const memoryOut = (loaded) => ({ available: loaded.available, syncedAt: loaded.syncedAt || null, pairs: loaded.memory?.size ?? 0, error: loaded.error || null });
@@ -92,7 +103,7 @@ export const runMondaySync = createServerFn({ method: "POST" })
     const pushFields = [...new Set(todo.flatMap((r) => r.push.map((f) => f.field)))].map((f) => fieldsOf.get(f)).filter(Boolean);
     const linkedItems = await readLinkedItems(spec, pushFields);
     const writeCtx = Object.keys(linkedItems).length ? { ...ctx, linkedItems } : ctx;
-    const allowedPull = new Set(Object.values(target.pull || {}).map((d) => d.field));
+    const writable = syncWritable(target);
 
     const results = [];
     let stopped = false;
@@ -112,13 +123,19 @@ export const runMondaySync = createServerFn({ method: "POST" })
       }
       try {
         if (row.pull.length) {
-          const patch = {};
+          // לפי רשומת היעד: הרשומה עצמה, או איש הקשר שלה. רק השדות שבהגדרות.
+          const byTarget = new Map();
           for (const p of row.pull) {
-            if (!allowedPull.has(p.to)) throw fail(`אסור לכתוב לשדה הזה: ${push.entity}.${p.to}`, 403);
-            patch[p.to] = p.value;
+            if (!writable[p.entity]?.has(p.to)) throw fail(`אסור לכתוב לשדה הזה: ${p.entity}.${p.to}`, 403);
+            if (p.entity === target.entity && p.id !== row.recordId) throw fail("רשומת יעד לא צפויה", 403);
+            const k = `${p.entity}:${p.id}`;
+            if (!byTarget.has(k)) byTarget.set(k, { entity: p.entity, id: p.id, data: {} });
+            byTarget.get(k).data[p.to] = p.value;
           }
-          const res = await saveRecord({ service, entity: push.entity, id: row.recordId, data: patch, mode: "import", actor: { system: true, source: "monday_sync" } });
-          if (!res.ok) throw new Error(`Base44: ${errorsText(res.errors)}`);
+          for (const w of byTarget.values()) {
+            const res = await saveRecord({ service, entity: w.entity, id: w.id, data: w.data, mode: "import", actor: { system: true, source: "monday_sync" } });
+            if (!res.ok) throw new Error(`Base44 (${w.entity}): ${errorsText(res.errors)}`);
+          }
           out.pulled = row.pull.map((p) => p.field);
         }
         if (row.push.length) {

@@ -8,6 +8,7 @@
 import { pairStates } from "@/lib/monday/shadow/engine";
 import { blank } from "@/lib/monday/shadow/values";
 import { signature } from "@/lib/monday/push/plan";
+import { fieldValue } from "@/lib/monday/push/values";
 
 // ערך ← צורה קבועה (רשימה ממוינת, מפתחות ממוינים), ואז טביעה של 6 תווים. ריק ← "".
 const canon = (v) => {
@@ -61,6 +62,13 @@ export function syncPullValue(def, value) {
   return { value: typeof value === "string" ? value.trim() : value };
 }
 
+// ערך ב-Base44 שאי אפשר לכתוב ל-Monday (טלפון, מייל, מספר או תאריך לא תקינים). שדות קשר ושדות שנבנים מהרשומה המלאה נבדקים רק בכתיבה.
+function invalidForMonday(f, record, ctx) {
+  if (f.pushValue || f.type === "board_relation") return false;
+  const out = fieldValue(f, record, ctx);
+  return Boolean(out.skip?.startsWith("invalid_"));
+}
+
 const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.value));
 
 // התוכנית. report: דוח הצל (לזוגות המקושרים); items/records: המקור שהדוח נבנה ממנו; memory: Map מ-decodeMemory, או null אם אין זיכרון זמין.
@@ -92,14 +100,27 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       const mBlank = blank(s.monday.value);
       const bBlank = blank(s.base44.value);
       const out = { field: f.field, label: f.label, monday: shownOf(s.monday), base44: shownOf(s.base44) };
-      const toMonday = () => (f.push === false ? hold.push({ ...out, reason: "not_pushed" }) : push.push(out));
+      const toMonday = () => {
+        if (f.push === false) hold.push({ ...out, reason: "not_pushed" });
+        else if (invalidForMonday(f, record, ctx)) hold.push({ ...out, reason: "base44_invalid" });
+        else push.push(out);
+      };
       const toBase44 = () => {
         const def = target.pull?.[f.field];
         const v = def ? syncPullValue(def, s.monday.value) : { skip: "not_pullable" };
-        if (v.skip) hold.push({ ...out, reason: v.skip });
-        else pull.push({ ...out, value: v.value, to: def.field });
+        if (v.skip) return hold.push({ ...out, reason: v.skip });
+        if (def.to !== "contact") return pull.push({ ...out, value: v.value, entity: target.entity, id: r.base44Id, to: def.field });
+        const contactId = record[target.contactKey];
+        if (blank(contactId)) hold.push({ ...out, reason: "no_contact" });
+        else if (ctx.contacts && !ctx.contacts.get(String(contactId))) hold.push({ ...out, reason: "contact_missing" });
+        else pull.push({ ...out, value: v.value, entity: "Contact", id: String(contactId), to: def.field });
       };
       if (f.direction === "create_only") continue;
+      // ערך לא תקין ב-Monday (למשל טלפון) נקרא כריק: לא נחשב מחיקה ולא נדרס — מוחזק עד שמתקנים.
+      if (s.monday.problems?.length && f.direction !== "to_monday") {
+        hold.push({ ...out, reason: "monday_invalid" });
+        continue;
+      }
       if (f.direction === "undecided") {
         hold.push({ ...out, reason: "undecided" });
         continue;
@@ -125,10 +146,15 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       else hold.push({ ...out, reason: "no_memory" });
     }
     if (!push.length && !pull.length && !hold.length) continue;
-    const row = { key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold };
-    row.sig = signature([row.itemId, row.recordId, push, pull.map(({ field, value }) => [field, value]), hold.map(({ field, reason }) => [field, reason])]);
-    rows.push(row);
+    rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold });
   }
+  return finishPlan(rows, states, notLinked);
+}
+
+// חתימות וסיכום. נקרא גם אחרי holdRejected.
+function finishPlan(rows, states, notLinked) {
+  for (const row of rows)
+    row.sig = signature([row.itemId, row.recordId, row.push, row.pull.map(({ field, value, entity, id }) => [field, value, entity, id]), row.hold.map(({ field, reason }) => [field, reason])]);
   const count = (key) => rows.reduce((n, r) => n + r[key].length, 0);
   const reasons = {};
   for (const r of rows) for (const h of r.hold) reasons[h.reason] = (reasons[h.reason] || 0) + 1;
@@ -146,6 +172,34 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       notLinked,
     },
   };
+}
+
+// כתיבות שהבדיקה היבשה ב-Base44 דחתה (כללי הישות, למשל "משתתפים בפועל רק אחרי שההרצאה התקיימה"):
+// השדות האלה עוברים ל"מוחזק", עם ההודעה, ולא נוסים בסנכרון. rejected: Map("ישות:מזהה" ← הודעה).
+export function holdRejected(plan, rejected) {
+  if (!rejected?.size) return plan;
+  const rows = plan.rows.map((row) => {
+    const bad = row.pull.filter((p) => rejected.has(`${p.entity}:${p.id}`));
+    if (!bad.length) return row;
+    return {
+      ...row,
+      pull: row.pull.filter((p) => !rejected.has(`${p.entity}:${p.id}`)),
+      hold: [...row.hold, ...bad.map(({ field, label, monday, base44, entity, id }) => ({ field, label, monday, base44, reason: "base44_rule", message: rejected.get(`${entity}:${id}`) }))],
+    };
+  });
+  return finishPlan(rows, plan.states, plan.summary.notLinked);
+}
+
+// הכתיבות ל-Base44 של התוכנית, לפי רשומת יעד: [{ entity, id, data }].
+export function pullTargets(rows) {
+  const byTarget = new Map();
+  for (const row of rows)
+    for (const p of row.pull) {
+      const k = `${p.entity}:${p.id}`;
+      if (!byTarget.has(k)) byTarget.set(k, { key: k, entity: p.entity, id: p.id, data: {} });
+      byTarget.get(k).data[p.to] = p.value;
+    }
+  return [...byTarget.values()];
 }
 
 // הזיכרון החדש, מהמצב שנקרא עכשיו: לכל זוג מקושר, לכל שדה ששני הצדדים עורכים — אם הצדדים זהים, הטביעות שלהם.

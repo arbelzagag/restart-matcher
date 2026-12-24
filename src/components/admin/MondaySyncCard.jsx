@@ -35,6 +35,11 @@ const HOLD = {
   not_pushed: "השתנה ב-Base44, והשדה לא נדחף בשלב הזה",
   base44_empty: "ריק ב-Base44 (משלימים ביישור, חלק 3)",
   undecided: "עוד לא הוחלט מי קובע בשדה הזה",
+  base44_invalid: "הערך ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
+  monday_invalid: "הערך ב-Monday לא תקין. מתקנים ב-Monday",
+  no_contact: "השתנה ב-Monday, ואין איש קשר מקושר ב-Base44 שאפשר לכתוב אליו",
+  contact_missing: "איש הקשר המקושר לא נמצא ב-Base44",
+  base44_rule: "Base44 לא מקבל את הערך",
 };
 const RESULT = {
   written: { icon: CircleCheck, tone: "text-emerald-700", text: "נכתב" },
@@ -100,6 +105,7 @@ function SyncRow({ row, boardId, route }) {
             <span>{f.label}:</span>
             <span>
               Monday <bdi>{shown(f.monday)}</bdi>, Base44 <bdi>{shown(f.base44)}</bdi>. {HOLD[f.reason] || f.reason}
+              {f.message && <span className="text-muted-foreground"> ({f.message})</span>}
             </span>
           </li>
         ))}
