@@ -73,7 +73,7 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                     className={cn(
                       "max-w-[9rem] text-center text-[11px] leading-tight md:text-[12px]",
                       // השלב הנוכחי שחור ומודגש; כל השאר בהיר מאוד.
-                      state === "now" ? "font-bold text-foreground" : "font-medium text-muted-foreground/45",
+                      state === "now" ? "font-bold text-foreground" : "font-medium text-muted-foreground",
                       state === "now" ? "block" : "hidden md:block"
                     )}
                   >

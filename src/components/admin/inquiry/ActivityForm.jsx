@@ -77,7 +77,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
       <button
         type="button"
         onClick={openComposer}
-        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-start text-[13.5px] text-muted-foreground/70 transition-colors hover:border-primary/40"
+        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-start text-[13.5px] text-muted-foreground transition-colors hover:border-primary/40"
       >
         כתוב עדכון…
       </button>

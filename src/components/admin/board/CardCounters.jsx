@@ -66,7 +66,7 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         if (n && o && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
         if (!n || !o || !ROWS[c.tone]) {
           return (
-            <div key={c.label} className={`flex min-w-0 flex-col items-center gap-1 py-0.5 ${n ? tone.cls : "text-board-muted/70"}`}>
+            <div key={c.label} className={`flex min-w-0 flex-col items-center gap-1 py-0.5 ${n ? tone.cls : "text-board-muted"}`}>
               {body}
             </div>
           );
