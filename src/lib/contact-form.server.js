@@ -3,6 +3,7 @@ import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
 import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
+import { attendeesRangeOfText } from "@/lib/schema/enums";
 import { KEY_BY_TARGET } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
@@ -184,7 +185,10 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     ...place,
     audience_description: mapped.audience_description,
     lecture_format: FORMAT_BY_LABEL[mapped.lecture_format] || undefined,
-    ...(/^\d+$/.test(mapped.attendees_text || "") ? { estimated_attendees: Number(mapped.attendees_text) } : { attendees_text: mapped.attendees_text }),
+    // מספר — נשמר כמספר והטווח מחושב ממנו. אפשרות של טווח ("50–99") — נשמרת כטקסט, והטווח נקבע לפיה (הוא שעובר ל-Monday).
+    ...(/^\d+$/.test(mapped.attendees_text || "")
+      ? { estimated_attendees: Number(mapped.attendees_text) }
+      : { attendees_text: mapped.attendees_text, attendees_range: attendeesRangeOfText(mapped.attendees_text) || undefined }),
     client_notes: mapped.client_notes,
     requested_lecturer_id: preferred[0],
     preferred_lecturer_ids: preferred.slice(0, MAX_LECTURERS),

@@ -1,6 +1,7 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
+import { attendeesRangeOfText } from "@/lib/schema/enums";
 // מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
 // ערך שנמחק מאבד את האישור.
 
@@ -215,6 +216,14 @@ export function formFromRecord(opp, account, contact) {
 }
 
 const orNull = (v) => str(v).trim() || null;
+
+// כשהמנהל שינה את מספר המשתתפים לטקסט של טווח ("50–99") — הטווח החדש. מספר: הטווח מחושב ממנו בשמירה.
+// בלי שינוי, או טקסט אחר — null, והטווח שנשמר (למשל מ-Monday) לא נדרס.
+export function participantsRangeOf(before, after) {
+  const p = str(after).trim();
+  if (p === str(before).trim() || /^\d+$/.test(p)) return null;
+  return attendeesRangeOfText(p);
+}
 
 // שדות ההזדמנות מתוך הטופס (בלי לקוח ואיש קשר — הם ברשומות משלהם).
 export function opportunityPatchOf(form, confirmed = []) {

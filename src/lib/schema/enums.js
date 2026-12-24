@@ -20,6 +20,14 @@ export const ISO_639_1 = new Set(
 export const ELIGIBLE_STAGES = ["active"];
 export const ANSWERED = ["available", "unavailable"];
 
+// הטווח לפי טקסט של טווח, כמו האפשרויות בטופס הפנייה ("עד 49", "50–99", "200 ומעלה") או הטווח עצמו ("50-99").
+// טקסט אחר (למשל "עד 50" או "כ-80") — null: לא מנחשים טווח.
+const RANGE_OF_TEXT = { "עד49": "0-49", "0-49": "0-49", "50-99": "50-99", "100-149": "100-149", "150-199": "150-199", "200ומעלה": "200+", "200+": "200+" };
+export function attendeesRangeOfText(text) {
+  const key = String(text ?? "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "");
+  return RANGE_OF_TEXT[key] || null;
+}
+
 export function attendeesRangeFor(n) {
   if (n < 50) return "0-49";
   if (n < 100) return "50-99";

@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, participantsRangeOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
@@ -120,6 +120,8 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     const verify = new Set(f.verify || []);
     const confirmedNow = FIELD_KEYS.filter((k) => isFilled(f, k) && (prior.has(k) || verify.has(k) || !same(beforeForm[k], f[k])));
     const next = { ...opportunityPatchOf(f, confirmedNow), requester_contact_id: contactId };
+    const range = participantsRangeOf(beforeForm.participants, f.participants);
+    if (range) next.attendees_range = range;
     // בלי איש קשר מקושר, הפרטים שבפנייה עצמה הם מה שניר רואה — עריכה שלהם נשמרת שם.
     if (!contactId) Object.assign(next, { requester_name: contactData.full_name, requester_phone: contactData.phone, requester_email: contactData.email });
     if (canon(next.requested_location) !== canon(opp.requested_location)) {
