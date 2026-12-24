@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { adminEditActivity } from "@/lib/activity-fns";
 import { OUTCOMES, CLOSING_OUTCOMES, labelOf } from "@/lib/customer-activity";
 import OutcomeChips from "./OutcomeChips";
+import ReminderButton, { followupDate } from "./ReminderButton";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 
 // תיקון תיעוד ישר בשורה: התוכן והמצב. סגירה או דחייה — המצב שלהן נשאר.
 export default function ActivityEditor({ activity, opportunityId, onDone }) {
@@ -18,7 +20,11 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
   const edit = useServerFn(adminEditActivity);
   const qc = useQueryClient();
   const isNote = type === "internal_note";
-  const options = OUTCOMES.filter((o) => !o.retired && !CLOSING_OUTCOMES.includes(o.key));
+  // כל חמשת המצבים. מעבר ל״לא רלוונטי״ / ״לחזור מאוחר יותר״ פועל כמו בתיעוד חדש (סגירה / דחייה).
+  const options = OUTCOMES.filter((o) => !o.retired);
+  const [followup, setFollowup] = useState({ choice: "none", date: "", time: "09:00" });
+  const { reload } = useOpportunityStore();
+  const toClosing = !closing && CLOSING_OUTCOMES.includes(outcome);
 
   const submit = async () => {
     setError("");
@@ -26,13 +32,17 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
     if (!isNote && !closing && !outcome) return setError("יש לבחור מה המצב");
     setBusy(true);
     try {
+      const when = followupDate(followup);
+      if (outcome === "come_back_later" && !closing && !when) return setError("יש לבחור מתי לחזור ללקוח (תזכורת)");
       const res = await edit({ data: {
         activityId: activity.id, activity_type: type,
         outcome: closing ? activity.outcome : isNote ? "no_change" : outcome, summary: summary.trim(),
+        ...(toClosing && when ? { followup: when, replaceFollowup: true } : {}),
       } });
       if (!res) return setError("השמירה לא הגיעה לשרת. נסו שוב בעוד רגע");
       if (!res.ok) return setError(Object.values(res.errors || {})[0] || "השמירה נכשלה");
       await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
+      if (toClosing) await reload();
       toast.success("התיעוד עודכן");
       onDone();
     } catch (e) {
@@ -59,7 +69,10 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
         ) : isNote ? (
           <p className="text-[11.5px] text-muted-foreground">הערה פנימית לא משנה את מצב הטיפול</p>
         ) : (
-          <OutcomeChips options={options} value={outcome} onChange={setOutcome} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <OutcomeChips options={options} value={outcome} onChange={setOutcome} />
+            {outcome === "come_back_later" && <ReminderButton value={followup} onChange={setFollowup} />}
+          </div>
         )}
         <div className="flex items-center gap-1.5">
           <button type="button" disabled={busy} onClick={onDone} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>

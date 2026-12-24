@@ -58,7 +58,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
       <div>
         <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">היסטוריית טיפול</p>
         <div className="mb-2.5">
-          <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} canClose={stage <= 2} currentOutcome={currentStateOf(activities)?.outcome || ""} />
+          <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} stage={stage} currentOutcome={currentStateOf(activities)?.outcome || ""} />
         </div>
         <TreatmentTimeline
           events={timeline}

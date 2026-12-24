@@ -14,7 +14,7 @@ const NO_FOLLOWUP = { choice: "none", date: "", time: "09:00" };
 
 // ״כתוב עדכון…״ — שורה אחת סגורה; בלחיצה נפתח לכתיבה, ומתחת: מה המצב עכשיו (המצב הנוכחי מסומן מראש)
 // ותזכורת (פעמון קטן ליד השמירה, לא חובה). העדכון עצמו הוא גם תיאור המעקב. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
-export default function ActivityForm({ opportunityId, activeFollowup, canClose = false, currentOutcome = "" }) {
+export default function ActivityForm({ opportunityId, activeFollowup, stage = 1, currentOutcome = "" }) {
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState("");
   const [summary, setSummary] = useState("");
@@ -25,14 +25,20 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
   const log = useServerFn(adminLogActivity);
   const qc = useQueryClient();
   const { reload } = useOpportunityStore();
-  // ״לחזור מאוחר יותר״ ו״לא רלוונטי״ מוצעות רק בשלבי הבירור, לפני שהפנייה הוזמנה.
-  const outcomes = OUTCOMES.filter((o) => !o.retired && (canClose || !CLOSING_OUTCOMES.includes(o.key)));
+  // כל חמשת המצבים — בכל השלבים. מה שקורה אחרי הבחירה (סגירה, דחייה, תזכורת בלבד) — בשרת לפי השלב.
+  const outcomes = OUTCOMES.filter((o) => !o.retired);
   const startOutcome = outcomes.some((o) => o.key === currentOutcome) && !CLOSING_OUTCOMES.includes(currentOutcome) ? currentOutcome : "";
   const openComposer = () => { setOutcome(startOutcome); setOpen(true); };
   const close = () => {
     setOpen(false); setOutcome(""); setSummary(""); setFollowup(NO_FOLLOWUP); setConflict(null); setError("");
   };
   const comeBack = outcome === "come_back_later";
+  const ended = stage >= 6;
+  const hint = outcome === "not_relevant"
+    ? ended ? "נרשם בתיעוד בלבד · ההרצאה שהתקיימה לא משתנה" : stage >= 3 ? "הפנייה תיסגר, והמרצים שקיבלו בקשה יקבלו הודעה" : "הפנייה תיסגר"
+    : comeBack
+      ? ended ? "תזכורת לחזור ללקוח · חובה לבחור מתי" : stage >= 3 ? "הפנייה תעבור ל״לחזור אליהם״, והבקשות למרצים יוקפאו · חובה לבחור מתי" : "הפנייה תעבור ל״לחזור אליהם״ · חובה לבחור מתי"
+      : "";
   const chooseOutcome = setOutcome;
 
   // mode: undefined (ניסיון ראשון) · "replace" (אישור החלפת המעקב) · "keep" (שמירה בלי מעקב חדש).
@@ -108,6 +114,8 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
             </div>
           </div>
         )}
+        {/* מה יקרה בשמירה — רק כשהמצב משנה משהו מעבר לתיעוד. */}
+        {hint && !conflict && <p className="text-[11.5px] leading-snug text-muted-foreground">{hint}</p>}
         {error && <p className="text-[12.5px] font-medium text-destructive">{error}</p>}
       </div>
     </div>
