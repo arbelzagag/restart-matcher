@@ -31,7 +31,7 @@ export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, in
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <LecturerContactButtons phone={lecturer?.phone} name={name} />
+        <LecturerContactButtons phone={lecturer?.phone} name={name} lecturerId={lecturerId} />
         {onReplace && (
           <button type="button" onClick={onReplace} className="btn-ghost h-[38px] px-3 text-[13px]">
             <Repeat className="h-4 w-4" aria-hidden="true" /> החלפת מרצה

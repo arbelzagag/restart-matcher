@@ -23,7 +23,7 @@ import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
 import CustomerTreatment from "./CustomerTreatment";
-import CustomerContactActions from "./CustomerContactActions";
+import HeaderContact from "./HeaderContact";
 import ContactsList from "./ContactsList";
 import WorkspaceHeading from "./WorkspaceHeading";
 import MissingFieldsHint from "./MissingFieldsHint";
@@ -383,7 +383,6 @@ export default function InquiryWorkspace({ opportunity }) {
       <div className="min-w-0 space-y-3">
         <ChecklistGroup
           {...groupProps(groupOf(GROUP_TITLES.client))}
-          actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
           footer={!isNew && opportunity?.id ? <ContactsList opportunityId={opportunity.id} onChanged={reload} /> : null}
         />
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
@@ -527,6 +526,9 @@ export default function InquiryWorkspace({ opportunity }) {
         urgency={urgency}
         format={form.format}
         location={form.location}
+        contact={!isNew && opportunity?.id && (
+          <HeaderContact opportunityId={opportunity.id} fallback={{ name: opportunity.contact, phone: opportunity.contactPhone, email: opportunity.contactEmail }} />
+        )}
       />
 
       {notice && (

@@ -63,7 +63,7 @@ export function LecturerPoolCard({ lecturer, rank, index }) {
       </div>
 
       <div className="flex items-center justify-between gap-3.5 border-t border-[#d6e4e5] pt-4 sm:justify-start sm:border-0 sm:pt-0">
-        <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} />
+        <LecturerContactButtons phone={lecturer.phone} name={lecturer.name} lecturerId={lecturer.id} />
         <button
           type="button"
           onClick={() => setLecturesOpen(true)}
