@@ -4,6 +4,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { nowIL } from "@/lib/il-time";
+import { toDate } from "@/lib/treatment-history";
+
+// מי ערך תיעוד ומתי — נרשם ביומן הפנייה (InquiryLog), בלי שדה חדש בנתונים.
+// הטקסט מזהה את התיעוד לפי מועד היצירה שלו: ״נערך תיעוד מ-24/12/2026 12:17״.
+const EDIT_PREFIX = "נערך תיעוד מ-";
+const stampOf = (created) => {
+  const s = nowIL(toDate(created));
+  return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`;
+};
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const idSchema = z.string().min(1).max(64);
@@ -21,12 +31,20 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
   .validator(z.object({ id: idSchema }))
   .handler(async ({ data, context }) => {
     const { service } = adminCtx(context);
-    const [opp, rows] = await Promise.all([
+    const [opp, rows, logs] = await Promise.all([
       service.entities.Opportunity.get(data.id),
       service.entities.CustomerActivity.filter({ opportunity_id: data.id }, { sort: "-created_date", limit: 200 }),
+      service.entities.InquiryLog.filter({ opportunity_id: data.id, kind: "field" }, { sort: "-event_at", limit: 300 }).then(rowsOf).catch(() => []),
     ]);
+    // העריכה האחרונה של כל תיעוד (היומן ממוין מהחדש לישן).
+    const edits = new Map();
+    for (const l of logs) {
+      const t = String(l.text || "");
+      if (t.startsWith(EDIT_PREFIX) && !edits.has(t)) edits.set(t, { by: l.actor_name || "", at: l.event_at });
+    }
     return {
       activities: rowsOf(rows).map((a) => ({
+        edited: edits.get(`${EDIT_PREFIX}${stampOf(a.created_date)}`) || null,
         id: a.id,
         activity_type: a.activity_type,
         outcome: a.outcome,
@@ -125,7 +143,42 @@ export const adminEditActivity = createServerFn({ method: "POST" })
       outcome: data.activity_type === "internal_note" ? "no_change" : data.outcome,
       summary: data.summary,
     });
-    return res.ok ? { ok: true } : res;
+    if (!res.ok) return res;
+    try {
+      await service.entities.InquiryLog.create({
+        opportunity_id: a.opportunity_id, kind: "field", text: `${EDIT_PREFIX}${stampOf(a.created_date)}`,
+        actor_id: context.user.id, actor_name: context.user.full_name || context.user.email || "", event_at: nowIL(),
+      });
+    } catch (e) {
+      console.error("activity edit log failed", e?.message);
+    }
+    return { ok: true };
+  });
+
+// תזכורת על תיעוד קיים (הפעמון שבמעבר עכבר): המעקב היחיד של הפנייה, ותיאורו — תוכן התיעוד.
+// מעקב פעיל אחר אינו מוחלף בלי אישור מפורש (replace).
+export const adminSetActivityFollowup = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    activityId: idSchema,
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    replace: z.boolean().optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const a = await service.entities.CustomerActivity.get(data.activityId);
+    const opp = await service.entities.Opportunity.get(a.opportunity_id);
+    if (["did_not_happen", "future_opportunity"].includes(opp.sales_status) || ["cancelled", "not_held"].includes(opp.operational_status)) {
+      return { ok: false, errors: { _form: "על פנייה סגורה או דחויה לא קובעים תזכורת מכאן" } };
+    }
+    if (opp.next_followup_at && !data.replace) return { ok: false, conflict: { at: opp.next_followup_at, action: opp.next_action || "" } };
+    const at = `${data.date}T${data.time}:00`;
+    const action = String(a.summary || "תזכורת").slice(0, 300);
+    const f = await save("Opportunity", opp.id, { next_followup_at: at, next_action: action });
+    if (!f.ok) return f;
+    await save("CustomerActivity", a.id, { followup_at: at, followup_action: action });
+    return { ok: true };
   });
 
 // סיום המעקב הפעיל — התיעוד שבו נקבע נשאר בהיסטוריה.

@@ -91,12 +91,15 @@ export default function ActivityForm({ opportunityId, activeFollowup, canClose =
         className="block w-full resize-y rounded-t-lg bg-transparent px-3 py-2 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus-visible:outline-none"
       />
       <div className="space-y-2.5 border-t border-border/70 px-3 py-2.5">
-        <OutcomeChips options={outcomes} value={outcome} onChange={chooseOutcome} />
         {conflict ? (
           <FollowupReplaceConfirm current={conflict} busy={busy} onReplace={() => submit("replace")} onKeep={() => submit("keep")} onBack={() => setConflict(null)} />
         ) : (
-          <div className="flex items-center justify-between gap-1.5">
-            <ReminderButton value={followup} onChange={setFollowup} />
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            {/* מצב · תזכורת (ענבר) · שמירה — שורה אחת. */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <OutcomeChips options={outcomes} value={outcome} onChange={chooseOutcome} />
+              <ReminderButton value={followup} onChange={setFollowup} />
+            </div>
             <div className="flex items-center gap-1.5">
             <button type="button" disabled={busy} onClick={close} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
             <button type="button" disabled={busy} onClick={() => submit()} className="btn-primary !h-8 !px-4 !text-[13px]">

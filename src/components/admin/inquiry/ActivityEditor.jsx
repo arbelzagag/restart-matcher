@@ -53,15 +53,14 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
         aria-label="העדכון"
         className="block w-full resize-y rounded-md bg-transparent text-[13.5px] leading-relaxed text-foreground focus:outline-none focus-visible:outline-none"
       />
-      {closing ? (
-        <p className="text-[11.5px] text-muted-foreground">המצב ״{labelOf(OUTCOMES, activity.outcome)}״ נשאר כמו שהוא</p>
-      ) : isNote ? (
-        <p className="text-[11.5px] text-muted-foreground">הערה פנימית לא משנה את מצב הטיפול</p>
-      ) : (
-        <OutcomeChips options={options} value={outcome} onChange={setOutcome} />
-      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span />
+        {closing ? (
+          <p className="text-[11.5px] text-muted-foreground">המצב ״{labelOf(OUTCOMES, activity.outcome)}״ נשאר כמו שהוא</p>
+        ) : isNote ? (
+          <p className="text-[11.5px] text-muted-foreground">הערה פנימית לא משנה את מצב הטיפול</p>
+        ) : (
+          <OutcomeChips options={options} value={outcome} onChange={setOutcome} />
+        )}
         <div className="flex items-center gap-1.5">
           <button type="button" disabled={busy} onClick={onDone} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
           <button type="button" disabled={busy} onClick={submit} className="btn-primary !h-8 !px-4 !text-[13px]">

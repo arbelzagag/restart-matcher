@@ -33,7 +33,8 @@ export const followupDate = (v) => {
 
 // תזכורת: פעמון קטן. בלחיצה — תפריט קצר (מחר · עוד 3 ימים · שבוע הבא · בחירת תאריך ושעה),
 // ובחירת תאריך פותחת שלב שני עם לוח שנה ושעה. אחרי בחירה הפעמון הופך לתגית עם איקס לביטול.
-export default function ReminderButton({ value, onChange }) {
+// trigger — כפתור אחר לפתיחת התפריט (הפעמון שבמעבר עכבר על תיעוד). בלי — פעמון ענבר עם ״תזכורת״.
+export default function ReminderButton({ value, onChange, trigger }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState("menu");
   const [day, setDay] = useState(null);
@@ -45,7 +46,9 @@ export default function ReminderButton({ value, onChange }) {
 
   return (
     <Popover open={open} onOpenChange={openChange}>
-      {when ? (
+      {trigger ? (
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      ) : when ? (
         <span className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/40 bg-accent ps-2.5 pe-1 text-[12px] font-medium text-primary">
           <PopoverTrigger asChild>
             <button type="button" className="inline-flex items-center gap-1">
@@ -60,7 +63,7 @@ export default function ReminderButton({ value, onChange }) {
         </span>
       ) : (
         <PopoverTrigger asChild>
-          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground" aria-label="הוספת תזכורת" title="תזכורת">
+          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-full border border-signal-pending/30 bg-signal-pending/10 px-2.5 text-[12px] font-medium text-signal-pending transition-colors hover:bg-signal-pending/15" aria-label="הוספת תזכורת" title="תזכורת">
             <Bell className="h-[15px] w-[15px]" aria-hidden="true" /> תזכורת
           </button>
         </PopoverTrigger>

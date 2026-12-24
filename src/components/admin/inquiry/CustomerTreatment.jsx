@@ -9,6 +9,7 @@ import TreatmentStatus from "./TreatmentStatus";
 import FollowupRow from "./FollowupRow";
 import ActivityForm from "./ActivityForm";
 import ActivityEditor from "./ActivityEditor";
+import EntryReminder from "./EntryReminder";
 
 // תיעוד שתוקן אחרי שנשמר — יותר מדקה בין היצירה לעדכון האחרון.
 const wasEdited = (a) => toDate(a.updated_date) - toDate(a.created_date) > 60_000;
@@ -24,11 +25,13 @@ const activityEvent = (a) => {
     at: a.created_date,
     when: fmtDateTime(a.created_date),
     title: note ? "הערה פנימית" : outcome || type,
-    meta: [a.author_name, wasEdited(a) && "נערך"].filter(Boolean).join(" · "),
+    meta: a.author_name,
+    // נערך · מי · מתי (מהיומן). תיקון ישן בלי רישום ביומן — רק ״נערך״.
+    edited: a.edited ? ["נערך", a.edited.by, fmtNaive(a.edited.at)].filter(Boolean).join(" · ") : wasEdited(a) ? "נערך" : "",
     activity: a,
     detail: a.summary,
     // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
-    followup: a.followup_at ? `נקבע מעקב · ${fmtNaive(a.followup_at)}${a.followup_action && !(a.summary || "").startsWith(a.followup_action) ? ` · ${a.followup_action}` : ""}` : "",
+    followup: a.followup_at ? `תזכורת · ${fmtNaive(a.followup_at)}` : "",
   };
 };
 
@@ -61,6 +64,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
           editingKey={editingKey}
           onEdit={setEditingKey}
           renderEditor={(e) => <ActivityEditor activity={e.activity} opportunityId={opportunityId} onDone={() => setEditingKey(null)} />}
+          renderReminder={(e, trigger) => <EntryReminder activity={e.activity} opportunityId={opportunityId} trigger={trigger} />}
         />
       </div>
 
