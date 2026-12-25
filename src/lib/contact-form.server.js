@@ -1,7 +1,7 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
 import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT, upgradeFormFields } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
 import { attendeesRangeOfText } from "@/lib/schema/enums";
 import { KEY_BY_TARGET } from "@/lib/inquiry";
@@ -13,7 +13,7 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 export async function loadFormConfig(service) {
   const [row] = rowsOf(await service.entities.ContactFormConfig.list("-updated_date", 1));
-  return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
+  return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? upgradeFormFields(row.fields, DEFAULT_FORM.fields) : DEFAULT_FORM.fields } : DEFAULT_FORM;
 }
 
 // מרצים שאפשר לבקש — רק מרצים פעילים.

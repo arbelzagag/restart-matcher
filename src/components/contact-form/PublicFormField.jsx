@@ -3,6 +3,7 @@ import ValueChips from "@/components/contact-form/ValueChips";
 import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
 import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
+import SelectDropdown from "@/components/contact-form/SelectDropdown";
 import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
 import { hintFor, placeholderFor } from "@/lib/form-hints";
 
@@ -34,12 +35,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
   if (field.type === "textarea") {
     control = <textarea id={id} {...aria} rows={4} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-y`} />;
   } else if (field.type === "select") {
-    control = (
-      <select id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
-        <option value="">בחירה…</option>
-        {(field.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-    );
+    control = <SelectDropdown id={id} value={value} options={field.options || []} onChange={onChange} invalid={!!error} required={field.required} aria={ariaButton} />;
   } else if (field.type === "lecturer") {
     control = (
       <>
