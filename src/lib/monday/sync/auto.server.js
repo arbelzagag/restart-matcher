@@ -21,6 +21,8 @@ export const WATCHED = {
   Lecturer: [...SYNC_READ_FIELDS.Lecturer, ...BANK_FIELDS],
   Account: SYNC_READ_FIELDS.Account,
   Contact: SYNC_READ_FIELDS.Contact,
+  // שיוך איש קשר ללקוח: "לקוח" בבורד אנשי הקשר, ואיש הקשר המועדף בבורד הלקוחות.
+  ContactAccount: ["contact_id", "account_id", "contact_account_status"],
   Opportunity: SYNC_READ_FIELDS.Opportunity,
   OpportunityValue: ["opportunity_id", "value_id"],
 };
@@ -37,6 +39,7 @@ export function saveEvent({ entity, record, before = {}, isCreate = false, chang
 }
 
 // אירועים ← הרשומות לסנכרן בכל בורד: Map(בורד ← Set(מזהים)). לקוח ואיש קשר משפיעים גם על הפניות שלהם.
+// איש קשר משפיע גם על הלקוחות שלו (איש הקשר המועדף נגזר מהשיוך — ראו contact-links), ושיוך — על שניהם.
 export async function targetsOf(service, events, config = MONDAY_AUTO) {
   const out = new Map();
   const add = (key, id) => id && (out.get(key) || out.set(key, new Set()).get(key)).add(String(id));
@@ -48,8 +51,15 @@ export async function targetsOf(service, events, config = MONDAY_AUTO) {
       add("customers", e.id);
       for (const o of await find("Opportunity", { account_id: e.id })) ["sales", "lectures"].forEach((k) => add(k, o.id));
     } else if (e.entity === "Contact") {
+      add("contacts", e.id);
       for (const a of await find("Account", { primary_contact_id: e.id })) add("customers", a.id);
+      for (const l of await find("ContactAccount", { contact_id: e.id, contact_account_status: "current" })) add("customers", l.account_id);
       for (const o of await find("Opportunity", { requester_contact_id: e.id })) ["sales", "lectures"].forEach((k) => add(k, o.id));
+    } else if (e.entity === "ContactAccount") {
+      for (const x of [r, e.before || {}]) {
+        add("contacts", x.contact_id);
+        add("customers", x.account_id);
+      }
     } else if (e.entity === "Opportunity") {
       add("sales", e.id);
       add("lectures", e.id);
@@ -70,18 +80,32 @@ async function recordFailure(service, key, ids, error) {
 }
 
 // אירועים ← סנכרון לפי סדר הבורדים. מחזיר את התוצאות לכל בורד.
+// relinkAfterCreate: נוצר פריט בבורד ← הבורדים שכבר רצו ומקשרים אליו מסונכרנים שוב (בלי יצירה), לאותן רשומות.
 export async function runEvents(service, events, config = MONDAY_AUTO) {
   const targets = await targetsOf(service, events, config);
   const cache = new Map();
   const results = [];
-  for (const key of config.order) {
-    const ids = [...(targets.get(key) || [])];
-    if (!ids.length || !config.onSave[key]) continue;
+  const done = new Set();
+  const runBoard = async (key, ids, creates) => {
     try {
-      results.push(await syncRecords(service, key, ids, { pull: false, creates: config.createsOnSave, cache }));
+      const res = await syncRecords(service, key, ids, { pull: false, creates, cache });
+      results.push(res);
+      return res;
     } catch (error) {
       results.push({ board: key, error: errText(error), records: ids.map((id) => ({ recordId: id, status: "failed", error: errText(error) })) });
       await recordFailure(service, key, ids, error);
+      return null;
+    }
+  };
+  for (const key of config.order) {
+    const ids = [...(targets.get(key) || [])];
+    if (!ids.length || !config.onSave[key]) continue;
+    const res = await runBoard(key, ids, config.createsOnSave);
+    done.add(key);
+    if (!res?.records?.some((r) => r.status === "created")) continue;
+    for (const back of config.relinkAfterCreate?.[key] || []) {
+      const again = [...(targets.get(back) || [])];
+      if (again.length && done.has(back) && config.onSave[back]) await runBoard(back, again, false);
     }
   }
   return results;

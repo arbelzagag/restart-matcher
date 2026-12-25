@@ -5,6 +5,7 @@
 // pull: איך ערך מ-Monday נכתב ל-Base44, לכל שדה ששני הצדדים עורכים. שדה בלי pull לא נמשך, ומוחזק כשהוא השתנה ב-Monday.
 //   field  — השדה שנכתב.
 //   to       — "contact": לאיש הקשר של הרשומה (contactKey של הבורד); "account": ללקוח שלה (accountKey). אחרת — לרשומה עצמה.
+//              contactKey של הלקוחות הוא preferred_contact_id: איש הקשר המועדף, שמחושב בדוח (contact-links), ולא שדה ב-Base44.
 //   orRecord — כשאין איש קשר: השדה ברשומה עצמה. בלעדיו — מוחזק.
 //   labels   — תווית ב-Monday ← ערך ב-Base44. enumName — תווית ← מפתח ברשימה של Base44. תווית בלי התאמה אחת בדיוק לא נמשכת.
 //   split: "date_time" + timeField — תאריך ושעה ב-Monday ← שדה תאריך ושדה שעה.
@@ -12,6 +13,7 @@
 // ערך לא תקין (למשל טלפון) לא עובר בשום כיוון: מוחזק עד שמתקנים אותו.
 // מחיקה לא עוברת בשום כיוון בשלב הזה: שדה שהתרוקן בצד אחד מוחזק להחלטה.
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
+import { CONTACTS_ON } from "@/lib/monday/contacts-board";
 import { STAGE_LABELS } from "@/lib/monday/shadow/lecturers";
 
 const labelsToKey = (byKey) => Object.fromEntries(Object.entries(byKey).flatMap(([key, labels]) => labels.map((l) => [l, key])));
@@ -48,7 +50,7 @@ export const MONDAY_SYNC = {
     {
       key: "customers",
       entity: "Account",
-      contactKey: "primary_contact_id",
+      contactKey: "preferred_contact_id",
       enabled: true,
       pull: {
         account_name: { field: "account_name" },
@@ -86,6 +88,24 @@ export const MONDAY_SYNC = {
       },
     },
     { key: "lectures", entity: "Opportunity", enabled: true, pull: { actual_attendees: { field: "actual_attendees" } } },
+    // אנשי קשר (25.12): פרטי איש הקשר בשני הכיוונים. "לקוח" לא נמשך (נקבע ב-Base44). רק כשכל המזהים ידועים (contacts-board).
+    ...(CONTACTS_ON
+      ? [
+          {
+            key: "contacts",
+            entity: "Contact",
+            enabled: true,
+            pull: {
+              full_name: { field: "full_name" },
+              phone: { field: "phone" },
+              email: { field: "email" },
+              job_title: { field: "job_title", enumName: "job_title" },
+              department: { field: "department" },
+              contact_status: { field: "contact_status", enumName: "contact_status" },
+            },
+          },
+        ]
+      : []),
   ],
 };
 
@@ -98,7 +118,7 @@ export const MONDAY_SYNC = {
 // structureCacheMs: כמה זמן משתמשים במבנה בורד (תוויות) שכבר נקרא, כדי לחסוך קריאות ל-Monday.
 // fanOutMax: כמה פניות של לקוח או של איש קשר מסונכרנות כשהלקוח או איש הקשר משתנים.
 export const MONDAY_AUTO = {
-  onSave: { lecturers: true, customers: true, sales: true, lectures: true },
+  onSave: { lecturers: true, customers: true, contacts: CONTACTS_ON, sales: true, lectures: true },
   background: true,
   debounceMs: 800,
   createsOnSave: true,
@@ -106,7 +126,10 @@ export const MONDAY_AUTO = {
   structureCacheMs: 120000,
   fanOutMax: 50,
   // הסדר: בורד שאחרים מקשרים אליו (לקוחות, מרצים) קודם, כדי שפריט שנוצר יהיה קיים כשמקשרים אליו.
-  order: ["lecturers", "customers", "sales", "lectures"],
+  order: ["lecturers", "customers", "contacts", "sales", "lectures"],
+  // לקוחות ואנשי קשר מקשרים זה לזה ("איש קשר מועדף" ו"לקוח"): כשנוצר פריט באנשי קשר, הלקוחות של אותה שמירה מסונכרנים שוב,
+  // כדי שהקישור לפריט החדש ייכתב (בסיבוב הראשון הפריט עוד לא היה קיים).
+  relinkAfterCreate: { contacts: ["customers"] },
 };
 
 // ריצה מתוזמנת (Workflow של Base44, כל 5 דקות, קורא ל-/api/public-routes/monday-sync-tick).
@@ -120,7 +143,7 @@ export const MONDAY_AUTO = {
 //   keySecret — אם הסוד מוגדר, הקריאה חייבת לשלוח אותו בכותרת x-api-key.
 export const MONDAY_TICK = {
   enabled: true,
-  boards: { lecturers: true, customers: true, sales: true, lectures: true },
+  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true },
   minIntervalMs: 4 * 60 * 1000,
   overlapMs: 2 * 60 * 1000,
   firstWindowMs: 15 * 60 * 1000,
@@ -135,6 +158,8 @@ export const MONDAY_TICK = {
 
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.
 export const SYNC_RECORD_BOARDS = { Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
+// הבורדים של כפתור הסנכרון במסך הלקוחות. אנשי קשר — רק כשהבורד פתוח.
+export const ACCOUNTS_SYNC_BOARDS = CONTACTS_ON ? ["customers", "contacts"] : ["customers"];
 
 export const SYNC_BOARD_KEYS = MONDAY_SYNC.boards.map((b) => b.key);
 export const syncTarget = (key, config = MONDAY_SYNC) => config.boards.find((b) => b.key === key) || null;

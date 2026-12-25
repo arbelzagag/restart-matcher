@@ -3,6 +3,7 @@
 // ארבעת הראשונים מסונכרנים מול רשומות ב-Base44. תשלומים וגבייה של Monday, ומשובים בצד (החלטה 8):
 // בהם הדוח בודק רק קישורים ומראות (linked.js).
 // המזהים לקוחים מרשימת הקריאה של test_sync, ולכן אין כאן דרך לפנות לבורד אחר.
+import { CONTACTS_BOARD, CONTACTS_ON } from "@/lib/monday/contacts-board";
 import { STRUCTURE_BOARDS } from "@/lib/monday/structure-boards";
 
 const nameOf = (id) => STRUCTURE_BOARDS.find((b) => b.id === id)?.name || id;
@@ -12,6 +13,8 @@ export const SHADOW_BOARDS = [
   { key: "sales", id: "18445214468", ready: true },
   { key: "lectures", id: "18445214577", ready: true },
   { key: "customers", id: "18445214542", ready: true },
+  // אנשי קשר (25.12): רק כשכל המזהים ידועים (contacts-board).
+  ...(CONTACTS_ON ? [{ key: "contacts", id: String(CONTACTS_BOARD.id), ready: true }] : []),
   { key: "payments", id: "18445214612", ready: true },
   { key: "collection", id: "18445214602", ready: true },
   { key: "feedback", id: "18445214495", ready: true },

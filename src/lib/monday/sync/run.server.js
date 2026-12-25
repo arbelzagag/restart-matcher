@@ -4,15 +4,16 @@
 // syncRecords — רשומות מסוימות: רק הפריטים שלהן נקראים מ-Monday (לפי הזיכרון). רשומה בלי זיכרון — קריאת הבורד כולו.
 // ל-Monday: רק עמודות הבורד (push/config). ל-Base44: רק השדות שבהגדרות (sync/config), במצב ייבוא, בלי אוטומציות והודעות.
 // אחרי כתיבה: קריאה חוזרת של מה שנכתב, ושמירת הזיכרון מהמצב שנקרא (שורה לכל זוג, items.server).
-import { getBoardsStructureCached, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructureCached, listShadowItems, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
-import { groupFor, pushTarget } from "@/lib/monday/push/config";
+import { MONDAY_PUSH, groupFor, pushTarget } from "@/lib/monday/push/config";
 import { readLinkedItems } from "@/lib/monday/push/linked.server";
 import { pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
+import { CONTACTS_SPEC } from "@/lib/monday/shadow/contacts";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
@@ -23,7 +24,7 @@ import { bothFields, holdRejected, nextMemory, pullTargets, pushOnly, syncPlan }
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 
-export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
+export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, contacts: CONTACTS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
 const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -164,6 +165,18 @@ export function createBase(origin, items, linkColumn) {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 }
 
+// בורד בלי אף קישור (למשל בורד חדש), ובלי origin (סנכרון בשמירה): הכתובת לפי בורד פתוח אחר שכבר יש בו קישורים.
+// קריאה של עמודת base44 בלבד, ורק כשאין כתובת מהבורד עצמו.
+async function otherBoardBase(key) {
+  for (const b of MONDAY_PUSH.boards) {
+    if (!b.enabled || b.key === key) continue;
+    const { items } = await listShadowItems(b.boardId, [b.linkColumn]);
+    const base = createBase(null, items, b.linkColumn);
+    if (base) return base;
+  }
+  return null;
+}
+
 // רשומות שאין להן פריט: יצירת פריט עם קישור, לפי שלב הדחיפה (חלק 2). רק שורות "מוכנות" (לא כפילות ולא מוחזקות).
 // recordIds: רק הרשומות האלה (Set). max: כמה לכל היותר. מחזיר גם כמה מחכות (waiting).
 // exclude (Set): רשומות שהיה להן פריט (בזיכרון) והוא כבר לא מקושר — לא נוצר להן פריט חדש (אולי נמחק ב-Monday בכוונה).
@@ -176,7 +189,7 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   const waiting = rows.length;
   rows = rows.slice(0, Math.max(0, max));
   if (!rows.length) return { results: [], waiting, excluded };
-  const base = createBase(origin, report.source?.mondayItems, t.push.linkColumn);
+  const base = createBase(origin, report.source?.mondayItems, t.push.linkColumn) || (await otherBoardBase(t.key));
   if (!base) throw fail("אין כתובת בסיס לקישור בפריט חדש (https)", 400);
   // מבנה הבורד לפני כתיבה: עמודה חסרה, בארכיון או מסוג אחר חוסמת.
   const { boards } = await getBoardsStructureCached([t.push.boardId], ttlMs);

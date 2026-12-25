@@ -1,3 +1,5 @@
+import { CONTACTS_BOARD, CONTACTS_ON } from "@/lib/monday/contacts-board";
+
 // ── שלב הקישור הראשוני: הגדרות. ──
 // הקישור נכתב רק בצד של Monday, בעמודת "base44" של הפריט: כתובת לרשומה ב-Base44.
 // ב-Base44 לא נכתב כלום בשלב הזה: המסד משותף, וב-main עדיין רץ סנכרון מרצים לפי monday_item_id מול הבורד הקודם.
@@ -15,6 +17,10 @@ export const MONDAY_LINK = {
     { key: "customers", boardId: "18445214542", column: "link_mma97cwe", route: "accounts", nameField: "account_name", detailField: "registration_number", enabled: true },
     { key: "sales", boardId: "18445214468", column: "link_mma998hp", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: true },
     { key: "lectures", boardId: "18445214577", column: "link_mma92g6a", route: "opportunities", nameField: "opportunity_title", detailField: "requested_date", enabled: true },
+    // אנשי קשר (25.12): רק כשכל המזהים ידועים (contacts-board).
+    ...(CONTACTS_ON
+      ? [{ key: "contacts", boardId: String(CONTACTS_BOARD.id), column: CONTACTS_BOARD.columns.link, route: "contacts", nameField: "full_name", detailField: "email", enabled: true }]
+      : []),
   ],
 };
 

@@ -1,3 +1,5 @@
+import { CONTACTS_BOARD, CONTACTS_ON, CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON } from "@/lib/monday/contacts-board";
+
 // ── שלב הדחיפה מ-Base44 ל-Monday: ההגדרות כנתונים, כדי שאפשר יהיה לנהל אותן בהמשך מפאנל שליטה. ──
 // רק בורדי test_sync. בורד נפתח לדחיפה (enabled) אחרי שהבורד הקודם נבדק.
 // columns: העמודות היחידות שמותר לכתוב אליהן בבורד ("name" = שם הפריט). עמודת base44 נכתבת רק ביצירת פריט.
@@ -29,7 +31,12 @@ export const MONDAY_PUSH = {
       group: "topics",
       linkColumn: "link_mma97cwe",
       // הכתובת: עמודת הטקסט "כתובת (טקסט חופשי)". עמודת המיקום (location_mknytdr5) לא ברשימה.
-      columns: ["name", "text_mmaa2jd9", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6", "link_mma97cwe"],
+      // "איש קשר מועדף" (25.12): נכנס לרשימה רק כשבורד אנשי הקשר והעמודה ידועים (contacts-board).
+      columns: [
+        "name", "text_mmaa2jd9", "text_mkpa4e2r", "color_mknzgba9", "dropdown_mknzbkh4", "text_mm847med", "phone_mm84z9xy", "email_mm841gj3", "color_mma9kks6",
+        ...(PREFERRED_ON ? [CUSTOMERS_PREFERRED_COLUMN] : []),
+        "link_mma97cwe",
+      ],
       enabled: true,
     },
     {
@@ -102,6 +109,21 @@ export const MONDAY_PUSH = {
       ],
       enabled: true,
     },
+    // אנשי קשר (25.12): רק כשכל המזהים ידועים (contacts-board). כל העמודות של הבורד, כולל "לקוח".
+    ...(CONTACTS_ON
+      ? [
+          {
+            key: "contacts",
+            boardId: String(CONTACTS_BOARD.id),
+            entity: "Contact",
+            route: "contacts",
+            group: CONTACTS_BOARD.group,
+            linkColumn: CONTACTS_BOARD.columns.link,
+            columns: ["name", ...Object.values(CONTACTS_BOARD.columns)],
+            enabled: true,
+          },
+        ]
+      : []),
   ],
 };
 

@@ -7,9 +7,12 @@ import {
   multiField,
   nameField,
   phoneField,
+  relationField,
   statusField,
   textField,
 } from "@/lib/monday/shadow/columns";
+import { CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON } from "@/lib/monday/contacts-board";
+import { preferredContactOf } from "@/lib/monday/shadow/contact-links";
 import { runShadow } from "@/lib/monday/shadow/engine";
 import { categoryLabels } from "@/lib/monday/shadow/opportunity";
 import { nameKey } from "@/lib/monday/shadow/values";
@@ -26,12 +29,15 @@ export const CUSTOMER_COLUMNS = {
   registration: "text_mkpa4e2r",
   paying: "color_mma9kks6",
   link: "link_mma97cwe",
+  // "איש קשר מועדף" (25.12): רק כשבורד אנשי הקשר והעמודה ידועים (contacts-board).
+  ...(PREFERRED_ON ? { preferred: CUSTOMERS_PREFERRED_COLUMN } : {}),
 };
 export const CUSTOMER_COLUMN_IDS = Object.values(CUSTOMER_COLUMNS);
 export const CUSTOMER_LABEL_COLUMNS = [CUSTOMER_COLUMNS.category, CUSTOMER_COLUMNS.industry, CUSTOMER_COLUMNS.paying];
 
 const C = CUSTOMER_COLUMNS;
-const primaryOf = (a, ctx) => ctx.contacts?.get(String(a.primary_contact_id)) || null;
+// איש הקשר שמוצג בבורד: המועדף (הוחלט 25.12) — הראשי, ואם אין — העכשווי הראשון ששויך ללקוח. ראו contact-links.
+const primaryOf = (a, ctx) => preferredContactOf(a, ctx);
 // ח.פ להשוואה: ספרות בלבד.
 export const registrationKey = (v) => String(v ?? "").replace(/\D/g, "") || null;
 
@@ -65,6 +71,15 @@ export const CUSTOMERS_SPEC = {
       direction: "to_monday",
       known: new Set(["משלם", "לא משלם"]),
     }),
+    // בדחיפה: הפריט בבורד אנשי הקשר שעמודת base44 שלו מצביעה על איש הקשר המועדף (לפי מזהה). רק מ-Base44 ל-Monday.
+    ...(PREFERRED_ON
+      ? [
+          relationField("preferred_contact", "איש קשר מועדף", C.preferred, (a, ctx) => primaryOf(a, ctx)?.full_name, {
+            relationBoard: "contacts",
+            pushValue: (a, ctx) => primaryOf(a, ctx)?.id || null,
+          }),
+        ]
+      : []),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך ח.פ (ייחודי), ואז שם ייחודי (הצעה לקישור, צריך אישור).
   matchers: [

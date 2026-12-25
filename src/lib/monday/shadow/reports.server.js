@@ -4,6 +4,8 @@
 // פרטי בנק לא יוצאים: מ-Base44 חוזר רק אם מולאו (bank_filled), ובעמודת הבנק ב-Monday התוכן מוחלף ב"(מולא)".
 import { getBoardsStructure, getBoardsStructureCached, listShadowItems, listShadowItemsByIds } from "@/lib/monday/client.server";
 import { shadowBoard } from "@/lib/monday/shadow/boards";
+import { CONTACT_COLUMN_IDS, CONTACT_LABEL_COLUMNS, contactsShadow } from "@/lib/monday/shadow/contacts";
+import { contactLinkIndex, preferredContactOf } from "@/lib/monday/shadow/contact-links";
 import { COLLECTION_COLUMN_IDS, COLLECTION_LABEL_COLUMNS, LECTURE_COLLECTION_STATUS, collectionShadow } from "@/lib/monday/shadow/collection";
 import { CUSTOMER_COLUMN_IDS, CUSTOMER_LABEL_COLUMNS, customersShadow } from "@/lib/monday/shadow/customers";
 import { FEEDBACK_COLUMN_IDS, FEEDBACK_LABEL_COLUMNS, feedbackShadow } from "@/lib/monday/shadow/feedback";
@@ -36,13 +38,15 @@ const FIELDS = {
     "id", "monday_item_id", "account_name", "customer_type", "account_category", "industry", "registration_number",
     "address", "phone", "email", "primary_contact_id",
   ],
-  Contact: ["id", "full_name", "email", "phone", "job_title"],
+  Contact: ["id", "full_name", "email", "phone", "job_title", "department", "contact_status"],
+  // שיוך אנשי קשר ללקוחות: איש הקשר המועדף (בורד הלקוחות) והלקוח של איש קשר (בורד אנשי הקשר).
+  ContactAccount: ["id", "contact_id", "account_id", "contact_account_status", "created_date"],
   Value: ["id", "value_name", "monday_label_id"],
   OpportunityValue: ["opportunity_id", "value_id"],
 };
 // לסנכרון בשמירה: שינוי בשדה שלא ברשימה לא משפיע על Monday, ולכן לא מסונכרן.
 export const SYNC_READ_FIELDS = FIELDS;
-const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, Value: 500, OpportunityValue: 2000 };
+const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, ContactAccount: 2000, Value: 500, OpportunityValue: 2000 };
 // שדות מחושבים בשרת, במקום שדות רגישים: רק אם מולאו פרטי בנק (החלטה 7), בלי התוכן.
 const DERIVED = {
   // מולא = יש שורה לכתוב ל-Monday (אותה הגדרה שהסנכרון יכתוב לפיה). התוכן עצמו לא יוצא מהשרת.
@@ -163,17 +167,40 @@ async function customersReport(service, board, opts = {}) {
   const [labels, monday, base44] = await Promise.all([
     readLabels(board.id, CUSTOMER_LABEL_COLUMNS, opts.ttlMs || 0),
     readItems(board, CUSTOMER_COLUMN_IDS, opts),
-    readEntities(service, ["Account", "Contact", "Opportunity"], opts.cache),
+    readEntities(service, ["Account", "Contact", "Opportunity", "ContactAccount"], opts.cache),
   ]);
   const d = base44.data;
-  const ctx = { labels, contacts: byId(d.Contact), oppsByAccount: groupBy(d.Opportunity, (o) => String(o.account_id)) };
+  const { contactsOfAccount } = contactLinkIndex(d.ContactAccount);
+  const ctx = { labels, contacts: byId(d.Contact), contactsOfAccount, oppsByAccount: groupBy(d.Opportunity, (o) => String(o.account_id)) };
+  // preferred_contact_id: מחושב (לא שדה ב-Base44) — איש הקשר שהסנכרון כותב אליו את פרטי איש הקשר מהבורד (sync/config).
+  const accounts = d.Account.map((a) => ({ ...a, preferred_contact_id: preferredContactOf(a, ctx)?.id || null }));
   return {
-    ...customersShadow({ items: monday.items, accounts: d.Account, ctx }),
+    ...customersShadow({ items: monday.items, accounts, ctx }),
     // לשרת בלבד (שלב הדחיפה): אותו הקשר שהדוח חושב לפיו. לא חוזר לדפדפן.
     __server: { ctx },
     columnLabels: labelsOut(labels),
-    source: { mondayItems: monday.items, base44Records: d.Account, base44Related: { Contact: d.Contact, Opportunity: d.Opportunity } },
+    source: { mondayItems: monday.items, base44Records: accounts, base44Related: { Contact: d.Contact, Opportunity: d.Opportunity, ContactAccount: d.ContactAccount } },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
+  };
+}
+
+// אנשי קשר (25.12): כל איש קשר מול פריט. "לקוח" — הלקוח העכשווי של איש הקשר.
+async function contactsReport(service, board, opts = {}) {
+  const [labels, monday, base44] = await Promise.all([
+    readLabels(board.id, CONTACT_LABEL_COLUMNS, opts.ttlMs || 0),
+    readItems(board, CONTACT_COLUMN_IDS, opts),
+    readEntities(service, ["Contact", "ContactAccount", "Account"], opts.cache),
+  ]);
+  const d = base44.data;
+  const { accountOfContact } = contactLinkIndex(d.ContactAccount);
+  const ctx = { labels, accounts: byId(d.Account), accountOfContact };
+  return {
+    ...contactsShadow({ items: monday.items, contacts: d.Contact, ctx }),
+    // לשרת בלבד (שלב הדחיפה): אותו הקשר שהדוח חושב לפיו. לא חוזר לדפדפן.
+    __server: { ctx },
+    columnLabels: labelsOut(labels),
+    source: { mondayItems: monday.items, base44Records: d.Contact, base44Related: { Account: d.Account, ContactAccount: d.ContactAccount } },
+    truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated, relationsBasic: !!monday.basic },
   };
 }
 
@@ -249,6 +276,7 @@ export const REPORTS = {
   sales: salesReport,
   lectures: lecturesReport,
   customers: customersReport,
+  contacts: contactsReport,
   payments: paymentsReport,
   collection: collectionReport,
   feedback: feedbackReport,

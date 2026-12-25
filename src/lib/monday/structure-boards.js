@@ -3,6 +3,7 @@
 // אחרי הקריאה משווים את השם שמאנדי החזיר לשם הצפוי — שם שונה מסומן, כדי לוודא שזה באמת הבורד הנכון.
 // הרשימה הזו נפרדת בכוונה מהרשימה המורשית (boards.js), שדרכה עוברת גם כתיבה:
 // הבורדים האלה לא נוספו לשם, ולכן אין בבראנץ' הזה שום דרך לכתוב אליהם — רק לקרוא את המבנה.
+import { CONTACTS_BOARD } from "@/lib/monday/contacts-board";
 
 export const STRUCTURE_BOARDS = [
   { id: "18445214468", name: "מכירת הרצאות test_sync" },
@@ -12,6 +13,8 @@ export const STRUCTURE_BOARDS = [
   { id: "18445214602", name: "גביה פרויקטים מרכז מרצים test_sync" },
   { id: "18445214542", name: "לקוחות משלמים test_sync" },
   { id: "18445214495", name: "משובים והרצאות test_sync" },
+  // בורד אנשי הקשר (25.12): נכנס לרשימה רק כשהמזהה שלו ידוע (contacts-board).
+  ...(CONTACTS_BOARD.id ? [{ id: String(CONTACTS_BOARD.id), name: CONTACTS_BOARD.name }] : []),
 ];
 
 export const STRUCTURE_BOARD_IDS = STRUCTURE_BOARDS.map((b) => b.id);
