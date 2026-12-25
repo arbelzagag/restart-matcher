@@ -78,6 +78,7 @@ export const DEFAULT_FORM = {
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
     { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "address", required: true, maps_to: "requested_location" },
+    // בדיקת בראנץ' 25.12 — האפשרויות כאן תואמות לטווחים של Base44 (עד 49, 50–99, 100–149, 150–199, 200 ומעלה).
     { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 49", "50–99", "100–149", "150–199", "200 ומעלה"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
