@@ -8,11 +8,15 @@
     },
     "do": [
       {
-        "placeholder": {
-          "wait": "PT1S",
+        "run_monday_sync_tick": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/public-routes/monday-sync-tick",
+            "method": "POST"
+          },
           "then": "end",
           "x-base44": {
-            "title": "No action yet"
+            "title": "\u05e1\u05e0\u05db\u05e8\u05d5\u05df Monday"
           }
         }
       }
