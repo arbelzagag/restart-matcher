@@ -1,7 +1,7 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
-import { attendeesRangeOfText } from "@/lib/schema/enums";
+import { attendeesRangeOfText, participantsTextOf } from "@/lib/schema/enums";
 // מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
 // ערך שנמחק מאבד את האישור.
 
@@ -207,7 +207,7 @@ export function formFromRecord(opp, account, contact) {
     date: str(opp.requested_date),
     time: str(opp.requested_time),
     location: str(opp.requested_location),
-    participants: opp.estimated_attendees != null ? String(opp.estimated_attendees) : str(opp.attendees_text),
+    participants: opp.estimated_attendees != null ? String(opp.estimated_attendees) : participantsTextOf(opp.attendees_text, opp.attendees_range),
     audience: str(opp.audience_description),
     fee: opp.quoted_amount != null ? String(opp.quoted_amount) : "",
     clientNotes: str(opp.client_notes),

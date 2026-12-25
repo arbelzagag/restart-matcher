@@ -1,5 +1,6 @@
 import { phoneError } from "@/lib/phone-countries";
 import { emailError, dateError, timeError } from "@/lib/schema/fields";
+import { LEGACY_ATTENDEES_OPTIONS } from "@/lib/schema/enums";
 
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
@@ -38,9 +39,9 @@ export const MAPS_TO = [
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
 export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
 
-// אפשרויות המשתתפים הקודמות, שלא תאמו לטווחים של Base44. גרסה שמורה של הטופס שעדיין מחזיקה בדיוק אותן
+// גרסה שמורה של הטופס שעדיין מחזיקה בדיוק את אפשרויות המשתתפים הקודמות (LEGACY_ATTENDEES_OPTIONS)
 // מקבלת בטעינה את האפשרויות של ברירת המחדל. אפשרויות שהמנהל שינה בעצמו לא נוגעים בהן.
-export const LEGACY_ATTENDEES_OPTIONS = ["עד 50", "50–100", "100–200", "מעל 200"];
+export { LEGACY_ATTENDEES_OPTIONS };
 export function upgradeFormFields(fields, defaults) {
   const fresh = defaults.find((f) => f.id === "attendees");
   const norm = (o) => String(o ?? "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "");

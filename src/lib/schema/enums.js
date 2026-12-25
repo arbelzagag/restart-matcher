@@ -23,9 +23,24 @@ export const ANSWERED = ["available", "unavailable"];
 // הטווח לפי טקסט של טווח, כמו האפשרויות בטופס הפנייה ("עד 49", "50-99", "200 ומעלה"). גם מקף ארוך ("50–99") מתקבל.
 // טקסט אחר (למשל "עד 50" או "כ-80") — null: לא מנחשים טווח.
 const RANGE_OF_TEXT = { "עד49": "0-49", "0-49": "0-49", "50-99": "50-99", "100-149": "100-149", "150-199": "150-199", "200ומעלה": "200+", "200+": "200+" };
+const textKey = (text) => String(text ?? "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "");
 export function attendeesRangeOfText(text) {
-  const key = String(text ?? "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "");
-  return RANGE_OF_TEXT[key] || null;
+  return RANGE_OF_TEXT[textKey(text)] || null;
+}
+
+// אפשרויות המשתתפים הקודמות בטופס, שלא תאמו לטווחים של Base44.
+export const LEGACY_ATTENDEES_OPTIONS = ["עד 50", "50–100", "100–200", "מעל 200"];
+const LEGACY_KEYS = new Set(LEGACY_ATTENDEES_OPTIONS.map(textKey));
+// הטווח כפי שהוא מוצג (כמו האפשרויות בטופס).
+export const RANGE_TEXT = { "0-49": "עד 49", "50-99": "50-99", "100-149": "100-149", "150-199": "150-199", "200+": "200 ומעלה" };
+
+// מספר המשתתפים להצגה כשאין מספר מדויק. הטווח מתעדכן גם מ-Monday, והטקסט לא, ולכן:
+// טקסט שהוא בחירה מהטופס (אפשרות חדשה או ישנה) או ריק — מוצג הטווח הנוכחי. מילים של הלקוח (למשל "כ-80") — כמו שהן.
+// בלי טווח — הטקסט, כדי לא להסתיר תשובה ישנה.
+export function participantsTextOf(text, range) {
+  const t = String(text ?? "").trim();
+  const choice = !t || !!attendeesRangeOfText(t) || LEGACY_KEYS.has(textKey(t));
+  return range && choice ? RANGE_TEXT[range] || String(range) : t;
 }
 
 export function attendeesRangeFor(n) {

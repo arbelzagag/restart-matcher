@@ -4,6 +4,7 @@ import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { isDirectCheck } from "@/lib/answer-tag";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
+import { participantsTextOf } from "@/lib/schema/enums";
 
 // מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
 const TOPIC_TBD = "נושא ההרצאה טרם נקבע";
@@ -224,7 +225,7 @@ export async function listOpportunityViews(service, query = {}) {
       requestedTopic: o.requested_topic || "",
       valueNames: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
       format: o.lecture_format || "",
-      attendeesText: o.attendees_text || "",
+      attendeesText: participantsTextOf(o.attendees_text, o.attendees_range),
       clientNotes: o.client_notes || "",
       confirmedFields: o.confirmed_fields || [],
       customerType: acc.get(o.account_id)?.customer_type || "",
@@ -283,7 +284,7 @@ export async function listRequestCards(service, lecturerId) {
         format: o.lecture_format || "",
         location: o.confirmed_location || o.requested_location || "",
         audience: o.audience_description || "",
-        participants: o.estimated_attendees ?? (o.attendees_text || o.attendees_range || null),
+        participants: o.estimated_attendees ?? (participantsTextOf(o.attendees_text, o.attendees_range) || null),
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         altDate: datePart(c.alt_datetime),
