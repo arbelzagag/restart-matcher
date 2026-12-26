@@ -41,10 +41,11 @@ export default function CalendarDayTimeline({ events, highlightId }) {
             </div>
           ))}
           {timed.map((e, i) => (
+            // גובה מינימלי = משך התצוגה; כשהתוכן ארוך יותר (מסך צר — המיקום והסטטוס נשברים לשורות) הבלוק גדל ולא נחתך.
             <div
               key={e.id}
-              className="absolute end-0 start-14 pe-1"
-              style={{ top: toMin(e.time) * (HOUR / 60) + 2, height: SLOT_MIN * (HOUR / 60) - 4, zIndex: i + 1 }}
+              className="absolute end-0 start-14 flex flex-col pe-1"
+              style={{ top: toMin(e.time) * (HOUR / 60) + 2, minHeight: SLOT_MIN * (HOUR / 60) - 4, zIndex: i + 1 }}
             >
               <EventBlock e={e} highlight={e.id === highlightId} full />
             </div>
@@ -66,7 +67,7 @@ function EventBlock({ e, highlight, full }) {
         "flex flex-col gap-1 overflow-hidden rounded-xl border-r-4 px-3 py-2 shadow-sm",
         k.fill,
         k.bar,
-        full && "h-full",
+        full && "flex-1",
         highlight && "ring-2 ring-[#d99a1e]"
       )}
     >
