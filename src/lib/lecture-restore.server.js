@@ -21,8 +21,9 @@
 // בקשות זמינות חסומה (availability-rule.js), והכפתור ״השיחה התקיימה״ קיים רק בשלב 1, כך שהפנייה הייתה נתקעת.
 // מועד שיחה קיים לא נדרס. מסך השחזור מציג שורה על כך (marksCall), והסימון נרשם גם ביומן הפעילות.
 //
-// הודעות למרצים אחרי שחזור (שיבוץ חוזר, ביטול נוסף) — לפי ״סבבים״, ראו closure-notices.server.js.
-import { saveRecord } from "@/lib/schema/writer.server";
+// הודעות למרצים: אחרי שחזור מוצלח נמחקות כל ההודעות הישנות של ההרצאה למרצים (clearLecturerNotices למטה).
+import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
+import { makeDb } from "@/lib/schema/db.server";
 import { formFromRecord, formatErrorsOf, opportunityPatchOf, validConfirmed } from "@/lib/inquiry";
 import { labelOf } from "@/lib/enum-labels";
 import { RESTORE_KEYS, isLectureRecord, isRestorableRecord } from "@/lib/lecture-restore";
@@ -45,6 +46,22 @@ const DETAIL_FIELDS = [
 
 // הרצאה בהתנדבות — בלי מחיר ללקוח (כלל תהליך), ולכן גם בלי שדה מחיר במסך.
 const keysFor = (opp) => (opp.is_volunteer === true ? RESTORE_KEYS.filter((k) => k !== "fee") : RESTORE_KEYS);
+
+// ההודעות הישנות של ההרצאה למרצים (״מחכה לך הרצאה חדשה״, ״ההרצאה בוטלה״, ״הפעם זה לא הסתדר״ וכו׳) נמחקות.
+// הסיבה: מנגנון ההודעות (notify.server.js) שומר הודעה אחת מכל סוג לכל מרצה בכל הרצאה, ולא שולח שוב הודעה שכבר
+// קיימת. אחרי השחזור ההרצאה מתחילה מחדש, ולכן בלי המחיקה מרצה ששובץ שוב לא היה מקבל ״מחכה לך הרצאה חדשה״
+// (וההודעה ״בוטלה״ הייתה נשארת אצלו), וביטול נוסף לא היה מגיע למי שכבר קיבל הודעת ביטול.
+// ההיסטוריה (ביטול, שחזור, המרצה הקודם) נשמרת ביומן הפעילות של הפנייה. מחזיר false אם חלק מהמחיקות נכשלו.
+async function clearLecturerNotices(service, opportunityId) {
+  const notices = await makeDb(service).find("LecturerNotification", { opportunity_id: opportunityId }, 500).catch(() => null);
+  if (!notices) return false;
+  let ok = true;
+  for (const n of notices) {
+    const res = await deleteRecord({ service, entity: "LecturerNotification", id: n.id }).catch(() => null);
+    if (!res?.ok) ok = false;
+  }
+  return ok;
+}
 
 function blockersOf(opp) {
   if (!isRestorableRecord(opp)) return ["כבר אי אפשר לשחזר: הפנייה כבר לא במצב ״בוטלה״ או ״לא יצאה לפועל״, כנראה שמישהו עדכן אותה בינתיים. רעננו את המסך"];
@@ -152,6 +169,8 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
   const actor = { userId: user.id, isAdmin: true };
   const res = await saveRecord({ service, entity: "Opportunity", id: opp.id, data: patch, actor });
   if (!res.ok) return res;
+  // רק אחרי שהשחזור נשמר. כישלון במחיקה לא מבטל את השחזור — מוצגת אזהרה.
+  const cleared = await clearLecturerNotices(service, opp.id);
 
   // הערת היומן: הכותרות מודגשות בתחביר markdown (**כותרת:**). כרגע יומן הפעילות מציג את הטקסט כמו שהוא
   // (markdown גולמי, עם הכוכביות) — כך הוחלט. אם בעתיד היומן יציג markdown, ההדגשה תופיע בלי לשנות את ההערות.
@@ -178,5 +197,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     },
     actor,
   }).catch(() => ({ ok: false }));
-  return logged.ok ? { ok: true } : { ok: true, warning: `${lecture ? "ההרצאה" : "הפנייה"} שוחזרה, אבל הרישום ביומן הפעילות נכשל` };
+  const what = lecture ? "ההרצאה" : "הפנייה";
+  const problems = [!logged.ok && "הרישום ביומן הפעילות נכשל", !cleared && "חלק מההודעות הישנות למרצים לא נמחקו"].filter(Boolean);
+  return problems.length ? { ok: true, warning: `${what} שוחזרה, אבל ${problems.join(", ו")}` } : { ok: true };
 }
