@@ -27,7 +27,7 @@ const byId = (rows) => new Map(rows.map((r) => [String(r.id), r]));
 const FIELDS = {
   Lecturer: ["id", "full_name", "email", "phone", "lecturer_stage", "monday_item_id"],
   Opportunity: [
-    "id", "monday_item_id", "account_id", "requester_contact_id", "opportunity_title", "sales_status", "operational_status",
+    "id", "monday_item_id", "inquiry_number", "account_id", "requester_contact_id", "opportunity_title", "sales_status", "operational_status",
     "requested_date", "requested_time", "requested_location", "requested_location_lat", "requested_location_lng", "event_purpose", "audience_description", "attendees_range",
     "quoted_amount", "lead_source", "loss_reason", "is_volunteer", "is_accessible", "invitation_sent", "next_followup_at",
     "internal_notes", "requested_lecturer_id", "assigned_lecturer_id", "confirmed_datetime", "confirmed_location",

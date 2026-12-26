@@ -72,6 +72,8 @@ export const MONDAY_PUSH = {
         "date_mm4mgqee",
         "long_text91jw4j1f",
         "board_relation_mm839djy",
+        // "מספר פניה" (26.12).
+        "numeric_mmad2p92",
         "link_mma998hp",
       ],
       enabled: true,
@@ -105,6 +107,8 @@ export const MONDAY_PUSH = {
         "numeric_mkvty2vf",
         "color_mknywps0",
         "single_selected0mf8l",
+        // "מספר פנייה" (26.12).
+        "numeric_mmadh611",
         "link_mma92g6a",
       ],
       enabled: true,

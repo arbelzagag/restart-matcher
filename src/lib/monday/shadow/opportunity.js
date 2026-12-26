@@ -24,6 +24,11 @@ export const salesStatusText = (o) =>
 // מפתחות להתאמה חלשה (הצעה לקישור): שם + תאריך, או מייל איש הקשר.
 export const dayOf = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
 export const joinKey = (...parts) => (parts.every((p) => !blank(p)) ? parts.map((p) => nameKey(p)).join("|") : null);
+// מפתח התאמה למספר פנייה (26.12): מספר שלם חיובי בלבד.
+export const inquiryKey = (v) => {
+  const n = blank(v) ? NaN : Number(v);
+  return Number.isInteger(n) && n > 0 ? String(n) : null;
+};
 export const requesterEmailKey = (o, ctx) => emailKey(contactEmail(o, ctx)) || null;
 export const requesterPhoneKey = (o, ctx) => toE164(contactPhone(o, ctx)) || null;
 export const confirmedDay = (o) => dayOf(base44Instant(o.confirmed_datetime));

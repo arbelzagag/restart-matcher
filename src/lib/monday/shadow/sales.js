@@ -23,6 +23,7 @@ import {
   contactOf,
   contactPhone,
   dayOf,
+  inquiryKey,
   joinKey,
   lecturerName,
   requesterEmailKey,
@@ -57,6 +58,8 @@ export const SALES_COLUMNS = {
   customer: "board_relation_mm839djy",
   link: "link_mma998hp",
   volunteer: "color_mma9dpvb",
+  // "מספר פניה" (26.12, עמודת Numbers): מספר הפנייה הקבוע של Base44.
+  inquiry: "numeric_mmad2p92",
 };
 export const SALES_COLUMN_IDS = Object.values(SALES_COLUMNS);
 // עמודות שהתוויות שלהן נקראות מהמבנה (מושבתות, לא מוכרות, שמות תוויות ב-dropdown).
@@ -133,6 +136,8 @@ export const SALES_SPEC = {
     // שם הפריט (הוחלט, (א)): שם הלקוח. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.
     // לקוח בלי שם — שם הפנייה.
     nameField("opportunity_title", "שם (Campaign Name)", (o, ctx) => accountOf(o, ctx)?.account_name || o.opportunity_title, { direction: "create_only" }),
+    // מספר הפנייה (26.12): Base44 נותן אותו וקובע. פנייה בלי מספר (ישנה) לא נוגעת בעמודה: לא נמחק ולא מושלם ב-Base44.
+    numberField("inquiry_number", "מספר פניה", C.inquiry, (o) => o.inquiry_number, { direction: "to_monday", keepMonday: true }),
     statusField("sales_status", "סטטוס ליד", C.status, salesLabels, { known: SALES_STATUS_LABELS, shownOf: salesStatusText }),
     statusField("account_category", "סוג גוף", C.category, (o, ctx) => categoryLabels(accountOf(o, ctx)), { known: enumLabels("account_category") }),
     textField("requester_name", "שם איש קשר", C.contactName, contactName),
@@ -176,6 +181,8 @@ export const SALES_SPEC = {
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור). שם הפריט מושווה גם לשם הפנייה וגם לשם הלקוח,
   // כי ב-Monday שם הפריט הוא בדרך כלל שם הלקוח.
   matchers: [
+    // מספר הפנייה ייחודי, קבוע ונכתב רק מ-Base44, ולכן התאמה ודאית (למשל פריט שעמודת base44 שלו נמחקה).
+    { key: "inquiry_number", strong: true, item: (m) => inquiryKey(m.values.inquiry_number?.value), record: (o) => inquiryKey(o.inquiry_number) },
     {
       key: "name_date",
       strong: false,

@@ -28,6 +28,7 @@ export const MATCH_LABELS = {
   account_date: "לפי לקוח ותאריך",
   requester_email: "לפי מייל איש הקשר",
   lecturer_date: "לפי מרצה ותאריך",
+  inquiry_number: "לפי מספר הפנייה",
 };
 
 export const ACTION_LABELS = {

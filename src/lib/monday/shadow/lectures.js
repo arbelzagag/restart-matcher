@@ -22,6 +22,7 @@ import {
   contactName,
   contactPhone,
   dayOf,
+  inquiryKey,
   joinKey,
   lecturerName,
   requesterEmailKey,
@@ -47,6 +48,8 @@ export const LECTURE_COLUMNS = {
   leadSource: "color_mknywps0",
   project: "single_selected0mf8l",
   link: "link_mma92g6a",
+  // "מספר פנייה" (26.12, עמודת Numbers): מספר הפנייה הקבוע של Base44.
+  inquiry: "numeric_mmadh611",
 };
 export const LECTURE_COLUMN_IDS = Object.values(LECTURE_COLUMNS);
 export const LECTURE_LABEL_COLUMNS = [
@@ -96,6 +99,8 @@ export const LECTURES_SPEC = {
     // שם הפריט (הוחלט, כמו במכירות): שם הלקוח, ולקוח בלי שם מקבל את שם הפנייה. נכתב רק כשנוצר פריט חדש ב-Monday,
     // ובפריט קיים לא מסונכרן.
     nameField("opportunity_title", "שם (Name)", (o, ctx) => accountOf(o, ctx)?.account_name || o.opportunity_title, { direction: "create_only" }),
+    // מספר הפנייה (26.12): Base44 נותן אותו וקובע. פנייה בלי מספר (ישנה) לא נוגעת בעמודה: לא נמחק ולא מושלם ב-Base44.
+    numberField("inquiry_number", "מספר פנייה", C.inquiry, (o) => o.inquiry_number, { direction: "to_monday", keepMonday: true }),
     statusField("operational_status", "סטטוס", C.status, lectureLabels, {
       direction: "to_monday",
       known: LECTURE_STATUS_LABELS,
@@ -131,6 +136,8 @@ export const LECTURES_SPEC = {
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם (פנייה או לקוח) + יום, או מייל איש הקשר.
   matchers: [
+    // מספר הפנייה ייחודי, קבוע ונכתב רק מ-Base44, ולכן התאמה ודאית (למשל פריט שעמודת base44 שלו נמחקה).
+    { key: "inquiry_number", strong: true, item: (m) => inquiryKey(m.values.inquiry_number?.value), record: (o) => inquiryKey(o.inquiry_number) },
     {
       key: "account_date",
       strong: false,
