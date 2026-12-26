@@ -26,6 +26,7 @@ export default function ClosedInquiryNotice({ opportunity }) {
         </span>
       )}
       <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
+      {/* שחזור ל״בירור וסגירת פרטים״. לחן: מול ״פתיחה מחדש״ — ראו ההערה בראש lecture-restore.server.js */}
       {isRestorableView(opportunity) && (
         <span className="ms-auto">
           <RestoreLectureButton
