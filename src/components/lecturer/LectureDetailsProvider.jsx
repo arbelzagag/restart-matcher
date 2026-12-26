@@ -1,4 +1,3 @@
-// הערת בדיקה (26.12): לוודא שה-builder רואה את בראנץ׳ התצוגה למרצה. למחוק בשינוי הבא.
 import { useCallback, useState } from "react";
 import { LectureDetailsContext } from "@/lib/lecture-details-context";
 import LectureDetailsSheet from "@/components/lecturer/LectureDetailsSheet";
