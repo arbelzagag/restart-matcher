@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate } from "@/lib/inquiry-fns";
+import { adminReleaseAssignment } from "@/lib/release-fns";
+import { adminRecordAnswer, adminClearRecordedAnswer } from "@/lib/answer-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
@@ -166,6 +168,25 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     return true;
   });
 
+  // תיעוד תשובה בשם מרצה (שיחה, וואטסאפ, פגישה) — גם ״שיבוץ ישיר״ למרצה שלא קיבל בקשה.
+  const recordAnswer = ({ lecturerId, outcome, channel, date, time }) => run("record_answer", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, ...(date && time ? { date, time } : {}) } });
+    if (res?.ok === false) return failWith("התשובה לא נשמרה", res.errors);
+    toast.success(outcome === "available" ? "נרשם: יש זמינות במועד" : "נרשם: אין זמינות במועד");
+    await reload();
+    return true;
+  });
+
+  // ביטול סימון שניר תיעד בטעות — לפני שיבוץ.
+  const clearRecordedAnswer = (checkId) => run("record_answer", async () => {
+    const res = await adminClearRecordedAnswer({ data: { checkId } });
+    if (res?.ok === false) return failWith("הסימון לא בוטל", res.errors);
+    toast.success("הסימון בוטל");
+    await reload();
+    return true;
+  });
+
   // מועד חלופי שהמרצה הציע: אישור (המועד מתעדכן והמרצה זמין) או מועד נגדי (בקשה חוזרת למרצה).
   const answerAltDate = (checkId, decision, date, time) => run("alt_date", async () => {
     const res = await adminAnswerAltDate({ data: { checkId, decision, date, time } });
@@ -173,6 +194,32 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     toast.success(decision === "accept" ? "המועד אושר ועודכן בפנייה, אפשר לשבץ את המרצה" : "המועד הנגדי נשלח למרצה");
     await reload();
     return true;
+  });
+
+  // שליחת המועד הנוכחי לאישור — למי שקיבל בקשה עם מועד פתוח או ענה על מועד קודם.
+  const resendDate = () => run("resend_date", async () => {
+    if (dirty && !(await saveNow())) return false;
+    const res = await adminResendDate({ data: { id } });
+    if (res?.ok === false) return failWith("המועד לא נשלח", res.errors);
+    res.failed.forEach((f) => toast.error(f.message));
+    toast.success(res.sent === 1 ? "המועד נשלח לאישור המרצה" : `המועד נשלח לאישור ${res.sent} מרצים`, {
+      description: "הבקשה מופיעה אצלם כבקשת זמינות רגילה עם המועד",
+    });
+    await reload();
+    return true;
+  });
+
+  // ביטול שיבוץ / החלפת מרצה — עם סיבה והודעה למרצה. מחזיר { ok, closed } לחלון.
+  const releaseAssignment = (payload) => run("release", async () => {
+    const res = await adminReleaseAssignment({ data: { id, ...payload } });
+    if (res?.ok === false) {
+      toast.error("השיבוץ לא בוטל", { description: firstError(res.errors) });
+      return { ok: false };
+    }
+    toast.success(`השיבוץ בוטל, הפנייה ב״${stageByNum(res.stage).label}״`, { description: "המרצה קיבל הודעה במערכת" });
+    res.warnings.forEach((w) => toast.warning(w));
+    await reload();
+    return res;
   });
 
   // פונה שמשויך לארגון אחר: העברת איש הקשר לארגון של הפנייה, או השארת השיוך הקיים.
@@ -194,5 +241,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, answerAltDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

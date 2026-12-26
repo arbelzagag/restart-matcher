@@ -1,6 +1,9 @@
+import { topicLine, topicText } from "@/lib/topic-label";
+
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { formatDate, formatMoney } from "@/lib/lecturer-format";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 
 const FILTERS = [
   { key: "all", label: "הכול" },
@@ -35,7 +38,10 @@ function StatusBadge({ item }) {
 export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
   const [filter, setFilter] = useState("all");
   const navigate = useNavigate();
-  const openLead = (id) => navigate({ to: `/opportunities/${id}` });
+  // באזור המרצה — חלון ״פרטי ההרצאה״ (קודם הלחיצה הובילה לעמוד ניהול שהמרצה חסום ממנו).
+  // באדמין (מחוץ לספק של אזור המרצה) — כמו קודם: מעבר לעמוד הפנייה.
+  const openLecture = useLectureDetails();
+  const openLead = (l) => (openLecture ? openLecture(l.id, l) : navigate({ to: `/opportunities/${l.id}` }));
 
   const counts = useMemo(() => {
     const c = { all: lectures.length };
@@ -83,8 +89,8 @@ export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
               <thead>
                 <tr className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
                   <th className="px-4 py-3 text-start font-medium">תאריך</th>
-                  <th className="px-4 py-3 text-start font-medium">נושא</th>
                   <th className="px-4 py-3 text-start font-medium">ארגון</th>
+                  <th className="px-4 py-3 text-start font-medium">נושא</th>
                   <th className="px-4 py-3 text-start font-medium">מיקום</th>
                   <th className="px-4 py-3 text-center font-medium">סטטוס</th>
                   {showFee && <th className="px-4 py-3 text-start font-medium">השכר שלי</th>}
@@ -94,15 +100,15 @@ export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
                 {shown.map((l) => (
                   <tr
                     key={l.id}
-                    onClick={() => openLead(l.id)}
+                    onClick={() => openLead(l)}
                     className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/60"
                   >
                     <td className="whitespace-nowrap px-4 py-3 text-foreground/80">
                       <span>{formatDate(l.date)}</span>
                       {l.time && <span className="text-muted-foreground"> · {l.time}</span>}
                     </td>
-                    <td className="px-4 py-3 font-medium text-foreground">{l.topic || "—"}</td>
-                    <td className="px-4 py-3 text-foreground/80">{l.org || "—"}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">{l.org || "—"}</td>
+                    <td className="px-4 py-3 text-foreground/80">{topicText(l.topic)}</td>
                     <td className="px-4 py-3 text-foreground/80">{l.location || "—"}</td>
                     <td className="px-4 py-3 text-center"><StatusBadge item={l} /></td>
                     {showFee && <td className="whitespace-nowrap px-4 py-3 font-semibold text-primary">{formatMoney(l.fee)}</td>}
@@ -117,13 +123,13 @@ export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
               <button
                 key={l.id}
                 type="button"
-                onClick={() => openLead(l.id)}
+                onClick={() => openLead(l)}
                 className="w-full rounded-xl border border-border bg-card p-4 text-right shadow-sm transition-colors hover:bg-accent/50"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="truncate font-medium text-foreground">{l.topic || "—"}</div>
-                    <div className="truncate text-xs text-muted-foreground">{l.org || "—"}</div>
+                    <div className="truncate font-medium text-foreground">{l.org || "—"}</div>
+                    <div className="truncate text-xs text-muted-foreground">{topicLine(l.topic)}</div>
                   </div>
                   <StatusBadge item={l} />
                 </div>

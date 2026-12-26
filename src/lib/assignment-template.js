@@ -23,6 +23,8 @@ export const DEFAULT_EMAIL_BODY = [
   "צוות RESTART",
 ].join("\n");
 
+// שיבוץ ישיר — ניר כבר סגר את ההרצאה בשיחה עם המרצה, וההודעה מסכמת את מה שסוכם.
+export const DEFAULT_WA_DIRECT = "היי {{שם_מרצה}}, כפי שסיכמנו בשיחה, הנה פרטי ההרצאה עבור {{ארגון}}: נושא {{נושא}}, ב-{{תאריך}} בשעה {{שעה}}, {{מיקום}}. זימון ליומן נשלח אליך במייל, תודה!";
 export const DEFAULT_WA_ASSIGN = "היי {{שם_מרצה}}, שובצת להרצאה עבור {{ארגון}} בנושא {{נושא}}, ב-{{תאריך}} בשעה {{שעה}}, {{מיקום}}, זימון ליומן נשלח אליך במייל, תודה!";
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
@@ -36,7 +38,7 @@ export function assignmentValuesOf(opp, lecturer, account, contact) {
       "שם_מרצה": lecturer?.full_name || "",
       "ארגון": account?.account_name || "",
       // שם הפנייה הוא שם הארגון — בלי נושא כותבים "טרם נקבע" ולא את שם הארגון פעם נוספת.
-      "נושא": opp.requested_topic || "טרם נקבע",
+      "נושא": opp.requested_topic || "טרם הושלם",
       "תאריך": fmtDate(date),
       "שעה": time,
       "מיקום": opp.lecture_format === "virtual" ? "וירטואלי" : opp.confirmed_location || opp.requested_location || "",

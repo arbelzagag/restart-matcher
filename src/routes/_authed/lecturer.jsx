@@ -1,11 +1,13 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouter } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
+import LectureDetailsProvider from "@/components/lecturer/LectureDetailsProvider";
 import { lecturerNav } from "@/lib/nav";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
 import { getLecturerAccess } from "@/lib/server-fns";
 import PendingLinkScreen from "@/components/lecturer/PendingLinkScreen";
+import LecturerOnboarding, { knownOnboardingSteps } from "@/components/lecturer/onboarding/LecturerOnboarding";
 
 export const Route = createFileRoute("/_authed/lecturer")({
   ssr: false,
@@ -19,9 +21,13 @@ function LecturerLayout() {
   const access = Route.useLoaderData();
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
+  const router = useRouter();
 
   if (access.status === "denied") return <PendingLinkScreen email={access.email} />;
   if (access.status === "admin") return <AdminNotice />;
+  // שלבי פתיחה שלא הושלמו (למשל אישור מדיניות פרטיות) — חוסמים את כל אזור המרצה. בסיום טוענים מחדש את הגישה מהשרת.
+  const onboarding = knownOnboardingSteps(access.onboarding);
+  if (onboarding.length) return <LecturerOnboarding steps={onboarding} onComplete={() => router.invalidate()} />;
 
   return (
     <AppLayout
@@ -32,7 +38,10 @@ function LecturerLayout() {
       profileTo="/lecturer/profile"
       avatarUrl={photoUrl}
     >
-      <Outlet />
+      {/* חלון ״פרטי ההרצאה״ אחד לכל עמודי המרצה — כל כרטיס הרצאה פותח אותו (lecture-details-context.js). */}
+      <LectureDetailsProvider>
+        <Outlet />
+      </LectureDetailsProvider>
     </AppLayout>
   );
 }

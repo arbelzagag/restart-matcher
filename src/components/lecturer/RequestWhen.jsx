@@ -2,10 +2,12 @@ import { CalendarDays, Clock, MapPin } from "lucide-react";
 import { formatDateLong } from "@/lib/lecturer-format";
 
 // פרטי הזימון בשורה אחת: יום ותאריך · שעה · מיקום.
-export default function RequestWhen({ date, time, location, className = "" }) {
+// openDate — בקשה עם מועד פתוח: שורת מועד אחת במקום תאריך ושעה.
+export default function RequestWhen({ date, time, location, openDate = false, className = "" }) {
   const items = [
-    [CalendarDays, date ? formatDateLong(date) : "תאריך יימסר בהמשך"],
-    [Clock, time || "שעה תימסר בהמשך"],
+    ...(openDate
+      ? [[CalendarDays, "מועד פתוח, ייקבע בהמשך"]]
+      : [[CalendarDays, date ? formatDateLong(date) : "תאריך יימסר בהמשך"], [Clock, time || "שעה תימסר בהמשך"]]),
     [MapPin, location || "מיקום יימסר בהמשך"],
   ];
   return (

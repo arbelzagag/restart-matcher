@@ -56,7 +56,7 @@ export function ProfessionalDetailsForm({ profile, saving, onSave }) {
   };
 
   return (
-    <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ואיך אתה מעביר הרצאות — כדי שנשבץ אותך במקומות שמתאימים לך">
+    <SectionCard title="פרטים מקצועיים" description="כמה מילים עליך ועל ההרצאות שלך — כדי שנשבץ אותך במקומות שמתאימים לך">
       <div className="grid gap-5">
         <Field label="קצת עליי" error={errors.bio} hint="שתיים־שלוש שורות שיעזרו לניר להכיר אותך לפני שהוא פונה">
           <AutoTextarea

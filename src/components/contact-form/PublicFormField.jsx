@@ -4,7 +4,7 @@ import RadioOptions from "@/components/contact-form/RadioOptions";
 import PhoneInput from "@/components/contact-form/PhoneInput";
 import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
 import { isFieldRequired, isAddressField } from "@/lib/contact-form-defaults";
-import { hintFor } from "@/lib/form-hints";
+import { hintFor, placeholderFor } from "@/lib/form-hints";
 
 const INPUT =
   "w-full rounded-2xl border bg-card px-5 py-3 text-[16px] text-foreground transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -54,12 +54,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
       </>
     );
   } else if (field.type === "values") {
-    control = (
-      <>
-        <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} aria={ariaButton} />
-        <p className="mt-1.5 text-[13px] text-muted-foreground">אפשר לבחור עד 3 ערכים, זה יעזור לנו להתאים לכם את המרצה וההרצאה הנכונים</p>
-      </>
-    );
+    control = <ValueChips id={id} value={Array.isArray(value) ? value : []} values={values} onChange={onChange} invalid={!!error} aria={ariaButton} />;
   } else if (field.type === "radio") {
     control = <RadioOptions id={id} value={value} options={field.options} onChange={onChange} invalid={!!error} aria={{ ...aria, "aria-labelledby": `${id}-label` }} />;
   } else if (field.type === "time") {
@@ -78,7 +73,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
       </div>
     );
   } else {
-    control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
+    control = <input id={id} {...aria} placeholder={placeholderFor(rawField)} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
   return (
     <div className={inRow ? "flex h-full flex-col" : undefined}>
