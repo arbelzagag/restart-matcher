@@ -2,14 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Inbox, CalendarDays, CheckCircle2, Loader2 } from "lucide-react";
 import { listMyRequestCards, listMyLectures } from "@/lib/view-fns";
 import { useLecturerProfile } from "@/lib/lecturer-record";
-import { daysFromToday } from "@/lib/lecturer-format";
 import OverviewCard from "./OverviewCard";
 import OverviewItem from "./OverviewItem";
 
 const SHOWN = 3;
 const byDate = (a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999"));
-// הרצאה משובצת שמועדה עבר (עוד לא סומנה ״התקיימה״ / ״לא התקיימה״) — מוצגת באפור, אחרי ההרצאות שעוד לפניך.
-const isPast = (l) => !!l.date && daysFromToday(l.date) < 0;
 
 // עמוד הבית של המרצה: מבט תמציתי על פניות, הרצאות קרובות והרצאות שהתקיימו.
 export default function LecturerOverview() {
@@ -28,8 +25,7 @@ export default function LecturerOverview() {
   const cards = requests.data || [];
   const pending = cards.filter((r) => r.status === "pending" && !r.outcome && !r.locked).sort(byDate);
   const awaiting = cards.filter((r) => r.awaitingAssignment && !r.outcome);
-  const allUpcoming = lectures.data?.upcoming || [];
-  const upcoming = [...allUpcoming.filter((l) => !isPast(l)).sort(byDate), ...allUpcoming.filter(isPast).sort((a, b) => byDate(b, a))];
+  const upcoming = [...(lectures.data?.upcoming || [])].sort(byDate);
   const performed = [...(lectures.data?.performed || [])].sort((a, b) => byDate(b, a));
 
   return (
@@ -52,7 +48,7 @@ export default function LecturerOverview() {
         <OverviewCard icon={CalendarDays} title="הרצאות קרובות" count={upcoming.length} countLabel="משובצות" to="/lecturer/calendar" linkLabel="ללוח ההרצאות" delay={0.12}
           empty={!upcoming.length && "אין הרצאות משובצות כרגע"}>
           {upcoming.slice(0, SHOWN).map((l) => (
-            <OverviewItem key={l.id} to="/lecturer/lectures" item={l} past={isPast(l)} />
+            <OverviewItem key={l.id} to="/lecturer/lectures" item={l} />
           ))}
         </OverviewCard>
 
