@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, useRouter } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
+import LectureDetailsProvider from "@/components/lecturer/LectureDetailsProvider";
 import { lecturerNav } from "@/lib/nav";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import { useLecturerProfile } from "@/lib/lecturer-record";
@@ -37,7 +38,10 @@ function LecturerLayout() {
       profileTo="/lecturer/profile"
       avatarUrl={photoUrl}
     >
-      <Outlet />
+      {/* חלון ״פרטי ההרצאה״ אחד לכל עמודי המרצה — כל כרטיס הרצאה פותח אותו (lecture-details-context.js). */}
+      <LectureDetailsProvider>
+        <Outlet />
+      </LectureDetailsProvider>
     </AppLayout>
   );
 }

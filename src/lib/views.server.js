@@ -2,6 +2,7 @@
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 import { isDirectCheck } from "@/lib/answer-tag";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
@@ -237,7 +238,8 @@ export async function listOpportunityViews(service, query = {}) {
 }
 
 // תוצאת הפנייה להיסטוריה. null = הפנייה עדיין בתור פעיל.
-function outcomeOf(o, c, lecturerId) {
+// מיוצא גם לחלון פרטי ההרצאה (lecture-details.server.js) — כדי שהמצב שם יהיה זהה לכרטיסים.
+export function outcomeOf(o, c, lecturerId) {
   const assigned = o.assigned_lecturer_id || null;
   if (assigned && assigned !== lecturerId) return "הזימון נסגר";
   if (assigned === lecturerId) return o.operational_status === "completed" ? "התקיימה" : null;
@@ -248,6 +250,13 @@ function outcomeOf(o, c, lecturerId) {
   // תשובה (זמין / לא זמין) לא מוציאה את הפנייה מהתור — אפשר לשנות עד שניר סוגר את הזימון.
   return null;
 }
+
+// בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
+// מיוצא גם לחלון פרטי ההרצאה: בקשה כזו לא נפתחת שם, בדיוק כמו שהיא לא מוצגת בכרטיסים.
+export const cancelledForMe = (c, o) =>
+  c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
+  !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
+  !["did_not_happen", "future_opportunity"].includes(o.sales_status);
 
 // 5: כרטיס בקשת זמינות למרצה — רק השדות המותרים, רק בבקשות שנשלחו אליו.
 export async function listRequestCards(service, lecturerId) {
@@ -262,12 +271,10 @@ export async function listRequestCards(service, lecturerId) {
   ]);
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+  // פרטי איש הקשר נחשפים למרצה רק בהרצאה שהוא שובץ אליה.
+  const mineContactIds = [...opps.values()].filter((o) => o.assigned_lecturer_id === lecturerId && o.requester_contact_id).map((o) => o.requester_contact_id);
+  const con = byId(mineContactIds.length ? await all(E.Contact, { id: { $in: [...new Set(mineContactIds)] } }) : []);
 
-  // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
-  const cancelledForMe = (c, o) =>
-    c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
-    !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
-    !["did_not_happen", "future_opportunity"].includes(o.sales_status);
   return checks
     .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)))
     .map((c) => {
@@ -275,8 +282,15 @@ export async function listRequestCards(service, lecturerId) {
       const assigned = o.assigned_lecturer_id || null;
       return {
         id: c.id,
+        // מזהה ההזמנה — לפתיחת חלון פרטי ההרצאה המלאים (מזהה הכרטיס הוא של בקשת הזמינות).
+        opportunityId: o.id,
         status: ANSWER[c.availability_request_status] || "pending",
         org: acc.get(o.account_id)?.account_name || "",
+        customerType: acc.get(o.account_id)?.customer_type || "",
+        ...(assigned === lecturerId ? {
+          contact: con.get(o.requester_contact_id)?.full_name || o.requester_name || "",
+          contactPhone: con.get(o.requester_contact_id)?.phone || o.requester_phone || "",
+        } : {}),
         // נושא ההרצאה לבד; הערכים שהלקוח ביקש — רשימה נפרדת (כמו ביומן המרצה).
         topic: o.requested_topic || TOPIC_TBD,
         values: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
@@ -362,18 +376,24 @@ export async function listPerformedLecturesLean(service, lecturerId) {
 
 // ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — בלי שום נתון כספי.
 export async function listMyLectureViews(service, lecturerId) {
-  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
+  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: LECTURE_STATUSES } });
   const toLecture = (o) => ({
     id: o.id,
     date: o.date,
     time: o.time,
     topic: lecturerTopic(o),
     org: o.org,
+    customerType: o.customerType,
+    format: o.format,
     location: o.location,
-    participants: o.actualAttendees ?? o.participants ?? 0,
+    contact: o.contact,
+    contactPhone: o.contactPhone,
+    // בלי מספר משתתפים — null (ולא 0), כדי שהכרטיס לא יציג ״0 משתתפים״.
+    participants: o.actualAttendees ?? o.participants ?? null,
   });
   return {
-    upcoming: opps.filter((o) => o.opStatus === "assigned").map(toLecture),
-    performed: opps.filter((o) => o.opStatus === "completed").map(toLecture),
+    // אותו כלל כמו לוח השנה של המרצה — lecture-phase.js.
+    upcoming: opps.filter((o) => lecturePhase(o.opStatus) === "upcoming").map(toLecture),
+    performed: opps.filter((o) => lecturePhase(o.opStatus) === "past").map(toLecture),
   };
 }
