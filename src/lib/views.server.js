@@ -275,8 +275,17 @@ export async function listRequestCards(service, lecturerId) {
   const mineContactIds = [...opps.values()].filter((o) => o.assigned_lecturer_id === lecturerId && o.requester_contact_id).map((o) => o.requester_contact_id);
   const con = byId(mineContactIds.length ? await all(E.Contact, { id: { $in: [...new Set(mineContactIds)] } }) : []);
 
+  // בקשה ישנה שבוטלה, כשלאותו מרצה יש בקשה חדשה יותר לאותה הרצאה — לא מוצגת. קורה אחרי שחזור הרצאה שבוטלה,
+  // או כשבקשה בוטלה ונשלחה שוב. בלי זה ההרצאה הייתה מופיעה פעמיים (למשל שתי שורות ״התקיימה״ בהיסטוריה).
+  const newest = new Map();
+  for (const c of checks) {
+    const t = String(c.created_date || "");
+    if (t > (newest.get(c.opportunity_id) || "")) newest.set(c.opportunity_id, t);
+  }
+  const superseded = (c) => c.availability_request_status === "cancelled" && String(c.created_date || "") < (newest.get(c.opportunity_id) || "");
+
   return checks
-    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)))
+    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)) && !superseded(c))
     .map((c) => {
       const o = opps.get(c.opportunity_id);
       const assigned = o.assigned_lecturer_id || null;

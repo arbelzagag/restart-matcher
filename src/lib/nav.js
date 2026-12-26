@@ -1,7 +1,9 @@
-import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Building2, IdCard, ClipboardList } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, CalendarRange, Building2, IdCard, ClipboardList } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
+  // יומן חודשי של ההרצאות וארכיון (התקיימו ובוטלו). הלוח הראשי נשאר לפניות שבטיפול.
+  { to: "/lectures", label: "לוח הרצאות", icon: CalendarRange },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   // badgeKey: מונה מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו (AppLayout ממלא אותו; אין שינויים — אין מונה).
   { to: "/lecturers", label: "מאגר מרצים", icon: Users, badgeKey: "lecturerChanges" },
