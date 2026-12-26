@@ -42,7 +42,8 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       {open && <OpenDateBadge size="md" className="mb-3" />}
       <div className="mb-4">
         <LectureCardHead item={request} size="lg" onOpen={onOpen}>
-          {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+          {/* ״הצג בלוח״ — רק כשהבקשה מופיעה בלוח (מהיום והלאה). */}
+          {request.date && onShowCalendar && days >= 0 && <ShowInCalendarButton onClick={onShowCalendar} />}
           {days != null && (
             <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e0f4f7] px-3 py-1 text-[13px] font-semibold text-[#00808f]">
               {relativeLabel(days)}

@@ -1,5 +1,7 @@
 // אירועי לוח ההרצאות של מרצה: הרצאות שנקבעו לו, ופניות פתוחות שענה "זמין" או שטרם ענה עליהן.
 // לא מוצגים: פניות שבוטלו, שענה "לא זמין", או שההזדמנות שלהן שובצה / נסגרה.
+// הרצאות שלו מוצגות גם בעבר (kind "past", באפור): שהתקיימו, או שעדיין משובצות ומועדן עבר — כדי שהלוח ייתן תמונה מלאה.
+// פניות (בקשות זמינות) — רק מהיום והלאה. הרצאות שבוטלו / לא התקיימו — לא מוצגות.
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const CLOSED_OP = ["completed", "cancelled", "not_held"];
 const datePart = (dt) => (dt ? String(dt).slice(0, 10) : "");
@@ -10,7 +12,7 @@ const oppTime = (o) => (o.confirmed_datetime ? timePart(o.confirmed_datetime) : 
 export async function listCalendarEvents(service, lecturerId) {
   const E = service.entities;
   const [assignedRes, checksRes] = await Promise.all([
-    E.Opportunity.filter({ assigned_lecturer_id: lecturerId, operational_status: "assigned" }, { limit: 300 }),
+    E.Opportunity.filter({ assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } }, { limit: 300 }),
     E.AvailabilityCheck.filter(
       { lecturer_id: lecturerId, delivery_status: { $ne: "draft" }, availability_request_status: { $in: ["pending", "available"] } },
       { limit: 300 }
@@ -42,24 +44,26 @@ export async function listCalendarEvents(service, lecturerId) {
     location: o.confirmed_location || o.requested_location || "",
   });
 
-  const events = [
-    ...assigned.map((o) => ({ id: o.id, kind: "assigned", date: oppDate(o), time: oppTime(o), ...base(o) })),
-    ...checks
-      .filter((c) => openOpps.has(c.opportunity_id))
-      .map((c) => {
-        const o = openOpps.get(c.opportunity_id);
-        return {
-          id: c.id,
-          kind: c.availability_request_status === "available" ? "available" : "pending",
-          date: c.proposed_datetime ? datePart(c.proposed_datetime) : oppDate(o),
-          time: c.proposed_datetime ? timePart(c.proposed_datetime) : oppTime(o),
-          ...base(o),
-        };
-      }),
-  ];
-
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
-  return events
-    .filter((e) => e.date && e.date >= today)
-    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  // הרצאה שהתקיימה, או שמועדה עבר — ״עברה״ (אפור). הרצאה מהיום והלאה שעדיין משובצת — ״נקבעה״.
+  const lectureKind = (o, date) => (o.operational_status === "completed" || date < today ? "past" : "assigned");
+
+  const lectures = assigned
+    .map((o) => ({ id: o.id, kind: lectureKind(o, oppDate(o)), date: oppDate(o), time: oppTime(o), ...base(o) }))
+    .filter((e) => e.date);
+  const requests = checks
+    .filter((c) => openOpps.has(c.opportunity_id))
+    .map((c) => {
+      const o = openOpps.get(c.opportunity_id);
+      return {
+        id: c.id,
+        kind: c.availability_request_status === "available" ? "available" : "pending",
+        date: c.proposed_datetime ? datePart(c.proposed_datetime) : oppDate(o),
+        time: c.proposed_datetime ? timePart(c.proposed_datetime) : oppTime(o),
+        ...base(o),
+      };
+    })
+    .filter((e) => e.date && e.date >= today);
+
+  return [...lectures, ...requests].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 }

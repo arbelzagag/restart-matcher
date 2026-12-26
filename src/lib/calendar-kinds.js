@@ -1,6 +1,6 @@
-import { CalendarCheck, Send, CircleDashed } from "lucide-react";
+import { CalendarCheck, Send, CircleDashed, History } from "lucide-react";
 
-// שלושת סוגי האירועים בלוח — צבע ואייקון קבועים לכל סוג.
+// סוגי האירועים בלוח — צבע ואייקון קבועים לכל סוג. past — הרצאה שלי שעברה (התקיימה או שמועדה עבר), באפור.
 export const KINDS = {
   assigned: {
     label: "נקבעה",
@@ -26,6 +26,15 @@ export const KINDS = {
     dot: "bg-[#d99a1e]",
     bar: "border-r-[#d99a1e]",
   },
+
+  past: {
+    label: "הרצאה שעברה",
+    icon: History,
+    chip: "bg-[#eef2f3] text-[#5d7378] border-[#d5e0e2]",
+    fill: "bg-[#e9eeef] text-[#5d7378]",
+    dot: "bg-[#8a9ca0]",
+    bar: "border-r-[#a3b3b6]",
+  },
 };
 
-export const KIND_ORDER = ["assigned", "available", "pending"];
+export const KIND_ORDER = ["assigned", "available", "pending", "past"];

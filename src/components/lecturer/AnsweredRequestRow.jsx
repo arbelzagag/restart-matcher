@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { formatDateLong } from "@/lib/lecturer-format";
+import { formatDateLong, daysFromToday } from "@/lib/lecturer-format";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
 import LectureOpenable from "@/components/lecturer/LectureOpenable";
 import { ChevronLeft } from "lucide-react";
@@ -60,7 +60,8 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
         </div>
         {(locked || !onChange) && <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>}
         {/* ״הצג בלוח״ בתוך שורה — במובייל הוא לא נמתח לכל הרוחב. */}
-        {request.date && onShowCalendar && (
+        {/* ״הצג בלוח״ — רק כשהאירוע מופיע בלוח: בקשה מהיום והלאה, או הרצאה שאני משובץ אליה (מוצגת גם בעבר). */}
+        {request.date && onShowCalendar && (request.assignedToMe || daysFromToday(request.date) >= 0) && (
           <div className="flex shrink-0" data-no-open>
             <ShowInCalendarButton onClick={onShowCalendar} />
           </div>
