@@ -1,3 +1,4 @@
+import { topicLine } from "@/lib/topic-label";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -46,7 +47,7 @@ export function ClientProfile({ opportunity: o, onUpdate }) {
             <h1 className="text-[28px] font-bold text-foreground">{o.org || o.contact || "פנייה"}</h1>
             <StatusBadge status={o.status} />
           </div>
-          <p className="mt-1.5 text-[16px] text-muted-foreground">{o.contact} · {o.topic || "נושא לא הוגדר"}</p>
+          <p className="mt-1.5 text-[16px] text-muted-foreground">{o.contact} · {topicLine(o.topic)}</p>
         </div>
         {o.boardState === "open" && o.opStatus !== "completed" && (
           <CancelLectureButton opportunityId={o.id} invitedCount={(o.invited || []).filter((r) => r.sendStatus !== "draft").length} className="mt-2" />

@@ -7,7 +7,10 @@ export default function ClosedInquiryNotice({ opportunity }) {
   const title = cancelled
     ? opportunity.lecturer ? "ההרצאה בוטלה" : "הפנייה בוטלה"
     : opportunity.opStatus === "not_held" ? "ההרצאה לא התקיימה" : "הפנייה נסגרה כהזדמנות עתידית";
-  const reason = opportunity.lossReason ? labelOf("loss_reason", opportunity.lossReason) : "";
+  // הרצאה שלא התקיימה — הסיבה שניר בחר בלוח; ביטול — סיבת הביטול הקיימת.
+  const reason = opportunity.opStatus === "not_held"
+    ? opportunity.notHeldReason ? labelOf("not_held_reason", opportunity.notHeldReason) : ""
+    : opportunity.lossReason ? labelOf("loss_reason", opportunity.lossReason) : "";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border/70 bg-card px-5 py-3">
       <span className="inline-flex items-center gap-1.5 text-[15px] font-bold text-foreground">
@@ -15,7 +18,7 @@ export default function ClosedInquiryNotice({ opportunity }) {
       </span>
       {reason && (
         <span className="text-[13px] text-muted-foreground">
-          סיבת הביטול: <span className="font-semibold text-foreground">{reason}</span>
+          {opportunity.opStatus === "not_held" ? "סיבה" : "סיבת הביטול"}: <span className="font-semibold text-foreground">{reason}</span>
         </span>
       )}
       <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>

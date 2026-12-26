@@ -20,7 +20,9 @@ const oppDate = (o) => (o.confirmed_datetime ? datePart(o.confirmed_datetime) : 
 const oppTime = (o) => (o.confirmed_datetime ? timePart(o.confirmed_datetime) : o.requested_time || "");
 
 // אותן תוויות כמו בכרטיס ״פנייה שנענתה״ (AnsweredRequestRow), כדי שהמרצה יראה אותו ניסוח בכל מקום.
-const ANSWERED = { available: "אני זמין", alternative: "מועד אחר", unavailable: "לא זמין" };
+const ANSWERED = { available: "המועד מתאים לי", alternative: "מועד אחר", unavailable: "המועד לא מתאים לי" };
+// מועד פתוח (בקשה שנשלחה בלי תאריך ושעה): אותו ניסוח כמו בכרטיס — עניין, לא זמינות.
+const ANSWERED_OPEN = { available: "יש לי עניין", alternative: "הצעת מועדים", unavailable: "לא מתאים לי" };
 
 // מצב ההרצאה מנקודת המבט של המרצה. key — לצבע בממשק; label — הטקסט בשורת ״מצב ותיאום״.
 function stateOf(o, c, lecturerId) {
@@ -35,10 +37,11 @@ function stateOf(o, c, lecturerId) {
   if (outcome) return { key: outcome === "הזימון בוטל" ? "cancelled" : "closed", label: outcome };
   if (c.availability_request_status === "pending") return { key: "pending", label: "ממתין לתשובתך" };
   const answer = c.availability_request_status === "available" ? "available" : c.alt_datetime ? "alternative" : "unavailable";
-  return { key: answer, label: `ענית: ${ANSWERED[answer]} · ממתין להחלטת שיבוץ` };
+  const labels = c.proposed_datetime ? ANSWERED : ANSWERED_OPEN;
+  return { key: answer, label: `ענית: ${labels[answer]} · ממתין להחלטת שיבוץ` };
 }
 
-// היום לפי שעון ישראל — הלוח מציג רק אירועים מהיום והלאה.
+// היום לפי שעון ישראל — בקשות מוצגות בלוח רק מהיום והלאה (הרצאות — גם בעבר).
 const todayIL = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
 
 export async function lectureDetailsFor(service, lecturerId, opportunityId) {
@@ -74,13 +77,13 @@ export async function lectureDetailsFor(service, lecturerId, opportunityId) {
   const date = fromCheck ? datePart(check.proposed_datetime) : oppDate(o) || datePart(check?.proposed_datetime);
   const time = fromCheck ? timePart(check.proposed_datetime) : oppTime(o) || timePart(check?.proposed_datetime);
 
-  // ״הצג בלוח״: רק אירוע שמופיע בלוח המרצה (calendar.server.js) — הרצאה משובצת, או בקשה פתוחה שטרם ענה / ענה ״זמין״,
-  // ורק מהיום והלאה. calendarId = מזהה האירוע בלוח, כדי להדגיש אותו.
+  // ״הצג בלוח״: רק אירוע שמופיע בלוח המרצה (calendar.server.js). calendarId = מזהה האירוע בלוח, כדי להדגיש אותו.
+  // הרצאה שלי (משובצת או שהתקיימה) — מופיעה בלוח בכל תאריך, גם בעבר (באפור).
+  // בקשה פתוחה שטרם ענה / ענה ״זמין״ — רק מהיום והלאה.
   const oppOpen = !o.assigned_lecturer_id && !CLOSED_OP.includes(o.operational_status) && !CLOSED_SALES.includes(o.sales_status);
-  const calendarId =
-    mine && o.operational_status === "assigned" ? o.id
-      : open && oppOpen && ["pending", "available"].includes(check.availability_request_status) ? check.id
-        : null;
+  const myLecture = mine && ["assigned", "completed"].includes(o.operational_status);
+  const openRequest = open && oppOpen && ["pending", "available"].includes(check.availability_request_status);
+  const calendarId = !date ? null : myLecture ? o.id : openRequest && date >= todayIL() ? check.id : null;
 
   // משתתפים: אחרי שההרצאה התקיימה — המספר בפועל אם נרשם; אחרת ההערכה, או הטקסט/הטווח שנמסר.
   const actual = o.operational_status === "completed" && o.actual_attendees != null;
@@ -114,6 +117,8 @@ export async function lectureDetailsFor(service, lecturerId, opportunityId) {
     altDate: open ? datePart(check.alt_datetime) : "",
     altTime: open ? timePart(check.alt_datetime) : "",
     note: open ? check.response_note || "" : "",
-    calendarId: calendarId && date && date >= todayIL() ? calendarId : null,
+    calendarId,
+    // מועד פתוח — בקשה פתוחה שנשלחה בלי תאריך ושעה (כמו openDate בכרטיסי הפניות).
+    openDate: !!open && !check.proposed_datetime,
   };
 }

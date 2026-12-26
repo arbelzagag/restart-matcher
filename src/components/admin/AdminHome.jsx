@@ -21,6 +21,11 @@ export function AdminHome() {
     const names = new Map(lecturers.map((l) => [l.id, l.name]));
     return (id) => names.get(id) || "";
   }, [lecturers]);
+  // פרטי המרצה (שם וטלפון) — לחלוניות ולוואטסאפ מתוך הכרטיס.
+  const lecturerOf = useMemo(() => {
+    const byId = new Map(lecturers.map((l) => [l.id, l]));
+    return (id) => byId.get(id) || null;
+  }, [lecturers]);
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
@@ -150,6 +155,7 @@ export function AdminHome() {
                 onToggle={() => toggleGroup(g)}
                 byStatus={byStatus}
                 nameOf={nameOf}
+                lecturerOf={lecturerOf}
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}

@@ -5,7 +5,8 @@ import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
-import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf } from "@/lib/inquiry";
+import ReleaseAssignmentDialog from "./ReleaseAssignmentDialog";
+import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
 import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
@@ -38,6 +39,25 @@ import useInquiryActions from "./useInquiryActions";
 import ActionBar from "./ActionBar";
 import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
+
+// הבחירה בלשונית המרצים נשמרת לפנייה בזיכרון הכרטיסייה (sessionStorage) — נמחקת כשהכרטיסייה נסגרת.
+const pickKey = (id) => `inquiry-pick:${id}`;
+function readPick(id) {
+  if (!id || typeof window === "undefined") return null;
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(pickKey(id)) || "null");
+    return v && Array.isArray(v.selected) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function writePick(id, value) {
+  try {
+    window.sessionStorage.setItem(pickKey(id), JSON.stringify(value));
+  } catch {
+    /* זיכרון הדפדפן לא זמין — הבחירה פשוט לא תישמר */
+  }
+}
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
 
 const GROUP_KEY = {
@@ -48,7 +68,7 @@ const GROUP_KEY = {
   "פרטי העסקה": "deal",
 };
 // הקבוצה שאליה שייך כל פרט — לפתיחה ולמיקוד כשלוחצים על פרט חסר.
-const GROUP_OF_FIELD = Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]])));
+const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]]))), valueIds: "content" };
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
@@ -64,6 +84,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [accountId, setAccountId] = useState(null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
+  // חלון ביטול השיבוץ (החלפת מרצה) — גם כשמנסים לחזור אחורה בזמן שיש מרצה משובץ.
+  const [releasing, setReleasing] = useState(false);
   // חיווי עדין מתחת למחוון השלבים כשמעבר שלב חסום — במקום הודעה קופצת.
   const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
@@ -87,7 +109,7 @@ export default function InquiryWorkspace({ opportunity }) {
     match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
-      const key = FIELD_KEYS.find((k) => errs[k]);
+      const key = [...FIELD_KEYS, "valueIds"].find((k) => errs[k]);
       if (key) focusField(key);
     },
   });
@@ -109,12 +131,17 @@ export default function InquiryWorkspace({ opportunity }) {
   }, [opportunity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // בקשת הלקוח מהטופס שעוד לא נשלחה — מסומנת מראש.
+  // חזרה מכרטיס מרצה (באותה כרטיסייה) — הבחירה והלשונית שהיו נשמרות בדפדפן לפנייה הזו, וחוזרות כמו שהיו.
   useEffect(() => {
     const sentIds = new Set((opportunity?.invited || []).map((r) => r.lecturerId));
-    setSelected((opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
-    setLecturerView(null);
+    const kept = readPick(opportunity?.id);
+    setSelected((kept ? kept.selected : opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
+    setLecturerView(kept?.view || null);
     setCelebration(null);
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (opportunity?.id) writePick(opportunity.id, { selected, view: lecturerView });
+  }, [opportunity?.id, selected, lecturerView]);
 
   // אישור נקבע בשרת בשמירה: ערך שהמנהל הזין או עדכן מאושר אוטומטית. ריקון הערך מבטל את האישור.
   const set = (key, val) => {
@@ -198,6 +225,8 @@ export default function InquiryWorkspace({ opportunity }) {
     if (stageNum === 1 && n >= 2 && !opportunity.callCompletedAt) {
       return setNotice("המעבר לשלב הבא נפתח אחרי סימון «השיחה התקיימה»");
     }
+    // חזרה אחורה עם מרצה משובץ: קודם ביטול שיבוץ מפורש (סיבה והודעה למרצה), ומשם אפשר להמשיך אחורה.
+    if (n < stageNum && opportunity.lecturer && n <= 4) return setReleasing(true);
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
@@ -295,7 +324,9 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // קבוצה עם שדה חסר או לא מאושר נשארת פתוחה — מידע שמעכב התקדמות אינו מוסתר.
   const groupAttention = (group) =>
-    group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key))));
+    group.fields.some((f) => !skip.includes(f.key) && (attentionKeys.has(f.key) || (excluded.includes(f.key) && !isFilled(form, f.key)))) ||
+    // הערכים מוצגים בקבוצת התוכן — חסרים בהם פותחים אותה.
+    (group.title === GROUP_TITLES.content && attentionKeys.has("valueIds"));
   // תצוגה מול עריכה: תמונת מצב בכניסה לעריכה, ושחזור הערכים בביטול — בלי לשנות את מנגנון השמירה.
   const snapshotOf = (keys) => ({
     values: Object.fromEntries(keys.map((k) => [k, form[k]])),
@@ -311,6 +342,13 @@ export default function InquiryWorkspace({ opportunity }) {
     editRef.current += 1;
   };
 
+  // כוכבית = מה שעוד נדרש לצעד הבא בשלב הנוכחי (ולא ״חובה לתמיד״): עד השליחה — פרטי השליחה,
+  // בבדיקת זמינות ובשיבוץ — גם מה שנדרש לשיבוץ, ומהשיבוץ והלאה — בלי כוכביות. פרט שמולא ואושר — בלי כוכבית.
+  const neededKeys = isNew || completed || stageNum >= 5 ? [] : [
+    ...requiredKeys(form, excluded), "valueIds",
+    ...(stageNum >= 3 ? ASSIGN_ONLY_KEYS : []),
+  ];
+
   const groupProps = (group, variant = "card", tone = FAMILIES.sales) => {
     const key = GROUP_KEY[group.title];
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
@@ -325,6 +363,7 @@ export default function InquiryWorkspace({ opportunity }) {
       anchorId: `group-${key}`,
       // פנייה חדשה: כוכבית רק על פרטי הלקוח הנדרשים לפתיחה; יתר הפרטים ללא סימון חובה.
       starKeys: isNew ? manualRequired(form) : null,
+      neededKeys: isNew ? null : neededKeys,
       onSave: actions.save,
       snapshot: snapshotOf,
       restore: restoreOf,
@@ -351,9 +390,16 @@ export default function InquiryWorkspace({ opportunity }) {
           extraKeys={["valueIds", "clientNotes"]}
           footer={({ readOnly }) => (
             <div className="mt-0.5 space-y-2.5">
-              <div>
-                <div className="mb-1 text-[12px] font-semibold text-muted-foreground">ערכים חשובים ללקוח</div>
+              <div id="field-valueIds" tabIndex={-1} className="scroll-mt-24 rounded-md focus:outline-none">
+                <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+                  ערכים חשובים ללקוח
+                  {/* חובה: לפחות ערך אחד — בפתיחה ועד השליחה למרצים. */}
+                  {(isNew || (neededKeys.includes("valueIds") && !(form.valueIds || []).length)) && (
+                    <span aria-hidden="true" className="-ms-0.5 text-[13px] font-bold leading-none text-destructive/80">*</span>
+                  )}
+                </div>
                 <ClientValuesEditor value={form.valueIds} onChange={(v) => set("valueIds", v)} readOnly={readOnly} />
+                {errors.valueIds && <p className="mt-1 text-[12px] font-medium text-destructive">{errors.valueIds}</p>}
               </div>
               <InquiryNotesBlock clientNotes={form.clientNotes} set={set} readOnly={readOnly} />
             </div>
@@ -375,9 +421,12 @@ export default function InquiryWorkspace({ opportunity }) {
       onSend={send}
       onCancelInvite={(checkId, lecturerId) => actions.cancelInvite(checkId).then((ok) => ok && setSelected((s) => s.filter((x) => x !== lecturerId)))}
       onAltDate={actions.answerAltDate}
+      onRecordAnswer={actions.recordAnswer}
+      onClearAnswer={actions.clearRecordedAnswer}
+      onResendDate={actions.resendDate}
       canSend={canSend}
       blockers={sendReasonsShort}
-      override={{ labels: overrideLabels, on: overriding, set: setSendOverride }}
+      override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: !isFilled(form, "date") || !isFilled(form, "time") }}
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
@@ -399,8 +448,14 @@ export default function InquiryWorkspace({ opportunity }) {
   };
   // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
   const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
-  // החלפת מרצה — דרך אישור החזרה לבדיקת זמינות (המנגנון הקיים). פתיחה או ביטול של האישור אינם משנים את השיבוץ.
-  const replaceLecturer = () => setBackTo(3);
+  // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
+  const replaceLecturer = () => setReleasing(true);
+  // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
+  const pickAgain = (ids) => {
+    setCelebration(null);
+    setSelected((s) => [...new Set([...s, ...ids])]);
+    setLecturerView("candidates");
+  };
   // שלב 5: המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, בירוק של תפעול וביצוע.
   const assignArea = showAssign && !completed && (stageNum === 5 && celebration
     ? {
@@ -547,7 +602,18 @@ export default function InquiryWorkspace({ opportunity }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
-      <BackStageDialog current={stageNum} target={backTo} releasesLecturer={!!opportunity?.lecturer && backTo <= 4} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      {!isNew && (
+        <ReleaseAssignmentDialog
+          open={releasing}
+          onClose={() => setReleasing(false)}
+          lecturer={lecturerOf(opportunity.lecturer)}
+          org={opportunity.org}
+          date={form.date}
+          onRelease={(payload) => actions.releaseAssignment(payload).then((res) => { if (res?.ok) setCelebration(null); return res; })}
+          onPick={pickAgain}
+        />
+      )}
     </div>
   );
 }

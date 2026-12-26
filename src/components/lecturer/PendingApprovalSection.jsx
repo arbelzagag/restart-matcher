@@ -27,7 +27,7 @@ export default function PendingApprovalSection({ events }) {
                 {onOpen && <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
               </LectureCardHead>
               {/* אותו ניסוח כמו בכרטיס ״פנייה שנענתה״ ובחלון פרטי ההרצאה. */}
-              <LectureCardFacts item={e} status="ענית: אני זמין · ממתין להחלטת שיבוץ" />
+              <LectureCardFacts item={e} status="ענית: המועד מתאים לי · ממתין להחלטת שיבוץ" />
             </LectureOpenable>
           );
         })}

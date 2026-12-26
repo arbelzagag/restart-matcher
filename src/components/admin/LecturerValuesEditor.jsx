@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { adminLoadLecturerValues, adminSetLecturerValues, MAX_LECTURER_VALUES } from "@/lib/lecturer-values-fns";
 import MultiSelectDropdown from "@/components/contact-form/MultiSelectDropdown";
 
-// תגיות הערכים של המרצה — ניר בוחר עד 3. onSaved מקבל את שמות הערכים החדשים.
+// תגיות הערכים של המרצה — ניר בוחר עד 5. onSaved מקבל את שמות הערכים החדשים.
 export default function LecturerValuesEditor({ lecturerId, topics, onSaved }) {
   const load = useServerFn(adminLoadLecturerValues);
   const setValues = useServerFn(adminSetLecturerValues);

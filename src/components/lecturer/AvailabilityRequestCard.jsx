@@ -9,6 +9,7 @@ import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarB
 import LectureOpenable from "@/components/lecturer/LectureOpenable";
 import { ChevronLeft } from "lucide-react";
 import { useLectureDetails } from "@/lib/lecture-details-context";
+import OpenDateBadge from "@/components/OpenDateBadge";
 
 // שלוש תשובות, שלוש שפות צבע — כמו הזמנה ביומן: כן בירוק, לא באדום רך, אולי בענבר.
 const BTN =
@@ -26,16 +27,19 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
   const values = request.values || [];
   // לחיצה על הכרטיס פותחת את פרטי ההרצאה המלאים — חוץ מכפתורי התשובה, ״הצג בלוח״ וטופס המועד החלופי.
   const onOpen = openLecture && request.opportunityId ? () => openLecture(request.opportunityId, request) : null;
+  // מועד פתוח: הבקשה נשלחה בלי תאריך ושעה — שואלים על עניין, לא על זמינות.
+  const open = !!request.openDate;
 
   return (
     <LectureOpenable
       as="article"
       onOpen={onOpen}
       hasActions
-      className={`mb-5 rounded-[14px] border border-[#d5e2e4] bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
-        primary ? "border-t-4 border-t-[#00ACC1]" : ""
+      className={`mb-5 rounded-[14px] border bg-white px-6 py-6 shadow-[0_4px_16px_rgba(37,56,61,0.06)] ${
+        open ? "border-[1.5px] border-dashed border-[#9d92e6]" : `border-[#d5e2e4] ${primary ? "border-t-4 border-t-[#00ACC1]" : ""}`
       }`}
     >
+      {open && <OpenDateBadge size="md" className="mb-3" />}
       <div className="mb-4">
         <LectureCardHead item={request} size="lg" onOpen={onOpen}>
           {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
@@ -62,9 +66,13 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         <LectureCardFacts item={request} status={`ממתין לתשובתך · ${participants}${request.audience ? ` · ${request.audience}` : ""}`} />
       </div>
 
-      {!request.locked && (
+      {!request.locked && (open ? (
+        <p className="mb-3 rounded-[10px] bg-[#f6f5fe] px-3 py-2 text-[14px] leading-relaxed text-[#3d3394]">
+          ההרצאה עוד בשלבי תכנון והמועד פתוח. אם היא מתאימה לך, אפשר לסמן שיש לך עניין או להציע מועדים שנוחים לך.
+        </p>
+      ) : (
         <p className="mb-3 text-[13.5px] text-[#5d7378]">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>
-      )}
+      ))}
 
       {/* אזור הפעולות — לחיצה בו (גם ברווח בין הכפתורים) לא פותחת את פרטי ההרצאה. */}
       <div data-no-open>
@@ -72,17 +80,17 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
         {request.locked ? (
           <p key="locked" className="rounded-[10px] bg-[#EEF4F4] px-4 py-3 text-[15px] text-[#5d7378]">השיבוץ להרצאה הזו נסגר — תודה על הזמינות</p>
         ) : showAlt ? (
-          <AltDateForm key="alt" onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
+          <AltDateForm key="alt" open={open} onSubmit={onRespond} onCancel={() => setShowAlt(false)} />
         ) : (
           <div key="actions" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button onClick={() => onRespond({ answer: "available" })} className={`${BTN} ${BTN_YES}`}>
-              <Check className="h-[18px] w-[18px]" /> אני זמין
+              <Check className="h-[18px] w-[18px]" /> {open ? "יש לי עניין" : "המועד מתאים לי"}
             </button>
             <button onClick={() => onRespond({ answer: "unavailable" })} className={`${BTN} ${BTN_NO}`}>
-              <X className="h-[18px] w-[18px]" /> לא זמין
+              <X className="h-[18px] w-[18px]" /> {open ? "לא מתאים לי" : "המועד לא מתאים לי"}
             </button>
             <button onClick={() => setShowAlt(true)} className={`${BTN} ${BTN_ALT}`}>
-              <CalendarClock className="h-[18px] w-[18px]" /> הצע מועד אחר
+              <CalendarClock className="h-[18px] w-[18px]" /> {open ? "מועדים שנוחים לי" : "להציע מועד אחר"}
             </button>
           </div>
         )}

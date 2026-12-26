@@ -6,6 +6,7 @@ const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // המועד החלופי שהמרצה הציע — מוצג בנפרד מהמועד המקורי, עם אישור המועד או הצעת מועד נגדי.
 // התצוגה כאן אינה אישור של המועד המבוקש; שום מועד אינו מתעדכן אוטומטית.
 export default function AltDateProposal({ invite, original, busy, onAnswer }) {
+  const open = !!invite.openDate;
   const [counter, setCounter] = useState(false);
   const [date, setDate] = useState(invite.altDate || "");
   const [time, setTime] = useState(invite.altTime || "");
@@ -20,16 +21,19 @@ export default function AltDateProposal({ invite, original, busy, onAnswer }) {
   return (
     <div className="w-full border-t border-board-sales/20 bg-board-sales-soft/50 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-          המועד המקורי:
-          <span className="font-semibold tabular-nums text-foreground">
-            {original?.date ? fmt(original.date) : "—"}
-            {original?.time && ` · ${original.time}`}
+        {/* בבקשה עם מועד פתוח אין ״מועד מקורי״ — ההצעה של המרצה יכולה להפוך למועד הפנייה. */}
+        {!open && (
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+            המועד המקורי:
+            <span className="font-semibold tabular-nums text-foreground">
+              {original?.date ? fmt(original.date) : "—"}
+              {original?.time && ` · ${original.time}`}
+            </span>
           </span>
-        </span>
+        )}
         <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-board-sales">
           <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-          המועד שהמרצה הציע:
+          {open ? "מועד שהמרצה הציע:" : "המועד שהמרצה הציע:"}
           <span className="font-bold tabular-nums">
             {fmt(invite.altDate)}
             {invite.altTime && ` · ${invite.altTime}`}
@@ -37,14 +41,17 @@ export default function AltDateProposal({ invite, original, busy, onAnswer }) {
         </span>
         <div className="ms-auto flex items-center gap-1.5">
           <button type="button" disabled={busy} onClick={() => act("accept")} className="btn-primary h-8 px-3 text-[13px]">
-            {doing === "accept" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} אישור המועד
+            {doing === "accept" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} {open ? "קביעת המועד לפנייה" : "אישור המועד"}
           </button>
           <button type="button" disabled={busy} onClick={() => setCounter((v) => !v)} className="btn-ghost h-8 px-3 text-[13px]">
-            מועד נגדי
+            {open ? "מועד אחר" : "מועד נגדי"}
           </button>
         </div>
       </div>
-      {invite.note && <p className="mt-1.5 text-[12px] text-muted-foreground">״{invite.note}״</p>}
+      {invite.note && (
+        <p className="mt-1.5 text-[12px] text-muted-foreground">{open ? "מועדים נוספים שהוצעו: " : ""}״{invite.note}״</p>
+      )}
+      {open && <p className="mt-1 text-[12px] text-muted-foreground">קביעת המועד מעדכנת את מועד הפנייה, והמרצה הזה נחשב זמין למועד</p>}
       {counter && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-9 rounded-lg border border-border bg-card px-2 text-[14px]" />

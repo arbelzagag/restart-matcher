@@ -2,13 +2,14 @@ import { Building2, User, MapPin, Activity, Phone } from "lucide-react";
 import { formatDateLong } from "@/lib/lecturer-format";
 import { formatIlPhone as formatPhone } from "@/lib/phone-format";
 import { placeOf } from "@/components/lecturer/LectureCardFacts";
+import { OPEN_DATE_TEXT } from "@/components/lecturer/LectureCardHead";
 import { cn } from "@/lib/utils";
 
 // גרסה קומפקטית של כרטיס ההרצאה — אותה היררכיה: סוג לקוח ושמו · מועד, ואז מקום ופורמט · מצב ותיאום · פרטי קשר.
 // inherit — צבעי הטקסט נלקחים מהרקע (למשל בלוק צבעוני ביומן).
 export default function LectureCardCompact({ item, status, showDate = true, inherit = false, aside }) {
   const Icon = item.customerType === "individual" ? User : Building2;
-  const when = [showDate && (item.date ? formatDateLong(item.date) : "מועד יימסר בהמשך"), item.time].filter(Boolean).join(" · ");
+  const when = item.openDate && !item.date ? (showDate ? OPEN_DATE_TEXT : "") : [showDate && (item.date ? formatDateLong(item.date) : "מועד יימסר בהמשך"), item.time].filter(Boolean).join(" · ");
   const contact = [item.contact, item.contactPhone && formatPhone(item.contactPhone)].filter(Boolean).join(" · ");
   const facts = [[MapPin, placeOf(item)], status && [Activity, status], contact && [Phone, contact]].filter(Boolean);
   const muted = inherit ? "opacity-80" : "text-[#5d7378]";

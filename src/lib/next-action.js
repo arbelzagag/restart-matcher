@@ -17,8 +17,10 @@ export function nextActionOf(o) {
   const a = o.answers || {};
   const approved = a.approved || 0;
   const pending = a.pending || 0;
-  const answered = approved + (a.declined || 0);
-  const noneAvailable = approved === 0 && pending === 0 && answered > 0;
+  // ״מעוניין/ת״ במועד פתוח — יש עניין, אבל עוד אין מועד לשבץ אליו.
+  const interested = a.interested || 0;
+  const answered = approved + interested + (a.declined || 0);
+  const noneAvailable = approved === 0 && interested === 0 && pending === 0 && answered > 0;
   const more = { action: "בחירת מועמדים נוספים", desc: "אף מרצה לא אישר זמינות", waiting: NIR, needsNir: true, icon: Users };
 
   switch (o.status) {
@@ -28,6 +30,7 @@ export function nextActionOf(o) {
       return { action: "שליחת בקשות זמינות", desc: "להשלים פרטים ולבחור מרצים", waiting: NIR, needsNir: true, icon: Send };
     case "ממתין לתשובות":
       if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved} אישרו זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
+      if (interested > 0) return { action: "קביעת מועד", desc: `${interested} מעוניינים במועד פתוח`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (noneAvailable) return more;
       return { action: "מעקב תשובות", desc: `${answered} השיבו · ${pending} ממתינים`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
     case "מרצה נבחר":

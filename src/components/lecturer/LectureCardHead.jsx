@@ -1,12 +1,15 @@
 import { Building2, User } from "lucide-react";
 import { formatDateLong } from "@/lib/lecturer-format";
 
+export const OPEN_DATE_TEXT = "מועד פתוח, ייקבע בהמשך";
+
 // כותרת אחידה לכל כרטיס הרצאה/פנייה במסכי המרצה: סוג הלקוח ושמו, ולצדם המועד.
 // onOpen — בכרטיסים שיש בהם כפתורי תשובה: שם הלקוח הופך לכפתור שפותח את ״פרטי ההרצאה״,
 // כדי שגם במקלדת אפשר להגיע לחלון (בעכבר — לחיצה בכל מקום בכרטיס, ראו LectureOpenable).
 export default function LectureCardHead({ item, size = "md", onOpen, children }) {
   const Icon = item.customerType === "individual" ? User : Building2;
-  const when = [item.date ? formatDateLong(item.date) : "מועד יימסר בהמשך", item.time].filter(Boolean).join(" · ");
+  // מועד פתוח (בקשה שנשלחה בלי תאריך ושעה) — אותו ניסוח כמו RequestWhen.
+  const when = item.openDate && !item.date ? OPEN_DATE_TEXT : [item.date ? formatDateLong(item.date) : "מועד יימסר בהמשך", item.time].filter(Boolean).join(" · ");
   const big = size === "lg";
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

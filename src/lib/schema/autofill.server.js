@@ -53,7 +53,9 @@ export const AUTOFILL = {
         if (!("lecturer_fee" in patch)) put("lecturer_fee", null);
         put("lecturer_payment_status", null);
         if (rec.operational_status === "assigned" && !("operational_status" in patch)) {
-          const available = await db.find("AvailabilityCheck", { opportunity_id: id, availability_request_status: "available" }, 1);
+          // רק אישור למועד (לא ״מעוניין/ת״ במועד פתוח) מחזיר לממתינה לשיבוץ.
+          const available = (await db.find("AvailabilityCheck", { opportunity_id: id, availability_request_status: "available" }, 50))
+            .filter((c) => !isEmpty(c.proposed_datetime));
           set("operational_status", available.length ? "availability_received" : "coordinating");
         }
       }

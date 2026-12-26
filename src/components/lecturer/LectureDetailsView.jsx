@@ -5,6 +5,8 @@ import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarB
 import LocationLinks from "@/components/LocationLinks";
 import { formatDateLong } from "@/lib/lecturer-format";
 import { formatIlPhone } from "@/lib/phone-format";
+import { topicText } from "@/lib/topic-label";
+import OpenDateBadge from "@/components/OpenDateBadge";
 
 // תוכן חלון ״פרטי ההרצאה״ — אותה שפה עיצובית כמו כרטיסי ההרצאה (LectureCardHead + שורות FactRow),
 // עם כל הפרטים שמותר למרצה לראות. הנתונים מגיעים מ-lecture-details.server.js.
@@ -36,6 +38,7 @@ export default function LectureDetailsView({ preview, details, loading, error, o
   return (
     <div dir="rtl" className="text-start">
       <div className="pe-8">
+        {head.openDate && <OpenDateBadge size="md" className="mb-2" />}
         <LectureCardHead item={head} size="lg" />
       </div>
       {details ? (
@@ -63,7 +66,7 @@ function Body({ d, onShowCalendar }) {
     <>
       <section className="mt-4 rounded-xl bg-[#f4f9f9] px-4 py-3">
         <p className="m-0 text-xs text-[#7b8f93]">נושא ההרצאה</p>
-        <p className="m-0 mt-0.5 text-[16px] font-semibold leading-snug text-[#3d5458]">{d.topic || LATER}</p>
+        <p className="m-0 mt-0.5 text-[16px] font-semibold leading-snug text-[#3d5458]">{topicText(d.topic)}</p>
         {values.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
