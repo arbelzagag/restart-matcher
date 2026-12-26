@@ -18,13 +18,14 @@ function pairDateTime(fields) {
   return rows;
 }
 
-// הטופס הציבורי. onSubmit מחזיר { ok } או { ok: false, errors }.
+// הטופס הציבורי. onSubmit מחזיר { ok, inquiryNumber } או { ok: false, errors }.
 export default function PublicContactForm({ config, onSubmit, hideHeader = false }) {
   const [answers, setAnswers] = useState({});
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  const [inquiryNumber, setInquiryNumber] = useState(null);
 
   const check = (a) => validateAnswers(config.fields, a, config.lecturers, config.values);
   const liveErrors = useMemo(
@@ -58,7 +59,10 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
     setSending(true);
     const res = await onSubmit(answers).catch(() => ({ ok: false, errors: { _form: "השליחה נכשלה, נסו שוב בעוד רגע" } }));
     setSending(false);
-    if (res.ok) setDone(true);
+    if (res.ok) {
+      setInquiryNumber(res.inquiryNumber || null);
+      setDone(true);
+    }
     else setErrors(res.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
@@ -85,6 +89,11 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
               <CheckCircle2 className="h-8 w-8" />
             </span>
             <p className="mt-6 text-[22px] font-bold text-foreground">{config.success_message}</p>
+            {inquiryNumber && (
+              <p className="mt-3 text-[16px] text-muted-foreground">
+                מספר הפנייה: <span className="font-semibold text-foreground tabular-nums">{inquiryNumber}</span>
+              </p>
+            )}
           </motion.div>
         ) : (
           <motion.form key="form" onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

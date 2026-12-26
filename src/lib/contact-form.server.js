@@ -211,5 +211,6 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
     if (!link.ok) return { ok: false, errors: { _form: FRIENDLY } };
   }
-  return { ok: true };
+  // מספר הפנייה מוצג ללקוח במסך התודה. אם המונה לא היה זמין — אין מספר, ומוצגת רק הודעת התודה.
+  return { ok: true, inquiryNumber: opp.record?.inquiry_number || null };
 }
