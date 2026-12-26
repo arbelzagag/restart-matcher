@@ -1,7 +1,7 @@
 // שינויים שמרצה עושה בעצמו בפרופיל — נכנסים לתוקף מיד, והצוות מקבל התראה (badge) בלי צורך לאשר.
 // הרישום עצמו: src/lib/lecturer-change.server.js · השדות והתוויות: src/lib/lecturer-change-fields.js.
 //
-// המרצה: getMyValues / setMyValues — בחירת עד 3 ערכים, נשמרת ישירות (אותה פעולה כמו עריכת המנהל).
+// המרצה: getMyValues / setMyValues — בחירת עד 5 ערכים, נשמרת ישירות (אותה פעולה כמו עריכת המנהל).
 // המנהל: adminChangedLecturers (מונה בתפריט + סדר ותווית במאגר), adminLoadLecturerChange (תיבת "עדכונים מהמרצה"
 // בעמוד המרצה), adminMarkLecturerChangeSeen (הכניסה לעמוד המרצה מורידה את ההתראה).
 // טבלת LecturerChange: קריאה למנהל בלבד, אין כתיבה ישירה מהדפדפן — כל כתיבה כאן, אחרי requireUser ובדיקת בעלות/תפקיד.
@@ -34,7 +34,7 @@ export const getMyValues = createServerFn({ method: "GET" })
     return { values, selected };
   });
 
-// שמירת עד 3 ערכים על ידי המרצה — נכנס לתוקף מיד, ונרשם להתראה לצוות.
+// שמירת עד 5 ערכים על ידי המרצה — נכנס לתוקף מיד, ונרשם להתראה לצוות.
 export const setMyValues = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ value_ids: z.array(Id).min(1).max(MAX_LECTURER_VALUES) }))

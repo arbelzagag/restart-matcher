@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { applyLecturerValues } from "@/lib/lecturer-values.server";
 
-export const MAX_LECTURER_VALUES = 3;
+export const MAX_LECTURER_VALUES = 5;
 
 function requireAdmin(context) {
   if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -30,7 +30,7 @@ export const adminLoadLecturerValues = createServerFn({ method: "GET" })
     };
   });
 
-// שמירת עד 3 ערכים ישירות על ידי המנהל.
+// שמירת עד 5 ערכים: מכבה את מה שהוסר, מפעיל/יוצר את מה שנבחר.
 export const adminSetLecturerValues = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
