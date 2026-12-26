@@ -13,6 +13,32 @@ const toMin = (t) => {
   return h * 60 + (m || 0);
 };
 
+// פריסה כמו ביומן רגיל: הרצאות שחופפות בזמן (כל אחת תופסת SLOT_MIN דקות) מוצגות זו ליד זו.
+// כל קבוצת הרצאות חופפות מתחלקת לעמודות; הרצאה נכנסת לעמודה הראשונה שהתפנתה. מקבל אירועים ממוינים לפי שעה.
+export function layoutDay(events) {
+  const out = [];
+  let group = [];
+  let cols = []; // שעת הסיום של ההרצאה האחרונה בכל עמודה
+  let groupEnd = -1;
+  const flush = () => {
+    group.forEach((it) => out.push({ ...it, cols: cols.length }));
+    group = [];
+    cols = [];
+  };
+  for (const e of events) {
+    const start = toMin(e.time);
+    const end = start + SLOT_MIN;
+    if (start >= groupEnd) flush();
+    let col = cols.findIndex((colEnd) => colEnd <= start);
+    if (col === -1) col = cols.push(end) - 1;
+    else cols[col] = end;
+    group.push({ e, start, col });
+    groupEnd = Math.max(groupEnd, end);
+  }
+  flush();
+  return out;
+}
+
 // ציר שעות ליום אחד — הגלילה נפתחת בהרצאה הראשונה.
 export default function CalendarDayTimeline({ events, highlightId }) {
   const ref = useRef(null);
@@ -40,16 +66,25 @@ export default function CalendarDayTimeline({ events, highlightId }) {
               <span className="mt-px h-px flex-1 bg-[#e8eff0]" />
             </div>
           ))}
-          {timed.map((e, i) => (
-            // גובה מינימלי = משך התצוגה; כשהתוכן ארוך יותר (מסך צר — המיקום והסטטוס נשברים לשורות) הבלוק גדל ולא נחתך.
-            <div
-              key={e.id}
-              className="absolute end-0 start-14 flex flex-col pe-1"
-              style={{ top: toMin(e.time) * (HOUR / 60) + 2, minHeight: SLOT_MIN * (HOUR / 60) - 4, zIndex: i + 1 }}
-            >
-              <EventBlock e={e} highlight={e.id === highlightId} full />
-            </div>
-          ))}
+          <div className="absolute inset-y-0 end-0 start-14">
+            {layoutDay(timed).map(({ e, start, col, cols }, i) => (
+              // גובה מינימלי = משך התצוגה; כשהתוכן ארוך יותר (מסך צר — המיקום והסטטוס נשברים לשורות) הבלוק גדל ולא נחתך.
+              // הרצאות חופפות — זו ליד זו (col מתוך cols), הראשונה בצד ההתחלה (ימין).
+              <div
+                key={e.id}
+                className="absolute flex flex-col pe-1"
+                style={{
+                  top: start * (HOUR / 60) + 2,
+                  minHeight: SLOT_MIN * (HOUR / 60) - 4,
+                  insetInlineStart: `${(col * 100) / cols}%`,
+                  width: `${100 / cols}%`,
+                  zIndex: i + 1,
+                }}
+              >
+                <EventBlock e={e} highlight={e.id === highlightId} full />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
