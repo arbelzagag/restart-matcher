@@ -7,6 +7,7 @@ import { checkIntegrity } from "@/lib/schema/integrity.server";
 import { PROCESS } from "@/lib/schema/process.server";
 import { AUTOFILL } from "@/lib/schema/autofill.server";
 import { AFTER } from "@/lib/schema/automation.server";
+import { takeInquiryNumber, settleInquiryNumber } from "@/lib/schema/inquiry-number.server";
 
 const BUILTIN = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
 const canon = (v) => JSON.stringify(isEmpty(v) ? null : v);
@@ -67,6 +68,12 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   const errors = {};
   const err = (field, msg) => { if (!errors[field]) errors[field] = msg; };
   const patch = preparePatch(spec, data, err);
+  // מספר הפנייה ניתן רק על ידי המערכת, ולא משתנה אחר כך.
+  if (entity === "Opportunity" && "inquiry_number" in patch) {
+    if (isCreate) delete patch.inquiry_number;
+    else if (canon(patch.inquiry_number) === canon(before.inquiry_number)) delete patch.inquiry_number;
+    else err("inquiry_number", "מספר הפנייה קבוע ואי אפשר לשנות אותו");
+  }
   if (isCreate) {
     for (const [f, fs] of Object.entries(spec)) if ("default" in fs && isEmpty(patch[f])) patch[f] = fs.default;
   }
@@ -89,8 +96,11 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
 
   let record;
   if (isCreate) {
+    // מספר פנייה: אם המונה לא זמין (למשל לפני שהטבלה נוצרה במסד) — הפנייה נפתחת בלי מספר ולא נכשלת.
+    if (entity === "Opportunity") patch.inquiry_number = await takeInquiryNumber(db).catch(() => null);
     const payload = Object.fromEntries(Object.entries(patch).filter(([, v]) => !isEmpty(v)));
     record = await db.create(entity, payload);
+    if (entity === "Opportunity" && record.inquiry_number) record = await settleInquiryNumber(db, record).catch(() => record);
   } else if (!Object.keys(patch).length) {
     return { ok: true, record: before };
   } else {

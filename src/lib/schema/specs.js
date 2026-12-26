@@ -50,6 +50,7 @@ export const SPECS = {
   },
   Opportunity: {
     monday_item_id: mid,
+    inquiry_number: { t: "int", min: 1 },
     account_id: ref("Account", true),
     requester_contact_id: ref("Contact"),
     opportunity_title: { t: "string", required: true },
