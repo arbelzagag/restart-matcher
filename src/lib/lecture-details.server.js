@@ -8,6 +8,7 @@
 // בלי הערות הלקוח ותשובות הטופס, בלי מקור הפנייה ובלי מרצים אחרים.
 // פרטי איש הקשר — רק בהרצאה שהמרצה שובץ אליה (כמו בכרטיסים, ובהתאם להודעת השיבוץ שהוא מקבל במייל/וואטסאפ).
 import { outcomeOf, cancelledForMe } from "@/lib/views.server";
+import { LECTURE_STATUSES } from "@/lib/lecture-phase";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const datePart = (dt) => (dt ? String(dt).slice(0, 10) : "");
@@ -78,10 +79,10 @@ export async function lectureDetailsFor(service, lecturerId, opportunityId) {
   const time = fromCheck ? timePart(check.proposed_datetime) : oppTime(o) || timePart(check?.proposed_datetime);
 
   // ״הצג בלוח״: רק אירוע שמופיע בלוח המרצה (calendar.server.js). calendarId = מזהה האירוע בלוח, כדי להדגיש אותו.
-  // הרצאה שלי (משובצת או שהתקיימה) — מופיעה בלוח בכל תאריך, גם בעבר (באפור).
+  // הרצאה שלי (משובצת או שהתקיימה, lecture-phase.js) — מופיעה בלוח בכל תאריך.
   // בקשה פתוחה שטרם ענה / ענה ״זמין״ — רק מהיום והלאה.
   const oppOpen = !o.assigned_lecturer_id && !CLOSED_OP.includes(o.operational_status) && !CLOSED_SALES.includes(o.sales_status);
-  const myLecture = mine && ["assigned", "completed"].includes(o.operational_status);
+  const myLecture = mine && LECTURE_STATUSES.includes(o.operational_status);
   const openRequest = open && oppOpen && ["pending", "available"].includes(check.availability_request_status);
   const calendarId = !date ? null : myLecture ? o.id : openRequest && date >= todayIL() ? check.id : null;
 

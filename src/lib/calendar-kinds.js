@@ -1,6 +1,6 @@
 import { CalendarCheck, Send, CircleDashed, History } from "lucide-react";
 
-// סוגי האירועים בלוח — צבע ואייקון קבועים לכל סוג. past — הרצאה שלי שעברה (התקיימה או שמועדה עבר), באפור.
+// סוגי האירועים בלוח — צבע ואייקון קבועים לכל סוג. past — הרצאה שלי שהתקיימה, באפור (הכלל: lecture-phase.js).
 export const KINDS = {
   assigned: {
     label: "נקבעה",

@@ -2,6 +2,7 @@
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 import { isDirectCheck } from "@/lib/answer-tag";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
@@ -375,7 +376,7 @@ export async function listPerformedLecturesLean(service, lecturerId) {
 
 // ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — בלי שום נתון כספי.
 export async function listMyLectureViews(service, lecturerId) {
-  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
+  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: LECTURE_STATUSES } });
   const toLecture = (o) => ({
     id: o.id,
     date: o.date,
@@ -391,7 +392,8 @@ export async function listMyLectureViews(service, lecturerId) {
     participants: o.actualAttendees ?? o.participants ?? null,
   });
   return {
-    upcoming: opps.filter((o) => o.opStatus === "assigned").map(toLecture),
-    performed: opps.filter((o) => o.opStatus === "completed").map(toLecture),
+    // אותו כלל כמו לוח השנה של המרצה — lecture-phase.js.
+    upcoming: opps.filter((o) => lecturePhase(o.opStatus) === "upcoming").map(toLecture),
+    performed: opps.filter((o) => lecturePhase(o.opStatus) === "past").map(toLecture),
   };
 }

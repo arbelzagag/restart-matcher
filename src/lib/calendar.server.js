@@ -1,6 +1,8 @@
+import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 // אירועי לוח ההרצאות של מרצה: הרצאות שנקבעו לו, ופניות פתוחות שענה "זמין" או שטרם ענה עליהן.
 // לא מוצגים: פניות שבוטלו, שענה "לא זמין", או שההזדמנות שלהן שובצה / נסגרה.
-// הרצאות שלו מוצגות גם בעבר (kind "past", באפור): שהתקיימו, או שעדיין משובצות ומועדן עבר — כדי שהלוח ייתן תמונה מלאה.
+// הרצאות שלו מוצגות בכל תאריך, כדי שהלוח ייתן תמונה מלאה. הצבע לפי lecturePhase (lecture-phase.js) — אותו כלל
+// כמו ״הרצאות קרובות״: משובצת — ״נקבעה״ (בצבע, גם אם המועד עבר); התקיימה — ״הרצאה שעברה״ (אפור).
 // פניות (בקשות זמינות) — רק מהיום והלאה. הרצאות שבוטלו / לא התקיימו — לא מוצגות.
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const CLOSED_OP = ["completed", "cancelled", "not_held"];
@@ -12,7 +14,7 @@ const oppTime = (o) => (o.confirmed_datetime ? timePart(o.confirmed_datetime) : 
 export async function listCalendarEvents(service, lecturerId) {
   const E = service.entities;
   const [assignedRes, checksRes] = await Promise.all([
-    E.Opportunity.filter({ assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } }, { limit: 300 }),
+    E.Opportunity.filter({ assigned_lecturer_id: lecturerId, operational_status: { $in: LECTURE_STATUSES } }, { limit: 300 }),
     E.AvailabilityCheck.filter(
       { lecturer_id: lecturerId, delivery_status: { $ne: "draft" }, availability_request_status: { $in: ["pending", "available"] } },
       { limit: 300 }
@@ -45,11 +47,9 @@ export async function listCalendarEvents(service, lecturerId) {
   });
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
-  // הרצאה שהתקיימה, או שמועדה עבר — ״עברה״ (אפור). הרצאה מהיום והלאה שעדיין משובצת — ״נקבעה״.
-  const lectureKind = (o, date) => (o.operational_status === "completed" || date < today ? "past" : "assigned");
-
   const lectures = assigned
-    .map((o) => ({ id: o.id, kind: lectureKind(o, oppDate(o)), date: oppDate(o), time: oppTime(o), ...base(o) }))
+    .filter((o) => lecturePhase(o.operational_status))
+    .map((o) => ({ id: o.id, kind: lecturePhase(o.operational_status) === "past" ? "past" : "assigned", date: oppDate(o), time: oppTime(o), ...base(o) }))
     .filter((e) => e.date);
   const requests = checks
     .filter((c) => openOpps.has(c.opportunity_id))
