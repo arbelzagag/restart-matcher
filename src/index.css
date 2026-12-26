@@ -319,6 +319,16 @@
 }
 .lpc-status { transition: color .2s; }
 .lpc-card:hover .lpc-status { color: #12363b; }
+/* אייקון קשר שקט (וואטסאפ, חיוג) ברשימות מרצים — בלי מסגרת, אפור עדין, מתחזק במעבר עכבר. */
+.contact-icon {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border-radius: 9999px; background: transparent; color: #8aa0a3; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.contact-icon:hover { background: #e8f2f2; color: #00707a; }
+.contact-icon:focus-visible { outline: 2px solid #00707a; outline-offset: 2px; }
+.contact-icon:disabled, .contact-icon[aria-disabled="true"] { opacity: .4; cursor: not-allowed; background: transparent; }
+
 .lpc-iconbtn,
 .lpc-lecture {
   cursor: pointer;

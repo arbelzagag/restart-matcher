@@ -97,10 +97,14 @@ export const AFTER = {
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
     // מעבר לפי תשובות בפועל: רק תשובת ״זמין״ תקפה מקדמת לבחירת מרצה.
     // דחייה לבדה, או היעדר מאשרים, משאירים את הפנייה בשלב בדיקת הזמינות.
+    // גם בקשה שחזרה ל״ממתינה״ (מועד חדש נשלח לאישור) מחשבת מחדש — אישור למועד הקודם כבר לא נספר.
     const responded = ["available", "unavailable", "cancelled"].includes(record.availability_request_status);
+    const reopened = !isSending(ctx) && record.availability_request_status === "pending" && changed("proposed_datetime");
     const preAssign = ["coordinating", "availability_received", "awaiting_assignment"];
-    if (changed("availability_request_status") && responded && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
-      const available = await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 5);
+    if (changed("availability_request_status") && (responded || reopened) && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
+      // ״מעוניין/ת״ בבקשה עם מועד פתוח (בלי מועד שמור) אינו אישור זמינות — לא מקדם לשיבוץ.
+      const available = (await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 50))
+        .filter((c) => !isEmpty(c.proposed_datetime));
       const next = available.length ? "availability_received" : "coordinating";
       if (next !== opp.operational_status) return save({ entity: "Opportunity", id: opp.id, data: { operational_status: next } });
     }

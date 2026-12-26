@@ -2,7 +2,7 @@
 import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
 import { isEmpty, emailError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
-import { sendBlockersOf } from "@/lib/availability-rule";
+import { sendBlockersOf, directEntryBlockers } from "@/lib/availability-rule";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
@@ -68,8 +68,12 @@ export const PROCESS = {
 
     // מנהל בוחר מרצה רק מתוך מי שענה "זמין".
     if (changed("assigned_lecturer_id") && !isEmpty(rec.assigned_lecturer_id) && !actor.system) {
-      const ok = id && (await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 1)).length;
-      if (!ok) err("assigned_lecturer_id", "אפשר לשבץ רק מרצה שענה שהוא זמין");
+      const answers = id ? await db.find("AvailabilityCheck", { opportunity_id: id, lecturer_id: rec.assigned_lecturer_id, availability_request_status: "available" }, 5) : [];
+      // ״מעוניין/ת״ בבקשה עם מועד פתוח אינו אישור זמינות — קודם קובעים מועד והמרצה מאשר אותו.
+      const ok = answers.some((c) => !isEmpty(c.proposed_datetime));
+      if (!ok) err("assigned_lecturer_id", answers.length
+        ? "המרצה סימן עניין במועד פתוח — יש לקבוע מועד ולקבל ממנו אישור זמינות לפני השיבוץ"
+        : "אפשר לשבץ רק מרצה שענה שהוא זמין");
       else if (!(await eligibleLecturer(db, rec.assigned_lecturer_id))) err("assigned_lecturer_id", "המרצה אינו פעיל ולכן אי אפשר לשבץ אותו");
       // התנגשות: אותו מרצה כבר משובץ להרצאה אחרת באותו יום.
       const day = (rec.confirmed_datetime || rec.requested_date || "").slice(0, 10);
@@ -97,6 +101,9 @@ export const PROCESS = {
       if (!isEmpty(rec.quoted_amount)) err("quoted_amount", "הרצאה בהתנדבות — בלי סכום ללקוח");
       if (!isEmpty(rec.lecturer_fee)) err("lecturer_fee", "הרצאה בהתנדבות — בלי תשלום למרצה");
     }
+
+    if (anyChanged(changed, ["not_held_reason", "operational_status"]) && !isEmpty(rec.not_held_reason) && rec.operational_status !== "not_held")
+      err("not_held_reason", "סיבה רק כשההרצאה לא התקיימה");
 
     if (anyChanged(changed, ["operational_status", "assigned_lecturer_id", "confirmed_datetime"]) && HELD.includes(rec.operational_status)) {
       if (isEmpty(rec.assigned_lecturer_id)) err("assigned_lecturer_id", "בסטטוס הזה חובה מרצה משובץ");
@@ -158,7 +165,11 @@ export const PROCESS = {
         opp?.account_id ? db.get("Account", opp.account_id) : null,
         opp?.requester_contact_id ? db.get("Contact", opp.requester_contact_id) : null,
       ]);
-      const blockers = sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin });
+      const valueIds = opp ? (await db.find("OpportunityValue", { opportunity_id: opp.id }, 5)).map((v) => v.value_id) : [];
+      // שיבוץ ישיר (ניר כבר דיבר עם המרצה) — כלל מקל משלו, רק מפעולת התיעוד של מנהל.
+      const blockers = actor.directEntry && actor.isAdmin
+        ? directEntryBlockers(opp, account, contact)
+        : sendBlockersOf(opp, account, contact, { override: !!actor.sendOverride && !!actor.isAdmin, valueIds });
       if (blockers.length) err("opportunity_id", blockers[0]);
     } else if (resending) {
       if (!(await eligibleLecturer(db, rec.lecturer_id))) err("lecturer_id", "שולחים רק למרצה בסטטוס פעיל");

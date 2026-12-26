@@ -1,4 +1,5 @@
 import { Loader2, Send, X, CheckCircle2, AlertCircle } from "lucide-react";
+import OpenDateBadge from "@/components/OpenDateBadge";
 
 // סיכום הבחירה ושליחת בקשות הזמינות. וואטסאפ נפתח מכרטיס המרצה אחרי השליחה.
 // חסימה מוצגת כסיבה אחת ברורה — אותה מדיניות שהשרת אוכף.
@@ -40,6 +41,11 @@ export default function LecturerSendBar({ chosen, sentIds, onRemove, onSend, can
                   />
                   <span>לשלוח בכל זאת, בלי: {overrideLabels.join(", ")}</span>
                 </label>
+              )}
+              {override?.on && override.openDate && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+                  <OpenDateBadge /> תישלח כבקשה עם מועד פתוח: המרצים יתבקשו לסמן עניין או להציע מועדים
+                </p>
               )}
             </>
           )}

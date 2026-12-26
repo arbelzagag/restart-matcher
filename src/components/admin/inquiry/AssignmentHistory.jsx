@@ -2,13 +2,15 @@ import { useState } from "react";
 import { ChevronDown, History as HistoryIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { responseGroupOf } from "@/lib/response-groups";
+import LecturerLink from "./LecturerLink";
 import LecturerThumb from "./LecturerThumb";
 
 const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const STATUS = {
   approved: { label: "אישר זמינות", tone: "bg-signal-ok-soft text-signal-ok" },
+  interested: { label: "יש עניין · מועד פתוח", tone: "bg-[#efedfc] text-[#4b3db0]" },
   alt: { label: "הציע מועד חלופי", tone: "bg-board-sales-soft text-board-sales" },
-  declined: { label: "לא זמין", tone: "bg-muted text-muted-foreground" },
+  declined: { label: "אין זמינות", tone: "bg-muted text-muted-foreground" },
   pending: { label: "לא התקבלה תשובה", tone: "bg-muted text-muted-foreground" },
   cancelled: { label: "הבקשה בוטלה", tone: "bg-muted text-muted-foreground" },
 };
@@ -35,7 +37,9 @@ export default function AssignmentHistory({ invited = [], assignedId, lecturerOf
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <LecturerThumb lecturer={l} />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">{l?.name || "מרצה"}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
+                  <LecturerLink lecturerId={l ? r.lecturerId : null} title={`לכרטיס של ${l?.name || "המרצה"}`}>{l?.name || "מרצה"}</LecturerLink>
+                </span>
                 {r.lecturerId === assignedId && (
                   <span className="rounded-full bg-board-ops-soft px-2 py-0.5 text-[11.5px] font-bold text-board-ops">שובץ להרצאה</span>
                 )}

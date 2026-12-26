@@ -1,7 +1,9 @@
 // טבלת היסטוריית הזדמנויות — מסנני סטטוס ושורות צפופות.
+import { topicLine } from "@/lib/topic-label";
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Phone, ChevronLeft } from "lucide-react";
+import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stageOf, boardOf } from "@/lib/board";
 
 const TABS = [
@@ -45,6 +47,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
       stage,
       boardState: board.boardState,
       lecturerName: lecturer?.full_name || "",
+      lecturerId: o.assigned_lecturer_id || null,
     };
   }), [opportunities, contactMap, lecturerMap, accountName]);
 
@@ -105,7 +108,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
                   <td className="px-7 py-5">
                     <Link to="/opportunities/$id" params={{ id: r.id }} className="block">
                       <b className="block text-lg font-bold text-[#1c2c31] hover:underline">{r.title}</b>
-                      <small className="block text-sm text-[#4d646b]">{r.topic || "נושא טרם נקבע"}</small>
+                      <small className="block text-sm text-[#4d646b]">{topicLine(r.topic)}</small>
                       {r.location && <small className="block text-sm font-light text-[#4d646b]">{r.location}</small>}
                     </Link>
                   </td>
@@ -138,7 +141,9 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
                   </td>
                   <td className="px-7 py-5">
                     {r.lecturerName ? (
-                      <LecturerPill name={r.lecturerName} confirmed={r.stage === "אושרה" || r.stage === "בוצעה"} />
+                      <LecturerLink lecturerId={r.lecturerId} title={`לכרטיס של ${r.lecturerName}`} className="hover:no-underline">
+                        <LecturerPill name={r.lecturerName} confirmed={r.stage === "אושרה" || r.stage === "בוצעה"} />
+                      </LecturerLink>
                     ) : (
                       <span className="text-base text-[#8a9ca1]">טרם נבחר</span>
                     )}
