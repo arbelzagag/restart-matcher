@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, MoreVertical, Search, UserCheck } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { textMatch } from "@/lib/text-match";
 import { cn } from "@/lib/utils";
 import LecturerPickRow from "./LecturerPickRow";
@@ -11,14 +12,14 @@ const matches = (l, t) => !t || textMatch(l.name, t) || (l.topics || []).some((x
 
 // לשונית בחירת המרצים: המועמדים המרכזיים, חיפוש ושאר המאגר — תחת שורת כותרות אחת — וסרגל השליחה.
 // בחירה אינה שולחת דבר; שליחה רק מהסרגל, ורק למי שאין לו בקשה פעילה.
-export default function CandidatesView({ featured, pool, selected, toggle, byId, liveIds, more, onSend, canSend, blockers, override, busy }) {
+export default function CandidatesView({ featured, pool, selected, toggle, byId, liveIds, more, onSend, canSend, blockers, override, busy, onDirect }) {
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
   const t = q.trim();
   const shownFeatured = featured.filter((r) => matches(r.lecturer, t));
   const shownPool = pool.filter((r) => matches(r.lecturer, t));
   const chosen = selected.map((id) => byId.get(id)).filter(Boolean);
-  const row = (r) => (
+  const pickRow = (r) => (
     <LecturerPickRow
       key={r.lecturer.id}
       lecturer={r.lecturer}
@@ -26,8 +27,37 @@ export default function CandidatesView({ featured, pool, selected, toggle, byId,
       source={r.source}
       selected={selected.includes(r.lecturer.id)}
       onToggle={() => toggle(r.lecturer.id)}
+      menuSpace={!!onDirect}
     />
   );
+  // ⋯ בקצה כל כרטיס — ״שיבוץ ישיר״ למרצה שניר כבר דיבר איתו (בלי לשלוח בקשת זמינות).
+  const row = (r) => (onDirect ? (
+    <div key={r.lecturer.id} className="relative">
+      {pickRow(r)}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            disabled={!!busy}
+            title="פעולות נוספות"
+            aria-label={`פעולות נוספות ל${r.lecturer.name}`}
+            className="absolute end-1.5 top-1/2 grid h-9 w-8 -translate-y-1/2 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
+          >
+            <MoreVertical className="h-[18px] w-[18px]" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" dir="rtl" className="w-60">
+          <DropdownMenuItem onSelect={() => onDirect(r.lecturer.id)} className="gap-2 text-[13px] font-semibold">
+            <UserCheck className="h-4 w-4" />
+            <span>
+              שיבוץ ישיר
+              <span className="block text-[11.5px] font-normal text-muted-foreground">הזמינות כבר תואמה בשיחה, בלי בקשה</span>
+            </span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ) : pickRow(r));
 
   return (
     <>

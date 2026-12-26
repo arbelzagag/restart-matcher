@@ -5,6 +5,7 @@ import ResponseRow from "./ResponseRow";
 // כותרת כל קבוצה — מצב התשובה מוצג פעם אחת כאן, ולא שוב בכל כרטיס.
 const GROUPS = {
   approved: { title: "אישרו זמינות", text: "text-signal-ok", dot: "bg-signal-ok" },
+  interested: { title: "מעוניינים · מועד פתוח", text: "text-[#4b3db0]", dot: "bg-[#7f72dc]" },
   pending: { title: "ממתינים לתשובה", text: "text-signal-wait", dot: "bg-signal-wait" },
   alt: { title: "הציעו מועד חלופי", text: "text-signal-alt", dot: "bg-signal-alt" },
   declined: { title: "לא זמינים", text: "text-muted-foreground", dot: "bg-muted-foreground/40" },
@@ -12,7 +13,7 @@ const GROUPS = {
 
 // בקשות הזמינות בקבוצות לפי מצב התשובה: אישרו · ממתינים · הציעו מועד חלופי · לא זמינים.
 // כל בקשה פעילה מופיעה פעם אחת, בקבוצה של מצבה. הצעת מועד חלופי אינה אישור למועד המקורי.
-export default function LecturerResponses({ rows, preferred, onAssign, onCancelInvite, onAltDate, busy, waDetails }) {
+export default function LecturerResponses({ rows, preferred, onAssign, onCancelInvite, onAltDate, onRecord, onClearAnswer, busy, waDetails }) {
   const groups = RESPONSE_ORDER.map((key) => ({ key, items: rows.filter((r) => r.group === key) })).filter((g) => g.items.length);
   return (
     <div className="space-y-3">
@@ -34,6 +35,8 @@ export default function LecturerResponses({ rows, preferred, onAssign, onCancelI
               onAssign={onAssign}
               onCancelInvite={onCancelInvite}
               onAltDate={onAltDate}
+              onRecord={onRecord}
+              onClearAnswer={onClearAnswer}
               busy={busy}
               waDetails={waDetails}
             />

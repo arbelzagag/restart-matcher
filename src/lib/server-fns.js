@@ -62,6 +62,9 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
         availability_request_status: data.status,
         alt_datetime: data.alt_date && data.alt_time ? `${data.alt_date}T${data.alt_time}:00` : null,
         response_note: data.alt_date ? data.note || null : null,
+        // המרצה ענה בעצמו — גם אם ניר תיעד קודם תשובה בשמו, התשובה של המרצה גוברת.
+        answered_by: data.status === "pending" ? null : "lecturer",
+        answer_channel: data.status === "pending" ? null : "app",
       },
       actor: actorFor(context, me),
     });

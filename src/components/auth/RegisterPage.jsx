@@ -143,7 +143,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout photo eyebrow="ברוכים הבאים למשפחה" title="הרשמה למרכז המרצים" subtitle="עוד רגע קטן ואתה בפנים, בוא נכיר" caption="הסיפור שלך יכול לשנות למישהו את היום">
+    <AuthLayout photo eyebrow="ברוכים הבאים למשפחה" title="הרשמה למרכז המרצים" subtitle="עוד רגע קטן וזה מתחיל, בואו נכיר" caption="הסיפור שלך יכול לשנות למישהו את היום">
       <p className="mb-5 rounded-xl bg-warm-soft px-4 py-3 text-[14px] leading-relaxed text-warm-foreground">
         כדי להתחבר לכרטיס המרצה שלך, יש להירשם עם כתובת המייל שמסרת לניר
       </p>

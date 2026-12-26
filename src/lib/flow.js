@@ -26,7 +26,8 @@ export const FLOW = {
     short: "מעקב תשובות ובחירת מרצה מתוך המאשרים",
     nextStatus: "מרצה נבחר",
     canAdvance: (o) => {
-      const approved = (o.invited || []).filter((r) => r.status === "approved").length;
+      // ״מעוניין/ת״ במועד פתוח (בלי מועד שמור) אינו אישור זמינות.
+      const approved = (o.invited || []).filter((r) => r.status === "approved" && r.proposedDate).length;
       return approved > 0 || (o.answers?.approved || 0) > 0;
     },
   },
@@ -55,10 +56,11 @@ export const FLOW_STEPS = ["חדשה", "פרטים אושרו", "ממתין לת
 // מסנכרן ספירת תשובות ממערך invited — שומר על עקביות בין החלונות ללוח (הנקודות בכרטיסים).
 // בקשות שבוטלו וטיוטות אינן נספרות כבקשות פעילות.
 export function syncAnswers(invited = []) {
-  const answers = { approved: 0, declined: 0, pending: 0 };
+  const answers = { approved: 0, declined: 0, pending: 0, interested: 0 };
   invited.forEach((r) => {
     if (r.status === "cancelled" || r.sendStatus === "draft") return;
-    if (r.status === "approved") answers.approved += 1;
+    if (r.status === "approved" && !r.proposedDate) answers.interested += 1;
+    else if (r.status === "approved") answers.approved += 1;
     else if (r.status === "declined") answers.declined += 1;
     else answers.pending += 1;
   });

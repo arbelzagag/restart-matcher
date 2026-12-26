@@ -81,6 +81,7 @@ export const SPECS = {
     invitation_sent: bool,
     internal_notes: s,
     loss_reason: en("loss_reason"),
+    not_held_reason: en("not_held_reason"),
     sales_status: { ...en("sales_status", true), default: "new" },
     operational_status: { ...en("operational_status", true), default: "not_started" },
     quoted_amount: { t: "number", money: true },
@@ -154,6 +155,8 @@ export const SPECS = {
     responded_at: dt,
     proposed_datetime: dt,
     response_note: s,
+    answered_by: en("answered_by"),
+    answer_channel: en("answer_channel"),
     alt_datetime: dt,
   },
   LecturerContent: {

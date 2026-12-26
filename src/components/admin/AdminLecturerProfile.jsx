@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,7 +18,12 @@ import { formatIlPhone } from "@/lib/phone-format";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
-export function AdminLecturerProfile({ lecturerId }) {
+// from — העמוד שממנו נכנסו (לוח, פנייה, לקוח): כפתור החזרה מחזיר לשם, במקום ״חזרה למאגר״.
+const BACK_LABELS = [["/inquiries", "חזרה לפנייה"], ["/accounts", "חזרה ללקוח"], ["/dashboard", "חזרה ללוח"], ["/opportunities", "חזרה לפנייה"]];
+const backLabel = (from) => (BACK_LABELS.find(([p]) => from.startsWith(p)) || [null, from === "/" ? "חזרה ללוח" : "חזרה"])[1];
+
+export function AdminLecturerProfile({ lecturerId, from }) {
+  const router = useRouter();
   // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
@@ -91,9 +96,24 @@ export function AdminLecturerProfile({ lecturerId }) {
               <Pencil className="h-4 w-4" /> עריכה
             </button>
           )}
-          <Link to="/lecturers" className="btn-ghost">
-            <ArrowRight className="h-4 w-4" /> חזרה למאגר
-          </Link>
+          {from ? (
+            // חזרה לעמוד שממנו הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד); בלי היסטוריה — מעבר לעמוד עצמו.
+            <Link
+              to={from}
+              onClick={(e) => {
+                if (!router.history.canGoBack()) return;
+                e.preventDefault();
+                router.history.back();
+              }}
+              className="btn-ghost"
+            >
+              <ArrowRight className="h-4 w-4" /> {backLabel(from)}
+            </Link>
+          ) : (
+            <Link to="/lecturers" className="btn-ghost">
+              <ArrowRight className="h-4 w-4" /> חזרה למאגר
+            </Link>
+          )}
         </div>
       </div>
 

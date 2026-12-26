@@ -1,25 +1,34 @@
-import { Link } from "@tanstack/react-router";
-import { Repeat, UserCheck } from "lucide-react";
+import { Phone, Repeat, UserCheck } from "lucide-react";
+import { answerTagOf, isDirectEntry } from "@/lib/answer-tag";
 import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
 import LecturerThumb from "./LecturerThumb";
+import LecturerLink from "./LecturerLink";
 import { PreferredMark } from "./LecturerMarks";
 
 // המרצה המשובץ בהרצאה מתוכננת: תמונה, שם, חיווי ״מרצה משובץ״, פעולות התקשורת הקיימות והחלפת מרצה.
-export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, onReplace }) {
+// invite — הבקשה של המרצה המשובץ: כשניר תיעד את הזמינות בעצמו מוצגת תגית (״שובץ ישירות · בטלפון״ / ״אושר בטלפון · ניר״).
+export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, invite, onReplace }) {
   const name = lecturer?.name || "מרצה";
+  const tag = answerTagOf(invite);
+  const tagText = tag && (isDirectEntry(invite) ? tag.text.replace(/^אושר/, "שובץ ישירות").replace(/ · ניר$/, "") : tag.text);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card px-3.5 py-2.5">
       <LecturerThumb lecturer={lecturer} size="row" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Link to="/lecturers/$lecturerId" params={{ lecturerId }} className="truncate text-[16px] font-bold text-foreground hover:text-primary">
+          <LecturerLink lecturerId={lecturerId} title={`לכרטיס של ${name}`} className="truncate text-[16px] font-bold text-foreground hover:text-primary">
             {name}
-          </Link>
+          </LecturerLink>
           {preferred && <PreferredMark />}
         </div>
         <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-signal-ok-soft px-2 py-0.5 text-[12px] font-bold text-signal-ok">
           <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> מרצה משובץ
         </span>
+        {tag && (
+          <span title={tag.title} className="ms-1.5 mt-0.5 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-primary">
+            <Phone className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" /> {tagText}
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <LecturerContactButtons phone={lecturer?.phone} name={name} />
