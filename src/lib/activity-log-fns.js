@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { categoryOf, tagOf, PRICE_FIELDS, SCHEDULE_FIELDS, BANK_FIELDS, LECTURER_CONTACT_FIELDS } from "@/lib/activity-category";
 import { listOpportunityViews } from "@/lib/views.server";
 import { hasPriceDecision } from "@/lib/assign-gate";
+import { feedbackGist } from "@/lib/feedback-questions";
 import { followupDue, fmtNaive } from "@/lib/customer-activity";
 
 const rows = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -184,7 +185,7 @@ export const adminAttention = createServerFn({ method: "GET" })
     for (const o of opps.filter((x) => x.opStatus === "completed")) {
       const f = feedbackOf.get(o.id);
       if (f?.submitted_at && !f.read_at) {
-        items.push({ ...base(o), kind: "feedback_new", at: f.submitted_at, text: `התקבל משוב מהלקוח: ${stars(f.rating || 0)}`, note: f.comment || "" });
+        items.push({ ...base(o), kind: "feedback_new", at: f.submitted_at, text: `התקבל משוב מהלקוח: ${stars(f.rating || 0)}`, note: feedbackGist(f) });
       } else if (!f && (o.executionDate || o.date || "") >= feedbackSince) {
         items.push({ ...base(o), kind: "feedback_missing", at: null, text: "ההרצאה התקיימה, ועוד לא נשלח ללקוח טופס משוב", note: "" });
       }

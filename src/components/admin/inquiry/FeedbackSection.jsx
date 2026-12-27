@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Copy, Loader2, Mail, Star } from "lucide-react";
+import { CheckCircle2, Copy, FileVideo, ImageIcon, Loader2, Mail, Star } from "lucide-react";
+import { FEEDBACK_TEXT_QUESTIONS } from "@/lib/feedback-questions";
 import { toast } from "sonner";
 import { adminGetFeedback, adminMarkFeedbackRead, adminSendFeedbackRequest, feedbackLink } from "@/lib/feedback-fns";
 import { normalizePhone } from "@/lib/summons";
@@ -43,14 +44,42 @@ export default function FeedbackSection({ opportunityId }) {
   if (f === undefined) return <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>;
 
   if (f?.submittedAt) {
+    const answered = FEEDBACK_TEXT_QUESTIONS.filter((q) => f.answers?.[q.key]);
+    const fmt = (d) => (d ? d.split("-").reverse().join("/") : "");
     return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-3">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Stars value={f.rating} size="h-5 w-5" />
-          <span className="text-[13px] text-muted-foreground">התקבל <bdi className="tabular-nums">{fmtDateTime(f.submittedAt)}</bdi></span>
+          <span className="text-[13px] text-muted-foreground">
+            התקבל <bdi className="tabular-nums">{fmtDateTime(f.submittedAt)}</bdi>{f.fillerName ? ` · מילא/ה: ${f.fillerName}` : ""}
+          </span>
         </div>
-        {f.comment ? <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14px] leading-relaxed text-foreground">״{f.comment}״</p>
-          : <p className="text-[13px] text-muted-foreground">הלקוח לא כתב הערה</p>}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] sm:grid-cols-4">
+          {[["מוסד", f.orgName], ["מרצה", f.lecturerName], ["תאריך", fmt(f.lectureDate)], ["נכחו", f.attendees ?? ""]].map(([k, v]) => (
+            <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold text-foreground">{v === "" ? "—" : v}</dd></div>
+          ))}
+        </dl>
+        {answered.map((q) => (
+          <div key={q.key}>
+            <p className="text-[12.5px] font-semibold text-muted-foreground">{q.label}</p>
+            <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14px] leading-relaxed text-foreground">{f.answers[q.key]}</p>
+          </div>
+        ))}
+        {!answered.length && f.comment && <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14px] leading-relaxed text-foreground">״{f.comment}״</p>}
+        {f.media?.length > 0 && (
+          <div>
+            <p className="text-[12.5px] font-semibold text-muted-foreground">תמונות וסרטונים מהלקוח</p>
+            <ul className="mt-1 flex flex-wrap gap-2">
+              {f.media.map((m, i) => (
+                <li key={i}>
+                  <a href={m.url || undefined} target="_blank" rel="noopener noreferrer" className="btn-ghost h-8 px-2 text-[13px]">
+                    {m.type?.startsWith("video/") ? <FileVideo className="h-4 w-4" /> : <ImageIcon className="h-4 w-4" />} {m.name || `קובץ ${i + 1}`}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     );
   }
@@ -64,7 +93,7 @@ export default function FeedbackSection({ opportunityId }) {
           <span className="text-[12.5px] text-muted-foreground">· <bdi className="tabular-nums">{fmtDateTime(f.sentAt)}</bdi></span>
         </p>
       ) : (
-        <p className="text-[13.5px] text-foreground">ההרצאה התקיימה. אפשר לשלוח ללקוח טופס משוב קצר: דירוג מ-1 עד 5 והערה.</p>
+        <p className="text-[13.5px] text-foreground">ההרצאה התקיימה. אפשר לשלוח ללקוח את טופס המשוב (דירוג, כמה שאלות קצרות והעלאת תמונות).</p>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => send("email")} disabled={!!busy} className="btn-secondary h-9 px-3 text-[13px]">

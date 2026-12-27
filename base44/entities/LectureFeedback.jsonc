@@ -61,6 +61,52 @@
       "minimum": 1,
       "maximum": 5
     },
+    "filler_name": {
+      "type": "string",
+      "description": "שם ממלא הטופס"
+    },
+    "attendees_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "מספר האנשים שנכחו בהרצאה — לפי הלקוח"
+    },
+    "recommend_text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "מה הייתם אומרים למי ששוקל להזמין הרצאה?"
+    },
+    "takeaway_text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "מה לקחת מההרצאה?"
+    },
+    "hear_more_text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "על איזה חלק מההרצאה היית רוצה לשמוע עוד?"
+    },
+    "keep_text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "מה הייתם ממליצים לנו לשמר?"
+    },
+    "improve_text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "במה לדעתכם ניתן לשפר בהרצאה?"
+    },
+    "media": {
+      "type": "array",
+      "description": "תמונות וסרטונים שהלקוח העלה — קבצים פרטיים (file_uri), נפתחים לניר בקישור זמני",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uri": { "type": "string" },
+          "name": { "type": "string" },
+          "type": { "type": "string" }
+        }
+      }
+    },
     "comment": {
       "type": "string",
       "maxLength": 2000

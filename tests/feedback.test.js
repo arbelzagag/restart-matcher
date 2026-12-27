@@ -4,6 +4,12 @@ import { ADMIN } from "./support/fake-base44.js";
 import { inquiryScenario, awaitingAssignment } from "./support/scenario.js";
 import { adminSendFeedbackRequest, adminGetFeedback, adminMarkFeedbackRead, getPublicFeedback, submitPublicFeedback } from "@/lib/feedback-fns";
 import { adminAttention } from "@/lib/activity-log-fns";
+import { uploadPublicFeedbackMedia } from "@/lib/feedback-fns";
+
+const full = (token, over = {}) => ({
+  token, orgName: "חברת בדיקה בע״מ", fillerName: "רונית", lecturerName: "דנה כהן", lectureDate: "2027-03-10", attendees: 65, rating: 5,
+  answers: { takeaway_text: "לא לוותר", improve_text: "עוד זמן לשאלות" }, ...over,
+});
 
 const held = { ...awaitingAssignment, operational_status: "completed", assigned_lecturer_id: "lec_a", confirmed_datetime: "2027-03-10T10:00:00",
   lecturer_payment_status: "pending", completed_at: "2027-03-10T12:00:00.000Z", actual_attendees: 70 };
@@ -46,17 +52,19 @@ describe("טופס משוב", () => {
     expect(JSON.stringify(info)).not.toContain("ronit@example.test");
     expect(JSON.stringify(info)).not.toContain("+972");
 
-    expect(await submitPublicFeedback({ data: { token, rating: 5, comment: "מעולה" }, context: pub })).toEqual({ ok: true });
-    expect((await submitPublicFeedback({ data: { token, rating: 1 }, context: pub })).ok).toBe(false);
+    expect(info).toMatchObject({ orgName: "חברת בדיקה", lectureDate: "2027-03-10" });
+    expect(await submitPublicFeedback({ data: full(token, { lecturerName: "דנה כהן-לוי" }), context: pub })).toEqual({ ok: true });
+    expect((await submitPublicFeedback({ data: full(token, { rating: 1 }), context: pub })).ok).toBe(false);
     const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
-    expect(view).toMatchObject({ rating: 5, comment: "מעולה", readAt: null });
+    expect(view).toMatchObject({ rating: 5, attendees: 65, fillerName: "רונית", lecturerName: "דנה כהן-לוי", readAt: null });
+    expect(view.answers).toMatchObject({ takeaway_text: "לא לוותר", improve_text: "עוד זמן לשאלות", keep_text: "" });
   });
 
   it("קישור לא קיים: לא נמצא", async () => {
     const { fake } = setup();
     const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
     expect(await getPublicFeedback({ data: { token: "x".repeat(40) }, context: pub })).toEqual({ found: false });
-    expect((await submitPublicFeedback({ data: { token: "x".repeat(40), rating: 4 }, context: pub })).ok).toBe(false);
+    expect((await submitPublicFeedback({ data: full("x".repeat(40)), context: pub })).ok).toBe(false);
   });
 
   it("״דורש תשומת לב״: לא נשלח משוב → משוב חדש → אחרי קריאה נעלם", async () => {
@@ -68,7 +76,7 @@ describe("טופס משוב", () => {
       await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
       expect(await adminAttention({ context: ctx })).toEqual([]);
       const f = fake.rows("LectureFeedback")[0];
-      await submitPublicFeedback({ data: { token: f.token, rating: 4, comment: "טוב מאוד" }, context: { getBase44: () => ({ asServiceRole: fake.service }) } });
+      await submitPublicFeedback({ data: full(f.token, { rating: 4, answers: { takeaway_text: "טוב מאוד", improve_text: "-" } }), context: { getBase44: () => ({ asServiceRole: fake.service }) } });
       const [item] = await adminAttention({ context: ctx });
       expect(item).toMatchObject({ kind: "feedback_new", note: "טוב מאוד" });
       expect(item.text).toContain("★★★★☆");
@@ -82,5 +90,35 @@ describe("טופס משוב", () => {
     const user = fake.contextFor({ id: "u", role: "user" });
     await expect(adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "email", origin }, context: user })).rejects.toThrow();
     await expect(adminGetFeedback({ data: { opportunityId: "opp_1" }, context: user })).rejects.toThrow();
+  });
+
+  it("שדות החובה כמו בטופס של מאנדי: בלי מספר נוכחים או «במה ניתן לשפר» — לא נשמר", async () => {
+    const { fake, ctx } = setup();
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
+    const { token } = fake.rows("LectureFeedback")[0];
+    const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
+    const res = await submitPublicFeedback({ data: full(token, { orgName: " ", answers: { takeaway_text: "x" } }), context: pub });
+    expect(res.ok).toBe(false);
+    expect(Object.keys(res.errors).sort()).toEqual(["improve_text", "orgName"]);
+    expect(fake.rows("LectureFeedback")[0].submitted_at).toBeFalsy();
+  });
+
+  it("העלאת תמונה: קובץ פרטי, רק תמונה או סרטון, וניר מקבל קישור זמני", async () => {
+    const { fake, ctx } = setup();
+    const UploadPrivateFile = vi.fn(async () => ({ file_uri: "private/abc.jpg" }));
+    const CreateFileSignedUrl = vi.fn(async () => ({ signed_url: "https://files.example/abc.jpg?sig=1" }));
+    Object.assign(fake.service.integrations.Core, { UploadPrivateFile, CreateFileSignedUrl });
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
+    const { token } = fake.rows("LectureFeedback")[0];
+    const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
+    const form = (file) => { const fd = new FormData(); fd.append("token", token); fd.append("file", file); return fd; };
+    const pdf = await uploadPublicFeedbackMedia({ data: form(new File(["x"], "a.pdf", { type: "application/pdf" })), context: pub });
+    expect(pdf.ok).toBe(false);
+    const img = await uploadPublicFeedbackMedia({ data: form(new File(["x"], "stage.jpg", { type: "image/jpeg" })), context: pub });
+    expect(img).toEqual({ ok: true, file: { name: "stage.jpg", type: "image/jpeg" } });
+    expect(fake.rows("LectureFeedback")[0].media).toEqual([{ uri: "private/abc.jpg", name: "stage.jpg", type: "image/jpeg" }]);
+    const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
+    expect(view.media).toEqual([{ name: "stage.jpg", type: "image/jpeg", url: "https://files.example/abc.jpg?sig=1" }]);
+    expect(JSON.stringify(await getPublicFeedback({ data: { token }, context: pub }))).not.toContain("private/abc.jpg");
   });
 });

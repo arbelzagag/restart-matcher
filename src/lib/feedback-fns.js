@@ -1,9 +1,10 @@
-// טופס משוב ללקוח אחרי הרצאה שהתקיימה: ניר שולח קישור אישי, הלקוח מדרג (1–5) וכותב הערה, וניר רואה את התשובה.
+// טופס משוב ללקוח אחרי הרצאה שהתקיימה: ניר שולח קישור אישי, הלקוח עונה על שאלות המשוב (כמו בטופס של מאנדי), וניר רואה את התשובות.
 // הקישור הציבורי מבוסס על מזהה אקראי (token) — בלי התחברות, ובלי לחשוף פרטי קשר או נתונים אחרים.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -23,16 +24,33 @@ function adminService(context) {
 export const feedbackView = (f) => (f ? {
   id: f.id, token: f.token, channel: f.send_channel || "", sentAt: f.sent_at || null,
   rating: f.rating ?? null, comment: f.comment || "", submittedAt: f.submitted_at || null, readAt: f.read_at || null,
+  fillerName: f.filler_name || "", attendees: f.attendees_count ?? null,
+  orgName: f.org_name || "", lecturerName: f.lecturer_name || "", lectureDate: f.lecture_date || "",
+  answers: Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, f[k] || ""])),
 } : null);
 
 export async function latestFeedback(service, opportunityId) {
   return rowsOf(await service.entities.LectureFeedback.filter({ opportunity_id: opportunityId }, { sort: "-created_date", limit: 1 }))[0] || null;
 }
 
+// התמונות והסרטונים פרטיים: לניר נפתח קישור זמני (שעה) לכל קובץ.
+async function withMedia(service, view, f) {
+  if (!view) return view;
+  const media = await Promise.all((f.media || []).map(async (m) => {
+    const res = await service.integrations.Core.CreateFileSignedUrl({ file_uri: m.uri, expires_in: 3600 }).catch(() => null);
+    return { name: m.name || "", type: m.type || "", url: res?.signed_url || "" };
+  }));
+  return { ...view, media };
+}
+
 export const adminGetFeedback = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ opportunityId: idSchema }))
-  .handler(async ({ data, context }) => feedbackView(await latestFeedback(adminService(context), data.opportunityId)));
+  .handler(async ({ data, context }) => {
+    const service = adminService(context);
+    const f = await latestFeedback(service, data.opportunityId);
+    return withMedia(service, feedbackView(f), f);
+  });
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
@@ -116,16 +134,61 @@ export const getPublicFeedback = createServerFn({ method: "GET" })
       found: true, submitted: !!f.submitted_at,
       lectureTitle: f.lecture_title || "", lectureDate: f.lecture_date || "", lecturerName: f.lecturer_name || "",
       orgName: f.org_name || "", contactName: f.contact_name || "",
+      media: (f.media || []).map((m) => ({ name: m.name || "", type: m.type || "" })),
     };
   });
 
+const textSchema = z.string().trim().max(FEEDBACK_TEXT_MAX).optional();
+// הלקוח רואה את שם המוסד, המרצה והתאריך כפי שנרשמו בפנייה, ויכול לתקן אותם — התיקון נשמר במשוב.
 export const submitPublicFeedback = createServerFn({ method: "POST" })
-  .validator(z.object({ token: tokenSchema, rating: z.number().int().min(1).max(5), comment: z.string().trim().max(2000).optional() }))
+  .validator(z.object({
+    token: tokenSchema,
+    orgName: z.string().trim().max(255),
+    fillerName: z.string().trim().max(120).optional(),
+    lecturerName: z.string().trim().max(120),
+    lectureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    attendees: z.number().int().min(0).max(100000),
+    rating: z.number().int().min(1).max(5),
+    answers: z.object(Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, textSchema]))),
+  }))
   .handler(async ({ data, context }) => {
+    const errors = feedbackErrorsOf(data);
+    if (Object.keys(errors).length) return { ok: false, errors };
     const service = context.getBase44().asServiceRole;
     const f = await byToken(service, data.token);
     if (!f) return fail("הקישור לא תקין");
     if (f.submitted_at) return fail("המשוב כבר נשלח, תודה!");
-    await service.entities.LectureFeedback.update(f.id, { rating: data.rating, comment: data.comment || "", submitted_at: new Date().toISOString() });
+    const texts = Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, data.answers[k] || ""]));
+    await service.entities.LectureFeedback.update(f.id, {
+      org_name: data.orgName, filler_name: data.fillerName || "", lecturer_name: data.lecturerName, lecture_date: data.lectureDate,
+      attendees_count: data.attendees, rating: data.rating, ...texts, submitted_at: new Date().toISOString(),
+    });
     return { ok: true };
+  });
+
+// העלאת תמונה או סרטון מהטופס הציבורי — רק עם קישור תקין, לפני שהמשוב נשלח, עד 10 קבצים ו-50MB לקובץ.
+// הקבצים נשמרים כפרטיים: רק ניר רואה אותם, בקישור זמני.
+export const uploadPublicFeedbackMedia = createServerFn({ method: "POST" })
+  .validator((input) => {
+    if (!(input instanceof FormData)) throw new Error("Invalid form data");
+    const token = tokenSchema.parse(input.get("token"));
+    const file = input.get("file");
+    if (!file || typeof file === "string") throw new Error("Missing file");
+    return { token, file };
+  })
+  .handler(async ({ data, context }) => {
+    const { file } = data;
+    if (!isMediaType(file.type)) return fail("אפשר להעלות רק תמונות או סרטונים");
+    if (file.size > MEDIA_MAX_BYTES) return fail("הקובץ גדול מדי (עד 50MB)");
+    const service = context.getBase44().asServiceRole;
+    const f = await byToken(service, data.token);
+    if (!f) return fail("הקישור לא תקין");
+    if (f.submitted_at) return fail("המשוב כבר נשלח, תודה!");
+    const media = f.media || [];
+    if (media.length >= MEDIA_MAX_FILES) return fail(`אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`);
+    const up = await service.integrations.Core.UploadPrivateFile({ file }).catch(() => null);
+    if (!up?.file_uri) return fail("ההעלאה נכשלה, נסו שוב");
+    const item = { uri: up.file_uri, name: String(file.name || "").slice(0, 200), type: file.type };
+    await service.entities.LectureFeedback.update(f.id, { media: [...media, item] });
+    return { ok: true, file: { name: item.name, type: item.type } };
   });
