@@ -5,6 +5,7 @@ import { isEmpty } from "@/lib/schema/fields";
 import { labelOf } from "@/lib/enum-labels";
 import { stageOf } from "@/lib/board";
 import { stageByStatus } from "@/lib/stages";
+import { isClosedRecord, isFreeRecord } from "@/lib/client-paid";
 
 // ישויות שנרשמות ביומן. הודעות פנימיות, קישורים טכניים ובקשות בנק — לא.
 const LOGGED = new Set(["Opportunity", "AvailabilityCheck", "Account", "Contact", "Lecturer", "CustomerActivity"]);
@@ -81,6 +82,11 @@ async function summaryOf({ db, entity, isCreate, before, record, fields }) {
       const from = stageByStatus(stageOf(before)).label;
       const to = stageByStatus(stageOf(record)).label;
       if (from !== to) return `מעבר שלב: ${from} ← ${to}`;
+    }
+    if (has("client_payment_status") && isClosedRecord(record) !== isClosedRecord(before)) {
+      const free = isFreeRecord(record);
+      if (isClosedRecord(record)) return free ? "הטיפול הסתיים (ללא חיוב). הפנייה הושלמה ויצאה מהלוח" : "סומן שהלקוח שילם. הפנייה הושלמה ויצאה מהלוח";
+      return free ? "סיום הטיפול בוטל. הפנייה חזרה ללוח" : "סימון התשלום בוטל. הפנייה חזרה ללוח";
     }
     if (has("call_completed_at") && record.call_completed_at) return "סומן שהשיחה עם הלקוח התקיימה";
   }

@@ -12,7 +12,7 @@ import PeriodHeader from "./PeriodHeader";
 // תת־קטגוריה מוכללת: כותרת משנית וקלה, כרטיס אחד בשורה וגלילה פנימית מעבר לכשלושה.
 // חלוקה פנימית (תצוגה בלבד): בירור וממתינה לשיבוץ — דחופות / יתר הפניות; בדיקת זמינות — לפי משך ההמתנה;
 // מתוכננת — לפי קרבת המועד. הקבוצות פתוחות כברירת מחדל, ובחיפוש או סינון — תמיד פתוחות.
-export default function BoardLane({ lane, items, tone, nameOf, lecturerOf, onOpen, range, onRangeChange, filtering }) {
+export default function BoardLane({ lane, items, tone, nameOf, lecturerOf, onOpen, range, onRangeChange, olderUnpaid = 0, filtering }) {
   const [closed, setClosed] = useState({});
   const sections = lane.history ? null : sectionsOf(lane.status, items);
   // כמה כרטיסים בעמודה מחכים להחלטה של ניר — אותו כלל של המסנן ״דורשות טיפול״.
@@ -49,17 +49,36 @@ export default function BoardLane({ lane, items, tone, nameOf, lecturerOf, onOpe
       ) : (
         <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>
       )}
-      {/* הלוח מציג רק את ההרצאות שהתקיימו לאחרונה; המאגר המלא — בארכיון של ״לוח הרצאות״, מסונן ל״התקיימו״. */}
-      {lane.history && (
-        <Link
-          to="/lectures"
-          search={{ status: "held" }}
-          className="mt-2 inline-flex items-center justify-center gap-1 self-center rounded-md px-2 py-1 text-[12.5px] font-semibold text-primary transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      {/* הרצאות ישנות מהטווח שעוד לא סומנו — כדי שתשלום פתוח לא ייעלם מהלוח בשקט. */}
+      {lane.history && olderUnpaid > 0 && (
+        <button
+          type="button"
+          onClick={() => onRangeChange(0)}
+          className="mt-2 self-center rounded-md px-2 py-1 text-[12.5px] font-semibold text-board-muted underline-offset-2 transition-colors hover:text-board-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          לכל ההרצאות שהתקיימו
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+          {olderUnpaid === 1 ? "עוד הרצאה אחת ישנה יותר שעוד לא הושלמה · הצגה" : `עוד ${olderUnpaid} הרצאות ישנות יותר שעוד לא הושלמו · הצגה`}
+        </button>
+      )}
+      {/* הלוח מציג רק הרצאות שעוד לא הושלמו; המאגר המלא והרשימה ״הושלמו״ — בארכיון של ״לוח הרצאות״. */}
+      {lane.history && (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3">
+          <ArchiveLink status="completed">הושלמו</ArchiveLink>
+          <ArchiveLink status="held">לכל ההרצאות שהתקיימו</ArchiveLink>
+        </div>
       )}
     </div>
+  );
+}
+
+function ArchiveLink({ status, children }) {
+  return (
+    <Link
+      to="/lectures"
+      search={{ status }}
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12.5px] font-semibold text-primary transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+    >
+      {children}
+      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+    </Link>
   );
 }

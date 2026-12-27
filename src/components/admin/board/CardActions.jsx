@@ -8,6 +8,7 @@ import { PrefStar } from "./CardCounters";
 import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import LecturerAvatar from "./LecturerAvatar";
+import ClientPaidButton from "./ClientPaidButton";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
@@ -31,7 +32,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
   }
   if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
-  if (o.status === "בוצעה") return <FeedbackActions o={o} />;
+  if (o.status === "בוצעה") return <><PaymentRow o={o} /><FeedbackActions o={o} /></>;
   return null;
 }
 
@@ -162,6 +163,20 @@ function HeldActions({ o }) {
         ))}
         {error && <p role="alert" className="px-3 py-2 text-[12.5px] font-semibold text-signal-urgent">{error}</p>}
       </BoardPopover>
+    </Row>
+  );
+}
+
+// הרצאה שהתקיימה: מצב התשלום של הלקוח, והכפתור שסוגר את הפנייה ומוציא אותה מהלוח. ללא חיוב — ״סיום טיפול״.
+function PaymentRow({ o }) {
+  if (o.opStatus && o.opStatus !== "completed") return null;
+  const free = o.isVolunteer || o.noClientCharge;
+  return (
+    <Row>
+      <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12.5px] font-semibold ring-1 ${free ? "bg-secondary text-board-muted ring-board-line" : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
+        {free ? "ללא חיוב" : "טרם שולם"}
+      </span>
+      <ClientPaidButton o={o} className={SECONDARY} />
     </Row>
   );
 }

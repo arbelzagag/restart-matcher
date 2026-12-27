@@ -5,8 +5,8 @@ import { adminNav } from "@/lib/nav";
 import { requireAdminRoute } from "@/lib/route-guards";
 
 // ״לוח הרצאות״ בניהול — יומן חודשי (ברירת המחדל) וארכיון של ההרצאות. לאדמין בלבד.
-// ?status=held|cancelled — פותח את הארכיון מסונן (למשל מהקישור בשלב ״הרצאות שהתקיימו״ בלוח הראשי); המסך מסיר את הפרמטר מיד.
-const ENTRY_STATUS = ["held", "cancelled"];
+// ?status=held|completed|cancelled — פותח את הארכיון מסונן (למשל מהקישור בשלב ״הרצאות שהתקיימו״ בלוח הראשי); המסך מסיר את הפרמטר מיד.
+const ENTRY_STATUS = ["held", "completed", "cancelled"];
 export const Route = createFileRoute("/_authed/lectures")({
   beforeLoad: requireAdminRoute,
   ssr: false,

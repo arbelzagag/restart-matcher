@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Ban, CheckCircle2, Clock, MapPin, User, UserX, Users, Video } from "lucide-react";
+import { BadgeCheck, Ban, CheckCircle2, Clock, MapPin, User, UserX, Users, Video } from "lucide-react";
 import SignalText from "@/components/SignalText";
 import { badgeOf } from "@/lib/lectures";
 import { labelOf } from "@/lib/enum-labels";
 import { formatDateLong, parseDate } from "@/lib/lecturer-format";
 import { cn } from "@/lib/utils";
 import RestoreLectureButton from "./RestoreLectureButton";
+import ReturnToBoardButton from "./ReturnToBoardButton";
 
 const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const NONE = "טרם נקבע";
@@ -18,7 +19,7 @@ const NONE = "טרם נקבע";
 // from=lectures: כפתור החזרה בעמוד הפנייה מחזיר ללוח ההרצאות, ולא ללוח הראשי.
 // המצב מוצג תמיד באייקון ובטקסט, לא בצבע בלבד; תוויות האייקונים קיימות לקורא מסך.
 // l — מבנה ההרצאה מהשרת (lectureView ב-lectures.server.js).
-export default function LectureRow({ l, lecturerName, today, onOpen }) {
+export default function LectureRow({ l, lecturerName, today, onOpen, completedView = false }) {
   const badge = badgeOf(l);
   const BadgeIcon = badge.icon;
   const dropped = l.kind === "dropped";
@@ -28,6 +29,8 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
   // מתוכננת שמועדה עבר — אותו חיווי כמו בכרטיס בלוח: ההרצאה עוברת ל״התקיימה״ רק כשניר מתעד ביצוע.
   const overdue = l.kind === "planned" && !!l.day && l.day < today;
   const restorable = l.statusKey === "cancelled" || l.statusKey === "did_not_happen";
+  // ״הושלמו״: אותו מקום של ״שחזור״, אבל פעולה אחרת — רק ביטול סימון התשלום וחזרה ללוח.
+  const returnable = completedView && l.closed;
 
   return (
     <div className="flex items-stretch rounded-lg border border-board-line bg-card transition-all hover:border-board-muted/40 hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)]">
@@ -38,7 +41,7 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
         onClick={onOpen}
         className={cn(
           "flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors hover:bg-board-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 md:px-3.5",
-          restorable ? "rounded-s-lg" : "rounded-lg"
+          restorable || returnable ? "rounded-s-lg" : "rounded-lg"
         )}
       >
         <span aria-hidden="true" className="flex w-11 shrink-0 flex-col items-center rounded-md bg-board-page py-1 text-center">
@@ -53,6 +56,12 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
               <BadgeIcon className="h-3 w-3" aria-hidden="true" />
               {badge.label}
             </span>
+            {returnable && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#bfe3d1] bg-[#e7f5ee] px-2 py-0.5 text-[11.5px] font-semibold leading-none text-[#166a4b]">
+                <BadgeCheck className="h-3 w-3" aria-hidden="true" />
+                {l.free ? "ללא חיוב · הטיפול הסתיים" : "הלקוח שילם"}
+              </span>
+            )}
           </span>
           <span className={cn("mt-0.5 block truncate text-[13.5px]", l.topic ? "text-board-ink" : "text-board-muted")}>
             <span className="sr-only">נושא: </span>
@@ -85,6 +94,11 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
           )}
         </span>
       </Link>
+      {returnable && (
+        <div className="flex shrink-0 items-center border-s border-board-line px-2.5 md:px-3">
+          <ReturnToBoardButton opportunityId={l.id} org={l.org || ""} />
+        </div>
+      )}
       {restorable && (
         <div className="flex shrink-0 items-center border-s border-board-line px-2.5 md:px-3">
           <RestoreLectureButton opportunityId={l.id} org={l.org || l.contact || ""} kind={dropped ? "inquiry" : "lecture"} variant="row" navigateAfter />

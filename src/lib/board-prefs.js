@@ -2,7 +2,7 @@ import { FILTER_KEYS, CATEGORY_KEYS } from "@/lib/board-filters";
 
 // העדפות התצוגה של הלוח — נשמרות בדפדפן בלבד (localStorage), ללא שדות במסד הנתונים.
 const KEY = "restart:board:v1";
-const RANGES = [30, 60, 90];
+const RANGES = [30, 60, 90, 0];
 
 export const DEFAULT_PREFS = { filter: "all", category: "all", query: "", collapsed: {}, range: 30, scroll: 0, lanes: {} };
 
