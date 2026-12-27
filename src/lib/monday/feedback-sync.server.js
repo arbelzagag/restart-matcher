@@ -6,7 +6,7 @@ import {
   addFileToColumn, createBoardItem, getBoardItem, getBoardMeta, itemUpdateTexts, listBoardItemsFull, mondayConfigured, postItemUpdate, updateBoardItem,
 } from "@/lib/monday/client.server";
 import { FEEDBACK_BOARD_ID, FEEDBACK_GROUP_TITLE, SALES_BOARD_ID, mondayItemUrl } from "@/lib/monday/boards";
-import { feedbackColumnsOf, feedbackItemOf, feedbackNoteOf, lectureNoteOf } from "@/lib/monday/feedback-map";
+import { feedbackItemOf, feedbackRef, feedbackNoteOf, lectureNoteOf } from "@/lib/monday/feedback-map";
 import { normName } from "@/lib/monday/sales-map";
 import { answersFromComment, mediaOf } from "@/lib/feedback-questions";
 
@@ -32,27 +32,16 @@ async function fileOf(service, media) {
   return new Blob([await download.arrayBuffer()], { type: media.type || "application/octet-stream" });
 }
 
-// הפריט שכבר נוצר בבורד למשוב הזה — לפי שם המוסד, תאריך ההרצאה והדירוג.
-// כך שליחה חוזרת לא יוצרת שורה כפולה גם כשהטבלה ב-Base44 לא שמרה את monday_item_id (עמודה שעוד לא קיימת בה).
-function existingItemOf(items, meta, mapped, f) {
-  const columns = feedbackColumnsOf(meta);
-  const valueOf = (item, column) => {
-    if (!column) return null;
-    const cell = (item.column_values || []).find((c) => c.id === column.id);
-    try {
-      return cell?.value ? JSON.parse(cell.value) : null;
-    } catch {
-      return null;
-    }
-  };
-  const date = String(f.lecture_date || "").slice(0, 10);
-  const rating = Number(f.rating) || null;
-  return items.find((item) => {
-    if (normName(item.name) !== normName(mapped.name)) return false;
-    if (columns.lecture_date && date && valueOf(item, columns.lecture_date)?.date !== date) return false;
-    if (columns.rating?.type === "rating" && rating && Number(valueOf(item, columns.rating)?.rating) !== rating) return false;
-    return true;
-  }) || null;
+// הפריט שכבר נוצר בבורד למשוב הזה — רק פריט שבעדכונים שלו מופיע מזהה המשוב שלנו.
+// כך שליחה חוזרת לא יוצרת שורה כפולה גם כשהטבלה ב-Base44 לא שמרה את monday_item_id, ולעולם לא נוגעת בשורה של משוב אחר.
+// קודם מסננים לפי שם המוסד (בלי קריאה נוספת), ורק למועמדים נטענים העדכונים.
+async function existingItemOf(items, mapped, f) {
+  const ref = feedbackRef(f.id);
+  for (const item of items.filter((i) => normName(i.name) === normName(mapped.name))) {
+    const texts = await itemUpdateTexts(item.id, 20);
+    if (texts.some((t) => t.includes(ref))) return item;
+  }
+  return null;
 }
 
 // הטקסט שמאנדי מציג לערך שנכתב — כדי לא לכתוב שוב ערך שכבר נמצא בפריט.
@@ -119,7 +108,7 @@ export async function pushFeedbackToMonday(service, feedbackId, { files = true, 
     const mapped = feedbackItemOf(f, meta);
     let item = null;
     if (!itemId) {
-      item = existingItemOf(items || (await listBoardItemsFull(FEEDBACK_BOARD_ID)), meta, mapped, f);
+      item = await existingItemOf(items || (await listBoardItemsFull(FEEDBACK_BOARD_ID)), mapped, f);
       if (item) {
         // כבר נשלח בעבר: משלימים בפריט הקיים רק עמודות שחסרות או שונות, במקום ליצור שורה חדשה.
         itemId = String(item.id);
@@ -128,8 +117,8 @@ export async function pushFeedbackToMonday(service, feedbackId, { files = true, 
       } else {
         const group = meta.groups.find((g) => g.title.trim() === FEEDBACK_GROUP_TITLE);
         itemId = await createBoardItem(FEEDBACK_BOARD_ID, mapped.name, mapped.values, { groupId: group?.id });
-        const note = feedbackNoteOf(f, mapped);
-        if (note) await postItemUpdate(FEEDBACK_BOARD_ID, itemId, note).catch((e) => problems.push(errText(e)));
+        // העדכון הראשון נושא את מזהה המשוב — בלעדיו שליחה חוזרת לא תזהה את השורה.
+        await postItemUpdate(FEEDBACK_BOARD_ID, itemId, feedbackNoteOf(f, mapped)).catch((e) => problems.push(errText(e)));
       }
       patch.monday_item_id = itemId;
       // נשמר מיד — כדי שכישלון בהמשך לא ייצור פריט שני בשליחה הבאה.

@@ -115,8 +115,12 @@ export function feedbackNoteOf(feedback, { missing, lecturerUnmatched }) {
     lines.push(`שם המרצה בטופס: ${feedback.lecturer_name} — אין תווית תואמת בעמודה «שם המרצה», לכן העמודה נשארה ריקה. אפשר לבחור את המרצה ידנית.`);
   }
   for (const field of missing) lines.push(`${FIELD_LABELS[field] || field}: ${feedback[field]}`);
-  return lines.length ? `נשלח מטופס המשוב במערכת.\n${lines.join("\n")}` : "";
+  return [`נשלח מטופס המשוב במערכת.`, ...lines, feedbackRef(feedback.id)].join("\n");
 }
+
+// סימון חד-ערכי של המשוב שלנו, בעדכון הראשון על הפריט — כך מזהים בוודאות את השורה שכבר נוצרה,
+// ולא שורה אחרת (של אותו מוסד, או כזו שמולאה בטופס של מאנדי).
+export const feedbackRef = (id) => `מזהה משוב במערכת: ${id}`;
 
 const stars = (n) => "★".repeat(n) + "☆".repeat(Math.max(0, 5 - n));
 

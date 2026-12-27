@@ -81,8 +81,11 @@ describe("משוב לקוח → בורד המשובים במאנדי", () => {
     expect(monday.calls.find((c) => c.query.includes("create_item")).query).not.toContain("create_labels_if_missing");
     expect(row()).toMatchObject({ monday_item_id: item.id, monday_note_posted: true, monday_error: null });
     // על פריט ההרצאה בבורד המכירות: הדירוג וקישור לפריט המשוב.
-    expect(monday.updates).toEqual([{ item: "501", body: expect.stringContaining(`boards/${FEEDBACK_BOARD_ID}/pulses/${item.id}`) }]);
-    expect(monday.updates[0].body).toContain("★★★★☆ 4/5");
+    const lecture = monday.updates.filter((u) => u.item === "501");
+    expect(lecture).toEqual([{ item: "501", body: expect.stringContaining(`boards/${FEEDBACK_BOARD_ID}/pulses/${item.id}`) }]);
+    expect(lecture[0].body).toContain("★★★★☆ 4/5");
+    // על פריט המשוב: עדכון עם מזהה המשוב שלנו — כך מזהים אותו בוודאות בשליחה חוזרת.
+    expect(monday.updates.find((u) => u.item === item.id).body).toContain(`מזהה משוב במערכת: ${row().id}`);
   });
 
   it("התמונות והסרטונים עולים לעמודת הקבצים, פעם אחת בלבד", async () => {
@@ -100,7 +103,7 @@ describe("משוב לקוח → בורד המשובים במאנדי", () => {
     await adminPushFeedbackToMonday({ data: { id: row().id }, context: ctx });
     expect(monday.uploads).toHaveLength(2);
     expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
-    expect(monday.updates).toHaveLength(1);
+    expect(monday.updates.filter((u) => u.item === "501")).toHaveLength(1);
   });
 
   it("מרצה בלי תווית תואמת: העמודה נשארת ריקה, ונכתב עדכון על פריט המשוב", async () => {
@@ -208,12 +211,16 @@ describe("טבלה ישנה ב-Base44 (בלי העמודות החדשות)", () 
     expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
   });
 
-  it("משוב אחר של אותו מוסד (תאריך או דירוג אחר) מקבל שורה משלו", async () => {
+  it("שורה אחרת עם אותו שם, תאריך ודירוג (למשל מהטופס של מאנדי) לא נוגעים בה — נוצרת שורה משלנו", async () => {
     const { fake, pub, token, monday } = await setup();
     oldTable(fake);
-    monday.state[FEEDBACK_BOARD_ID].push({ id: "77", name: "חברת בדיקה בע״מ", column_values: [{ id: "date", value: JSON.stringify({ date: "2026-01-01" }) }, { id: "rating", value: JSON.stringify({ rating: 4 }) }] });
+    const other = { id: "77", name: "חברת בדיקה בע״מ", column_values: [{ id: "date", value: JSON.stringify({ date: "2027-03-10" }), text: "2027-03-10" }, { id: "rating", value: JSON.stringify({ rating: 4 }), text: "4" }] };
+    monday.state[FEEDBACK_BOARD_ID].push(other);
+    monday.updates.push({ item: "77", body: "מזהה משוב במערכת: משוב_אחר" });
     await submitPublicFeedback({ data: full(token), context: pub });
     expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(2);
+    expect(other.written).toBeUndefined();
+    expect(monday.calls.some((c) => c.query.includes("change_multiple_column_values"))).toBe(false);
   });
 });
 
