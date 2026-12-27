@@ -131,6 +131,39 @@ export async function listBoardItemsFull(boardId) {
   return items;
 }
 
+// כל פריטי הבורד עם העדכונים האחרונים של כל פריט — לזיהוי כפילויות בבורד המשובים.
+export async function listBoardItemsWithUpdates(boardId, updatesLimit = 5) {
+  const board = assertBoard(boardId);
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await request(
+      `query ($board: ID!, $cursor: String) {
+        boards(ids: [$board]) {
+          items_page(limit: 50, cursor: $cursor) {
+            cursor
+            items { id name created_at group { id title } column_values { id text value } updates(limit: ${Math.min(20, Math.max(1, updatesLimit | 0))}) { text_body } }
+          }
+        }
+      }`,
+      { board, cursor }
+    );
+    const result = data?.boards?.[0]?.items_page;
+    if (!result) break;
+    items.push(...(result.items || []));
+    cursor = result.cursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+// מחיקת פריט — רק אחרי שווידאנו שהוא שייך לבורד המבוקש. במאנדי פריט שנמחק עובר לסל המחזור (אפשר לשחזר 30 יום).
+export async function deleteBoardItem(boardId, itemId) {
+  const item = await getBoardItem(boardId, itemId);
+  if (!item) throw new Error("הפריט לא נמצא בבורד");
+  await request(`mutation ($item: ID!) { delete_item(item_id: $item) { id } }`, { item: String(itemId) });
+}
+
 // פריט אחד, רק אם הוא שייך לבורד המבוקש (לא מאמינים למזהה הבורד שהגיע מבחוץ).
 export async function getBoardItem(boardId, itemId) {
   const board = assertBoard(boardId);

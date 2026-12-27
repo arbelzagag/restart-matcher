@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { syncInquiriesWithMonday } from "@/lib/monday-fns";
 import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import FeedbackDuplicatesButton from "@/components/admin/board/FeedbackDuplicatesDialog";
 import { markMondaySynced, pollOnce, retryFeedbackOnce, POLL_MS } from "@/lib/monday-catch-up";
 
 // שורות הסיכום — מה יקרה (תצוגה מקדימה) או מה קרה (אחרי הסנכרון).
@@ -81,6 +82,7 @@ export default function MondayInquiriesSync() {
         <RefreshCw className={`h-4 w-4 ${busy && !preview ? "animate-spin" : ""}`} />
         סנכרון עם מאנדי
       </button>
+      <FeedbackDuplicatesButton />
       <Dialog open={!!preview} onOpenChange={(open) => !open && !busy && setPreview(null)}>
         <DialogContent className="max-w-[460px]">
           <DialogHeader>

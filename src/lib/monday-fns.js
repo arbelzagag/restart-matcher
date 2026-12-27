@@ -75,6 +75,24 @@ export const retryFeedbackToMonday = createServerFn({ method: "POST" })
     return retryRecentFeedback(context.getBase44().asServiceRole);
   });
 
+// כפילויות בבורד המשובים: רשימה לאישור, ואז מחיקה של השורות שסומנו בלבד.
+export const findFeedbackDuplicatesFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    adminOnly(context);
+    const { findFeedbackDuplicates } = await import("@/lib/monday/feedback-sync.server");
+    return { groups: await findFeedbackDuplicates() };
+  });
+
+export const deleteFeedbackDuplicatesFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ itemIds: z.array(z.string().regex(/^\d+$/)).min(1).max(100) }))
+  .handler(async ({ data, context }) => {
+    adminOnly(context);
+    const { deleteFeedbackDuplicates } = await import("@/lib/monday/feedback-sync.server");
+    return deleteFeedbackDuplicates(data.itemIds);
+  });
+
 export const pollMondayChanges = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ inquiries: z.boolean(), lecturers: z.boolean() }))

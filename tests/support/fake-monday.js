@@ -79,8 +79,14 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
       const found = findItem(variables.item);
       return reply({ data: { items: found ? [{ ...found.item, board: { id: found.board } }] : [] } });
     }
+    if (query.includes("delete_item")) {
+      const found = findItem(variables.item);
+      if (found) state[found.board].splice(state[found.board].indexOf(found.item), 1);
+      return reply({ data: { delete_item: { id: variables.item } } });
+    }
     if (query.includes("items_page")) {
-      const items = state[variables.board] || [];
+      const withUpdates = (i) => ({ ...i, updates: updates.filter((u) => u.item === String(i.id)).map((u) => ({ text_body: u.body })).reverse() });
+      const items = (state[variables.board] || []).map((i) => (query.includes("updates(") ? withUpdates(i) : i));
       return reply({ data: { boards: [{ items_page: { cursor: null, items } }] } });
     }
     if (query.includes("create_item")) {

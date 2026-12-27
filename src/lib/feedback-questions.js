@@ -45,7 +45,7 @@ export function answersFromComment(comment) {
     const m = /^נכחו:\s*(\d+)\s*$/.exec(block.trim());
     if (m) { out.attendees = Number(m[1]); last = null; continue; }
     if (block.startsWith("מילא/ה: ")) { out.fillerName = block.slice(8).trim(); last = null; continue; }
-    if (block.startsWith(MEDIA_HEADER)) { last = null; continue; }
+    if (block.startsWith(MEDIA_HEADER) || block.startsWith(MONDAY_HEADER)) { last = null; continue; }
     const key = byLabel.get(first.trim());
     if (key && rest.length) { out.answers[key] = rest.join("\n").trim(); last = key; continue; }
     if (last) out.answers[last] = `${out.answers[last]}\n\n${block}`.trim();
@@ -71,4 +71,19 @@ export const mediaOf = (f) => (Array.isArray(f?.media) && f.media.length ? f.med
 export function withMediaBlock(comment, media) {
   const rest = String(comment || "").split(/\n{2,}/).filter((b) => b && !b.startsWith(MEDIA_HEADER));
   return [...rest, mediaBlock(media)].filter(Boolean).join("\n\n");
+}
+
+// השורה במאנדי של המשוב: בטבלה ישנה (בלי monday_item_id) נשמרת כבלוק קצר בסוף ההערה —
+// «מאנדי: 12345» אחרי שהשורה נוצרה, או «מאנדי: בתהליך <זמן>» בזמן היצירה (כדי ששתי שליחות במקביל לא ייצרו שתי שורות).
+export const MONDAY_HEADER = "מאנדי:";
+export function mondayRefFromComment(comment) {
+  const block = String(comment || "").split(/\n{2,}/).find((b) => b.startsWith(MONDAY_HEADER));
+  const v = block ? block.slice(MONDAY_HEADER.length).trim() : "";
+  const id = /^(\d+)$/.exec(v);
+  const claim = /^בתהליך (\S+)$/.exec(v);
+  return { itemId: id ? id[1] : null, claimAt: claim ? claim[1] : null };
+}
+export function withMondayBlock(comment, value) {
+  const rest = String(comment || "").split(/\n{2,}/).filter((b) => b && !b.startsWith(MONDAY_HEADER));
+  return [...rest, value ? `${MONDAY_HEADER} ${value}` : ""].filter(Boolean).join("\n\n");
 }

@@ -8,7 +8,7 @@ import {
   adminSendFeedbackRequest, adminGetFeedback, adminPushFeedbackToMonday, submitPublicFeedback, syncPublicFeedbackToMonday, uploadPublicFeedbackMedia,
 } from "@/lib/feedback-fns";
 import { FEEDBACK_BOARD_ID, SALES_BOARD_ID } from "@/lib/monday/boards";
-import { retryFeedbackToMonday } from "@/lib/monday-fns";
+import { deleteFeedbackDuplicatesFn, findFeedbackDuplicatesFn, retryFeedbackToMonday } from "@/lib/monday-fns";
 import { feedbackItemOf, lecturerLabelFor } from "@/lib/monday/feedback-map";
 
 const status = (labels) => JSON.stringify({ labels: Object.fromEntries(labels.map((l, i) => [String(i), l])) });
@@ -221,6 +221,91 @@ describe("טבלה ישנה ב-Base44 (בלי העמודות החדשות)", () 
     expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(2);
     expect(other.written).toBeUndefined();
     expect(monday.calls.some((c) => c.query.includes("change_multiple_column_values"))).toBe(false);
+  });
+});
+
+describe("השורה במאנדי נשמרת גם בהערה (טבלה ישנה)", () => {
+  it("אחרי היצירה ההערה מחזיקה «מאנדי: <מזהה>», והתשובות בחלון הקריאה לא נפגעות", async () => {
+    const { fake, pub, token, monday, ctx, row } = await setup({ old: true });
+    await submitPublicFeedback({ data: full(token), context: pub });
+    const [item] = monday.state[FEEDBACK_BOARD_ID];
+    expect(row().comment).toMatch(new RegExp(`\\n\\nמאנדי: ${item.id}$`));
+    const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
+    expect(view.answers.improve_text).toBe("עוד זמן לשאלות");
+    expect(JSON.stringify(view.answers)).not.toContain("מאנדי:");
+    void fake;
+  });
+
+  it("שליחה שנייה בזמן שהראשונה בתהליך לא יוצרת שורה", async () => {
+    const { fake, pub, token, monday, ctx, row } = await setup({ old: true });
+    monday.fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    await submitPublicFeedback({ data: full(token), context: pub });
+    // מדמים שליחה אחרת שתפסה את התור לפני רגע.
+    await fake.service.entities.LectureFeedback.update(row().id, { comment: `${row().comment}\n\nמאנדי: בתהליך ${new Date().toISOString()}` });
+    const res = await adminPushFeedbackToMonday({ data: { id: row().id }, context: ctx });
+    expect(res).toMatchObject({ ok: false, busy: true });
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(0);
+  });
+
+  it("שורה שנמחקה במאנדי נוצרת מחדש פעם אחת", async () => {
+    const { pub, token, monday, ctx } = await setup({ old: true });
+    await submitPublicFeedback({ data: full(token), context: pub });
+    monday.state[FEEDBACK_BOARD_ID].splice(0, 1);
+    await retryFeedbackToMonday({ context: ctx });
+    await retryFeedbackToMonday({ context: ctx });
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
+  });
+});
+
+describe("ניקוי כפילויות בבורד המשובים", () => {
+  const cell = (id, text, value) => ({ id, text, value: JSON.stringify(value ?? text) });
+  const row = (id, name, cells) => ({ id, name, column_values: cells });
+  function board() {
+    setSecret("MondayApi", "test-monday-token");
+    const items = [
+      row("1", "בדיקת מסלול - לא אמיתי", [cell("date", "2026-12-27", { date: "2026-12-27" }), cell("rating", "5", { rating: 5 })]),
+      row("2", "בדיקת מסלול - לא אמיתי", [cell("date", "2026-12-27", { date: "2026-12-27" }), cell("rating", "5", { rating: 5 }), cell("filler", "דנה"), cell("takeaway", "גבורה", { text: "גבורה" })]),
+      row("3", "בדיקת מסלול - לא אמיתי", [cell("date", "2026-12-27", { date: "2026-12-27" }), cell("rating", "5", { rating: 5 }), cell("filler", "דנה"), cell("takeaway", "גבורה", { text: "גבורה" }), cell("files", "", { files: [{ name: "a.jpg" }] })]),
+      row("4", "בדיקה אבטחה", [cell("date", "2026-12-27", { date: "2026-12-27" })]),
+      row("5", "בדיקה אבטחה", [cell("date", "2026-12-27", { date: "2026-12-27" }), cell("filler", "רון")]),
+      // מהטופס של מאנדי — אותו שם ותאריך, בלי עדכון של המערכת.
+      row("6", "בדיקה אבטחה", [cell("date", "2026-12-27", { date: "2026-12-27" }), cell("filler", "אמיתי")]),
+      // של המערכת, אבל מישהו כתב עליה עדכון.
+      row("7", "בדיקה אבטחה", [cell("date", "2026-12-27", { date: "2026-12-27" })]),
+      // שתי שורות עם אותו מזהה — כפילות ודאית.
+      row("8", "מוסד ב", [cell("date", "2027-01-05", { date: "2027-01-05" })]),
+      row("9", "מוסד ב", [cell("date", "2027-01-05", { date: "2027-01-05" }), cell("filler", "גל")]),
+    ];
+    const monday = installFakeMonday({ boards: { [FEEDBACK_BOARD_ID]: items }, meta: { [FEEDBACK_BOARD_ID]: META } });
+    const note = "נשלח מטופס המשוב במערכת.";
+    for (const id of ["1", "2", "4", "5"]) monday.updates.push({ item: id, body: `${note}\nשם המרצה בטופס: רפאל` });
+    monday.updates.push({ item: "3", body: `${note}\nמזהה משוב במערכת: fb_1` });
+    monday.updates.push({ item: "7", body: note }, { item: "7", body: "ניר: זה משוב אמיתי" });
+    monday.updates.push({ item: "8", body: `${note}\nמזהה משוב במערכת: fb_2` }, { item: "9", body: `${note}\nמזהה משוב במערכת: fb_2` });
+    return monday;
+  }
+  const ctx = createCtx();
+  function createCtx() {
+    return { user: { ...ADMIN }, getBase44: () => ({ asServiceRole: {} }) };
+  }
+
+  it("מציע למחוק רק שורות של המערכת, ומשאיר את המלאה ביותר", async () => {
+    board();
+    const { groups } = await findFeedbackDuplicatesFn({ context: ctx });
+    const byKeep = Object.fromEntries(groups.map((g) => [g.keep.id, { remove: g.remove.map((r) => r.id).sort(), sure: g.sure }]));
+    expect(byKeep).toEqual({
+      3: { remove: ["1", "2"], sure: false },
+      5: { remove: ["4"], sure: false },
+      9: { remove: ["8"], sure: true },
+    });
+  });
+
+  it("מוחק רק את מה שסומן ונמצא ברשימה", async () => {
+    const monday = board();
+    const res = await deleteFeedbackDuplicatesFn({ data: { itemIds: ["1", "2", "6", "7"] }, context: ctx });
+    expect(res).toEqual({ deleted: ["1", "2"], skipped: ["6", "7"], failed: [] });
+    expect(monday.state[FEEDBACK_BOARD_ID].map((i) => i.id)).toEqual(["3", "4", "5", "6", "7", "8", "9"]);
+    await expect(findFeedbackDuplicatesFn({ context: { ...ctx, user: { ...ADMIN, role: "user" } } })).rejects.toThrow();
   });
 });
 

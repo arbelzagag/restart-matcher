@@ -3,12 +3,12 @@
 // המשוב נשמר קודם במערכת. אם הכתיבה למאנדי נכשלה, השגיאה נרשמת על המשוב וניר יכול לשלוח שוב — שום תשובה לא הולכת לאיבוד.
 // כל שלב נרשם על המשוב (monday_item_id, monday_note_posted, media[].in_monday), כך ששליחה חוזרת לא יוצרת כפילויות.
 import {
-  addFileToColumn, createBoardItem, getBoardItem, getBoardMeta, itemUpdateTexts, listBoardItemsFull, mondayConfigured, postItemUpdate, updateBoardItem,
+  addFileToColumn, createBoardItem, deleteBoardItem, getBoardItem, listBoardItemsWithUpdates, getBoardMeta, itemUpdateTexts, listBoardItemsFull, mondayConfigured, postItemUpdate, updateBoardItem,
 } from "@/lib/monday/client.server";
 import { FEEDBACK_BOARD_ID, FEEDBACK_GROUP_TITLE, SALES_BOARD_ID, mondayItemUrl } from "@/lib/monday/boards";
-import { feedbackItemOf, feedbackRef, feedbackNoteOf, lectureNoteOf } from "@/lib/monday/feedback-map";
+import { feedbackColumnsOf, feedbackItemOf, feedbackRef, feedbackNoteOf, lectureNoteOf } from "@/lib/monday/feedback-map";
 import { normName } from "@/lib/monday/sales-map";
-import { answersFromComment, mediaOf } from "@/lib/feedback-questions";
+import { answersFromComment, mediaOf, mondayRefFromComment, withMondayBlock } from "@/lib/feedback-questions";
 
 // טבלה ישנה ב-Base44 (בלי עמודה לכל שאלה ובלי media): התשובות והקבצים נלקחים מהעותק שבהערה (comment).
 function filledFromComment(row) {
@@ -94,36 +94,52 @@ export async function pushFeedbackToMonday(service, feedbackId, { files = true, 
   const f = filledFromComment(row);
 
   const pendingFiles = (f.media || []).filter((m) => !m.in_monday);
+  const ref = mondayRefFromComment(row.comment);
+  const knownId = f.monday_item_id || ref.itemId || null;
   const done = f.monday_item_id && f.monday_note_posted && (!files || !pendingFiles.length);
   if (done) return { ok: true, itemId: f.monday_item_id, already: true };
-  // שתי שליחות במקביל (הטופס וכפתור של ניר) — רק הראשונה כותבת.
-  if (f.monday_claim_at && now - Date.parse(f.monday_claim_at) < CLAIM_MS) return { ok: false, busy: true, message: "השליחה למאנדי כבר בתהליך" };
-  await service.entities.LectureFeedback.update(f.id, { monday_claim_at: new Date(now).toISOString() });
+
+  // שתי שליחות במקביל (שליחת הטופס, העלאת התמונות, הניסיון החוזר מהלוח) — רק הראשונה יוצרת שורה.
+  // התפיסה נשמרת גם בהערה, כי בטבלה ישנה monday_claim_at לא נשמר. זה מקטין מאוד את החלון, אבל לא נעילה מושלמת.
+  const E = service.entities.LectureFeedback;
+  const claimedAt = f.monday_claim_at || ref.claimAt;
+  if (!knownId && claimedAt && now - Date.parse(claimedAt) < CLAIM_MS) return { ok: false, busy: true, message: "השליחה למאנדי כבר בתהליך" };
+  let comment = row.comment || "";
+  if (!knownId) {
+    const mine = new Date(now).toISOString();
+    comment = withMondayBlock(comment, `בתהליך ${mine}`);
+    await E.update(f.id, { monday_claim_at: mine, comment }).catch(() => null);
+    const again = await E.get(f.id).catch(() => null);
+    const theirs = again ? again.monday_claim_at || mondayRefFromComment(again.comment).claimAt : mine;
+    if (theirs && theirs !== mine) return { ok: false, busy: true, message: "השליחה למאנדי כבר בתהליך" };
+  }
 
   const patch = { monday_claim_at: null };
   const problems = [];
+  let itemId = null;
   try {
-    let itemId = f.monday_item_id || null;
     const meta = await getBoardMeta(FEEDBACK_BOARD_ID);
     const mapped = feedbackItemOf(f, meta);
-    let item = null;
-    if (!itemId) {
-      item = await existingItemOf(items || (await listBoardItemsFull(FEEDBACK_BOARD_ID)), mapped, f);
-      if (item) {
-        // כבר נשלח בעבר: משלימים בפריט הקיים רק עמודות שחסרות או שונות, במקום ליצור שורה חדשה.
-        itemId = String(item.id);
-        const changed = changedValues(item, mapped.values, meta);
-        if (Object.keys(changed).length) await updateBoardItem(FEEDBACK_BOARD_ID, itemId, changed);
-      } else {
-        const group = meta.groups.find((g) => g.title.trim() === FEEDBACK_GROUP_TITLE);
-        itemId = await createBoardItem(FEEDBACK_BOARD_ID, mapped.name, mapped.values, { groupId: group?.id });
-        // העדכון הראשון נושא את מזהה המשוב — בלעדיו שליחה חוזרת לא תזהה את השורה.
-        await postItemUpdate(FEEDBACK_BOARD_ID, itemId, feedbackNoteOf(f, mapped)).catch((e) => problems.push(errText(e)));
-      }
-      patch.monday_item_id = itemId;
-      // נשמר מיד — כדי שכישלון בהמשך לא ייצור פריט שני בשליחה הבאה.
-      await service.entities.LectureFeedback.update(f.id, { monday_item_id: itemId });
+    // שורה שכבר ידועה — רק אם היא עדיין קיימת בבורד (ארבל יכולה למחוק שורה, ואז נוצרת חדשה).
+    let item = knownId ? await getBoardItem(FEEDBACK_BOARD_ID, knownId).catch(() => null) : null;
+    if (!item) item = await existingItemOf(items || (await listBoardItemsFull(FEEDBACK_BOARD_ID)), mapped, f);
+    if (item) {
+      // כבר נשלח: משלימים בשורה הקיימת רק עמודות שחסרות או שונות, במקום ליצור שורה חדשה.
+      itemId = String(item.id);
+      const changed = changedValues(item, mapped.values, meta);
+      if (Object.keys(changed).length) await updateBoardItem(FEEDBACK_BOARD_ID, itemId, changed);
+    } else {
+      const group = meta.groups.find((g) => g.title.trim() === FEEDBACK_GROUP_TITLE);
+      itemId = await createBoardItem(FEEDBACK_BOARD_ID, mapped.name, mapped.values, { groupId: group?.id });
+      // העדכון הראשון נושא את מזהה המשוב — גם הוא מזהה את השורה בשליחה חוזרת.
+      await postItemUpdate(FEEDBACK_BOARD_ID, itemId, feedbackNoteOf(f, mapped)).catch((e) => problems.push(errText(e)));
     }
+    if (itemId !== knownId || ref.claimAt) {
+      // נשמר מיד (בשדה, וגם בהערה לטבלה ישנה) — כדי שכישלון בהמשך לא ייצור שורה שנייה.
+      comment = withMondayBlock(comment, itemId);
+      await E.update(f.id, { monday_item_id: itemId, comment }).catch(() => null);
+    }
+    patch.monday_item_id = itemId;
 
     if (!f.monday_note_posted) {
       const opp = await service.entities.Opportunity.get(f.opportunity_id).catch(() => null);
@@ -165,6 +181,8 @@ export async function pushFeedbackToMonday(service, feedbackId, { files = true, 
     return problems.length ? { ok: false, itemId, message: patch.monday_error } : { ok: true, itemId };
   } catch (error) {
     patch.monday_error = errText(error);
+    // התפיסה משתחררת, כדי שהניסיון החוזר לא יחכה לשווא.
+    if (!itemId) patch.comment = withMondayBlock(comment, knownId);
     await service.entities.LectureFeedback.update(f.id, patch).catch(() => null);
     return { ok: false, message: patch.monday_error };
   }
@@ -187,4 +205,91 @@ export async function retryRecentFeedback(service, { days = 3, now = Date.now() 
     else if (!res.busy) stats.failed.push({ id: f.id, message: res.message });
   }
   return stats;
+}
+
+// ── ניקוי כפילויות בבורד המשובים ──
+// נמחקות רק שורות שהמערכת יצרה (בעדכון שלהן מופיע «נשלח מטופס המשוב במערכת»), שאף אחד לא הגיב עליהן.
+// שורות מהטופס של מאנדי, או שורות שמישהו כתב עליהן עדכון, לא מוצעות למחיקה אף פעם.
+// לכל משוב נשארת השורה המלאה ביותר (הכי הרבה עמודות מלאות וקבצים).
+const OURS = "נשלח מטופס המשוב במערכת";
+const REF_RE = /מזהה משוב במערכת: (\S+)/;
+
+function fullness(item) {
+  let score = 0;
+  for (const c of item.column_values || []) {
+    if (String(c.text ?? "").trim()) score += 1;
+    try {
+      score += (JSON.parse(c.value || "null")?.files || []).length;
+    } catch {
+      /* ערך שאינו JSON */
+    }
+  }
+  return score;
+}
+
+function dateOf(item, meta) {
+  const column = feedbackColumnsOf(meta).lecture_date;
+  const cell = column && (item.column_values || []).find((c) => c.id === column.id);
+  try {
+    return JSON.parse(cell?.value || "null")?.date || String(cell?.text || "");
+  } catch {
+    return String(cell?.text || "");
+  }
+}
+
+// מחזיר קבוצות: לכל משוב — השורה שנשארת, והשורות המוצעות למחיקה.
+// sure: true — כל השורות נושאות את אותו מזהה משוב (כפילות ודאית). false — שורות ישנות בלי מזהה, לפי שם ותאריך: לאשר לפני מחיקה.
+export async function findFeedbackDuplicates() {
+  const [meta, items] = await Promise.all([getBoardMeta(FEEDBACK_BOARD_ID), listBoardItemsWithUpdates(FEEDBACK_BOARD_ID)]);
+  const rows = items.map((item) => {
+    const texts = (item.updates || []).map((u) => String(u?.text_body || ""));
+    const ref = texts.map((t) => REF_RE.exec(t)?.[1]).find(Boolean) || null;
+    const ours = texts.some((t) => t.includes(OURS));
+    const touched = texts.some((t) => !t.includes(OURS) && !REF_RE.test(t));
+    return { item, ref, ours: ours && !touched, score: fullness(item), date: dateOf(item, meta) };
+  });
+  const groups = new Map();
+  for (const r of rows.filter((x) => x.ours)) {
+    const key = r.ref ? `ref:${r.ref}` : `old:${normName(r.item.name)}|${r.date}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  // שורה ישנה (בלי מזהה) עם אותו שם ותאריך כמו שורה עם מזהה — שייכת לאותו משוב.
+  for (const [key, list] of [...groups]) {
+    if (!key.startsWith("old:")) continue;
+    const owner = [...groups].find(([k, l]) => k.startsWith("ref:") && l.some((r) => `old:${normName(r.item.name)}|${r.date}` === key));
+    if (owner) {
+      owner[1].push(...list);
+      groups.delete(key);
+    }
+  }
+  const view = (r) => ({ id: String(r.item.id), name: r.item.name, date: r.date, filled: r.score, hasRef: !!r.ref, url: mondayItemUrl(FEEDBACK_BOARD_ID, r.item.id) });
+  const out = [];
+  for (const [key, list] of groups) {
+    if (list.length < 2) continue;
+    // נשארת המלאה ביותר; בתיקו — זו עם המזהה, ואז הוותיקה.
+    const sorted = [...list].sort((a, b) => b.score - a.score || Number(b.ref != null) - Number(a.ref != null) || Number(a.item.id) - Number(b.item.id));
+    const sure = key.startsWith("ref:") && list.every((r) => r.ref);
+    out.push({ keep: view(sorted[0]), remove: sorted.slice(1).map(view), sure });
+  }
+  return out;
+}
+
+// מוחק רק שורות שמופיעות עכשיו ברשימת הכפילויות (בודקים שוב בשרת, לא סומכים על הרשימה מהדפדפן).
+export async function deleteFeedbackDuplicates(itemIds) {
+  const allowed = new Set((await findFeedbackDuplicates()).flatMap((g) => g.remove.map((r) => r.id)));
+  const result = { deleted: [], skipped: [], failed: [] };
+  for (const id of new Set(itemIds.map(String))) {
+    if (!allowed.has(id)) {
+      result.skipped.push(id);
+      continue;
+    }
+    try {
+      await deleteBoardItem(FEEDBACK_BOARD_ID, id);
+      result.deleted.push(id);
+    } catch (error) {
+      result.failed.push({ id, message: errText(error) });
+    }
+  }
+  return result;
 }
