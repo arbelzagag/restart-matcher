@@ -10,8 +10,29 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 export const CARD_BUTTON = `inline-flex h-8 items-center gap-1.5 rounded-full border border-board-line bg-card px-3 text-[12.5px] font-semibold text-board-ink transition-colors hover:border-primary/40 hover:bg-accent/60 ${FOCUS}`; // גם לכפתורי המשוב בכרטיס
 const DIALOG_BUTTON = `inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors ${FOCUS}`;
 
+// מצב כטקסט שקט עם נקודת צבע — כדי שלא ייראה כמו כפתור.
+export function State({ dot, children }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] text-board-muted">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {children}
+    </span>
+  );
+}
+
+// התשלום פתוח: המצב ולצדו הכפתור — אותו רכיב בכרטיס בלוח ובתוך תיק הפנייה.
+export function OpenPayment({ o }) {
+  const free = o.isVolunteer || o.noClientCharge;
+  return (
+    <div className="flex items-center gap-2.5">
+      <State dot={free ? "bg-board-muted/40" : "bg-amber-400"}>{free ? "ללא חיוב" : "טרם שולם"}</State>
+      <ClientPaidButton o={o} />
+    </div>
+  );
+}
+
 // הרצאה שהתקיימה: ״הלקוח שילם״ (או ״סיום טיפול״ כשאין חיוב), עם חלון אישור לפני שהפנייה יוצאת מהלוח.
-export default function ClientPaidButton({ o }) {
+function ClientPaidButton({ o }) {
   const { close } = useClientPaid();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

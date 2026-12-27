@@ -20,7 +20,8 @@ export function useClientPaid() {
       return { ok: false };
     }
     // כשל ברענון לא אומר שהסימון נכשל — הנתונים יתעדכנו בטעינה הבאה.
-    await Promise.all([reload().catch(() => null), queryClient.invalidateQueries({ queryKey: ["lectures"] })]);
+    await Promise.all([reload().catch(() => null), queryClient.invalidateQueries({ queryKey: ["lectures"] }),
+      queryClient.invalidateQueries({ queryKey: ["client-paid-at", data.id] })]);
     return res;
   };
 
