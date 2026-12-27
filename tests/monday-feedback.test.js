@@ -8,7 +8,7 @@ import {
   adminSendFeedbackRequest, adminGetFeedback, adminPushFeedbackToMonday, submitPublicFeedback, syncPublicFeedbackToMonday, uploadPublicFeedbackMedia,
 } from "@/lib/feedback-fns";
 import { FEEDBACK_BOARD_ID, SALES_BOARD_ID } from "@/lib/monday/boards";
-import { feedbackItemOf, lecturerLabelFor } from "@/lib/monday/feedback-map";
+import { feedbackItemOf, feedbackNoteOf, lecturerLabelFor } from "@/lib/monday/feedback-map";
 
 const status = (labels) => JSON.stringify({ labels: Object.fromEntries(labels.map((l, i) => [String(i), l])) });
 // כמו בבורד בצילום של ארבל: כותרות השאלות של טופס המאנדי, והמרצים כתוויות סטטוס.
@@ -151,6 +151,14 @@ describe("מיפוי לעמודות הבורד", () => {
     expect(lecturerLabelFor("כהן", labels)).toBeNull();
     expect(lecturerLabelFor("", labels)).toBeNull();
     expect(lecturerLabelFor("נועה", ["נועה - א", "נועה - ב"])).toBeNull();
+  });
+
+  it("כשהתשובות שמורות רק בהערה (טבלה ישנה), ההערה עוברת כעדכון על הפריט", () => {
+    const f = { org_name: "מוסד", lecturer_name: "דנה כהן", comment: "מה לקחת מההרצאה?\nלא לוותר\n\nנכחו: 40" };
+    const note = feedbackNoteOf(f, feedbackItemOf(f, META));
+    expect(note).toContain("התשובות מהטופס:");
+    expect(note).toContain("לא לוותר");
+    expect(feedbackNoteOf({ ...f, takeaway_text: "לא לוותר" }, feedbackItemOf({ ...f, takeaway_text: "x" }, META))).toBe("");
   });
 
   it("עמודה שחסרה בבורד לא נכתבת ונרשמת כחסרה", () => {
