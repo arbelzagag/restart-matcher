@@ -7,9 +7,10 @@ import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { mondaySyncErrors, syncBoardWithMonday, syncRecordWithMonday } from "@/lib/monday-auto-fns";
 import { SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
+import { holdText } from "@/lib/monday/sync/hold-text";
 import { errorText } from "@/lib/monday/ui-errors";
 
-const BOARD_NAMES = { lecturers: "מרצים", customers: "לקוחות", sales: "מכירות", lectures: "הרצאות" };
+const BOARD_NAMES = { lecturers: "מרצים", customers: "לקוחות", contacts: "אנשי קשר", sales: "מכירות", lectures: "הרצאות" };
 const STATUS = {
   synced: "עודכן",
   created: "נוצר פריט",
@@ -31,6 +32,11 @@ function boardLine(r) {
   if (r.failed.length) parts.push(`${r.failed.length} נכשלו (${r.failed[0].name || ""}: ${r.failed[0].error})`);
   if (r.createError) parts.push(`יצירת פריטים: ${r.createError}`);
   if (r.lostItems) parts.push(`${r.lostItems} רשומות שהפריט שלהן כבר לא מקושר ב-Monday (לא נוצרו מחדש)`);
+  // שדות שלא עברו לאף צד: כמה, והראשון עם הסיבה (סיבה חריגה קודם).
+  if (r.held?.count) {
+    const h = r.held.sample[0];
+    parts.push(`${r.held.count === 1 ? "שדה אחד מוחזק" : `${r.held.count} שדות מוחזקים`} (למשל ${h.name} — ${h.label}: ${holdText(h.reason)}${h.message ? `, ${h.message}` : ""})`);
+  }
   return `${BOARD_NAMES[r.board]}: ${parts.length ? parts.join(", ") : "הכול מסונכרן"}`;
 }
 
@@ -44,7 +50,13 @@ function tickLine(tick) {
 }
 
 function recordLine(b) {
-  const moved = [b.pushed.length && `${b.pushed.length} ל-Monday`, b.pulled.length && `${b.pulled.length} ל-Base44`].filter(Boolean).join(", ");
+  const moved = [
+    b.pushed.length && `${b.pushed.length} ל-Monday`,
+    b.pulled.length && `${b.pulled.length} ל-Base44`,
+    b.held && `${b.held} מוחזקים: ${(b.heldReasons || []).map(holdText).join("; ")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return `${BOARD_NAMES[b.board]}: ${STATUS[b.status] || b.status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
 }
 

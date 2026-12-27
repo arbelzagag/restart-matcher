@@ -9,6 +9,7 @@ import { openErrors } from "@/lib/monday/sync/items.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 import { mondayLinks } from "@/lib/monday/open.server";
+import { ROUTINE_HOLDS } from "@/lib/monday/sync/hold-text";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 
@@ -41,7 +42,16 @@ function boardSummary(key, res) {
     failed,
     verifyMissing: res.verify?.missing?.length || 0,
     memorySaved: Boolean(res.memorySaved?.saved),
+    held: heldSummary(res.held),
   };
+}
+
+// שדות מוחזקים: כמה, כמה לכל סיבה, ועד 5 דוגמאות — סיבות חריגות קודם.
+function heldSummary(held = []) {
+  const byReason = {};
+  for (const h of held) byReason[h.reason] = (byReason[h.reason] || 0) + 1;
+  const sample = [...held].sort((a, b) => Number(ROUTINE_HOLDS.has(a.reason)) - Number(ROUTINE_HOLDS.has(b.reason))).slice(0, 5);
+  return { count: held.length, byReason, sample };
 }
 
 export const syncBoardWithMonday = createServerFn({ method: "POST" })
@@ -64,7 +74,7 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
       try {
         const res = await syncRecords(service, key, [data.id], { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
         const r = res.records[0] || {};
-        boards.push({ board: key, status: r.status, pushed: r.pushed || [], pulled: r.pulled || [], held: (r.held || []).length, error: r.error || null });
+        boards.push({ board: key, status: r.status, pushed: r.pushed || [], pulled: r.pulled || [], held: (r.held || []).length, heldReasons: [...new Set((r.held || []).map((h) => h.reason))], error: r.error || null });
       } catch (error) {
         boards.push({ board: key, status: "failed", pushed: [], pulled: [], held: 0, error: String(error?.message || error).slice(0, 300) });
       }

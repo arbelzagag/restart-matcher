@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { ArrowLeft, CircleCheck, CircleSlash, Download, ExternalLink, ListChecks, Loader2, PauseCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HOLD_TEXT as HOLD } from "@/lib/monday/sync/hold-text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,28 +36,6 @@ function ConflictTag({ f, winner }) {
   );
 }
 
-const HOLD = {
-  both_changed: "השתנה בשני הצדדים מאז הסנכרון האחרון",
-  monday_cleared: "נמחק ב-Monday (מחיקה לא עוברת בשלב הזה)",
-  base44_cleared: "נמחק ב-Base44 (מחיקה לא עוברת בשלב הזה)",
-  no_memory: "שונה בשני הצדדים, ואין זיכרון של הסנכרון הקודם",
-  memory_unavailable: "שונה בשני הצדדים, וזיכרון הסנכרון לא זמין",
-  not_pullable: "השתנה ב-Monday, והשדה עוד לא נמשך ל-Base44",
-  label_unknown: "השתנה ב-Monday לתווית שאין לה ערך ב-Base44",
-  unsupported: "השתנה ב-Monday, וסוג העמודה עוד לא נמשך",
-  not_pushed: "השתנה ב-Base44, והשדה לא נדחף בשלב הזה",
-  base44_empty: "ריק ב-Base44 (משלימים ביישור, חלק 3)",
-  undecided: "עוד לא הוחלט מי קובע בשדה הזה",
-  base44_invalid: "הערך ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
-  monday_invalid: "הערך ב-Monday לא תקין. מתקנים ב-Monday",
-  no_contact: "השתנה ב-Monday, ואין איש קשר מקושר ב-Base44 שאפשר לכתוב אליו",
-  contact_missing: "איש הקשר המקושר לא נמצא ב-Base44",
-  base44_rule: "Base44 לא מקבל את הערך",
-  no_account: "השתנה ב-Monday, ואין לקוח מקושר ב-Base44 שאפשר לכתוב אליו",
-  account_missing: "הלקוח המקושר לא נמצא ב-Base44",
-  has_coordinates: "לפנייה יש מיקום במפה, והכתובת החדשה לא תתאים לו. מעדכנים ב-Base44",
-  empty: "התרוקן ב-Monday",
-};
 const RESULT = {
   written: { icon: CircleCheck, tone: "text-emerald-700", text: "נכתב" },
   failed: { icon: CircleSlash, tone: "text-destructive", text: "נכשל" },

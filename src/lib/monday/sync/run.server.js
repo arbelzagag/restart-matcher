@@ -299,9 +299,12 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
     saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
+  // השדות שלא עברו לאף צד: שם הפריט, השדה והסיבה בלבד (בלי הערכים).
+  const held = plan.rows.flatMap((r) => r.hold.map((h) => ({ name: r.name, label: h.label, reason: h.reason, message: h.message || null })));
   return {
     ...head,
     changed: false,
+    held,
     written: results.filter((r) => r.status === "written").length,
     results,
     created,
