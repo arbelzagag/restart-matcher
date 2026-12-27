@@ -16,6 +16,7 @@ export function MyLectures() {
   const [history, setHistory] = useState(null);
   const calendar = useMyCalendar();
 
+  const reload = () => listMyLectures().then(setData);
   useEffect(() => {
     listMyLectures().then(setData);
     listMyLectureHistory().then((rows) => setHistory(rows || []));
@@ -49,10 +50,10 @@ export function MyLectures() {
         ) : (
           <div className="space-y-2">
             <div className="mb-4">
-              <FeaturedLectureCard lecture={upcoming[0]} />
+              <FeaturedLectureCard lecture={upcoming[0]} onChanged={reload} />
             </div>
             {upcoming.slice(1).map((u) => (
-              <UpcomingLectureRow key={u.id} lecture={u} />
+              <UpcomingLectureRow key={u.id} lecture={u} onChanged={reload} />
             ))}
           </div>
         )}

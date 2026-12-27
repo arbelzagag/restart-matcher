@@ -5,6 +5,7 @@ import { isSending } from "@/lib/schema/process.server";
 import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.server";
 import { sendAssignedNotice } from "@/lib/schema/assignment-notice.server";
 import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
+import { SYNCED_FIELDS as SALES_SYNCED_FIELDS } from "@/lib/monday/sales-map";
 
 // שיבוץ: כל בקשות הזמינות של שאר המרצים מבוטלות וננעלות.
 // אם ביטול נכשל — כל מה שבוטל משוחזר וגם ההזדמנות חוזרת למצבה הקודם, כדי שלא יישאר עדכון חלקי.
@@ -97,12 +98,42 @@ export const AFTER = {
       return save({ entity: "Opportunity", id: opp.id, data: { operational_status: "coordinating" } });
     // מעבר לפי תשובות בפועל: רק תשובת ״זמין״ תקפה מקדמת לבחירת מרצה.
     // דחייה לבדה, או היעדר מאשרים, משאירים את הפנייה בשלב בדיקת הזמינות.
+    // גם בקשה שחזרה ל״ממתינה״ (מועד חדש נשלח לאישור) מחשבת מחדש — אישור למועד הקודם כבר לא נספר.
     const responded = ["available", "unavailable", "cancelled"].includes(record.availability_request_status);
+    const reopened = !isSending(ctx) && record.availability_request_status === "pending" && changed("proposed_datetime");
     const preAssign = ["coordinating", "availability_received", "awaiting_assignment"];
-    if (changed("availability_request_status") && responded && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
-      const available = await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 5);
+    if (changed("availability_request_status") && (responded || reopened) && opp.sales_status === "approved" && preAssign.includes(opp.operational_status)) {
+      // ״מעוניין/ת״ בבקשה עם מועד פתוח (בלי מועד שמור) אינו אישור זמינות — לא מקדם לשיבוץ.
+      const available = (await db.find("AvailabilityCheck", { opportunity_id: opp.id, availability_request_status: "available" }, 50))
+        .filter((c) => !isEmpty(c.proposed_datetime));
       const next = available.length ? "availability_received" : "coordinating";
       if (next !== opp.operational_status) return save({ entity: "Opportunity", id: opp.id, data: { operational_status: next } });
     }
   },
+};
+
+// הפניות מסונכרנות עם בורד «מכירת הרצאות»: אחרי פעולות ההמשך של הפנייה, שינוי בשדה מסונכרן נכתב לפריט.
+// שמירה שהגיעה ממאנדי (actor.monday) לא נדחפת חזרה. בלי מפתח Monday (סביבת פיתוח) — לא רץ.
+// כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה.
+async function pushOpportunityToMonday({ record, isCreate, changed, service, actor }) {
+  if (!service || actor?.monday) return;
+  if (!isCreate && !SALES_SYNCED_FIELDS.some((field) => changed(field))) return;
+  // טעינה דינמית: קוד Monday (ו-base44:runtime) לא נטען עם שכבת השמירה, כך שתקלה בו לא מפילה שום מסך.
+  const loaded = await Promise.all([import("@/lib/monday/client.server"), import("@/lib/monday/sales-sync.server")]).catch(() => null);
+  if (!loaded) return;
+  const [{ mondayConfigured }, { pushOpportunity }] = loaded;
+  let configured = false;
+  try { configured = mondayConfigured(); } catch { configured = false; }
+  if (!configured) return;
+  const checkGroup = isCreate || changed("sales_status") || changed("operational_status");
+  const res = await pushOpportunity(service, record.id, { checkGroup }).catch((error) => ({ ok: false, message: error?.message }));
+  if (res?.ok === false) return { ok: false, errors: { _form: `הפנייה נשמרה, אבל העדכון במאנדי נכשל: ${res.message}` } };
+}
+
+const opportunityFollowUps = AFTER.Opportunity;
+AFTER.Opportunity = async (ctx) => {
+  const res = await opportunityFollowUps(ctx);
+  if (res?.rollback) return res;
+  const pushed = await pushOpportunityToMonday(ctx);
+  return res || pushed;
 };

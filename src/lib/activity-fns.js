@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { pastDateError } from "@/lib/schedule-rules";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const idSchema = z.string().min(1).max(64);
@@ -56,6 +57,7 @@ export const adminLogActivity = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
+    if (data.followup && pastDateError(data.followup.date)) return { ok: false, errors: { followup: "אי אפשר לקבוע מעקב לתאריך שכבר עבר" } };
     const opp = await service.entities.Opportunity.get(data.id);
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
     if (followupAt && opp.next_followup_at && !data.replaceFollowup) {

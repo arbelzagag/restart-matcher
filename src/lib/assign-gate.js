@@ -15,3 +15,7 @@ export function assignGate(opp, { noCharge, clientApproved } = {}) {
 }
 
 export const assignMissingMessage = (missing) => `לפני שיבוץ סופי נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`;
+
+// תצוגת הלוח / תיק הפנייה: יש החלטת מחיר (מחיר, ״ללא חיוב״ או התנדבות) — אחרת אי אפשר לשבץ.
+export const hasPriceDecision = ({ fee, noClientCharge, isVolunteer }) =>
+  (fee != null && String(fee).trim() !== "") || noClientCharge === true || isVolunteer === true;

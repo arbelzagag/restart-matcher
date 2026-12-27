@@ -155,6 +155,28 @@ describe("metrics", () => {
 });
 
 describe("full report", () => {
+  it("breaks cancelled lectures down by who cancelled (R3 not_held_reason)", () => {
+    const data = fixture();
+    data.opportunities.push(opp({ id: "o10", sales_status: "approved", operational_status: "not_held", not_held_reason: "client_cancelled", confirmed_datetime: "2026-12-09T10:00" }));
+    const r = buildReport(data, { period: periodFromPreset("this_month", { today: TODAY }), today: TODAY });
+    expect(r.metrics.cancelled.value).toBe(2);
+    expect(r.cancelReasons).toEqual([
+      { key: "", label: "לא צוין", ids: ["o8"], value: 1 },
+      { key: "client_cancelled", label: "הלקוח ביטל", ids: ["o10"], value: 1 },
+    ]);
+  });
+
+  it("treats 'no client charge' like volunteer for revenue, open payments and the pay filter", () => {
+    const data = fixture();
+    data.opportunities[0].no_client_charge = true; // o1
+    const p = periodFromPreset("this_month", { today: TODAY });
+    const r = buildReport(data, { period: p, today: TODAY });
+    expect(r.metrics.revenue.value).toBe(0);
+    expect(r.metrics.openPayments.value).toBe(0);
+    const paid = buildReport(data, { period: p, today: TODAY, filters: { payType: "paid" } });
+    expect(paid.metrics.held.value).toBe(0);
+  });
+
   it("compares an ongoing month to the same number of days last month", () => {
     const r = buildReport(fixture(), { period: periodFromPreset("this_month", { today: TODAY }), today: TODAY });
     expect(r.ongoing).toBe(true);

@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
 import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetailsForm";
+import { MyValues } from "@/components/lecturer/profile/MyValues";
 
 const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
@@ -113,13 +114,12 @@ export function LecturerProfilePage() {
                 <div className="mt-1 flex items-center gap-1 text-sm">
                   <span className="text-muted-foreground">{lecturer.lecturesDone} הרצאות</span>
                 </div>
-                {lecturer.topics.length > 0 && (
-                  <div className="mt-1 text-xs text-muted-foreground">{lecturer.topics.join(" · ")}</div>
-                )}
               </>
             )}
           </div>
         </div>
+
+        {lecturer && <MyValues values={lecturer.topics} />}
 
         <p className="mt-4 text-xs text-muted-foreground">
           {photoUrl ? "אפשר להחליף את התמונה בלחיצה על המצלמה, או להסיר אותה בלחיצה על הפח" : "אפשר להוסיף תמונה בלחיצה על המצלמה"}

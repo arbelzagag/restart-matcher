@@ -12,7 +12,7 @@ const OPP_FIELDS = [
   "id", "created_date", "updated_date", "account_id", "opportunity_title", "requested_topic",
   "sales_status", "operational_status", "approved_at", "confirmed_datetime", "requested_date", "completed_at",
   "assigned_lecturer_id", "quoted_amount", "is_volunteer", "no_client_charge", "client_payment_status",
-  "loss_reason", "lead_source", "lecture_format", "client_rating",
+  "loss_reason", "not_held_reason", "lead_source", "lecture_format", "client_rating",
 ];
 const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date"];
 

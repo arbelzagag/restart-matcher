@@ -7,6 +7,7 @@ import { adminLogActivity } from "@/lib/activity-fns";
 import { ACTIVITY_TYPES, OUTCOMES } from "@/lib/customer-activity";
 import ChipChoice from "./ChipChoice";
 import FollowupFields from "./FollowupFields";
+import { pastDateError } from "@/lib/schedule-rules";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
 
 // טופס תיעוד חדש בתוך הפאנל. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
@@ -30,6 +31,8 @@ export default function ActivityForm({ opportunityId, activeFollowup, onDone }) 
     if (!summary.trim()) return setError("יש לכתוב סיכום לפעילות");
     const sendFollowup = withFollowup && mode !== "keep";
     if (sendFollowup && (!followup.date || !followup.time || !followup.action.trim())) return setError("למעקב נדרשים תאריך, שעה ותיאור הפעולה");
+    // מעקב לא נקבע לתאריך שכבר עבר.
+    if (sendFollowup && pastDateError(followup.date)) return setError("אי אפשר לקבוע מעקב לתאריך שכבר עבר");
     if (sendFollowup && activeFollowup && mode !== "replace") return setConflict(activeFollowup);
     setBusy(true);
     try {

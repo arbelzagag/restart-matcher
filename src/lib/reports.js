@@ -7,6 +7,7 @@
 // - פנייה חדשה — לפי תאריך הפתיחה.
 // - אישור — לפי מועד האישור. פנייה שלא יצאה לפועל — לפי מועד העדכון האחרון שלה.
 import { labelOf } from "@/lib/enum-labels";
+import { isFreeRecord } from "@/lib/client-paid";
 
 export const TZ = "Asia/Jerusalem";
 const DAY_MS = 86_400_000;
@@ -196,8 +197,8 @@ export function applyFilters(data, filters = EMPTY_FILTERS) {
     if (f.category && accounts.get(o.account_id)?.account_category !== f.category) return false;
     if (f.source && o.lead_source !== f.source) return false;
     if (f.format && o.lecture_format !== f.format) return false;
-    if (f.payType === "volunteer" && o.is_volunteer !== true) return false;
-    if (f.payType === "paid" && o.is_volunteer === true) return false;
+    if (f.payType === "volunteer" && !isFreeRecord(o)) return false;
+    if (f.payType === "paid" && isFreeRecord(o)) return false;
     return true;
   });
   const opportunities = f.lecturer ? base.filter((o) => o.assigned_lecturer_id === f.lecturer) : base;
@@ -256,7 +257,7 @@ export function computePeriod(fd, p, { today, cutoff } = {}) {
     })
     .filter((x) => x !== null);
 
-  const paidHeld = held.filter((o) => o.is_volunteer !== true && Number(o.quoted_amount) > 0);
+  const paidHeld = held.filter((o) => !isFreeRecord(o) && Number(o.quoted_amount) > 0);
   const revenue = paidHeld.reduce((s, o) => s + Number(o.quoted_amount), 0);
 
   const heldIds = new Set(held.map((o) => o.id));
@@ -271,7 +272,7 @@ export function computePeriod(fd, p, { today, cutoff } = {}) {
     }
   }
 
-  const openPay = held.filter((o) => o.is_volunteer !== true && o.no_client_charge !== true && ["pending", "invoiced"].includes(o.client_payment_status || "pending"));
+  const openPay = held.filter((o) => !isFreeRecord(o) && ["pending", "invoiced"].includes(o.client_payment_status || "pending"));
 
   const decided = approved.length + lost.length;
   return {
@@ -287,6 +288,7 @@ export function computePeriod(fd, p, { today, cutoff } = {}) {
     openPayments: { value: openPay.length, ids: openPay.map((o) => o.id), sum: openPay.reduce((s, o) => s + (Number(o.quoted_amount) || 0), 0) },
     _held: held,
     _lost: lost,
+    _cancelled: cancelled,
     _fresh: fresh,
     _heldIds: heldIds,
     _range: range,
@@ -410,6 +412,8 @@ function groupBy(list, keyOf, labelOfKey) {
 }
 
 export const lossBreakdown = (cur) => groupBy(cur._lost, (o) => o.loss_reason, (k) => labelOf("loss_reason", k));
+// הרצאות שבוטלו או לא התקיימו, לפי מי ביטל (השדה נשמר מ-16/12/2026; לפני כן — ״לא צוין״).
+export const cancelBreakdown = (cur) => groupBy(cur._cancelled, (o) => o.not_held_reason, (k) => labelOf("not_held_reason", k));
 export const sourceBreakdown = (cur) => groupBy(cur._fresh, (o) => o.lead_source, (k) => labelOf("lead_source", k));
 export const categoryBreakdown = (fd, cur) => groupBy(cur._fresh, (o) => fd.accounts.get(o.account_id)?.account_category, (k) => labelOf("account_category", k));
 
@@ -443,6 +447,7 @@ export function buildReport(data, { period, compare = "previous", filters, grain
     series: series(fd, period, grain, { today: t, yearStart }),
     lecturers: lecturerRows(fd, period, cur, data.lecturers || []),
     loss: lossBreakdown(cur),
+    cancelReasons: cancelBreakdown(cur),
     sources: sourceBreakdown(cur),
     categories: categoryBreakdown(fd, cur),
     summary: summarize({ period, metrics, compareMode: prevP ? compare : "none", today: t, yearStart, ongoing }),

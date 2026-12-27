@@ -5,10 +5,14 @@ import { toast } from "sonner";
 import { getAssignmentEmailTemplate, saveAssignmentEmailTemplate, sendAssignmentInvite } from "@/lib/assignment-message-fns";
 import { ASSIGN_VARS, DEFAULT_EMAIL_SUBJECT, DEFAULT_EMAIL_BODY, fillTemplate } from "@/lib/assignment-template";
 
+// הקישור מגיע מהשרת כנתיב יחסי — משלימים את כתובת האפליקציה לתצוגה.
+export const withOrigin = (values) =>
+  values?.["קישור"]?.startsWith("/") && typeof window !== "undefined" ? { ...values, "קישור": window.location.origin + values["קישור"] } : values;
 const errOf = (res, fallback) => Object.values(res?.errors || {})[0] || fallback;
 
 // מייל זימון ליומן למרצה: תבנית עם משתנים, תצוגה מקדימה, שמירת התבנית ושליחה.
-export default function LecturerInviteEmail({ opportunityId, lecturer, values }) {
+export default function LecturerInviteEmail({ opportunityId, lecturer, values: raw }) {
+  const values = withOrigin(raw);
   const load = useServerFn(getAssignmentEmailTemplate);
   const saveTpl = useServerFn(saveAssignmentEmailTemplate);
   const send = useServerFn(sendAssignmentInvite);
@@ -35,7 +39,7 @@ export default function LecturerInviteEmail({ opportunityId, lecturer, values })
   const onSend = async () => {
     setBusy("send");
     setError("");
-    const res = await send({ data: { opportunityId, ...tpl } }).catch(() => null);
+    const res = await send({ data: { opportunityId, ...tpl, origin: window.location.origin } }).catch(() => null);
     setBusy("");
     if (res?.ok) setSentTo(res.to);
     else setError(errOf(res, "המייל לא נשלח — נסו שוב"));

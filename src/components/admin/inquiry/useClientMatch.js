@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 // פנייה חדשה: זיהוי לקוח קיים לפי שם, ואיש קשר קיים לפי טלפון.
+// ארגון — לפי שם הארגון. לקוח פרטי — לפי שם הפונה, מתוך הלקוחות הפרטיים.
 export default function useClientMatch(form, enabled) {
   const [accounts, setAccounts] = useState([]);
   const [contacts, setContacts] = useState([]);
@@ -15,11 +16,15 @@ export default function useClientMatch(form, enabled) {
     });
   }, [enabled]);
 
+  const individual = form.customerType === "individual";
+  const query = individual ? form.contactName : form.orgName;
   const accountMatches = useMemo(() => {
-    const q = form.orgName.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 6);
-  }, [form.orgName, accounts]);
+    return accounts
+      .filter((a) => !individual || a.customer_type === "individual")
+      .filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 6);
+  }, [query, individual, accounts]);
 
   const contactOf = (account) => contacts.find((c) => c.id === account?.primary_contact_id) || null;
 
@@ -29,5 +34,5 @@ export default function useClientMatch(form, enabled) {
     return contacts.find((c) => c.phone && c.phone.replace(/\D/g, "").endsWith(d.slice(-9))) || null;
   }, [form.phone, contacts]);
 
-  return { accountMatches, phoneMatch, contactOf };
+  return { accountMatches, phoneMatch, contactOf, query };
 }

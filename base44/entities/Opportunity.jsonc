@@ -1,6 +1,6 @@
 {
-  "name": "Opportunity",
   "type": "object",
+  "name": "Opportunity",
   "properties": {
     "monday_item_id": {
       "type": "string"
@@ -41,8 +41,8 @@
     },
     "requested_time": {
       "type": "string",
-      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-      "description": "HH:MM"
+      "description": "HH:MM",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
     },
     "requested_location": {
       "type": "string"
@@ -110,6 +110,14 @@
         "internal_gap_restart"
       ]
     },
+    "not_held_reason": {
+      "type": "string",
+      "enum": [
+        "client_cancelled",
+        "lecturer_cancelled",
+        "other"
+      ]
+    },
     "sales_status": {
       "type": "string",
       "enum": [
@@ -121,6 +129,7 @@
         "did_not_happen",
         "future_opportunity"
       ],
+      "default": "new",
       "enumColors": [
         "blue",
         "yellow",
@@ -129,8 +138,7 @@
         "green",
         "red",
         "gray"
-      ],
-      "default": "new"
+      ]
     },
     "operational_status": {
       "type": "string",
@@ -144,6 +152,7 @@
         "not_held",
         "cancelled"
       ],
+      "default": "not_started",
       "enumColors": [
         "gray",
         "yellow",
@@ -153,8 +162,7 @@
         "green",
         "red",
         "red"
-      ],
-      "default": "not_started"
+      ]
     },
     "quoted_amount": {
       "type": "number"
@@ -232,10 +240,10 @@
     },
     "preferred_lecturer_ids": {
       "type": "array",
+      "description": "\u05e2\u05d3 3 \u05de\u05e8\u05e6\u05d9\u05dd \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d1\u05d7\u05e8 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8 (\u05d4\u05e2\u05d3\u05e4\u05d4 \u05d1\u05dc\u05d1\u05d3) \u2192 Lecturer",
       "items": {
         "type": "string"
-      },
-      "description": "\u05e2\u05d3 3 \u05de\u05e8\u05e6\u05d9\u05dd \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d1\u05d7\u05e8 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8 (\u05d4\u05e2\u05d3\u05e4\u05d4 \u05d1\u05dc\u05d1\u05d3) \u2192 Lecturer"
+      }
     },
     "requested_location_place_id": {
       "type": "string",
@@ -249,11 +257,11 @@
     },
     "lecture_format": {
       "type": "string",
+      "description": "\u05d0\u05d5\u05e4\u05df \u05d4\u05d4\u05e8\u05e6\u05d0\u05d4: \u05e4\u05d9\u05d6\u05d9 / \u05d5\u05d9\u05e8\u05d8\u05d5\u05d0\u05dc\u05d9",
       "enum": [
         "physical",
         "virtual"
-      ],
-      "description": "\u05d0\u05d5\u05e4\u05df \u05d4\u05d4\u05e8\u05e6\u05d0\u05d4: \u05e4\u05d9\u05d6\u05d9 / \u05d5\u05d9\u05e8\u05d8\u05d5\u05d0\u05dc\u05d9"
+      ]
     },
     "attendees_text": {
       "type": "string",
@@ -265,29 +273,29 @@
     },
     "confirmed_fields": {
       "type": "array",
+      "description": "\u05e4\u05e8\u05d8\u05d9 \u05d4\u05d4\u05d6\u05de\u05e0\u05d4 \u05e9\u05e0\u05d9\u05e8 \u05e1\u05d9\u05de\u05df \u05db\u05de\u05d0\u05d5\u05e9\u05e8\u05d9\u05dd (V)",
       "items": {
         "type": "string"
-      },
-      "description": "\u05e4\u05e8\u05d8\u05d9 \u05d4\u05d4\u05d6\u05de\u05e0\u05d4 \u05e9\u05e0\u05d9\u05e8 \u05e1\u05d9\u05de\u05df \u05db\u05de\u05d0\u05d5\u05e9\u05e8\u05d9\u05dd (V)"
+      }
     },
     "call_completed_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "\u05de\u05d5\u05e2\u05d3 \u05e1\u05d9\u05de\u05d5\u05df '\u05d4\u05e9\u05d9\u05d7\u05d4 \u05d4\u05ea\u05e7\u05d9\u05d9\u05de\u05d4'"
+      "description": "\u05de\u05d5\u05e2\u05d3 \u05e1\u05d9\u05de\u05d5\u05df '\u05d4\u05e9\u05d9\u05d7\u05d4 \u05d4\u05ea\u05e7\u05d9\u05d9\u05de\u05d4'",
+      "format": "date-time"
     },
     "intake_required_fields": {
       "type": "array",
+      "description": "\u05e9\u05d3\u05d5\u05ea \u05e9\u05d4\u05d9\u05d5 \u05d7\u05d5\u05d1\u05d4 \u05d1\u05de\u05e1\u05dc\u05d5\u05dc \u05d4\u05e7\u05dc\u05d9\u05d8\u05d4 (\u05d8\u05d5\u05e4\u05e1 / \u05d9\u05d3\u05e0\u05d9) \u2014 \u05de\u05d5\u05d7\u05e8\u05d2\u05d9\u05dd \u05de\u05d4\u05e6\u05f3\u05e7\u05dc\u05d9\u05e1\u05d8",
       "items": {
         "type": "string"
-      },
-      "description": "\u05e9\u05d3\u05d5\u05ea \u05e9\u05d4\u05d9\u05d5 \u05d7\u05d5\u05d1\u05d4 \u05d1\u05de\u05e1\u05dc\u05d5\u05dc \u05d4\u05e7\u05dc\u05d9\u05d8\u05d4 (\u05d8\u05d5\u05e4\u05e1 / \u05d9\u05d3\u05e0\u05d9) \u2014 \u05de\u05d5\u05d7\u05e8\u05d2\u05d9\u05dd \u05de\u05d4\u05e6\u05f3\u05e7\u05dc\u05d9\u05e1\u05d8"
+      }
     },
     "form_answers": {
       "type": "array",
+      "description": "\u05db\u05dc \u05ea\u05e9\u05d5\u05d1\u05d5\u05ea \u05d4\u05d8\u05d5\u05e4\u05e1 \u05d4\u05e6\u05d9\u05d1\u05d5\u05e8\u05d9: '\u05e9\u05d0\u05dc\u05d4<TAB>\u05ea\u05e9\u05d5\u05d1\u05d4'",
       "items": {
         "type": "string"
-      },
-      "description": "\u05db\u05dc \u05ea\u05e9\u05d5\u05d1\u05d5\u05ea \u05d4\u05d8\u05d5\u05e4\u05e1 \u05d4\u05e6\u05d9\u05d1\u05d5\u05e8\u05d9: '\u05e9\u05d0\u05dc\u05d4<TAB>\u05ea\u05e9\u05d5\u05d1\u05d4'"
+      }
     },
     "no_client_charge": {
       "type": "boolean",
@@ -295,8 +303,8 @@
     },
     "client_details_confirmed_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "\u05de\u05d5\u05e2\u05d3 \u05d0\u05d9\u05e9\u05d5\u05e8 \u05e0\u05d9\u05e8 \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d0\u05d9\u05e9\u05e8 \u05d0\u05ea \u05e4\u05e8\u05d8\u05d9 \u05d4\u05e9\u05d9\u05d1\u05d5\u05e5"
+      "description": "\u05de\u05d5\u05e2\u05d3 \u05d0\u05d9\u05e9\u05d5\u05e8 \u05e0\u05d9\u05e8 \u05e9\u05d4\u05dc\u05e7\u05d5\u05d7 \u05d0\u05d9\u05e9\u05e8 \u05d0\u05ea \u05e4\u05e8\u05d8\u05d9 \u05d4\u05e9\u05d9\u05d1\u05d5\u05e5",
+      "format": "date-time"
     },
     "client_details_confirmed_by": {
       "type": "string",
@@ -304,23 +312,23 @@
     },
     "requester_name": {
       "type": "string",
-      "description": "שם הפונה כפי שהוקלד בטופס האתר"
+      "description": "\u05e9\u05dd \u05d4\u05e4\u05d5\u05e0\u05d4 \u05db\u05e4\u05d9 \u05e9\u05d4\u05d5\u05e7\u05dc\u05d3 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8"
     },
     "requester_email": {
       "type": "string",
-      "description": "אימייל הפונה כפי שהוקלד בטופס האתר"
+      "description": "\u05d0\u05d9\u05de\u05d9\u05d9\u05dc \u05d4\u05e4\u05d5\u05e0\u05d4 \u05db\u05e4\u05d9 \u05e9\u05d4\u05d5\u05e7\u05dc\u05d3 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8"
     },
     "requester_phone": {
       "type": "string",
-      "description": "טלפון הפונה כפי שהוקלד בטופס האתר"
+      "description": "\u05d8\u05dc\u05e4\u05d5\u05df \u05d4\u05e4\u05d5\u05e0\u05d4 \u05db\u05e4\u05d9 \u05e9\u05d4\u05d5\u05e7\u05dc\u05d3 \u05d1\u05d8\u05d5\u05e4\u05e1 \u05d4\u05d0\u05ea\u05e8"
     },
     "contact_review_needed": {
       "type": "boolean",
-      "description": "יש לבדוק את שיוך איש הקשר לפני קישורו לפנייה (למשל: משויך כרגע לארגון אחר)"
+      "description": "\u05d9\u05e9 \u05dc\u05d1\u05d3\u05d5\u05e7 \u05d0\u05ea \u05e9\u05d9\u05d5\u05da \u05d0\u05d9\u05e9 \u05d4\u05e7\u05e9\u05e8 \u05dc\u05e4\u05e0\u05d9 \u05e7\u05d9\u05e9\u05d5\u05e8\u05d5 \u05dc\u05e4\u05e0\u05d9\u05d9\u05d4 (\u05dc\u05de\u05e9\u05dc: \u05de\u05e9\u05d5\u05d9\u05da \u05db\u05e8\u05d2\u05e2 \u05dc\u05d0\u05e8\u05d2\u05d5\u05df \u05d0\u05d7\u05e8)"
     },
     "contact_review_note": {
       "type": "string",
-      "description": "הסבר קצר מדוע נדרשת בדיקת איש הקשר"
+      "description": "\u05d4\u05e1\u05d1\u05e8 \u05e7\u05e6\u05e8 \u05de\u05d3\u05d5\u05e2 \u05e0\u05d3\u05e8\u05e9\u05ea \u05d1\u05d3\u05d9\u05e7\u05ea \u05d0\u05d9\u05e9 \u05d4\u05e7\u05e9\u05e8"
     }
   },
   "required": [
@@ -330,12 +338,12 @@
     "operational_status"
   ],
   "rls": {
+    "create": false,
     "read": {
       "user_condition": {
         "role": "admin"
       }
     },
-    "create": false,
     "update": false,
     "delete": false
   }

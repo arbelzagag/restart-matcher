@@ -7,12 +7,10 @@ import BoardToolbar from "./board/BoardToolbar";
 import BoardGroup from "./board/BoardGroup";
 import BoardEmptyState from "./board/BoardEmptyState";
 
-import { LANE_SORT, recentDone, RECENT_MAX } from "@/lib/board-cards";
+import { LANE_SORT, recentDone } from "@/lib/board-cards";
 import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
 import { readBoardPrefs, writeBoardPrefs, readLaneScroll } from "@/lib/board-prefs";
-
-const SHOWN_ORGS = ["test", "test1"];
-const SHOWN_FROM = "2026-12-05";
+import { inDisplayScope } from "@/lib/display-scope";
 
 export function AdminHome() {
   const navigate = useNavigate();
@@ -20,6 +18,11 @@ export function AdminHome() {
   const nameOf = useMemo(() => {
     const names = new Map(lecturers.map((l) => [l.id, l.name]));
     return (id) => names.get(id) || "";
+  }, [lecturers]);
+  // פרטי המרצה (שם וטלפון) — לחלוניות ולוואטסאפ מתוך הכרטיס.
+  const lecturerOf = useMemo(() => {
+    const byId = new Map(lecturers.map((l) => [l.id, l]));
+    return (id) => byId.get(id) || null;
   }, [lecturers]);
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
@@ -72,12 +75,12 @@ export function AdminHome() {
     });
   }, [ready, opportunities.length]);
 
-  // תצוגה בלבד: בלוח מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
-  // פניות חדשות (מהיום והלאה) מוצגות תמיד.
-  const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase()) || String(o.createdDate || "") >= SHOWN_FROM), [opportunities]);
+  // תצוגה בלבד: היקף התצוגה (נתוני הדמו מוסתרים) מוגדר במקום אחד, משותף ללוח ולמסך ״לוח הרצאות״.
+  const shown = useMemo(() => opportunities.filter(inDisplayScope), [opportunities]);
   const opps = useMemo(() => shown.filter((o) => o.boardState === "open"), [shown]);
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
-  const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done"), range), [shown, range]);
+  // הרצאה נשארת כאן עד שמסמנים שהלקוח שילם (או שהטיפול הסתיים); אחר כך היא ברשימת ״הושלמו״ בלוח ההרצאות.
+  const allDone = useMemo(() => shown.filter((o) => o.boardState === "done" && !o.closed), [shown]);
   const openOpp = (o) => {
     writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() });
     navigate({ to: "/inquiries/$id", params: { id: o.id } });
@@ -87,8 +90,10 @@ export function AdminHome() {
   const scoped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const keep = (o) => inCategory(o, category) && (!q || [o.org, o.contact, o.topic].some((v) => String(v || "").toLowerCase().includes(q)));
-    return { open: opps.filter(keep), done: done.filter(keep) };
-  }, [opps, done, category, query]);
+    const unpaid = allDone.filter(keep);
+    const done = recentDone(unpaid, range);
+    return { open: opps.filter(keep), done, olderUnpaid: unpaid.length - done.length };
+  }, [opps, allDone, range, category, query]);
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scoped.open.filter(f.test).length])), [scoped]);
   // הסיכום בכותרת — תמיד על כל הפניות הפעילות בלוח, בלי קשר לסינון.
@@ -99,7 +104,7 @@ export function AdminHome() {
     const m = {};
     scoped.open.filter(test).forEach((o) => (m[o.status] ||= []).push(o));
     Object.entries(LANE_SORT).forEach(([status, sort]) => m[status]?.sort(sort));
-    m["בוצעה"] = filter === "all" ? scoped.done.slice(0, RECENT_MAX) : [];
+    m["בוצעה"] = filter === "all" ? scoped.done : [];
     return m;
   }, [scoped, filter]);
 
@@ -150,9 +155,11 @@ export function AdminHome() {
                 onToggle={() => toggleGroup(g)}
                 byStatus={byStatus}
                 nameOf={nameOf}
+                lecturerOf={lecturerOf}
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}
+                olderUnpaid={filter === "all" ? scoped.olderUnpaid : 0}
                 filtering={filtering}
               />
             ))}

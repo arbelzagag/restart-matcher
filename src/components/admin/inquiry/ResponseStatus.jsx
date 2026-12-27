@@ -5,7 +5,7 @@ const STATUS = {
   approved: { label: "אישר זמינות", cls: "bg-signal-ok-soft text-signal-ok", dot: "bg-signal-ok" },
   pending: { label: "ממתין לתשובה", cls: "bg-signal-wait-soft text-signal-wait", dot: "bg-signal-wait" },
   alt: { label: "הציע מועד חלופי", cls: "bg-board-sales-soft text-board-sales", dot: "bg-board-sales" },
-  declined: { label: "לא זמין", cls: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/40" },
+  declined: { label: "אין זמינות", cls: "bg-muted text-muted-foreground", dot: "bg-muted-foreground/40" },
 };
 
 export default function ResponseStatus({ group }) {

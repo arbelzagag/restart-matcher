@@ -1,5 +1,6 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
+import { scheduleErrorsOf } from "@/lib/schedule-rules";
 import { phoneError } from "@/lib/phone-countries";
 // מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
 // ערך שנמחק מאבד את האישור.
@@ -30,7 +31,8 @@ export const GROUPS = [
   },
   {
     title: "תוכן ההרצאה",
-    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" }],
+    // נושא ההרצאה — רשות בכל מקום (טופס, פתיחה ידנית ושליחה למרצים). הערכים הם שמכוונים את ההתאמה.
+    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה", optional: true }],
   },
   {
     title: "מועד ומיקום",
@@ -85,16 +87,24 @@ export const KEY_BY_TARGET = {
   audience_description: "audience", lecture_format: "format", attendees_text: "participants",
 };
 
-// פתיחה ידנית: סוג לקוח, שם ארגון (בלקוח ארגוני), שם מלא, טלפון ואימייל תקינים. יתר הפרטים — בהמשך.
+// פתיחה ידנית — אותם שדות חובה כמו בטופס הלקוח: סוג לקוח, שם מלא, טלפון, אימייל, שם ארגון (בלקוח ארגוני),
+// ערכים (1–3), אופן ההרצאה ומיקום (לא בהרצאה וירטואלית). נושא, מרצה, מועד, קהל ומשתתפים — רשות.
 // נשמר בפנייה בפתיחתה (intake_required_fields), כך שפניות קיימות נשארות עם הדרישות שלהן.
 export const PHONE_OR_EMAIL = "phoneOrEmail";
-export const manualRequired = (form) => ["customerType", ...(isIndividual(form) ? [] : ["orgName"]), "contactName", "phone", "email"];
+export const VALUES_KEY = "valueIds";
+export const manualRequired = (form) => [
+  "customerType", "contactName", "phone", "email", ...(isIndividual(form) ? [] : ["orgName"]),
+  VALUES_KEY, "format", ...(form.format === "virtual" ? [] : ["location"]),
+];
+// ערכים: לפחות אחד — חובה בטופס הלקוח, בפתיחה ידנית ולפני שליחה למרצים.
+export const VALUES_FIELD = { key: VALUES_KEY, label: "ערכים" };
+export const hasValues = (form) => (form.valueIds || []).length > 0;
 
 // שדות החובה במסלול הקליטה — לפנייה ישנה בלי רישום: לפי מקור הפנייה.
 export function intakeRequiredOf(opp) {
   if (opp.intake_required_fields?.length) return opp.intake_required_fields;
   return opp.inquiry_source === "website"
-    ? ["customerType", "contactName", "email", "phone", "orgName", "topic", "format", "location"]
+    ? ["customerType", "contactName", "email", "phone", "orgName", "format", "location"]
     : ["customerType", "contactName", PHONE_OR_EMAIL, "orgName"];
 }
 
@@ -120,9 +130,11 @@ export const validConfirmed = (form, confirmed = []) => confirmed.filter((k) => 
 // בקליטה: כל פרט מלא בצ׳קליסט מקבל V.
 export const autoConfirmed = (form, excluded = []) => FIELDS.map((f) => f.key).filter((k) => !excluded.includes(k) && isFilled(form, k));
 
+// form.valueIds חסר (רשומה בלי קישורי הערכים) — הערכים לא נבדקים כאן.
 export function missingOf(form, confirmed = [], excluded = []) {
   const ok = new Set(validConfirmed(form, confirmed));
-  return requiredKeys(form, excluded).filter((k) => !ok.has(k)).map(fieldByKey);
+  const fields = requiredKeys(form, excluded).filter((k) => !ok.has(k)).map(fieldByKey);
+  return Array.isArray(form.valueIds) && !hasValues(form) ? [...fields, VALUES_FIELD] : fields;
 }
 
 // שדות חובה של מסלול הקליטה שהתרוקנו בעריכה. טלפון ואימייל — מספיק אחד מהם.
@@ -135,14 +147,18 @@ export function intakeErrorsOf(form, intakeRequired = []) {
   if (req.includes(PHONE_OR_EMAIL) && !isFilled(form, "phone") && !isFilled(form, "email")) errors.phone = "טלפון או אימייל נדרשים";
   if (req.includes("phone") && !isFilled(form, "phone")) errors.phone = "טלפון נדרש";
   if (req.includes("email") && !isFilled(form, "email")) errors.email = "אימייל נדרש";
-  ["topic", "format", "location"].forEach((k) => { if (req.includes(k) && !isFilled(form, k)) errors[k] = "שדה חובה"; });
+  // נושא ההרצאה אינו חובה (גם בפניות ישנות שנשמרו כשהיה חובה). מיקום — לא בהרצאה וירטואלית.
+  if (req.includes("format") && !isFilled(form, "format")) errors.format = "יש לבחור אופן הרצאה";
+  if (req.includes("location") && form.format !== "virtual" && !isFilled(form, "location")) errors.location = "מיקום ההרצאה נדרש";
+  if (req.includes(VALUES_KEY) && Array.isArray(form.valueIds) && !hasValues(form)) errors[VALUES_KEY] = "יש לבחור לפחות ערך אחד";
   return errors;
 }
 
 const FEE_RE = /^\d+(\.\d{1,2})?$/;
 
 // פורמט בלבד — שדה ריק אינו נכשל. חובת המילוי נשארת ב-intakeErrorsOf.
-export function formatErrorsOf(form) {
+// prev — המועד השמור: כשהמועד השתנה (או בפנייה חדשה) הוא חייב להיות היום ואילך, בין 08:00 ל-23:00.
+export function formatErrorsOf(form, prev = null) {
   const errors = {};
   const emailMsg = emailError(str(form.email));
   if (emailMsg) errors.email = emailMsg;
@@ -153,6 +169,8 @@ export function formatErrorsOf(form) {
   if (dateMsg) errors.date = dateMsg;
   const timeMsg = timeError(str(form.time));
   if (timeMsg) errors.time = timeMsg;
+  const schedule = scheduleErrorsOf({ date: dateMsg ? "" : str(form.date), time: timeMsg ? "" : str(form.time) }, prev);
+  Object.assign(errors, schedule);
   const fee = str(form.fee).trim();
   if (fee && !FEE_RE.test(fee)) errors.fee = "יש להזין מחיר אי-שלילי, עד 2 ספרות אחרי הנקודה";
   return errors;

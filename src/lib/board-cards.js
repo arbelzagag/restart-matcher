@@ -1,10 +1,11 @@
 // תצוגת הלוח הראשי: מיון לכל תת־קטגוריה, חלוקה פנימית לקבוצות ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
+import { followupDue } from "@/lib/customer-activity";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
-import { responseGroupOf } from "@/lib/response-groups";
+import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
+import { hasPriceDecision } from "@/lib/assign-gate";
 
 export const RECENT_DAYS = 30;
-export const RECENT_MAX = 5;
 const NONE = "טרם נקבע";
 
 // אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
@@ -31,8 +32,9 @@ export const LANE_SORT = {
   "אושרה": byDate,
 };
 
-// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30), מהחדשה לישנה.
+// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30; 0 = בלי הגבלה), מהחדשה לישנה.
 export function recentDone(items, days = RECENT_DAYS) {
+  if (!days) return [...items].sort((a, b) => byDate(b, a));
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   return items.filter((o) => (o.date || o.executionDate || "") >= since).sort((a, b) => byDate(b, a));
 }
@@ -57,6 +59,15 @@ export function maxWaitOf(o) {
 }
 
 const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
+
+// מתי נשלחה בקשת זמינות — לשורה הקטנה בחלונית ״ממתינים״. late = ממתינה 3 ימים ומעלה (אותו סף של ״ממתינות 3 ימים ומעלה״).
+export function sentNote(sentAt) {
+  const t = sentAt ? toTime(String(sentAt)) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const d = daysSince(t);
+  if (d <= 0) return { text: "נשלח היום", late: false };
+  return { text: `נשלח ${fmtDay(t).slice(0, 5)} · לפני ${daysText(d)}`, late: d >= 3 };
+}
 function waitText(waits) {
   const max = Math.max(...waits);
   if (waits.some((d) => d !== max)) return `זמן המתנה מרבי: ${daysText(max)}`;
@@ -120,7 +131,16 @@ export function matchSignals(o) {
   const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
   const signals = [];
   const alt = live.filter((r) => responseGroupOf(r) === "alt").length;
-  if (alt) signals.push({ key: "alt", tone: "alt", text: alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  // בקשות עם מועד פתוח — ממתינות לקביעת מועד מול הלקוח.
+  const open = live.filter(isOpenDate);
+  if (open.length) {
+    const interested = open.filter((r) => responseGroupOf(r) === "interested").length;
+    signals.push({ key: "open", tone: "open", text: interested ? `מועד פתוח · ${interested} עם עניין` : "מועד פתוח" });
+  }
+  if (alt) {
+    const openAlt = open.some((r) => responseGroupOf(r) === "alt");
+    signals.push({ key: "alt", tone: "alt", text: openAlt ? (alt === 1 ? "הוצע מועד" : `${alt} הציעו מועדים`) : alt === 1 ? "הוצע מועד חלופי" : `${alt} הציעו מועד חלופי` });
+  }
   if (o.status === "ממתין לתשובות") {
     const times = pendingSentTimes(o);
     if (times.length) {
@@ -137,24 +157,41 @@ export function matchSignals(o) {
 
 // אישור זמינות תקף (אותו כלל של nextActionOf) — חיווי ירוק ועדין.
 const READY = { text: "ניתן לשבץ", tone: "ready" };
+// מרצה זמין אבל עוד אין מחיר — השיבוץ חסום עד שיוזן מחיר (או ״ללא חיוב״).
+const NO_PRICE = { text: "מרצה זמין · חסר מחיר כדי לשבץ", tone: "action" };
+const readyOf = (o) => (hasPriceDecision(o) ? READY : NO_PRICE);
+// כל המרצים השיבו ואף אחד לא זמין — הפנייה תקועה עד שניר בוחר מועמדים נוספים. מוצג באדום, כמו שיבוץ בסיכון.
+const NONE_AVAILABLE = { text: "אין מרצים זמינים · לבחור מועמדים נוספים", tone: "risk" };
+const noneAvailable = (next) => next.action === "בחירת מועמדים נוספים";
 
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
 export function cardAlert(o) {
   if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
+  // מעקב מול הלקוח שהגיע זמנו — לפני כל חיווי אחר, כי זו פעולה שניר קבע לעצמו.
+  const due = followupDue(o.followupAt);
+  if (due) return { text: `${due === "overdue" ? "מעקב באיחור" : "מעקב להיום"}: ${o.followupAction || "לחזור ללקוח"}`, tone: "action" };
   const next = nextActionOf(o);
   if (!next) return null;
   switch (o.status) {
-    case "פרטים אושרו":
+    case "פרטים אושרו": {
+      const approved = o.answers?.approved || 0;
+      const who = approved === 1 ? "מרצה אחד אישר זמינות" : `${approved} מרצים אישרו זמינות`;
+      // מרצה כבר זמין, אבל הפנייה עוד בבירור: מה נדרש כדי לעבור לממתינה לשיבוץ.
+      if (approved) return { text: missingText(o) ? `${who} · להשלים פרטים ולעבור לשיבוץ` : `${who} · לעבור לממתינה לשיבוץ`, tone: "action" };
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
+    }
     case "ממתין לתשובות":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
+      if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
     case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
+      if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
+    // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
-      return next.needsNir ? { text: "מועד ההרצאה עבר · לתיעוד ביצוע", tone: "action" } : null;
+      return null;
     default:
       return null;
   }
@@ -162,6 +199,13 @@ export function cardAlert(o) {
 
 // מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
 const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
+
+// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: נשלחו · סירבו · ממתינים.
+const SENT_COUNTERS = (a) => [
+  { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
+  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+  { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+];
 
 // שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
 // received = תאריך קבלה · topic = נושא · date = מועד · counter = מוני זמינות · meta = מידע משני · missing = חסר שחוסם.
@@ -186,16 +230,15 @@ export function cardLines(o, nameOf) {
     case "ממתין לתשובות":
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
-        { kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" },
-        { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
-        { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+        // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
+        ...SENT_COUNTERS(a),
       ];
     case "מרצה נבחר": {
       const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
       return [
         dateLine(o, "מועד מבוקש"),
-        { kind: "meta", label: "אישרו זמינות", value: String(a.approved || 0), tone: "positive" },
+        // אותו סרגל בדיוק כמו בממתינה לתשובות (נשלחו · סירבו · ממתינים), כדי שהלוח ייראה אחיד. מי אישר — בשורת השמות (CardActions).
+        ...SENT_COUNTERS(a),
         // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
         ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
       ];

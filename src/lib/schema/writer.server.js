@@ -7,6 +7,7 @@ import { checkIntegrity } from "@/lib/schema/integrity.server";
 import { PROCESS } from "@/lib/schema/process.server";
 import { AUTOFILL } from "@/lib/schema/autofill.server";
 import { AFTER } from "@/lib/schema/automation.server";
+import { logChange, logDelete } from "@/lib/schema/activity-log.server";
 
 const BUILTIN = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
 const canon = (v) => JSON.stringify(isEmpty(v) ? null : v);
@@ -68,6 +69,8 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
     record = await db.update(entity, id, patch);
   }
 
+  if (mode === "app" && !dryRun) await logChange({ db, entity, isCreate, before, record, patch, actor });
+
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
   if (mode === "app" && AFTER[entity]) {
     const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
@@ -78,10 +81,11 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
   return { ok: true, record };
 }
 
-export async function deleteRecord({ service, entity, id }) {
+export async function deleteRecord({ service, entity, id, actor = {} }) {
   if (!SPECS[entity]) throw new Error(`Unknown entity: ${entity}`);
   const db = makeDb(service);
-  if (!(await db.get(entity, id))) return fail({ _form: "הרשומה לא נמצאה" });
+  const existing = await db.get(entity, id);
+  if (!existing) return fail({ _form: "הרשומה לא נמצאה" });
 
   for (const [child, field] of RESTRICT[entity] || []) {
     if ((await db.find(child, { [field]: id }, 1)).length)
@@ -89,5 +93,6 @@ export async function deleteRecord({ service, entity, id }) {
   }
   for (const [child, field] of CASCADE[entity] || []) await db.removeMany(child, { [field]: id });
   await db.remove(entity, id);
+  await logDelete({ db, entity, record: existing, actor });
   return { ok: true };
 }

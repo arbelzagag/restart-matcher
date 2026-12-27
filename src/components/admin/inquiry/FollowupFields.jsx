@@ -1,4 +1,5 @@
 import { Bell } from "lucide-react";
+import { todayIL } from "@/lib/schedule-rules";
 
 const INPUT = "h-9 rounded-lg border border-border bg-background/60 px-2.5 text-[13.5px] text-foreground focus:border-primary focus:outline-none focus-visible:outline-none";
 
@@ -14,7 +15,7 @@ export default function FollowupFields({ on, setOn, value, onChange }) {
       {on && (
         <div className="mt-2 space-y-2">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <input type="date" value={value.date} onChange={set("date")} aria-label="תאריך המעקב" className={INPUT} dir="ltr" />
+            <input type="date" min={todayIL()} value={value.date} onChange={set("date")} aria-label="תאריך המעקב" className={INPUT} dir="ltr" />
             <input type="time" value={value.time} onChange={set("time")} aria-label="שעת המעקב" className={INPUT} dir="ltr" />
           </div>
           <input value={value.action} onChange={set("action")} maxLength={300} placeholder="מה צריך לעשות? למשל: לחזור ללקוח עם הצעת מחיר" className={`${INPUT} w-full`} />

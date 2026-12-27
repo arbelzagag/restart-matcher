@@ -5,6 +5,8 @@ import { Buffer } from "node:buffer";
 import { requireUser } from "@/lib/auth-middleware";
 import { DEFAULT_EMAIL_SUBJECT, DEFAULT_EMAIL_BODY, assignmentValuesOf, fillTemplate } from "@/lib/assignment-template";
 import { buildIcs } from "@/lib/ics.server";
+import { clientConfirmationOf } from "@/lib/client-confirmation";
+import { saveRecord } from "@/lib/schema/writer.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -41,7 +43,8 @@ const html = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 // שליחת הזימון למרצה המשובץ בלבד — הנמען והערכים נלקחים מהרשומות, לא מהדפדפן.
 export const sendAssignmentInvite = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(templateSchema.extend({ opportunityId: z.string().min(1).max(64) }))
+  // origin — כתובת האפליקציה כפי שניר רואה אותה, לקישור הישיר של המרצה ללוח ההרצאות שלו.
+  .validator(templateSchema.extend({ opportunityId: z.string().min(1).max(64), origin: z.string().regex(/^https?:\/\/[^\s/]+$/).max(200).optional() }))
   .handler(async ({ data, context }) => {
     const service = adminService(context);
     const E = service.entities;
@@ -53,7 +56,7 @@ export const sendAssignmentInvite = createServerFn({ method: "POST" })
       opp.requester_contact_id ? E.Contact.get(opp.requester_contact_id).catch(() => null) : null,
     ]);
     if (!lecturer?.email) return fail("למרצה אין כתובת מייל");
-    const { values, date, time } = assignmentValuesOf(opp, lecturer, account, contact);
+    const { values, date, time } = assignmentValuesOf(opp, lecturer, account, contact, data.origin || "");
     if (!date) return fail("אין מועד להרצאה — אי אפשר ליצור זימון ליומן");
 
     const subject = fillTemplate(data.subject, values);
@@ -72,4 +75,36 @@ export const sendAssignmentInvite = createServerFn({ method: "POST" })
     }).catch((e) => ({ success: false, message: e?.message }));
     if (res?.success === false) return fail(res.message || "המייל לא נשלח");
     return { ok: true, to: lecturer.email };
+  });
+
+// אישור השיבוץ ללקוח — ניר עורך ושולח במפורש. הנמען נלקח מהרשומות (איש הקשר או הלקוח), לא מהדפדפן.
+// אחרי שליחה נרשם תיעוד ״אימייל״ בהיסטוריית הקשר עם הלקוח.
+export const sendClientConfirmation = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(templateSchema.extend({ opportunityId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const service = adminService(context);
+    const E = service.entities;
+    const opp = await E.Opportunity.get(data.opportunityId).catch(() => null);
+    if (!opp?.assigned_lecturer_id) return fail("לא שובץ מרצה להרצאה הזו");
+    const [lecturer, account, contact] = await Promise.all([
+      E.Lecturer.get(opp.assigned_lecturer_id).catch(() => null),
+      opp.account_id ? E.Account.get(opp.account_id).catch(() => null) : null,
+      opp.requester_contact_id ? E.Contact.get(opp.requester_contact_id).catch(() => null) : null,
+    ]);
+    const { to } = clientConfirmationOf(opp, lecturer, account, contact);
+    if (!to) return fail("ללקוח אין כתובת מייל — אפשר להוסיף אותה בפרטי הלקוח");
+    const res = await service.integrations.Core.SendEmail({
+      to,
+      subject: data.subject,
+      body: `<div dir="rtl" style="font-family:Assistant,Arial,sans-serif;font-size:15px;line-height:1.6">${html(data.body)}</div>`,
+      category: "transactional",
+    }).catch((e) => ({ success: false, message: e?.message }));
+    if (res?.success === false) return fail(res.message || "המייל לא נשלח");
+    await saveRecord({
+      service, entity: "CustomerActivity", mode: "app", actor: { userId: context.user.id, isAdmin: true },
+      data: { opportunity_id: opp.id, activity_type: "email", outcome: "no_change", summary: `נשלח ללקוח אישור שיבוץ (${to}): ${data.subject}`,
+        author_id: context.user.id, author_name: context.user.full_name || "" },
+    }).catch(() => null);
+    return { ok: true, to };
   });

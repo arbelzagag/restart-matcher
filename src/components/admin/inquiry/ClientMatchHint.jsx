@@ -1,11 +1,11 @@
-import { Building2, Check, Plus } from "lucide-react";
+import { Building2, Check, Plus, User } from "lucide-react";
 
-// תפריט חיפוש לשדה הארגון: בחירת לקוח קיים, או הוספה כלקוח חדש כשאין התאמה.
+// תפריט חיפוש לשדה הלקוח (שם הארגון, או שם הפונה בלקוח פרטי): בחירת לקוח קיים, או הוספה כלקוח חדש.
+// selectedId — הלקוח שנבחר; הקלדה בשדה מבטלת את הבחירה.
 export default function ClientMatchHint({ query, matches, selectedId, onSelect, onCreateNew }) {
   const q = query.trim();
   if (q.length < 2) return null;
-  const selected = matches.find((a) => a.id === selectedId);
-  if (selected && selected.account_name === q) {
+  if (selectedId && selectedId !== "new") {
     return (
       <p className="mt-1.5 flex items-center gap-1 text-[12px] text-primary">
         <Check className="h-3.5 w-3.5" /> לקוח קיים נבחר
@@ -19,7 +19,7 @@ export default function ClientMatchHint({ query, matches, selectedId, onSelect, 
       {matches.length === 0 && <p className="px-3 py-2 text-[13px] text-muted-foreground">לא נמצא לקוח בשם הזה</p>}
       {matches.map((a) => (
         <button key={a.id} type="button" onClick={() => onSelect(a)} className="flex w-full items-center gap-2 px-3 py-2 text-right text-[14px] hover:bg-accent">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
+          {a.customer_type === "individual" ? <User className="h-4 w-4 text-muted-foreground" /> : <Building2 className="h-4 w-4 text-muted-foreground" />}
           {a.account_name}
         </button>
       ))}

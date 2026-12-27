@@ -17,12 +17,13 @@ export const CARDS = [
   { id: "openPayments", kind: "kpi", label: "תשלומים פתוחים מלקוחות" },
   { id: "trend", kind: "section", label: "הרצאות לאורך זמן" },
   { id: "loss", kind: "section", label: "למה פניות לא יצאו לפועל" },
+  { id: "cancels", kind: "section", label: "מי ביטל הרצאות" },
   { id: "lecturers", kind: "section", label: "מרצים" },
   { id: "categories", kind: "section", label: "פניות לפי סוג לקוח" },
   { id: "sources", kind: "section", label: "פניות לפי מקור" },
 ];
 const CARD_IDS = CARDS.map((c) => c.id);
-const DEFAULT_ORDER = ["held", "newInquiries", "closeRate", "timeToAssign", "trend", "loss", "lecturers"];
+const DEFAULT_ORDER = ["held", "newInquiries", "closeRate", "timeToAssign", "trend", "loss", "cancels", "lecturers"];
 
 export const DEFAULT_VIEW = { preset: "this_month", custom: null, compare: "previous", filters: EMPTY_FILTERS, grain: "auto", order: DEFAULT_ORDER };
 

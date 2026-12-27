@@ -182,6 +182,12 @@ export default function ReportsScreen() {
             <BarList rows={report.loss} color="bg-orange-600" empty="אין פניות שלא יצאו לפועל בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
           </Section>
         );
+      case "cancels":
+        return (
+          <Section key={id} {...common} title="מי ביטל הרצאות" subtitle={m.cancelled.value === 1 ? "הרצאה אחת בוטלה או לא התקיימה" : `${m.cancelled.value} הרצאות בוטלו או לא התקיימו`}>
+            <BarList rows={report.cancelReasons} color="bg-rose-600" empty="אין הרצאות שבוטלו בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
+          </Section>
+        );
       case "lecturers":
         return (
           <Section key={id} {...common} full title="מרצים" subtitle="בקשות הזמינות שנשלחו בתקופה, וההרצאות שהתקיימו.">

@@ -1,19 +1,32 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getPaymentKey } from "@/lib/settings-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { lecturerById } from "@/lib/live-data";
 import { adminAssignLecturer } from "@/lib/assignment-fns";
+import { adminDirectAssign } from "@/lib/direct-assign-fns";
 import { AssignmentOutcome } from "./AssignmentOutcome";
 import AssignmentForm from "./AssignmentForm";
 
 // חלון אישור השיבוץ — ניר מאשר את המרצה הנבחר; השרת משבץ, סוגר בקשות מקבילות ומחזיר את מצב ההודעות.
 // editor (ממסך הפנייה): הטופס ושמירת הפנייה הקיימים — להשלמת מחיר ופרטים חסרים מתוך החלון.
-export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose, onConfirm, editor }) {
-  const assign = useServerFn(adminAssignLecturer);
+// direct — שיבוץ ישיר ({ channel, date?, time? }): הזמינות נרשמת רק עכשיו, יחד עם השיבוץ, בצעד אחד בשרת.
+export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose, onConfirm, editor, direct }) {
+  const assignOne = useServerFn(adminAssignLecturer);
+  const assignDirect = useServerFn(adminDirectAssign);
+  const assign = ({ data }) => (direct ? assignDirect({ data: { ...data, ...direct, confirmed: true } }) : assignOne({ data }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(null);
   const lecturer = lecturerId ? lecturerById(lecturerId) : null;
+  // מפתח התשלומים השמור (מסך ״הגדרות״). Infinity לא עובר ב-JSON — המדרגה האחרונה מגיעה עם upTo: null.
+  const { data: tiers } = useQuery({
+    queryKey: ["payment-key"],
+    queryFn: () => getPaymentKey(),
+    enabled: !!open,
+    select: (t) => t.map((x, i) => ({ ...x, upTo: i === t.length - 1 ? Infinity : x.upTo })),
+  });
 
   if (!lecturer) return null;
 
@@ -27,14 +40,14 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
   };
 
   // פרטים שהושלמו בחלון נשמרים קודם בשמירת הפנייה הרגילה; השיבוץ מתבצע רק אחרי שמירה מוצלחת.
-  const confirm = async ({ patch, noCharge, clientApproved }) => {
+  const confirm = async ({ patch, noCharge, clientApproved, lecturerFee }) => {
     setBusy(true);
     setError("");
     if (Object.keys(patch).length && !(await editor?.saveDetails(patch))) {
       setBusy(false);
       return setError("הפרטים לא נשמרו, ולכן השיבוץ לא בוצע");
     }
-    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved } })
+    const res = await assign({ data: { opportunityId: String(opportunity.id), lecturerId, noCharge, clientApproved, lecturerFee } })
       .catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
     if (res?.ok) setOutcome(res.channels);
@@ -54,7 +67,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
 
         {outcome ? (
           <>
-            <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} />
+            <AssignmentOutcome channels={outcome} opportunityId={String(opportunity.id)} direct={!!direct} />
             <button type="button" onClick={close} className="btn-primary w-full">סיום</button>
           </>
         ) : (
@@ -62,10 +75,12 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
             opportunity={opportunity}
             lecturer={lecturer}
             editor={editor}
+            direct={!!direct}
             busy={busy}
             error={error}
             onCancel={close}
             onConfirm={confirm}
+            tiers={tiers}
           />
         )}
       </DialogContent>
