@@ -37,4 +37,15 @@ describe("אישור מועד חלופי", () => {
     expect((await answer(fake, { decision: "counter", date: "2027-03-11", time: "09:00" })).ok).toBe(true);
     expect(fake.row("AvailabilityCheck", "chk_a")).toMatchObject({ availability_request_status: "pending", proposed_datetime: "2027-03-11T09:00:00" });
   });
+
+  it("מועד פתוח (בקשה שנשלחה בלי מועד): קביעת המועד בלחיצה אחת, בלי אישור לקוח, כמו אצל חן", async () => {
+    const fake = inquiryScenario({
+      opportunity: { ...stage3, requested_date: null, requested_time: null },
+      checks: [sentCheck("chk_a", "lec_a", "unavailable", { alt_datetime: "2027-03-12T14:00:00", proposed_datetime: null })],
+    });
+    const res = await answer(fake, { decision: "accept" });
+    expect(res.ok).toBe(true);
+    expect(fake.row("Opportunity", "opp_1")).toMatchObject({ requested_date: "2027-03-12", requested_time: "14:00" });
+    expect(fake.row("AvailabilityCheck", "chk_a").availability_request_status).toBe("available");
+  });
 });

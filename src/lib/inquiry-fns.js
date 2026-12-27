@@ -300,14 +300,16 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
 
     if (data.decision === "accept") {
-      if (data.clientConfirmed !== true) return fail("לפני אישור המועד החלופי יש לוודא מול הלקוח שהמועד מתאים לו");
+      // מועד פתוח (בקשה שנשלחה בלי מועד): קביעת המועד בלחיצה אחת, כמו אצל חן. מועד חלופי למועד קיים — רק אחרי בדיקה מול הלקוח.
+      const openDate = !check.proposed_datetime;
+      if (!openDate && data.clientConfirmed !== true) return fail("לפני אישור המועד החלופי יש לוודא מול הלקוח שהמועד מתאים לו");
       const alt = check.alt_datetime.slice(0, 16);
       if (pastDateError(alt.slice(0, 10))) return fail("המועד שהמרצה הציע כבר עבר. אפשר להציע למרצה מועד נגדי");
       const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) });
       if (!o.ok) return o;
       const lecturer = await service.entities.Lecturer.get(check.lecturer_id).catch(() => null);
       const when = `${alt.slice(0, 10).split("-").reverse().join("/")} בשעה ${alt.slice(11, 16)}`;
-      await save("CustomerActivity", null, {
+      if (!openDate) await save("CustomerActivity", null, {
         opportunity_id: opp.id, activity_type: "internal_note", outcome: "no_change",
         summary: `הלקוח אישר את המועד החלופי ${when}${lecturer?.full_name ? `, שהציע/ה ${lecturer.full_name}` : ""}`,
         author_id: context.user.id, author_name: context.user.full_name || "",

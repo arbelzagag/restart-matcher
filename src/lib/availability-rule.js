@@ -8,7 +8,7 @@ const LOCKED_OP = ["assigned", "completed", "cancelled", "not_held"];
 
 // שתי דרכים לשלוח בקשות זמינות: מוגן (כל הפרטים, כולל מחיר), או בלי מחיר בלבד, כשניר מסמן זאת במפורש.
 // תאריך, שעה, מיקום וכל פרט אחר שחסר חוסמים תמיד. בלי מחיר אי אפשר לשבץ (assign-gate.js).
-export const SEND_OVERRIDABLE_KEYS = ["fee"];
+export const SEND_OVERRIDABLE_KEYS = ["date", "time", "fee"];
 
 // חלוקת הפרטים החסרים: soft = ניתנים לחריגה, hard = חוסמים תמיד.
 export const splitMissing = (missing = []) => ({

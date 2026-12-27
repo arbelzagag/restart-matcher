@@ -6,7 +6,7 @@ const fmt = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 
 // המועד החלופי שהמרצה הציע — מוצג בנפרד מהמועד המקורי, עם אישור המועד או הצעת מועד נגדי.
 // התצוגה כאן אינה אישור של המועד המבוקש; שום מועד אינו מתעדכן אוטומטית.
-// אישור המועד רק אחרי בדיקה מול הלקוח: ניר מסמן במפורש שהלקוח אישר את המועד, ורק אז הוא מתעדכן בפנייה.
+// מועד חלופי למועד קיים: רק אחרי בדיקה מול הלקוח (ניר מסמן במפורש שהלקוח אישר). מועד פתוח: ״קביעת המועד לפנייה״ בלחיצה אחת, כמו אצל חן.
 export default function AltDateProposal({ invite, original, busy, onAnswer }) {
   const open = !!invite.openDate;
   const [counter, setCounter] = useState(false);
@@ -47,8 +47,8 @@ export default function AltDateProposal({ invite, original, busy, onAnswer }) {
           </span>
         </span>
         <div className="ms-auto flex items-center gap-1.5">
-          <button type="button" disabled={busy || !!altPast} title={altPast ? "המועד שהמרצה הציע כבר עבר" : undefined} onClick={() => { setConfirming((v) => !v); setCounter(false); }} aria-expanded={confirming} className="btn-primary h-8 px-3 text-[13px]">
-            <Check className="h-3.5 w-3.5" /> {open ? "קביעת המועד לפנייה" : "אישור המועד"}
+          <button type="button" disabled={busy || !!altPast} title={altPast ? "המועד שהמרצה הציע כבר עבר" : undefined} onClick={() => { if (open) return act("accept"); setConfirming((v) => !v); setCounter(false); }} aria-expanded={open ? undefined : confirming} className="btn-primary h-8 px-3 text-[13px]">
+            {doing === "accept" && open ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} {open ? "קביעת המועד לפנייה" : "אישור המועד"}
           </button>
           <button type="button" disabled={busy} onClick={() => { setCounter((v) => !v); setConfirming(false); }} className="btn-ghost h-8 px-3 text-[13px]">
             {open ? "מועד אחר" : "מועד נגדי"}
@@ -60,7 +60,7 @@ export default function AltDateProposal({ invite, original, busy, onAnswer }) {
         <p className="mt-1.5 text-[12px] text-muted-foreground">{open ? "מועדים נוספים שהוצעו: " : ""}״{invite.note}״</p>
       )}
       {open && <p className="mt-1 text-[12px] text-muted-foreground">קביעת המועד מעדכנת את מועד הפנייה, והמרצה הזה נחשב זמין למועד</p>}
-      {confirming && (
+      {confirming && !open && (
         <div className="mt-2.5 rounded-lg border border-border bg-card p-3">
           <p className="text-[13px] font-semibold text-foreground">לפני שמאשרים: צריך לבדוק מול הלקוח שהמועד החדש מתאים לו</p>
           <label className="mt-2 flex cursor-pointer items-start gap-2 text-[13px] text-foreground">

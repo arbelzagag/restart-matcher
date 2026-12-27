@@ -26,6 +26,7 @@ export const MAPS_TO = [
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
   { value: "org_name", label: "שם הארגון / חברה" },
+  { value: "requested_topic", label: "נושא ההרצאה" },
   { value: "requested_date", label: "תאריך מבוקש" },
   { value: "requested_time", label: "שעה מבוקשת" },
   { value: "requested_location", label: "מיקום" },
@@ -75,6 +76,7 @@ export const DEFAULT_FORM = {
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
+    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
     { id: "values", label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 5)", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },
@@ -94,12 +96,9 @@ export const isFieldRequired = (f) => !!f.required || f.type === "values" || ALW
 export const MAX_LECTURERS = 3;
 export const MAX_VALUES = 5;
 
-// שדות שהוסרו מהטופס הציבורי — גם מטופס ששמור בהגדרות ישנות. נושא ההרצאה נקבע בשיחה עם הלקוח.
-const REMOVED_TARGETS = ["requested_topic"];
-// הטופס כפי שמוצג ונבדק: בלי השדות שהוסרו, והמגבלה בכותרת שדה הערכים לפי MAX_VALUES.
+// הטופס כפי שמוצג ונבדק: המגבלה בכותרת שדה הערכים לפי MAX_VALUES.
 export const normalizeFields = (fields) =>
   fields
-    .filter((f) => !REMOVED_TARGETS.includes(targetOf(f)) && f.id !== "topic")
     .map((f) => (f.type === "values" ? { ...f, label: String(f.label || "").replace(/עד\s*\d+/, `עד ${MAX_VALUES}`) } : f));
 
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.

@@ -12,7 +12,7 @@ const ctx = (fake) => ({ getBase44: () => ({ asServiceRole: fake.service }) });
 const OLD_FIELDS = [
   ...DEFAULT_FORM.fields.slice(0, 5),
   { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
-  ...DEFAULT_FORM.fields.slice(5).map((f) =>
+  ...DEFAULT_FORM.fields.slice(5).filter((f) => f.id !== "topic").map((f) =>
     f.id === "values" ? { ...f, label: "אילו ערכים חשוב לכם שההרצאה תעביר? (עד 3)" }
     : f.id === "attendees" || f.id === "audience" ? { ...f, required: false } : f),
 ];
@@ -41,9 +41,11 @@ describe("טופס ההזמנה: עדכון השדות", () => {
     expect(errors).toEqual({ values: "יש לבחור לפחות ערך אחד" });
   });
 
-  it("נושא ההרצאה הוסר מהטופס ומרשימת השיוכים", () => {
-    expect(DEFAULT_FORM.fields.some((f) => f.id === "topic" || f.maps_to === "requested_topic")).toBe(false);
-    expect(MAPS_TO.some((m) => m.value === "requested_topic")).toBe(false);
+  it("נושא ההרצאה בטופס, לא חובה (כמו אצל חן ב-main)", () => {
+    const topic = DEFAULT_FORM.fields.find((f) => f.id === "topic");
+    expect(topic).toMatchObject({ maps_to: "requested_topic", required: false });
+    expect(isFieldRequired(topic)).toBe(false);
+    expect(MAPS_TO.some((m) => m.value === "requested_topic")).toBe(true);
   });
 
   it("מספר משתתפים ותיאור הקהל — שדות חובה", () => {
@@ -54,10 +56,10 @@ describe("טופס ההזמנה: עדכון השדות", () => {
     expect(errors).toEqual({ attendees: "שדה חובה", audience: "שדה חובה" });
   });
 
-  it("גם טופס ששמור בהגדרות ישנות: בלי נושא, עד 5 ערכים, משתתפים וקהל חובה", async () => {
+  it("גם טופס ששמור בהגדרות ישנות: הנושא נשאר, עד 5 ערכים, משתתפים וקהל חובה", async () => {
     const fake = createFakeBase44(seed(OLD_FIELDS));
     const form = await getContactForm({ context: ctx(fake) });
-    expect(form.fields.some((f) => f.id === "topic")).toBe(false);
+    expect(form.fields.some((f) => f.id === "topic")).toBe(OLD_FIELDS.some((f) => f.id === "topic"));
     expect(form.fields.find((f) => f.id === "values").label).toBe("אילו ערכים חשוב לכם שההרצאה תעביר? (עד 5)");
     const res = await submitContactForm({ data: { answers: { ...answers, audience: "" } }, context: ctx(fake) });
     expect(res).toEqual({ ok: false, errors: { audience: "שדה חובה" } });

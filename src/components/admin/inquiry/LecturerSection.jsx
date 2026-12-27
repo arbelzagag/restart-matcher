@@ -89,7 +89,6 @@ export default function LecturerSection({
       />
 
       {view === "candidates" ? (
-        <div inert={callPending || undefined} aria-disabled={callPending || undefined} className={callPending ? "pointer-events-none select-none opacity-50" : undefined}>
         <CandidatesView
           featured={featured}
           pool={pool}
@@ -105,7 +104,6 @@ export default function LecturerSection({
           busy={busy}
           onDirect={onRecordAnswer ? (lecturerId) => setRecord({ lecturerId, direct: true }) : undefined}
         />
-        </div>
       ) : (
         <RequestsView
           live={live}

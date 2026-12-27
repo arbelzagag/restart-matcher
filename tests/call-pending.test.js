@@ -21,9 +21,10 @@ describe("ממתינה לשיחה", () => {
     expect(html).not.toContain("השיחה התקיימה");
   });
 
-  it("ההסבר אומר למה אי אפשר לבחור מרצים ואיפה פותחים", () => {
+  it("ההסבר אומר למה אי אפשר לשלוח בקשות, ושהשיבוץ הישיר פתוח", () => {
     const html = renderToStaticMarkup(h(CallFirstNotice));
-    expect(html).toContain("אי אפשר לבחור מרצים עדיין");
+    expect(html).toContain("אי אפשר לשלוח בקשות זמינות עדיין");
+    expect(html).toContain("שיבוץ ישיר");
     expect(html).toContain("השיחה עם הלקוח עוד לא התקיימה");
     expect(html).toContain("השיחה התקיימה");
   });
