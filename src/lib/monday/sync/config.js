@@ -130,6 +130,8 @@ export const MONDAY_AUTO = {
   // לקוחות ואנשי קשר מקשרים זה לזה ("איש קשר מועדף" ו"לקוח"): כשנוצר פריט באנשי קשר, הלקוחות של אותה שמירה מסונכרנים שוב,
   // כדי שהקישור לפריט החדש ייכתב (בסיבוב הראשון הפריט עוד לא היה קיים). בלי עמודת "איש קשר מועדף" — אין מה לקשר.
   relinkAfterCreate: PREFERRED_ON ? { contacts: ["customers"] } : {},
+  // כפתור סנכרון: מה שנמשך ל-Base44 עובר גם לבורדים האחרים של אותן רשומות. יותר מזה — לא עכשיו (הסנכרון הבא של כל בורד משלים).
+  propagateMax: 50,
 };
 
 // ריצה מתוזמנת (Workflow של Base44, כל 5 דקות, קורא ל-/api/public-routes/monday-sync-tick).
@@ -158,6 +160,11 @@ export const MONDAY_TICK = {
 
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.
 export const SYNC_RECORD_BOARDS = { Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
+// הכפתור בעמוד רשומה, לפני הבורדים של הרשומה עצמה: הרשומות הקשורות בבורדים אחרים, כדי ששינוי שנעשה בהן ב-Monday ייקלט
+// ויעבור משם הלאה. אנשי קשר (רק כשהבורד פתוח): של לקוח — השיוכים העכשוויים והראשי; של פנייה — המבקש/ת.
+export const SYNC_RECORD_RELATED = { Lecturer: [], Account: CONTACTS_ON ? ["contacts"] : [], Opportunity: CONTACTS_ON ? ["contacts"] : [] };
+// הכפתור בלוח הפניות: גם בורד אנשי הקשר, כי פרטי המבקש/ת בפנייה הם של איש הקשר.
+export const DASHBOARD_SYNC_BOARDS = CONTACTS_ON ? ["sales", "lectures", "contacts"] : ["sales", "lectures"];
 // הבורדים של כפתור הסנכרון במסך הלקוחות. אנשי קשר — רק כשהבורד פתוח.
 export const ACCOUNTS_SYNC_BOARDS = CONTACTS_ON ? ["customers", "contacts"] : ["customers"];
 

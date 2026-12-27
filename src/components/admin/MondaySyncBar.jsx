@@ -57,7 +57,17 @@ function recordLine(b) {
   ]
     .filter(Boolean)
     .join(", ");
-  return `${BOARD_NAMES[b.board]}: ${STATUS[b.status] || b.status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
+  const name = `${BOARD_NAMES[b.board]}${b.records > 1 ? ` (${b.records})` : ""}`;
+  return `${name}: ${STATUS[b.status] || b.status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
+}
+
+// מה שנמשך ל-Base44 והועבר לבורדים האחרים.
+function propagationLine(p) {
+  if (!p) return null;
+  if (p.errors?.length) return `העברה לבורדים האחרים נכשלה: ${p.errors[0]}`;
+  if (p.skipped) return `${p.skipped} שינויים יעברו לבורדים האחרים בסנכרון הבא של כל בורד`;
+  if (p.propagated) return `עודכנו בעקבות זה עוד ${p.propagated} פריטים בבורדים אחרים`;
+  return null;
 }
 
 export function MondaySyncBar({ boards = null, record = null }) {
@@ -92,14 +102,18 @@ export function MondaySyncBar({ boards = null, record = null }) {
         setBusy(BOARD_NAMES[keys[0]]);
         const res = await syncRecordWithMonday({ data: { entity: record.entity, id: String(record.id), origin } });
         out.push(...res.boards.map(recordLine));
-        if (res.boards.some((b) => b.status === "failed")) setFailed(true);
+        const p = propagationLine(res.propagation);
+        if (p) out.push(p);
+        if (res.boards.some((b) => b.status === "failed") || res.propagation?.errors?.length) setFailed(true);
       } else {
         // בורד אחד בכל קריאה, כדי שכל קריאה תסתיים בזמן.
         for (const key of keys) {
           setBusy(BOARD_NAMES[key]);
           const res = await syncBoardWithMonday({ data: { board: key, origin } });
           out.push(boardLine(res));
-          if (res.failed.length || res.createError) setFailed(true);
+          const p = propagationLine(res.propagation);
+          if (p) out.push(`${BOARD_NAMES[key]}: ${p}`);
+          if (res.failed.length || res.createError || res.propagation?.errors?.length) setFailed(true);
           setLines([...out]);
         }
       }

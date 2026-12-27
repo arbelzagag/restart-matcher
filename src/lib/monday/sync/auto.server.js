@@ -111,6 +111,23 @@ export async function runEvents(service, events, config = MONDAY_AUTO) {
   return results;
 }
 
+// כפתור סנכרון: מה שנמשך ל-Base44 — גם לבורדים האחרים של אותן רשומות (כמו בריצה המתוזמנת). רק Base44 → Monday, בלי יצירה.
+// יותר מ-propagateMax שינויים: לא מועבר עכשיו (skipped). הסנכרון הבא של כל בורד ישלים, כי Base44 השתנה מאז הזיכרון.
+export async function propagateWrites(service, writes, config = MONDAY_AUTO) {
+  const out = { propagated: 0, skipped: 0, errors: [] };
+  if (!writes?.length) return out;
+  if (writes.length > (config.propagateMax ?? 50)) return { ...out, skipped: writes.length };
+  const evs = writes.map((w) => ({ entity: w.entity, id: w.id, record: { ...(w.record || {}), id: w.id }, before: {}, isCreate: false, touched: w.fields }));
+  try {
+    const res = await runEvents(service, evs, { ...config, createsOnSave: false });
+    out.propagated = res.reduce((n, r) => n + (r.records || []).filter((x) => x.status === "synced").length, 0);
+    out.errors = res.filter((r) => r.error).map((r) => `${r.board}: ${r.error}`);
+  } catch (error) {
+    out.errors = [errText(error)];
+  }
+  return out;
+}
+
 // התור: אחד לכל תהליך. service: הלקוח (service role) של השמירה האחרונה בתור.
 const Q = { events: [], service: null, running: null };
 function kick(config) {

@@ -4,7 +4,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
+import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS, SYNC_RECORD_RELATED } from "@/lib/monday/sync/config";
+import { propagateWrites } from "@/lib/monday/sync/auto.server";
+import { relatedRecordIds } from "@/lib/monday/sync/related.server";
 import { openErrors } from "@/lib/monday/sync/items.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
@@ -46,6 +48,24 @@ function boardSummary(key, res) {
   };
 }
 
+// כמה רשומות באותו בורד (למשל כל אנשי הקשר של לקוח) ← שורה אחת: הסטטוס החשוב ביותר, וכל מה שעבר.
+const STATUS_ORDER = ["failed", "not_attempted", "created", "synced", "not_created", "not_on_board", "unchanged"];
+function recordsSummary(key, records = []) {
+  const statuses = records.map((r) => r.status);
+  const status = STATUS_ORDER.find((s) => statuses.includes(s)) || statuses[0] || "unchanged";
+  const held = records.flatMap((r) => r.held || []);
+  return {
+    board: key,
+    records: records.length,
+    status,
+    pushed: records.flatMap((r) => r.pushed || []),
+    pulled: records.flatMap((r) => r.pulled || []),
+    held: held.length,
+    heldReasons: [...new Set(held.map((h) => h.reason))],
+    error: records.find((r) => r.error)?.error || null,
+  };
+}
+
 // שדות מוחזקים: כמה, כמה לכל סיבה, ועד 5 דוגמאות — סיבות חריגות קודם.
 function heldSummary(held = []) {
   const byReason = {};
@@ -61,7 +81,9 @@ export const syncBoardWithMonday = createServerFn({ method: "POST" })
     const started = Date.now();
     const service = adminService(context);
     const res = await syncBoard(service, data.board, { creates: true, origin: data.origin, started });
-    return { at: new Date().toISOString(), ...boardSummary(data.board, res) };
+    // מה שנמשך ל-Base44 עובר גם לבורדים האחרים (למשל טלפון של איש קשר ← פריט הלקוח והפניות שלו).
+    const prop = await propagateWrites(service, (res.results || []).flatMap((r) => r.writes || []));
+    return { at: new Date().toISOString(), ...boardSummary(data.board, res), propagation: prop };
   });
 
 export const syncRecordWithMonday = createServerFn({ method: "POST" })
@@ -70,16 +92,21 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const service = adminService(context);
     const boards = [];
-    for (const key of RECORD_BOARDS[data.entity]) {
+    const writes = [];
+    // קודם הרשומות הקשורות (למשל אנשי הקשר של הלקוח), ואז הרשומה עצמה.
+    const related = SYNC_RECORD_RELATED[data.entity]?.length ? await relatedRecordIds(service, data.entity, data.id) : new Map();
+    const runs = [...[...related].filter(([, ids]) => ids.length), ...RECORD_BOARDS[data.entity].map((key) => [key, [data.id]])];
+    for (const [key, ids] of runs) {
       try {
-        const res = await syncRecords(service, key, [data.id], { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
-        const r = res.records[0] || {};
-        boards.push({ board: key, status: r.status, pushed: r.pushed || [], pulled: r.pulled || [], held: (r.held || []).length, heldReasons: [...new Set((r.held || []).map((h) => h.reason))], error: r.error || null });
+        const res = await syncRecords(service, key, ids, { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
+        for (const r of res.records) writes.push(...(r.writes || []));
+        boards.push(recordsSummary(key, res.records));
       } catch (error) {
-        boards.push({ board: key, status: "failed", pushed: [], pulled: [], held: 0, error: String(error?.message || error).slice(0, 300) });
+        boards.push({ board: key, records: ids.length, status: "failed", pushed: [], pulled: [], held: 0, heldReasons: [], error: String(error?.message || error).slice(0, 300) });
       }
     }
-    return { at: new Date().toISOString(), boards };
+    const propagation = await propagateWrites(service, writes);
+    return { at: new Date().toISOString(), boards, propagation };
   });
 
 export const mondaySyncErrors = createServerFn({ method: "POST" })
