@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, CircleCheck, MoreHorizontal } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -15,6 +15,8 @@ import { useBoardActions } from "./useBoardActions";
 const BTN = "inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
+// ״התקיימה״ — הפעולה המרכזית בכרטיס, באותו גובה של ״לא התקיימה״: רק הרקע הבהיר מבדיל אותה.
+const SOFT_MAIN = `${CARD_BUTTON} !border-primary/25 !bg-accent !text-primary hover:!border-primary/50`;
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -125,7 +127,12 @@ function HeldActions({ o }) {
         title="ההרצאה התקיימה"
         headClass="bg-signal-ok-soft text-signal-ok"
         width="w-64"
-        trigger={<button type="button" className={PRIMARY}>התקיימה</button>}
+        trigger={
+          <button type="button" className={SOFT_MAIN}>
+            <CircleCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            התקיימה
+          </button>
+        }
       >
         <form
           className="space-y-2 px-3 py-2.5"
@@ -154,7 +161,7 @@ function HeldActions({ o }) {
         title="למה לא התקיימה?"
         headClass="bg-secondary text-board-ink"
         width="w-56"
-        trigger={<button type="button" className={SECONDARY}>לא התקיימה</button>}
+        trigger={<button type="button" className={CARD_BUTTON}>לא התקיימה</button>}
       >
         {NOT_HELD.map((r) => (
           <PopoverRow key={r.key} name={r.label}>
