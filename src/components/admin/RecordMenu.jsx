@@ -2,6 +2,7 @@
 // links: קישורים פנימיים במערכת (למשל ״כרטיס הלקוח״). אחריהם — ״פתיחה ב-Monday״ לכל בורד שהרשומה מסונכרנת אליו.
 // הקישורים ל-Monday נטענים רק כשפותחים את התפריט (מזיכרון הסנכרון בשרת), ונפתחים בלשונית חדשה.
 // רשומה בלי פריט מקושר — שורה אפורה ״לא מקושר ב-Monday״, כדי שיהיה ברור שהסנכרון עוד לא קישר אותה.
+// איש הקשר (בפנייה ובכרטיס הלקוח, כשבורד אנשי הקשר פתוח) — עם שמו בשורה שנייה.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ export default function RecordMenu({ entity, id, links = [], className }) {
   const boards = data?.links || [];
   // בורד אחד (לקוח, מרצה) — ״פתיחה ב-Monday״; כמה בורדים (פנייה) — עם שם הבורד.
   const labelOf = (b) => (boards.length > 1 ? `פתיחה ב-Monday · ${b.label}` : "פתיחה ב-Monday");
+  const noteOf = (b) => (b.error ? "הקישור לא נטען" : b.none ? "אין איש קשר ברשומה" : [b.name, "לא מקושר ב-Monday"].filter(Boolean).join(" · "));
 
   return (
     <DropdownMenu dir="rtl" open={open} onOpenChange={setOpen}>
@@ -66,14 +68,17 @@ export default function RecordMenu({ entity, id, links = [], className }) {
           b.url ? (
             <DropdownMenuItem key={b.key} asChild className={itemClass}>
               <a href={b.url} target="_blank" rel="noreferrer">
-                {labelOf(b)}
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <span className="flex min-w-0 flex-col">
+                  <span>{labelOf(b)}</span>
+                  {b.name && <span className="truncate text-[12px] text-muted-foreground">{b.name}</span>}
+                </span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               </a>
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem key={b.key} disabled className={cn(itemClass, "flex-col items-start gap-0")}>
               <span>{labelOf(b)}</span>
-              <span className="text-[12px] text-muted-foreground">{b.error ? "הקישור לא נטען" : "לא מקושר ב-Monday"}</span>
+              <span className="text-[12px] text-muted-foreground">{noteOf(b)}</span>
             </DropdownMenuItem>
           ),
         )}
