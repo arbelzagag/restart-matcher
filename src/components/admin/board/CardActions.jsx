@@ -8,7 +8,7 @@ import { PrefStar } from "./CardCounters";
 import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import LecturerAvatar from "./LecturerAvatar";
-import ClientPaidButton from "./ClientPaidButton";
+import ClientPaidButton, { CARD_BUTTON } from "./ClientPaidButton";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
@@ -32,7 +32,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
   }
   if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
-  if (o.status === "בוצעה") return <><PaymentRow o={o} /><FeedbackActions o={o} /></>;
+  if (o.status === "בוצעה") return <HeldRow o={o} />;
   return null;
 }
 
@@ -167,66 +167,73 @@ function HeldActions({ o }) {
   );
 }
 
-// הרצאה שהתקיימה: מצב התשלום של הלקוח, והכפתור שסוגר את הפנייה ומוציא אותה מהלוח. ללא חיוב — ״סיום טיפול״.
-function PaymentRow({ o }) {
+// הרצאה שהתקיימה — שורה אחת שקטה: התשלום (מצב + ״הלקוח שילם״) ולצדו המשוב. כל הכפתורים באותו גובה;
+// במסך צר המשוב יורד לשורה משלו. הרצאה שלא התקיימה — בלי תשלום ובלי משוב.
+function HeldRow({ o }) {
   if (o.opStatus && o.opStatus !== "completed") return null;
   const free = o.isVolunteer || o.noClientCharge;
   return (
-    <Row>
-      <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12.5px] font-semibold ring-1 ${free ? "bg-secondary text-board-muted ring-board-line" : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
-        {free ? "ללא חיוב" : "טרם שולם"}
-      </span>
-      <ClientPaidButton o={o} className={SECONDARY} />
-    </Row>
+    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" {...stopProps}>
+      <div className="flex items-center gap-2.5">
+        <State dot={free ? "bg-board-muted/40" : "bg-amber-400"}>{free ? "ללא חיוב" : "טרם שולם"}</State>
+        <ClientPaidButton o={o} />
+      </div>
+      <span aria-hidden="true" className="hidden h-4 w-px bg-board-line sm:block" />
+      <FeedbackActions o={o} />
+    </div>
   );
 }
 
-// הרצאות שהתקיימו: שליחת טופס המשוב ללקוח, וקריאת המשוב שחזר. משוב חדש מודגש בכרטיס עד שניר מסמן שקרא.
-// הרצאה שלא התקיימה — אין משוב.
+// מצב כטקסט שקט עם נקודת צבע — כדי שלא ייראה כמו כפתור.
+function State({ dot, children }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] text-board-muted">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {children}
+    </span>
+  );
+}
+
+// שליחת טופס המשוב ללקוח, וקריאת המשוב שחזר. משוב חדש — הכפתור היחיד עם רקע צבעוני, עד שניר מסמן שקרא.
 function FeedbackActions({ o }) {
   const { reload } = useOpportunityStore();
   const [open, setOpen] = useState(false);
-  if (o.opStatus && o.opStatus !== "completed") return null;
   const fb = o.feedback || { state: "none" };
-  const received = fb.state === "received" || fb.state === "read";
+  const sent = fb.state === "sent";
+  const isNew = fb.state === "received";
   const fbSent = fb.sentAt ? new Date(fb.sentAt).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" }) : "";
-  return (
-    <>
-      <Row>
-        {!received && (
-          <BoardPopover
-            title="בקשת משוב מהלקוח"
-            headClass="bg-secondary text-board-ink"
-            trigger={<button type="button" className={SECONDARY}>{fb.state === "sent" ? "שליחה שוב" : "בקשת משוב"}</button>}
-          >
-            <div className="space-y-1.5 px-3 py-2.5">
-              <p className="text-[12.5px] text-board-muted">
-                {fb.state === "sent" ? `${fb.channel === "whatsapp" ? "הטופס נשלח בוואטסאפ" : fb.channel === "email" ? "הטופס נשלח במייל" : "הקישור לטופס הועתק"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "איך לשלוח ללקוח את טופס המשוב?"}
-              </p>
-              <FeedbackSendButtons opportunityId={o.id} f={fb.state === "sent" ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
-            </div>
-          </BoardPopover>
-        )}
-        {received ? (
-          <button type="button" onClick={() => setOpen(true)} className={fb.state === "received" ? PRIMARY : SECONDARY}>
-            קריאת המשוב
-          </button>
-        ) : (
-          <span className="text-[12.5px] text-board-muted">{fb.state === "sent" ? "ממתין למשוב מהלקוח" : ""}</span>
-        )}
-        {fb.state === "received" && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12.5px] font-semibold text-amber-800 ring-1 ring-amber-200">
-            משוב חדש <Stars value={fb.rating || 0} size="h-3 w-3" />
+  if (isNew || fb.state === "read") {
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)} className={`${CARD_BUTTON} ${isNew ? "!border-primary/25 !bg-accent !text-primary hover:!border-primary/50" : ""}`}>
+          {isNew ? "משוב חדש" : "קריאת המשוב"}
+          <Stars value={fb.rating || 0} size="h-3 w-3" />
+          {isNew && <span className="font-normal">לקריאה</span>}
+        </button>
+        {open && (
+          <span {...stopProps}>
+            <FeedbackDialog open={open} onOpenChange={setOpen} opportunityId={o.id} title={o.org || o.title} onRead={() => reload()} />
           </span>
         )}
-        {fb.state === "read" && <span className="inline-flex items-center gap-1 text-[12.5px] text-board-muted"><Stars value={fb.rating || 0} size="h-3 w-3" /> נקרא</span>}
-      </Row>
-      {open && (
-        <span {...stopProps}>
-          <FeedbackDialog open={open} onOpenChange={setOpen} opportunityId={o.id} title={o.org || o.title} onRead={() => reload()} />
-        </span>
-      )}
-    </>
+      </>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2.5">
+      {sent && <State dot="bg-board-muted/40">ממתין למשוב</State>}
+      <BoardPopover
+        title="בקשת משוב מהלקוח"
+        headClass="bg-secondary text-board-ink"
+        trigger={<button type="button" className={CARD_BUTTON}>{sent ? "שליחה שוב" : "בקשת משוב"}</button>}
+      >
+        <div className="space-y-1.5 px-3 py-2.5">
+          <p className="text-[12.5px] text-board-muted">
+            {sent ? `${fb.channel === "whatsapp" ? "הטופס נשלח בוואטסאפ" : fb.channel === "email" ? "הטופס נשלח במייל" : "הקישור לטופס הועתק"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "איך לשלוח ללקוח את טופס המשוב?"}
+          </p>
+          <FeedbackSendButtons opportunityId={o.id} f={sent ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
+        </div>
+      </BoardPopover>
+    </div>
   );
 }
 

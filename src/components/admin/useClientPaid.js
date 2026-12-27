@@ -5,6 +5,7 @@ import { useOpportunityStore } from "@/lib/opportunityStore";
 import { adminSetClientPaid } from "@/lib/client-paid-fns";
 
 const UNDO_MS = 8000;
+const UNDO_STYLE = { height: 28, padding: "0 12px", borderRadius: 9999, background: "hsl(var(--accent))", color: "hsl(var(--accent-foreground))", fontWeight: 600 };
 
 // סימון ״הלקוח שילם״ / ״סיום טיפול״, וחזרה ללוח. אחרי כל פעולה הלוח ורשימת ״הושלמו״ נטענים מחדש.
 export function useClientPaid() {
@@ -35,6 +36,7 @@ export function useClientPaid() {
       const restoreTo = ["pending", "invoiced", "not_required"].includes(res.previous) ? res.previous : undefined;
       toast.success(free ? "הטיפול הסתיים · הפנייה הושלמה" : "סומן שהלקוח שילם · הפנייה הושלמה", {
         duration: UNDO_MS,
+        actionButtonStyle: UNDO_STYLE,
         action: { label: "ביטול", onClick: () => reopen(id, restoreTo) },
       });
     }
