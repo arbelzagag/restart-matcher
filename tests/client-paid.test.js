@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { ADMIN, STAFF } from "./support/fake-base44.js";
 import { inquiryScenario, awaitingAssignment } from "./support/scenario.js";
-import { adminSetClientPaid } from "@/lib/client-paid-fns";
+import { adminClientPaidAt, adminSetClientPaid } from "@/lib/client-paid-fns";
 import { adminAttention, adminListActivity } from "@/lib/activity-log-fns";
 import { listOpportunityViews } from "@/lib/views.server";
 import { lecturesPage } from "@/lib/lectures.server";
@@ -65,6 +65,19 @@ describe("הלקוח שילם", () => {
     const res = await saveRecord({ service: t.fake.service, entity: "Opportunity", id: "opp_1", data: { operational_status: "assigned", actual_attendees: null }, actor: admin });
     expect(res.ok).toBe(true);
     expect(t.status()).toBe("pending");
+  });
+
+  it("תאריך הסימון בתיק הפנייה: מהיומן, רק כשהפנייה הושלמה, ורק למנהל", async () => {
+    const t = setup();
+    const paidAt = (context = t.ctx) => adminClientPaidAt({ data: { id: "opp_1" }, context });
+    expect(await paidAt()).toEqual({ at: null });
+    await t.set(true);
+    const row = t.fake.rows("ActivityLog").find((r) => r.fields.includes("client_payment_status"));
+    expect(row.created_date).toBeTruthy();
+    expect(await paidAt()).toEqual({ at: row.created_date });
+    await t.set(false);
+    expect(await paidAt()).toEqual({ at: null });
+    await expect(paidAt(t.fake.contextFor(STAFF))).rejects.toThrow("Forbidden");
   });
 
   it("רק אחרי שההרצאה התקיימה, ורק מנהל", async () => {

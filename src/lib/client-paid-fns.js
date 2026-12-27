@@ -37,3 +37,17 @@ export const adminSetClientPaid = createServerFn({ method: "POST" })
     if (saved?.client_payment_status !== next) return fail("הסימון לא נשמר במערכת. נסו שוב, ואם זה חוזר יש לעדכן את צוות הפיתוח");
     return { ok: true, changed: true, previous };
   });
+
+// מתי סומן התשלום, מתוך יומן הפעילות (אין שדה תאריך נפרד). null — הרצאה פתוחה, או שאין רישום ביומן.
+export const adminClientPaidAt = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
+    const E = context.getBase44().asServiceRole.entities;
+    const opp = await E.Opportunity.get(data.id).catch(() => null);
+    if (!opp || !isClosedRecord(opp)) return { at: null };
+    const res = await E.ActivityLog.filter({ entity: "Opportunity", opportunity_id: opp.id }, { sort: "-created_date", limit: 200 });
+    const rows = Array.isArray(res) ? res : res?.items || [];
+    return { at: rows.find((r) => (r.fields || []).includes("client_payment_status"))?.created_date || null };
+  });

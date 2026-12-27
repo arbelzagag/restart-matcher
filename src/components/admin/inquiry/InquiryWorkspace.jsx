@@ -21,6 +21,7 @@ import ChecklistGroup from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
+import ClientPaymentRow from "./ClientPaymentRow";
 import ContextPanel from "./ContextPanel";
 import CustomerTreatment from "./CustomerTreatment";
 import CustomerContactActions from "./CustomerContactActions";
@@ -616,7 +617,12 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
               <ConversationNotes notes={form.notes} set={set} />
             </CustomerTreatment>
           }
-          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
+          deal={
+            <>
+              <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />
+              {completed && !closed && opportunity.opStatus === "completed" && <ClientPaymentRow o={opportunity} />}
+            </>
+          }
           saveState={isNew ? null : actions.saveState}
           cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
         />

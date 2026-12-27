@@ -8,7 +8,7 @@ import { PrefStar } from "./CardCounters";
 import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import LecturerAvatar from "./LecturerAvatar";
-import ClientPaidButton, { CARD_BUTTON } from "./ClientPaidButton";
+import { CARD_BUTTON, OpenPayment, State } from "./ClientPaidButton";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
@@ -171,26 +171,12 @@ function HeldActions({ o }) {
 // במסך צר המשוב יורד לשורה משלו. הרצאה שלא התקיימה — בלי תשלום ובלי משוב.
 function HeldRow({ o }) {
   if (o.opStatus && o.opStatus !== "completed") return null;
-  const free = o.isVolunteer || o.noClientCharge;
   return (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" {...stopProps}>
-      <div className="flex items-center gap-2.5">
-        <State dot={free ? "bg-board-muted/40" : "bg-amber-400"}>{free ? "ללא חיוב" : "טרם שולם"}</State>
-        <ClientPaidButton o={o} />
-      </div>
+      <OpenPayment o={o} />
       <span aria-hidden="true" className="hidden h-4 w-px bg-board-line sm:block" />
       <FeedbackActions o={o} />
     </div>
-  );
-}
-
-// מצב כטקסט שקט עם נקודת צבע — כדי שלא ייראה כמו כפתור.
-function State({ dot, children }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] text-board-muted">
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {children}
-    </span>
   );
 }
 
