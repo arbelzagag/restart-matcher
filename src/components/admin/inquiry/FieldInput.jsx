@@ -5,7 +5,8 @@ const LINE =
   "w-full border-0 border-b border-border bg-transparent px-0 py-1.5 text-[15px] text-foreground placeholder:text-muted-foreground/50 transition-colors focus:border-primary focus:outline-none focus-visible:outline-none";
 
 // שדה בלי מסגרת — קו דק בלבד, כדי שהרשימה תרגיש כמו רשימה ולא כמו טופס.
-export default function FieldInput({ field, value, onChange, invalid }) {
+// min (לא חובה) — ערך מינימלי לשדה תאריך, למשל ״מהיום והלאה״ במסך שחזור הרצאה.
+export default function FieldInput({ field, value, onChange, invalid, min }) {
   if (field.type === "choice") {
     return (
       <div className="flex gap-1.5 pt-0.5">
@@ -41,7 +42,7 @@ export default function FieldInput({ field, value, onChange, invalid }) {
   return (
     <input
       type={field.type || "text"}
-      min={field.type === "number" ? 0 : undefined}
+      min={field.type === "number" ? 0 : min}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
