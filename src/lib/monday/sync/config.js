@@ -13,7 +13,7 @@
 // ערך לא תקין (למשל טלפון) לא עובר בשום כיוון: מוחזק עד שמתקנים אותו.
 // מחיקה לא עוברת בשום כיוון בשלב הזה: שדה שהתרוקן בצד אחד מוחזק להחלטה.
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
-import { CONTACTS_ON } from "@/lib/monday/contacts-board";
+import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
 import { STAGE_LABELS } from "@/lib/monday/shadow/lecturers";
 
 const labelsToKey = (byKey) => Object.fromEntries(Object.entries(byKey).flatMap(([key, labels]) => labels.map((l) => [l, key])));
@@ -128,8 +128,8 @@ export const MONDAY_AUTO = {
   // הסדר: בורד שאחרים מקשרים אליו (לקוחות, מרצים) קודם, כדי שפריט שנוצר יהיה קיים כשמקשרים אליו.
   order: ["lecturers", "customers", "contacts", "sales", "lectures"],
   // לקוחות ואנשי קשר מקשרים זה לזה ("איש קשר מועדף" ו"לקוח"): כשנוצר פריט באנשי קשר, הלקוחות של אותה שמירה מסונכרנים שוב,
-  // כדי שהקישור לפריט החדש ייכתב (בסיבוב הראשון הפריט עוד לא היה קיים).
-  relinkAfterCreate: { contacts: ["customers"] },
+  // כדי שהקישור לפריט החדש ייכתב (בסיבוב הראשון הפריט עוד לא היה קיים). בלי עמודת "איש קשר מועדף" — אין מה לקשר.
+  relinkAfterCreate: PREFERRED_ON ? { contacts: ["customers"] } : {},
 };
 
 // ריצה מתוזמנת (Workflow של Base44, כל 5 דקות, קורא ל-/api/public-routes/monday-sync-tick).

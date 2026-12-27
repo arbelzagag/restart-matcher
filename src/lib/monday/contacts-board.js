@@ -5,23 +5,24 @@
 // פרטי איש הקשר בשני הכיוונים. "לקוח" ועמודת base44 — רק מ-Base44 ל-Monday.
 export const CONTACTS_BOARD = {
   // 27.12: הבורד 18445607355 לא חזר ממשתמש מפתח ה-API, ולכן בורד המשובים (18445214495) הוסב לבורד אנשי הקשר.
-  // העמודות — מדוח המבנה. כל עוד הן ריקות, הבורד רק נקרא בדוח המבנה.
+  // העמודות — מדוח המבנה (27.12, אחרי תיקון הבורד).
   id: "18445214495",
   name: "אנשי קשר test_sync",
-  // הקבוצה שבה נוצרים פריטים חדשים. "topics" — הקבוצה הראשונה בבורד חדש (לוודא בדוח המבנה).
+  // הקבוצה שבה נוצרים פריטים חדשים: "אנשי קשר" (המזהה topics, לפי דוח המבנה 27.12).
   group: "topics",
   columns: {
-    phone: null, // "טלפון" (Phone)
-    email: null, // "מייל" (Email)
-    jobTitle: null, // "תפקיד בחברה" (Status)
-    department: null, // "תפקיד (חופשי)" (Text)
-    status: null, // "סטטוס איש קשר" (Status)
-    customer: null, // "לקוח" (Connect boards ← לקוחות משלמים test_sync)
-    link: null, // "base44" (Link)
+    phone: "phone_mmaesz88", // "טלפון" (Phone)
+    email: "email_mmaekky9", // "מייל" (Email)
+    jobTitle: "color_mmaevpr2", // "תפקיד בחברה" (Status)
+    department: "text_mmaeezzd", // "תפקיד (חופשי)" (Text)
+    status: "color_mmaej5vb", // "סטטוס איש קשר" (Status)
+    customer: "board_relation_mmaerth6", // "לקוח" (Connect boards ← לקוחות משלמים test_sync)
+    link: "link_mmaefeea", // "base44" (Link)
   },
 };
 
 // בבורד הלקוחות: "איש קשר מועדף" (Connect boards ← אנשי קשר test_sync). רק מ-Base44 ל-Monday.
+// 27.12: העמודה עדיין לא נוספה בבורד הלקוחות. עד אז בורד אנשי הקשר פתוח, בלי איש הקשר המועדף.
 export const CUSTOMERS_PREFERRED_COLUMN = null;
 
 export const CONTACTS_BOARD_KNOWN = Boolean(CONTACTS_BOARD.id);
