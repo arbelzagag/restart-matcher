@@ -22,8 +22,8 @@ export const CONTACTS_BOARD = {
 };
 
 // בבורד הלקוחות: "איש קשר מועדף" (Connect boards ← אנשי קשר test_sync). רק מ-Base44 ל-Monday.
-// 27.12: העמודה עדיין לא נוספה בבורד הלקוחות. עד אז בורד אנשי הקשר פתוח, בלי איש הקשר המועדף.
-export const CUSTOMERS_PREFERRED_COLUMN = null;
+// 27.12: נוספה בבורד הלקוחות (מחוברת ל-18445214495, לפי דוח המבנה).
+export const CUSTOMERS_PREFERRED_COLUMN = "board_relation_mmaemnv8";
 
 export const CONTACTS_BOARD_KNOWN = Boolean(CONTACTS_BOARD.id);
 export const CONTACTS_ON = CONTACTS_BOARD_KNOWN && Object.values(CONTACTS_BOARD.columns).every(Boolean);
