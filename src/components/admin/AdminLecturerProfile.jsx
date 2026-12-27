@@ -16,6 +16,7 @@ import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
 import LecturerChangesNotice from "@/components/admin/LecturerChangesNotice";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
 import { formatIlPhone } from "@/lib/phone-format";
+import RecordMenu from "@/components/admin/RecordMenu";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -92,6 +93,8 @@ export function AdminLecturerProfile({ lecturerId, from }) {
           <p className="mt-1.5 text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          {/* פתיחה ב-Monday — רק למרצה שקיים במערכת. */}
+          {record?.id && <RecordMenu entity="Lecturer" id={record.id} />}
           {record && !editing && (
             <button onClick={() => setEditing(true)} className="btn-secondary">
               <Pencil className="h-4 w-4" /> עריכה

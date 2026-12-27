@@ -1,5 +1,6 @@
 import { Link, useSearch } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, Clock, Globe, MapPin, Phone, Video } from "lucide-react";
+import RecordMenu from "@/components/admin/RecordMenu";
 import StageTrack from "./StageTrack";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // נושא ההרצאה והמועד המבוקש — כדי שלא יתערבבו בשורת מטא-דאטה אחת מעורפלת.
 // סרגל השלבים נשאר כרטיס נפרד מתחת לכותרת, כמו בעיצוב הקודם.
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
-export default function InquiryHeader({ title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
+export default function InquiryHeader({ opportunityId, title, topic, date, time, format, location, source, accountId, stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice }) {
   const fromSite = source === "website";
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
@@ -39,15 +40,8 @@ export default function InquiryHeader({ title, topic, date, time, format, locati
                   <Clock className="h-3 w-3" /> {urgency.label}
                 </span>
               )}
-              {accountId && (
-                <Link
-                  to="/accounts/$accountId"
-                  params={{ accountId }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                >
-                  <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
-                </Link>
-              )}
+              {/* כרטיס הלקוח ופתיחה ב-Monday — בתפריט אחד. */}
+              <RecordMenu entity="Opportunity" id={opportunityId} links={accountId ? [{ label: "כרטיס הלקוח", to: "/accounts/$accountId", params: { accountId } }] : []} />
             </div>
           </div>
 

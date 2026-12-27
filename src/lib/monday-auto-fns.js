@@ -8,6 +8,7 @@ import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS } fro
 import { openErrors } from "@/lib/monday/sync/items.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
+import { mondayLinks } from "@/lib/monday/open.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 
@@ -80,3 +81,9 @@ export const mondaySyncErrors = createServerFn({ method: "POST" })
     const [errors, tick] = await Promise.all([openErrors(service, data.boards), tickStatus(service).catch(() => null)]);
     return { ...errors, _tick: tick };
   });
+
+// "פתיחה ב-Monday" בתפריט של עמוד רשומה: קישור לפריט בכל בורד (או ריק, אם הרשומה לא מקושרת). למנהל בלבד.
+export const mondayRecordLinks = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ entity: z.enum(Object.keys(RECORD_BOARDS)), id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }))
+  .handler(async ({ context, data }) => ({ links: await mondayLinks(adminService(context), data.entity, data.id) }));

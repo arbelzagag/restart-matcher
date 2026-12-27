@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import RecordMenu from "@/components/admin/RecordMenu";
 import { AccountDossier } from "./AccountDossier";
 import { OpportunitiesLedger } from "./OpportunitiesLedger";
 import { AccountEditDialog } from "./AccountEditDialog";
@@ -61,12 +62,16 @@ export function AccountDetail({ accountId }) {
       <div className="mx-auto max-w-[1400px]">
         {/* כותרת עליונה */}
         <div className="rise-anim" style={{ animationDelay: "0.05s" }}>
-          <button
-            onClick={() => navigate({ to: "/accounts" })}
-            className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
-          >
-            <ArrowRight className="h-5 w-5" /> חזרה ללקוחות
-          </button>
+          {/* החזרה ללקוחות, ובצד השני תפריט הפעולות (פתיחה ב-Monday). */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={() => navigate({ to: "/accounts" })}
+              className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
+            >
+              <ArrowRight className="h-5 w-5" /> חזרה ללקוחות
+            </button>
+            <RecordMenu entity="Account" id={account.id} />
+          </div>
           <h1 className="mt-5 text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
           <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
         </div>
