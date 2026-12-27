@@ -30,13 +30,11 @@ describe("one available lecturer is enough to wait for assignment", () => {
     expect(stage(fake)).toBe("ממתין לתשובות");
   });
 
-  it("stage 2 with all details complete: an ״available״ approves the booking and moves straight to waiting for assignment", async () => {
+  it("stage 2 with all details complete: an ״available״ does not move the stage (as in main)", async () => {
     const fake = inquiryScenario({ opportunity: inReview, checks: [sentCheck("chk_a", "lec_a")] });
     await answer(fake, "chk_a", "available");
-    const opp = fake.row("Opportunity", "opp_1");
-    expect(opp).toMatchObject({ sales_status: "approved", operational_status: "availability_received" });
-    expect(opp.approved_at).toBeTruthy();
-    expect(stage(fake)).toBe("מרצה נבחר");
+    expect(fake.row("Opportunity", "opp_1").sales_status).toBe("in_review");
+    expect(stage(fake)).toBe("פרטים אושרו");
   });
 
   it("stage 2 with open details: stays in review (no booking is approved behind Nir's back)", async () => {
@@ -52,11 +50,10 @@ describe("one available lecturer is enough to wait for assignment", () => {
     expect(fake.row("Opportunity", "opp_1").sales_status).toBe("in_review");
   });
 
-  it("״advance״ from stage 2 skips straight to waiting for assignment when someone already answered available", async () => {
+  it("״advance״ from stage 2 lands in waiting for answers even when someone already answered available (as in main)", async () => {
     const fake = inquiryScenario({ opportunity: inReview, checks: [sentCheck("chk_a", "lec_a", "available"), sentCheck("chk_b", "lec_b")] });
     const res = await adminInquiryStage({ data: { id: "opp_1", action: "set", stage: 3 }, context: fake.contextFor(ADMIN) });
-    expect(res).toEqual({ ok: true, stage: 4 });
-    expect(stage(fake)).toBe("מרצה נבחר");
+    expect(res).toEqual({ ok: true, stage: 3 });
   });
 
   it("״advance״ without any available answer still lands in waiting for answers", async () => {
@@ -69,8 +66,7 @@ describe("one available lecturer is enough to wait for assignment", () => {
 describe("what Nir sees", () => {
   it("the next-step button in stage 2 names the right destination", () => {
     const base = { isNew: false, stageNum: 2, complete: true, sentCount: 2, selectedCount: 0 };
-    expect(nextStepOf({ ...base, availableCount: 1 }).label).toBe("העברה לממתינה לשיבוץ");
-    expect(nextStepOf({ ...base, availableCount: 0 }).label).toBe("העברה לממתינה לתשובות");
+    expect(nextStepOf(base).label).toBe("העברה לממתינה לתשובות");
   });
 
   it("a stage 2 board card says a lecturer is available and what is left", () => {

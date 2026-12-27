@@ -209,13 +209,7 @@ export const adminInquiryStage = createServerFn({ method: "POST" })
       if (!complete) return fail("כדי לעבור להמתנה לתשובות יש להשלים את פרטי ההזמנה");
       if (!sent.length) return fail("עדיין לא נשלחו בקשות זמינות למרצים");
     }
-    // מרצה אחד לפחות כבר אישר זמינות — ההתקדמות ל״ממתינה לתשובות״ ממשיכה ישר ל״ממתינה לשיבוץ״, בלי לחייב שיבוץ מיידי.
-    if (stage === 3 && current < 3 && sent.some((c) => c.availability_request_status === "available")) {
-      Object.assign(patch, STAGE_PATCH[3], STAGE_PATCH[4]);
-      stage = 4;
-    } else {
-      Object.assign(patch, STAGE_PATCH[stage]);
-    }
+    Object.assign(patch, STAGE_PATCH[stage]);
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true, stage } : res;
   });
@@ -286,8 +280,6 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
   .validator(z.object({
     checkId: z.string().min(1).max(64),
     decision: z.enum(["accept", "counter"]),
-    // אישור מועד חלופי רק אחרי שניר וידא מול הלקוח שהמועד מתאים לו (החלטת Drop 1).
-    clientConfirmed: z.boolean().optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   }))
@@ -300,20 +292,10 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
     if (opp.assigned_lecturer_id) return fail("כבר שובץ מרצה לפנייה");
 
     if (data.decision === "accept") {
-      // מועד פתוח (בקשה שנשלחה בלי מועד): קביעת המועד בלחיצה אחת, כמו אצל חן. מועד חלופי למועד קיים — רק אחרי בדיקה מול הלקוח.
-      const openDate = !check.proposed_datetime;
-      if (!openDate && data.clientConfirmed !== true) return fail("לפני אישור המועד החלופי יש לוודא מול הלקוח שהמועד מתאים לו");
       const alt = check.alt_datetime.slice(0, 16);
       if (pastDateError(alt.slice(0, 10))) return fail("המועד שהמרצה הציע כבר עבר. אפשר להציע למרצה מועד נגדי");
       const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) });
       if (!o.ok) return o;
-      const lecturer = await service.entities.Lecturer.get(check.lecturer_id).catch(() => null);
-      const when = `${alt.slice(0, 10).split("-").reverse().join("/")} בשעה ${alt.slice(11, 16)}`;
-      if (!openDate) await save("CustomerActivity", null, {
-        opportunity_id: opp.id, activity_type: "internal_note", outcome: "no_change",
-        summary: `הלקוח אישר את המועד החלופי ${when}${lecturer?.full_name ? `, שהציע/ה ${lecturer.full_name}` : ""}`,
-        author_id: context.user.id, author_name: context.user.full_name || "",
-      });
       const res = await save("AvailabilityCheck", check.id, {
         availability_request_status: "available", proposed_datetime: `${alt}:00`, alt_datetime: null,
       });

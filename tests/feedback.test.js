@@ -59,12 +59,12 @@ describe("טופס משוב", () => {
     expect((await submitPublicFeedback({ data: { token: "x".repeat(40), rating: 4 }, context: pub })).ok).toBe(false);
   });
 
-  it("״דורש תשומת לב״: לא נשלח משוב → משוב חדש → אחרי קריאה נעלם", async () => {
+  it("״דורש תשומת לב״: משוב חדש מופיע, ואחרי קריאה נעלם", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-03-15T10:00:00Z"));
     try {
       const { fake, ctx } = setup();
-      expect((await adminAttention({ context: ctx })).map((i) => i.kind)).toEqual(["feedback_missing"]);
+      expect(await adminAttention({ context: ctx })).toEqual([]);
       await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
       expect(await adminAttention({ context: ctx })).toEqual([]);
       const f = fake.rows("LectureFeedback")[0];

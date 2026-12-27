@@ -110,7 +110,6 @@ const STALE_DAYS = 7;
 const urgencyOf = (it) => (it.kind === "followup_due" ? (it.stale ? "later" : it.due === "overdue" ? "urgent" : "today") : URGENCY[it.kind] || "today");
 const URGENCY_ORDER = { urgent: 0, today: 1, later: 2 };
 const PROFILE_DAYS = 7;
-const FEEDBACK_DAYS = 30;
 const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // פנייה שנסגרה (לא יצאה לפועל / בוטלה / התקיימה) כבר לא דורשת מעקב.
 const CLOSED = (o) => ["did_not_happen", "future_opportunity"].includes(o.salesStatus) || ["cancelled", "not_held", "completed"].includes(o.opStatus);
@@ -177,16 +176,13 @@ export const adminAttention = createServerFn({ method: "GET" })
       items.push({ lecturerId, title: lecName.get(lecturerId) || "מרצה", date: null, time: null, kind: "lecturer_details", at: c.at,
         text: `עדכן/ה בפרופיל ${what}. לוודא שהפרטים מעודכנים אצלנו${c.bank ? " ובתשלומים" : ""}`, note: c.changes.join(" · ") });
     }
-    // משוב: תשובה חדשה מהלקוח שניר עוד לא ראה, והרצאה שהתקיימה בחודש האחרון בלי שנשלח טופס משוב.
+    // משוב: תשובה חדשה מהלקוח שניר עוד לא ראה. (״לא נשלח טופס משוב״ הוסר יחד עם אזור המשוב בתיק הפנייה.)
     const feedbackOf = new Map();
     for (const f of feedback) if (!feedbackOf.has(f.opportunity_id)) feedbackOf.set(f.opportunity_id, f);
-    const feedbackSince = new Date(Date.now() - FEEDBACK_DAYS * 86400000).toISOString().slice(0, 10);
     for (const o of opps.filter((x) => x.opStatus === "completed")) {
       const f = feedbackOf.get(o.id);
       if (f?.submitted_at && !f.read_at) {
         items.push({ ...base(o), kind: "feedback_new", at: f.submitted_at, text: `התקבל משוב מהלקוח: ${stars(f.rating || 0)}`, note: f.comment || "" });
-      } else if (!f && (o.executionDate || o.date || "") >= feedbackSince) {
-        items.push({ ...base(o), kind: "feedback_missing", at: null, text: "ההרצאה התקיימה, ועוד לא נשלח ללקוח טופס משוב", note: "" });
       }
     }
     return items

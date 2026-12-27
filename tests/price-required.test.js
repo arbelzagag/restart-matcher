@@ -18,7 +18,7 @@ describe("no price, no assignment", () => {
   it("blocks assignment without a price, with a clear message", async () => {
     const fake = noPrice();
     const res = await assign(fake);
-    expect(res).toMatchObject({ ok: false, errors: { quoted_amount: expect.stringContaining("אי אפשר לשבץ מרצה בלי מחיר") } });
+    expect(res).toMatchObject({ ok: false, errors: { quoted_amount: expect.stringContaining("לפני שיבוץ סופי יש להזין מחיר") } });
     expect(fake.row("Opportunity", "opp_1").assigned_lecturer_id).toBeUndefined();
   });
 
