@@ -40,7 +40,17 @@ export function FeedbackSendButtons({ opportunityId, f, onSent, compact = false 
     if (channel === "whatsapp") window.open(`https://wa.me/${normalizePhone(res.phone)}?text=${encodeURIComponent(res.text)}`, "_blank");
     else toast.success("טופס המשוב נשלח ללקוח במייל");
   };
-  const copy = () => navigator.clipboard?.writeText(feedbackLink(window.location.origin, f.token)).then(() => toast.success("הקישור הועתק"));
+  // העתקת הקישור: נוצר (או נשמר) קישור אישי, וניר שולח אותו בעצמו — בכל ערוץ שירצה.
+  const copy = async () => {
+    setBusy("link");
+    const res = await sendReq({ data: { opportunityId: String(opportunityId), channel: "link", origin: window.location.origin } }).catch(() => null);
+    setBusy("");
+    if (!res?.ok) return toast.error(Object.values(res?.errors || {})[0] || "הקישור לא נוצר");
+    onSent?.(res.feedback);
+    const ok = await navigator.clipboard?.writeText(res.link).then(() => true).catch(() => false);
+    if (ok) toast.success("הקישור לטופס המשוב הועתק. אפשר להדביק ולשלוח ללקוח");
+    else window.prompt("הקישור לטופס המשוב:", res.link); // eslint-disable-line no-alert
+  };
   const btn = compact ? "btn-secondary h-8 px-2.5 text-[12.5px]" : "btn-secondary h-9 px-3 text-[13px]";
   return (
     <div className="flex flex-wrap gap-2">
@@ -50,7 +60,9 @@ export function FeedbackSendButtons({ opportunityId, f, onSent, compact = false 
       <button type="button" onClick={() => send("whatsapp")} disabled={!!busy} className={btn}>
         {busy === "whatsapp" && <Loader2 className="h-4 w-4 animate-spin" />} {f?.sentAt ? "שוב בוואטסאפ" : "בוואטסאפ"}
       </button>
-      {f?.token && <button type="button" onClick={copy} className={compact ? "btn-ghost h-8 px-2 text-[12.5px]" : "btn-ghost h-9 px-3 text-[13px]"}><Copy className="h-4 w-4" /> העתקת הקישור</button>}
+      <button type="button" onClick={copy} disabled={!!busy} className={btn}>
+        {busy === "link" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />} העתקת קישור
+      </button>
     </div>
   );
 }
@@ -184,7 +196,7 @@ export default function FeedbackSection({ opportunityId }) {
       {f?.sentAt ? (
         <p className="flex items-center gap-2 text-[13.5px] text-foreground">
           <CheckCircle2 className="h-4 w-4 text-board-match" aria-hidden="true" />
-          <span>נשלח {f.channel === "whatsapp" ? "בוואטסאפ" : "במייל"} וממתין לתשובת הלקוח</span>
+          <span>{f.channel === "whatsapp" ? "נשלח בוואטסאפ" : f.channel === "email" ? "נשלח במייל" : "הקישור הועתק"} וממתין לתשובת הלקוח</span>
           <span className="text-[12.5px] text-muted-foreground">· <bdi className="tabular-nums">{fmtDateTime(f.sentAt)}</bdi></span>
         </p>
       ) : (

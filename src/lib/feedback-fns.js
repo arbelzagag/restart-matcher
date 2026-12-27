@@ -56,10 +56,14 @@ export const adminGetFeedback = createServerFn({ method: "GET" })
 
 const fmtDate = (d) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
 
-// יצירת בקשת משוב (או שימוש בבקשה פתוחה קיימת — בלי כפילות) ושליחה במייל, או החזרת הקישור לוואטסאפ.
+// יצירת בקשת משוב (או שימוש בבקשה פתוחה קיימת — בלי כפילות) ושליחה במייל, או החזרת הקישור לוואטסאפ / להעתקה.
+// link — ניר מעתיק את הקישור ושולח אותו בעצמו (send_channel נשאר ריק, כדי לא לשנות את רשימת הערכים בטבלה).
+// Base44 שולח מייל רק למשתמשים רשומים באפליקציה, כל עוד אין מנוי בתשלום ודומיין מאומת — הסבר ברור ודרך חלופית.
+const EMAIL_BLOCKED = "המייל לא נשלח: Base44 מאפשר כרגע לשלוח מייל רק למשתמשים רשומים באפליקציה (לשליחה ללקוחות נדרש דומיין מאומת). אפשר לשלוח בוואטסאפ או להעתיק את הקישור";
+
 export const adminSendFeedbackRequest = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ opportunityId: idSchema, channel: z.enum(["email", "whatsapp"]), origin: originSchema }))
+  .validator(z.object({ opportunityId: idSchema, channel: z.enum(["email", "whatsapp", "link"]), origin: originSchema }))
   .handler(async ({ data, context }) => {
     const service = adminService(context);
     const E = service.entities;
@@ -82,7 +86,7 @@ export const adminSendFeedbackRequest = createServerFn({ method: "POST" })
     const snapshot = {
       contact_id: contact?.id, lecture_title: opp.requested_topic || "", lecture_date: (opp.confirmed_datetime || opp.requested_date || "").slice(0, 10) || undefined,
       lecturer_name: lecturer?.full_name || "", org_name: account?.account_name || "", contact_name: contact?.full_name || "",
-      contact_email: email, contact_phone: phone, send_channel: data.channel, sent_at: now,
+      contact_email: email, contact_phone: phone, send_channel: data.channel === "link" ? undefined : data.channel, sent_at: now,
     };
     f = f ? await E.LectureFeedback.update(f.id, snapshot) : await E.LectureFeedback.create({ opportunity_id: opp.id, token: newToken(), ...snapshot });
     const link = feedbackLink(data.origin, f.token);
@@ -100,12 +104,12 @@ export const adminSendFeedbackRequest = createServerFn({ method: "POST" })
         body: `<div dir="rtl" style="font-family:Assistant,Arial,sans-serif;font-size:15px;line-height:1.6">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`,
         category: "transactional",
       }).catch((e) => ({ success: false, message: e?.message }));
-      if (res?.success === false) return fail(res.message || "המייל לא נשלח");
+      if (res?.success === false) return fail(EMAIL_BLOCKED);
     }
     await saveRecord({
       service, entity: "CustomerActivity", mode: "app", actor: { userId: context.user.id, isAdmin: true },
-      data: { opportunity_id: opp.id, activity_type: data.channel === "email" ? "email" : "whatsapp", outcome: "no_change",
-        summary: data.channel === "email" ? `נשלח ללקוח טופס משוב (${email})` : "נפתחה הודעת וואטסאפ ללקוח עם טופס משוב",
+      data: { opportunity_id: opp.id, activity_type: data.channel === "email" ? "email" : data.channel === "link" ? "internal_note" : "whatsapp", outcome: "no_change",
+        summary: data.channel === "email" ? `נשלח ללקוח טופס משוב (${email})` : data.channel === "link" ? "הועתק קישור לטופס המשוב, לשליחה ללקוח" : "נפתחה הודעת וואטסאפ ללקוח עם טופס משוב",
         author_id: context.user.id, author_name: context.user.full_name || "" },
     }).catch(() => null);
     return { ok: true, feedback: feedbackView(f), link, text, phone };

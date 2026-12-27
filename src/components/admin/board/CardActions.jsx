@@ -192,7 +192,7 @@ function FeedbackActions({ o }) {
           >
             <div className="space-y-2 px-3 py-2.5">
               <p className="text-[12.5px] text-board-muted">
-                {fb.state === "sent" ? `הטופס נשלח ${fb.channel === "whatsapp" ? "בוואטסאפ" : "במייל"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "שליחת טופס המשוב ללקוח:"}
+                {fb.state === "sent" ? `${fb.channel === "whatsapp" ? "הטופס נשלח בוואטסאפ" : fb.channel === "email" ? "הטופס נשלח במייל" : "הקישור לטופס הועתק"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "שליחת טופס המשוב ללקוח:"}
               </p>
               <FeedbackSendButtons opportunityId={o.id} f={fb.state === "sent" ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
             </div>

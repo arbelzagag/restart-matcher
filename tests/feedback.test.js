@@ -168,4 +168,24 @@ describe("טופס משוב", () => {
     await adminMarkFeedbackRead({ data: { id: f.id }, context: ctx });
     expect((await state()).state).toBe("read");
   });
+
+  it("העתקת קישור: נוצר קישור אישי בלי מייל ובלי טלפון, ונרשם בתיעוד", async () => {
+    const { fake, SendEmail, ctx } = setup();
+    const res = await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "link", origin }, context: ctx });
+    expect(res.ok).toBe(true);
+    const [row] = fake.rows("LectureFeedback");
+    expect(res.link).toBe(`${origin}/feedback/${row.token}`);
+    expect(row.send_channel).toBeUndefined();
+    expect(row.sent_at).toBeTruthy();
+    expect(SendEmail).not.toHaveBeenCalled();
+    expect(fake.rows("CustomerActivity")[0]).toMatchObject({ activity_type: "internal_note" });
+  });
+
+  it("מייל שנחסם ב-Base44: הודעה ברורה שמפנה לוואטסאפ או לקישור", async () => {
+    const { fake, ctx } = setup();
+    fake.service.integrations.Core.SendEmail = vi.fn(async () => { throw new Error("Domain not verified"); });
+    const res = await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "email", origin }, context: ctx });
+    expect(res.ok).toBe(false);
+    expect(res.errors._form).toContain("בוואטסאפ או להעתיק את הקישור");
+  });
 });
