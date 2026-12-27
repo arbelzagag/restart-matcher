@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Eye, FileVideo, ImageIcon, Loader2, Mail, RefreshCw, Star } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Eye, Link2, FileVideo, ImageIcon, Loader2, Mail, RefreshCw, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminGetFeedback, adminMarkFeedbackRead, adminPushFeedbackToMonday, adminSendFeedbackRequest, feedbackLink } from "@/lib/feedback-fns";
@@ -51,20 +51,43 @@ export function FeedbackSendButtons({ opportunityId, f, onSent, compact = false 
     if (ok) toast.success("הקישור לטופס המשוב הועתק. אפשר להדביק ולשלוח ללקוח");
     else window.prompt("הקישור לטופס המשוב:", res.link); // eslint-disable-line no-alert
   };
-  const btn = compact ? "btn-secondary h-8 px-2.5 text-[12.5px]" : "btn-secondary h-9 px-3 text-[13px]";
+  const options = [
+    { key: "email", label: f?.sentAt ? "שליחה שוב במייל" : "שליחה במייל", short: "מייל", icon: <Mail className="h-4 w-4 text-primary" aria-hidden="true" />, run: () => send("email") },
+    { key: "whatsapp", label: f?.sentAt ? "שליחה שוב בוואטסאפ" : "שליחה בוואטסאפ", short: "וואטסאפ", icon: <WaGlyph />, run: () => send("whatsapp") },
+    { key: "link", label: "העתקת קישור לטופס", short: "העתקת קישור", icon: <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, run: copy },
+  ];
+  const spin = <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />;
+  // בחלונית שבלוח: רשימה נקייה, שורה לכל דרך שליחה.
+  if (compact) {
+    return (
+      <div className="-mx-1 grid">
+        {options.map((o) => (
+          <button key={o.key} type="button" onClick={o.run} disabled={!!busy}
+            className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-right text-[13.5px] font-semibold text-board-ink transition-colors hover:bg-secondary disabled:opacity-60">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary">{busy === o.key ? spin : o.icon}</span>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  // בתיק הפנייה: שורת כפתורים עדינים.
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" onClick={() => send("email")} disabled={!!busy} className={btn}>
-        {busy === "email" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} {f?.sentAt ? "שוב במייל" : "במייל"}
-      </button>
-      <button type="button" onClick={() => send("whatsapp")} disabled={!!busy} className={btn}>
-        {busy === "whatsapp" && <Loader2 className="h-4 w-4 animate-spin" />} {f?.sentAt ? "שוב בוואטסאפ" : "בוואטסאפ"}
-      </button>
-      <button type="button" onClick={copy} disabled={!!busy} className={btn}>
-        {busy === "link" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />} העתקת קישור
-      </button>
+      {options.map((o) => (
+        <button key={o.key} type="button" onClick={o.run} disabled={!!busy}
+          className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent/60 disabled:opacity-60">
+          {busy === o.key ? spin : o.icon}
+          {o.short}
+        </button>
+      ))}
     </div>
   );
+}
+
+const WA_PATH = "M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.62.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35zM12.05 21.5h-.01a9.4 9.4 0 0 1-4.79-1.31l-.34-.2-3.56.93.95-3.47-.22-.36a9.4 9.4 0 0 1-1.44-5.01c0-5.2 4.23-9.43 9.43-9.43 2.52 0 4.89.98 6.67 2.77a9.37 9.37 0 0 1 2.76 6.67c0 5.2-4.23 9.42-9.43 9.42zm8.02-17.45A11.27 11.27 0 0 0 12.05.72C5.8.72.72 5.8.72 12.05c0 2 .52 3.95 1.52 5.66L.62 23.28l5.7-1.5a11.3 11.3 0 0 0 5.73 1.46h.01c6.25 0 11.33-5.08 11.33-11.33 0-3.03-1.18-5.87-3.32-8.01z";
+function WaGlyph() {
+  return <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" className="text-signal-ok" aria-hidden="true"><path d={WA_PATH} /></svg>;
 }
 
 // המשוב המלא כפי שהלקוח מילא אותו — שאלה ותשובה, לפי סדר הטופס.
@@ -183,9 +206,9 @@ export default function FeedbackSection({ opportunityId }) {
       <div className="flex flex-wrap items-center gap-3">
         <Stars value={f.rating || 0} size="h-5 w-5" />
         <span className="text-[13px] text-muted-foreground">התקבל <bdi className="tabular-nums">{fmtDateTime(f.submittedAt)}</bdi></span>
-        {!f.readAt && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">חדש · טרם נקרא</span>}
+        {!f.readAt && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[12px] font-semibold text-amber-700 ring-1 ring-amber-200">חדש</span>}
         {f.monday?.error && <span className="flex items-center gap-1 text-[12px] font-semibold text-amber-800"><AlertTriangle className="h-3.5 w-3.5" /> לא נשמר במאנדי</span>}
-        <button type="button" onClick={() => setOpen(true)} className="btn-secondary mr-auto h-9 px-3 text-[13px]"><Eye className="h-4 w-4" /> קריאת המשוב</button>
+        <button type="button" onClick={() => setOpen(true)} className="mr-auto inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent/60"><Eye className="h-4 w-4 text-primary" /> קריאת המשוב</button>
         <FeedbackDialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reload(); }} opportunityId={opportunityId} />
       </div>
     );
@@ -200,7 +223,7 @@ export default function FeedbackSection({ opportunityId }) {
           <span className="text-[12.5px] text-muted-foreground">· <bdi className="tabular-nums">{fmtDateTime(f.sentAt)}</bdi></span>
         </p>
       ) : (
-        <p className="text-[13.5px] text-foreground">ההרצאה התקיימה. אפשר לשלוח ללקוח את טופס המשוב:</p>
+        <p className="text-[13.5px] text-muted-foreground">ההרצאה התקיימה. שליחת טופס המשוב ללקוח:</p>
       )}
       <FeedbackSendButtons opportunityId={opportunityId} f={f} onSent={setF} />
     </div>

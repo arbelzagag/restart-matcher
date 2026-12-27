@@ -177,32 +177,34 @@ function FeedbackActions({ o }) {
   const fbSent = fb.sentAt ? new Date(fb.sentAt).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" }) : "";
   return (
     <>
-      {fb.state === "received" && (
-        <div className="mt-2 flex items-center gap-2 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[13px] font-bold text-amber-900" {...stopProps}>
-          <span>משוב חדש מהלקוח</span>
-          <Stars value={fb.rating || 0} size="h-3.5 w-3.5" />
-        </div>
-      )}
       <Row>
         {!received && (
           <BoardPopover
             title="בקשת משוב מהלקוח"
             headClass="bg-secondary text-board-ink"
-            trigger={<button type="button" className={SECONDARY}>{fb.state === "sent" ? "נשלח · שליחה שוב" : "בקשת משוב"}</button>}
+            trigger={<button type="button" className={SECONDARY}>{fb.state === "sent" ? "שליחה שוב" : "בקשת משוב"}</button>}
           >
-            <div className="space-y-2 px-3 py-2.5">
+            <div className="space-y-1.5 px-3 py-2.5">
               <p className="text-[12.5px] text-board-muted">
-                {fb.state === "sent" ? `${fb.channel === "whatsapp" ? "הטופס נשלח בוואטסאפ" : fb.channel === "email" ? "הטופס נשלח במייל" : "הקישור לטופס הועתק"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "שליחת טופס המשוב ללקוח:"}
+                {fb.state === "sent" ? `${fb.channel === "whatsapp" ? "הטופס נשלח בוואטסאפ" : fb.channel === "email" ? "הטופס נשלח במייל" : "הקישור לטופס הועתק"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "איך לשלוח ללקוח את טופס המשוב?"}
               </p>
               <FeedbackSendButtons opportunityId={o.id} f={fb.state === "sent" ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
             </div>
           </BoardPopover>
         )}
-        <button type="button" disabled={!received} title={received ? undefined : "עוד לא התקבל משוב מהלקוח"} onClick={() => setOpen(true)}
-          className={fb.state === "received" ? PRIMARY : SECONDARY}>
-          קריאת המשוב
-        </button>
-        {fb.state === "read" && <span className="text-[12.5px] font-semibold text-board-muted">✓ נקרא</span>}
+        {received ? (
+          <button type="button" onClick={() => setOpen(true)} className={fb.state === "received" ? PRIMARY : SECONDARY}>
+            קריאת המשוב
+          </button>
+        ) : (
+          <span className="text-[12.5px] text-board-muted">{fb.state === "sent" ? "ממתין למשוב מהלקוח" : ""}</span>
+        )}
+        {fb.state === "received" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12.5px] font-semibold text-amber-800 ring-1 ring-amber-200">
+            משוב חדש <Stars value={fb.rating || 0} size="h-3 w-3" />
+          </span>
+        )}
+        {fb.state === "read" && <span className="inline-flex items-center gap-1 text-[12.5px] text-board-muted"><Stars value={fb.rating || 0} size="h-3 w-3" /> נקרא</span>}
       </Row>
       {open && (
         <span {...stopProps}>
