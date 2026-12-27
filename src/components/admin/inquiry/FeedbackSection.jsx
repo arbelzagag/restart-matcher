@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, ExternalLink, Eye, Link2, FileVideo, ImageIcon, Loader2, Mail, RefreshCw, Star } from "lucide-react";
+import { CheckCircle2, Eye, Link2, FileVideo, ImageIcon, Loader2, Mail, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { adminGetFeedback, adminMarkFeedbackRead, adminPushFeedbackToMonday, adminSendFeedbackRequest, feedbackLink } from "@/lib/feedback-fns";
+import { adminGetFeedback, adminMarkFeedbackRead, adminSendFeedbackRequest } from "@/lib/feedback-fns";
 import { FEEDBACK_TEXT_QUESTIONS } from "@/lib/feedback-questions";
 import { normalizePhone } from "@/lib/summons";
 import { fmtDateTime } from "@/lib/treatment-history";
@@ -92,37 +92,31 @@ function WaGlyph() {
 
 // המשוב המלא כפי שהלקוח מילא אותו — שאלה ותשובה, לפי סדר הטופס.
 export function FeedbackAnswers({ f }) {
+  const has = (v) => v !== "" && v != null;
+  // רק מה שהלקוח מילא — בלי שורות ריקות.
   const rows = [
     ["שם החברה / מוסד", f.orgName], ["שם ממלא הטופס", f.fillerName], ["שם המרצה", f.lecturerName],
     ["תאריך ההרצאה", fmtDate(f.lectureDate)], ["מספר האנשים שנכחו בהרצאה", f.attendees ?? ""],
-  ];
-  const answered = FEEDBACK_TEXT_QUESTIONS.some((q) => f.answers?.[q.key]);
+  ].filter(([, v]) => has(v));
+  const answered = FEEDBACK_TEXT_QUESTIONS.filter((q) => String(f.answers?.[q.key] || "").trim());
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-        {rows.map(([k, v]) => (
-          <div key={k}><dt className="text-[12.5px] text-muted-foreground">{k}</dt><dd className="text-[14.5px] font-semibold text-foreground">{v === "" || v == null ? "—" : v}</dd></div>
-        ))}
-      </dl>
-      <div>
-        <p className="text-[12.5px] text-muted-foreground">מה הדירוג שהיית נותן להרצאה</p>
+      <div className="flex flex-wrap items-center gap-3">
         <Stars value={f.rating || 0} size="h-6 w-6" />
+        <span className="text-[13px] text-muted-foreground">{f.rating ? `${f.rating} מתוך 5` : ""}</span>
       </div>
-      {FEEDBACK_TEXT_QUESTIONS.map((q) => (
+      {answered.map((q) => (
         <div key={q.key}>
           <p className="text-[12.5px] font-semibold text-muted-foreground">{q.label}</p>
-          <p className="mt-0.5 whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14.5px] leading-relaxed text-foreground">{f.answers?.[q.key] || "—"}</p>
+          <p className="mt-0.5 whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14.5px] leading-relaxed text-foreground">{f.answers[q.key]}</p>
         </div>
       ))}
-      {!answered && f.comment && (
-        <div>
-          <p className="text-[12.5px] font-semibold text-muted-foreground">תשובות הלקוח</p>
-          <p className="mt-0.5 whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14.5px] leading-relaxed text-foreground">{f.comment}</p>
-        </div>
+      {!answered.length && f.comment && (
+        <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14.5px] leading-relaxed text-foreground">{f.comment}</p>
       )}
-      <div>
-        <p className="text-[12.5px] font-semibold text-muted-foreground">תמונות / סרטונים מההרצאה</p>
-        {f.media?.length ? (
+      {f.media?.length > 0 && (
+        <div>
+          <p className="text-[12.5px] font-semibold text-muted-foreground">תמונות / סרטונים מההרצאה</p>
           <ul className="mt-1 flex flex-wrap gap-2">
             {f.media.map((m, i) => (
               <li key={i}>
@@ -132,8 +126,15 @@ export function FeedbackAnswers({ f }) {
               </li>
             ))}
           </ul>
-        ) : <p className="text-[14px] text-foreground">—</p>}
-      </div>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border pt-3">
+          {rows.map(([k, v]) => (
+            <div key={k}><dt className="text-[12px] text-muted-foreground">{k}</dt><dd className="text-[14px] font-semibold text-foreground">{v}</dd></div>
+          ))}
+        </dl>
+      )}
     </div>
   );
 }
@@ -142,17 +143,7 @@ export function FeedbackAnswers({ f }) {
 export function FeedbackDialog({ open, onOpenChange, opportunityId, title, onRead }) {
   const [f, setF] = useFeedback(opportunityId, open);
   const markRead = useServerFn(adminMarkFeedbackRead);
-  const pushMonday = useServerFn(adminPushFeedbackToMonday);
   const [busy, setBusy] = useState(false);
-  const [mondayBusy, setMondayBusy] = useState(false);
-  const resendMonday = async () => {
-    setMondayBusy(true);
-    const res = await pushMonday({ data: { id: f.id } }).catch(() => null);
-    setMondayBusy(false);
-    if (res?.feedback) setF((cur) => ({ ...cur, monday: res.feedback.monday }));
-    if (res?.ok) toast.success("המשוב נשלח למאנדי");
-    else toast.error(res?.message || "השליחה למאנדי נכשלה");
-  };
   const read = async () => {
     setBusy(true);
     const res = await markRead({ data: { id: f.id } }).catch(() => null);
@@ -176,7 +167,6 @@ export function FeedbackDialog({ open, onOpenChange, opportunityId, title, onRea
           : (
             <>
               <FeedbackAnswers f={f} />
-              <MondayStatus monday={f.monday} busy={mondayBusy} onResend={resendMonday} />
               <div className="mt-2 flex items-center justify-between gap-3 border-t border-border pt-4">
                 {f.readAt ? (
                   <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-board-match"><CheckCircle2 className="h-4 w-4" /> נקרא <bdi className="tabular-nums font-normal text-muted-foreground">{fmtDateTime(f.readAt)}</bdi></span>
@@ -207,7 +197,6 @@ export default function FeedbackSection({ opportunityId }) {
         <Stars value={f.rating || 0} size="h-5 w-5" />
         <span className="text-[13px] text-muted-foreground">התקבל <bdi className="tabular-nums">{fmtDateTime(f.submittedAt)}</bdi></span>
         {!f.readAt && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[12px] font-semibold text-amber-700 ring-1 ring-amber-200">חדש</span>}
-        {f.monday?.error && <span className="flex items-center gap-1 text-[12px] font-semibold text-amber-800"><AlertTriangle className="h-3.5 w-3.5" /> לא נשמר במאנדי</span>}
         <button type="button" onClick={() => setOpen(true)} className="mr-auto inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent/60"><Eye className="h-4 w-4 text-primary" /> קריאת המשוב</button>
         <FeedbackDialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reload(); }} opportunityId={opportunityId} />
       </div>
@@ -226,28 +215,6 @@ export default function FeedbackSection({ opportunityId }) {
         <p className="text-[13.5px] text-muted-foreground">ההרצאה התקיימה. שליחת טופס המשוב ללקוח:</p>
       )}
       <FeedbackSendButtons opportunityId={opportunityId} f={f} onSent={setF} />
-    </div>
-  );
-}
-
-// איפה המשוב במאנדי: קישור לפריט בבורד המשובים, או השגיאה וכפתור לשליחה חוזרת.
-function MondayStatus({ monday, busy, onResend }) {
-  if (!monday) return null;
-  const failed = !!monday.error || !monday.itemUrl;
-  return (
-    <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[13px] ${monday.error ? "bg-amber-50 text-amber-900" : "bg-muted/50 text-foreground"}`}>
-      {monday.error ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" /> : monday.itemUrl ? <CheckCircle2 className="h-4 w-4 shrink-0 text-board-match" aria-hidden="true" /> : null}
-      <span>
-        {monday.error ? `לא הכול נשלח למאנדי: ${monday.error}` : monday.itemUrl ? "נשמר בבורד המשובים במאנדי" : "המשוב עוד לא נשלח למאנדי"}
-      </span>
-      {monday.itemUrl && (
-        <a href={monday.itemUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost h-8 px-2 text-[13px]"><ExternalLink className="h-4 w-4" /> פתיחה במאנדי</a>
-      )}
-      {failed && (
-        <button type="button" onClick={onResend} disabled={busy} className="btn-secondary h-8 px-2 text-[13px]">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} שליחה שוב למאנדי
-        </button>
-      )}
     </div>
   );
 }

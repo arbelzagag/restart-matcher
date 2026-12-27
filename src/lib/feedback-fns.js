@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FEEDBACK_BOARD_ID, mondayItemUrl } from "@/lib/monday/boards";
-import { FEEDBACK_TEXT_QUESTIONS, FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
+import { answersFromComment, mediaOf, mediaBlock, withMediaBlock, FEEDBACK_TEXT_QUESTIONS, FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -22,14 +22,21 @@ function adminService(context) {
 }
 
 // מצב המשוב לניר: לא נשלח · נשלח וממתין · התקבל (עם הדירוג וההערה).
-export const feedbackView = (f) => (f ? {
+// בטבלה ישנה (בלי עמודה לכל שאלה) התשובות קיימות רק בעותק שבהערה — מפרקים אותו בחזרה לשאלות.
+const withCommentAnswers = (f) => {
+  if (!f || FEEDBACK_TEXT_KEYS.some((k) => f[k]) || !f.comment) return f;
+  const parsed = answersFromComment(f.comment);
+  if (!Object.keys(parsed.answers).length && parsed.attendees == null) return f;
+  return { ...f, ...parsed.answers, attendees_count: f.attendees_count ?? parsed.attendees, filler_name: f.filler_name || parsed.fillerName, comment: "" };
+};
+export const feedbackView = (raw) => { const f = withCommentAnswers(raw); return f ? {
   id: f.id, token: f.token, channel: f.send_channel || "", sentAt: f.sent_at || null,
   rating: f.rating ?? null, comment: f.comment || "", submittedAt: f.submitted_at || null, readAt: f.read_at || null,
   fillerName: f.filler_name || "", attendees: f.attendees_count ?? null,
   orgName: f.org_name || "", lecturerName: f.lecturer_name || "", lectureDate: f.lecture_date || "",
   answers: Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, f[k] || ""])),
   monday: { itemUrl: f.monday_item_id ? mondayItemUrl(FEEDBACK_BOARD_ID, f.monday_item_id) : "", syncedAt: f.monday_synced_at || null, error: f.monday_error || "" },
-} : null);
+} : null; };
 
 export async function latestFeedback(service, opportunityId) {
   return rowsOf(await service.entities.LectureFeedback.filter({ opportunity_id: opportunityId }, { sort: "-created_date", limit: 1 }))[0] || null;
@@ -38,7 +45,7 @@ export async function latestFeedback(service, opportunityId) {
 // התמונות והסרטונים פרטיים: לניר נפתח קישור זמני (שעה) לכל קובץ.
 async function withMedia(service, view, f) {
   if (!view) return view;
-  const media = await Promise.all((f.media || []).map(async (m) => {
+  const media = await Promise.all(mediaOf(f).map(async (m) => {
     const res = await service.integrations.Core.CreateFileSignedUrl({ file_uri: m.uri, expires_in: 3600 }).catch(() => null);
     return { name: m.name || "", type: m.type || "", url: res?.signed_url || "" };
   }));
@@ -161,7 +168,7 @@ export const getPublicFeedback = createServerFn({ method: "GET" })
       found: true, submitted: !!f.submitted_at,
       lectureTitle: f.lecture_title || "", lectureDate: f.lecture_date || "", lecturerName: f.lecturer_name || "",
       orgName: f.org_name || "", contactName: f.contact_name || "",
-      media: (f.media || []).map((m) => ({ name: m.name || "", type: m.type || "" })),
+      media: mediaOf(f).map((m) => ({ name: m.name || "", type: m.type || "" })),
     };
   });
 
@@ -198,7 +205,9 @@ export const submitPublicFeedback = createServerFn({ method: "POST" })
     const copy = [
       `נכחו: ${data.attendees}`, data.fillerName ? `מילא/ה: ${data.fillerName}` : "",
       ...FEEDBACK_TEXT_QUESTIONS.filter((q) => texts[q.key]).map((q) => `${q.label}\n${texts[q.key]}`),
+      mediaBlock(mediaOf(f)),
     ].filter(Boolean).join("\n\n");
+    const media = mediaOf(f);
     const E = service.entities.LectureFeedback;
     const saved = await E.update(f.id, {
       org_name: data.orgName, filler_name: data.fillerName || "", lecturer_name: data.lecturerName, lecture_date: data.lectureDate,
@@ -206,7 +215,7 @@ export const submitPublicFeedback = createServerFn({ method: "POST" })
     }).then(() => E.get(f.id)).catch(() => null);
     // המשוב מסומן כהתקבל רק אחרי שווידאנו שהתשובות באמת נשמרו — בשדות שלהן, או לפחות בעותק המלא שבשדה ההערה.
     // אחרת הלקוח מתבקש לנסות שוב, ולא רואה ״תודה״ על משוב שחלקו אבד.
-    if (!answersSaved(saved, data, texts, copy)) return fail("לא הצלחנו לשמור את כל התשובות. אפשר לנסות לשלוח שוב בעוד רגע");
+    if (!answersSaved(saved, data, texts, copy) || mediaOf(saved).length !== media.length) return fail("לא הצלחנו לשמור את כל התשובות. אפשר לנסות לשלוח שוב בעוד רגע");
     await E.update(f.id, { submitted_at: new Date().toISOString() });
     // המשוב כבר שמור. הפריט במאנדי נוצר עכשיו; כישלון נרשם על המשוב ולא מוצג ללקוח.
     await pushToMonday(service, f.id, { files: false });
@@ -242,11 +251,15 @@ export const uploadPublicFeedbackMedia = createServerFn({ method: "POST" })
     const f = await byToken(service, data.token);
     if (!f) return fail("הקישור לא תקין");
     if (f.submitted_at) return fail("המשוב כבר נשלח, תודה!");
-    const media = f.media || [];
+    const media = mediaOf(f);
     if (media.length >= MEDIA_MAX_FILES) return fail(`אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`);
     const up = await service.integrations.Core.UploadPrivateFile({ file }).catch(() => null);
     if (!up?.file_uri) return fail("ההעלאה נכשלה, נסו שוב");
     const item = { uri: up.file_uri, name: String(file.name || "").slice(0, 200), type: file.type };
-    await service.entities.LectureFeedback.update(f.id, { media: [...media, item] });
+    const next = [...media, item];
+    // גם בהערה — כך ההפניה לקובץ נשמרת גם בטבלה שעוד אין בה את השדה media. ואחר כך בודקים שבאמת נשמרה.
+    const row = await service.entities.LectureFeedback.update(f.id, { media: next, comment: withMediaBlock(f.comment, next) })
+      .then(() => service.entities.LectureFeedback.get(f.id)).catch(() => null);
+    if (!mediaOf(row).some((m) => m.uri === item.uri)) return fail("הקובץ הועלה אבל לא נשמר. נסו להעלות אותו שוב");
     return { ok: true, file: { name: item.name, type: item.type } };
   });

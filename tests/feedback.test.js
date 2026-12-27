@@ -6,6 +6,7 @@ import { adminSendFeedbackRequest, adminGetFeedback, adminMarkFeedbackRead, getP
 import { adminAttention } from "@/lib/activity-log-fns";
 import { uploadPublicFeedbackMedia } from "@/lib/feedback-fns";
 import { listOpportunityViews } from "@/lib/views.server";
+import { answersFromComment } from "@/lib/feedback-questions";
 
 const full = (token, over = {}) => ({
   token, orgName: "חברת בדיקה בע״מ", fillerName: "רונית", lecturerName: "דנה כהן", lectureDate: "2027-03-10", attendees: 65, rating: 5,
@@ -144,7 +145,9 @@ describe("טופס משוב", () => {
     expect(row.comment).toContain("נכחו: 65");
     expect(row.comment).toContain("במה לדעתכם ניתן לשפר בהרצאה?\nעוד זמן לשאלות");
     const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
-    expect(view.comment).toContain("לא לוותר");
+    // ניר רואה כל תשובה מתחת לשאלה שלה, בלי בלוק כפול.
+    expect(view).toMatchObject({ attendees: 65, fillerName: "רונית", comment: "" });
+    expect(view.answers).toMatchObject({ takeaway_text: "לא לוותר", improve_text: "עוד זמן לשאלות", keep_text: "" });
 
     // ואם גם ההערה לא נשמרת — לא ״תודה״, והמשוב לא מסומן כהתקבל.
     const fake2 = setup();
@@ -187,5 +190,37 @@ describe("טופס משוב", () => {
     const res = await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "email", origin }, context: ctx });
     expect(res.ok).toBe(false);
     expect(res.errors._form).toContain("בוואטסאפ או להעתיק את הקישור");
+  });
+
+  it("פירוק העותק שבהערה: תשובה עם שורה ריקה נשארת שלמה", () => {
+    const c = "נכחו: 80\n\nמילא/ה: רונית\n\nמה לקחת מההרצאה?\nגבורה\n\nוגם אומץ\n\nבמה לדעתכם ניתן לשפר בהרצאה?\nכלום";
+    expect(answersFromComment(c)).toEqual({ attendees: 80, fillerName: "רונית", answers: { takeaway_text: "גבורה\n\nוגם אומץ", improve_text: "כלום" } });
+  });
+
+  it("טבלה ישנה בלי השדה media: ההפניות לתמונות נשמרות בהערה, נבדקות לפני ״תודה״, וניר רואה אותן", async () => {
+    const { fake, ctx } = setup();
+    Object.assign(fake.service.integrations.Core, {
+      UploadPrivateFile: vi.fn(async ({ file }) => ({ file_uri: `private/${file.name}` })),
+      CreateFileSignedUrl: vi.fn(async ({ file_uri }) => ({ signed_url: `https://files.example/${file_uri}` })),
+    });
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
+    const { token, id } = fake.rows("LectureFeedback")[0];
+    const real = fake.service.entities;
+    const NEW = ["filler_name", "attendees_count", "recommend_text", "takeaway_text", "hear_more_text", "keep_text", "improve_text", "media"];
+    fake.service.entities = new Proxy({}, { get: (_, n) => {
+      const e = real[n];
+      return n === "LectureFeedback" ? { ...e, update: (rid, patch) => e.update(rid, Object.fromEntries(Object.entries(patch).filter(([k]) => !NEW.includes(k)))) } : e;
+    } });
+    const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
+    const form = (name) => { const fd = new FormData(); fd.append("token", token); fd.append("file", new File(["x"], name, { type: "image/jpeg" })); return fd; };
+    expect((await uploadPublicFeedbackMedia({ data: form("a.jpg"), context: pub })).ok).toBe(true);
+    expect((await uploadPublicFeedbackMedia({ data: form("b.jpg"), context: pub })).ok).toBe(true);
+    expect(fake.row("LectureFeedback", id).media).toBeUndefined();
+    expect(await submitPublicFeedback({ data: full(token), context: pub })).toEqual({ ok: true });
+    const row = fake.row("LectureFeedback", id);
+    expect(row.comment).toContain("קבצים:\nprivate/a.jpg | image/jpeg | a.jpg\nprivate/b.jpg | image/jpeg | b.jpg");
+    const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
+    expect(view.media.map((m) => m.name)).toEqual(["a.jpg", "b.jpg"]);
+    expect(view.answers.improve_text).toBe("עוד זמן לשאלות");
   });
 });
