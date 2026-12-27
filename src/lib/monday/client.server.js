@@ -317,6 +317,28 @@ export async function pushUpdateItem(boardId, itemId, values) {
   return written;
 }
 
+// העברת פריט קיים לקבוצה אחרת באותו בורד (moveByStatus). למוטציה אין מזהה בורד, ולכן קודם בודקים שהפריט
+// באמת בבורד הזה ובאחת הקבוצות שבהגדרות — ורק אז מעבירים, ורק לקבוצה שבהגדרות.
+const ITEM_PLACE = `query ($ids: [ID!]) { items(ids: $ids) { id board { id } group { id } } }`;
+const PUSH_MOVE = `mutation ($item: ID!, $group: String!) { move_item_to_group(item_id: $item, group_id: $group) { id } }`;
+export async function pushMoveItem(boardId, itemId, groupId) {
+  const board = MONDAY_PUSH.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
+  if (!board?.moveByStatus) throw Object.assign(new Error("העברת קבוצות לא מופעלת בבורד הזה"), { status: 403 });
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  const groups = pushGroups(board);
+  const group = String(groupId ?? "");
+  if (!groups.includes(group)) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });
+  const place = (await request(ITEM_PLACE, { ids: [item] }))?.items?.[0];
+  if (String(place?.board?.id ?? "") !== board.boardId) throw Object.assign(new Error("הפריט לא נמצא בבורד הזה"), { status: 403 });
+  const from = String(place.group?.id ?? "");
+  if (from === group) return item;
+  if (!groups.includes(from)) throw Object.assign(new Error("הפריט בקבוצה שהסנכרון לא מעביר ממנה"), { status: 403 });
+  const data = await request(PUSH_MOVE, { item, group });
+  if (String(data?.move_item_to_group?.id ?? "") !== item) throw new Error("Monday לא אישר את ההעברה");
+  return item;
+}
+
 export async function pushCreateItem(boardId, groupId, name, values) {
   const board = pushBoard(boardId, ["name", ...Object.keys(values || {})]);
   if (!pushGroups(board).includes(String(groupId))) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });

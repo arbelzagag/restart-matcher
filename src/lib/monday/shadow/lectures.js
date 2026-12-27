@@ -27,7 +27,7 @@ import {
   lecturerName,
   requesterEmailKey,
 } from "@/lib/monday/shadow/opportunity";
-import { base44Instant, emailKey, readRelation } from "@/lib/monday/shadow/values";
+import { base44DateTime, base44Instant, emailKey, readRelation } from "@/lib/monday/shadow/values";
 
 export const LECTURE_COLUMNS = {
   status: "color_mknyjkac",
@@ -106,11 +106,15 @@ export const LECTURES_SPEC = {
       known: LECTURE_STATUS_LABELS,
       shownOf: (o) => (o.sales_status === "approved" ? labelOf("operational_status", o.operational_status) : labelOf("sales_status", o.sales_status)) || null,
     }),
-    dateField("confirmed_datetime", "תאריך ושעה", C.datetime, (o) => base44Instant(o.confirmed_datetime), { direction: "to_monday" }),
+    // המועד המאושר. בלי מועד מאושר (הרצאה ששוחזרה ועוד לא שובצה) — המועד המבוקש (החלטת רפאל, 27.12).
+    dateField("confirmed_datetime", "תאריך ושעה", C.datetime,
+      (o) => base44Instant(o.confirmed_datetime) || base44DateTime(o.requested_date, o.requested_time), { direction: "to_monday" }),
     // בדחיפה: הפריט בבורד המרצים שעמודת base44 שלו מצביעה על המרצה המשובץ (לפי מזהה, לא לפי שם).
+    // clearMonday: מרצה ששוחרר (שחזור, שחרור שיבוץ) נמחק גם מהפריט — רק כשהערך ב-Monday הוא מה שהסנכרון ראה (החלטת רפאל, 27.12).
     relationField("assigned_lecturer", "מרצה (Duplicate of רשימת מרצים)", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id, ctx), {
       relationBoard: "lecturers",
       pushValue: (o) => o.assigned_lecturer_id || null,
+      clearMonday: true,
     }),
     textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday" }),
     relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {

@@ -4,6 +4,8 @@ import { CONTACTS_BOARD, CONTACTS_ON, CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON }
 // רק בורדי test_sync. בורד נפתח לדחיפה (enabled) אחרי שהבורד הקודם נבדק.
 // columns: העמודות היחידות שמותר לכתוב אליהן בבורד ("name" = שם הפריט). עמודת base44 נכתבת רק ביצירת פריט.
 // group: הקבוצה שבה נוצר פריט חדש. groupBy (לא חובה): הקבוצה לפי התווית שנכתבת בעמודת סטטוס; בלי התאמה — group.
+// moveByStatus (לא חובה): גם פריט קיים עובר לקבוצה של הסטטוס שלו (לפי groupBy), אחרי כל סנכרון. רק בין הקבוצות
+// שבהגדרות (group ו-groupBy): פריט שמישהו העביר לקבוצה אחרת לא זז.
 export const MONDAY_PUSH = {
   maxPerRun: 100,
   // זמנים בהרצה אחת, מתחילת הבקשה (כולל קריאת התוכנית לפני הכתיבה). התשובה צריכה לחזור לפני שהפלטפורמה מנתקת
@@ -86,6 +88,8 @@ export const MONDAY_PUSH = {
       // "הרצאות עתידיות- ריסטארט". הרצאה שהתקיימה, בוטלה או לא התקיימה נוצרת בקבוצה שלה (לפי "סטטוס").
       group: "topics",
       groupBy: { column: "color_mknyjkac", groups: { "התקיימה": "group_title", "בוטל": "group_mkp0nrwc", "לא התקיימה": "group_mkp0nrwc" } },
+      // החלטת רפאל, 27.12: הרצאה ששוחזרה או שובצה מחדש חוזרת מ"הרצאות שבוטלו" ל"הרצאות עתידיות" — הסנכרון מעביר.
+      moveByStatus: true,
       linkColumn: "link_mma92g6a",
       // "מכירת הרצאות" ו"פרויקטי גביה" (עמודות קשר) ועמודות הגבייה לא ברשימה: לא מסונכרנות בשלב הזה.
       columns: [
@@ -133,6 +137,13 @@ export const MONDAY_PUSH = {
 
 // כל הקבוצות שמותר ליצור בהן פריט בבורד.
 export const pushGroups = (board) => [...new Set([board.group, ...Object.values(board.groupBy?.groups || {})])];
+
+// העברת קבוצות לפי סטטוס (moveByStatus), לתוכנית הסנכרון: עמודת הסטטוס, הקבוצה לכל תווית, והקבוצות שמותר להעביר ביניהן.
+export function groupMoves(board) {
+  if (!board?.moveByStatus || !board.groupBy?.column) return null;
+  const column = board.groupBy.column;
+  return { column, of: (label) => groupFor(board, { [column]: { label } }), allowed: new Set(pushGroups(board)) };
+}
 
 // הקבוצה לפריט חדש, לפי הערכים שנכתבים בו.
 export function groupFor(board, values) {

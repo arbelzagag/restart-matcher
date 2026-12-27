@@ -4,11 +4,11 @@
 // syncRecords — רשומות מסוימות: רק הפריטים שלהן נקראים מ-Monday (לפי הזיכרון). רשומה בלי זיכרון — קריאת הבורד כולו.
 // ל-Monday: רק עמודות הבורד (push/config). ל-Base44: רק השדות שבהגדרות (sync/config), במצב ייבוא, בלי אוטומציות והודעות.
 // אחרי כתיבה: קריאה חוזרת של מה שנכתב, ושמירת הזיכרון מהמצב שנקרא (שורה לכל זוג, items.server).
-import { getBoardsStructureCached, listShadowItems, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructureCached, listShadowItems, pushCreateItem, pushMoveItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
-import { MONDAY_PUSH, groupFor, pushTarget } from "@/lib/monday/push/config";
+import { MONDAY_PUSH, groupFor, groupMoves, pushTarget } from "@/lib/monday/push/config";
 import { readLinkedItems } from "@/lib/monday/push/linked.server";
 import { pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
@@ -20,7 +20,7 @@ import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 import { MONDAY_AUTO, MONDAY_SYNC, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
-import { bothFields, holdRejected, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { GROUP_FIELD, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 
@@ -60,7 +60,7 @@ export async function planSync(service, t, memory, { itemIds = null, cache = nul
   const { board, report, server } = await buildShadowReport(service, t.key, { itemIds, cache, ttlMs });
   const labelCols = t.spec.fields.filter((f) => LABEL_TYPES.has(f.type)).map((f) => f.col);
   const ctx = server?.ctx || { labels: labelCols.length ? await readLabels(t.push.boardId, labelCols, ttlMs) : new Map() };
-  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target) });
+  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push) });
   if (onlyRecords) raw = { ...raw, rows: raw.rows.filter((r) => onlyRecords.has(r.recordId)) };
   const plan = pull ? holdRejected(raw, await dryRunPulls(service, raw.rows)) : pushOnly(raw);
   return { board, report, ctx, plan, truncated: report.truncated };
@@ -125,11 +125,25 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
       if (row.push.length) {
         const record = full.get(row.recordId);
         if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
-        const current = Object.fromEntries(row.push.map((f) => [f.field, f.monday]));
-        const { name, values, skipped } = itemValues(row.push.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
-        out.skipped = skipped;
+        const fields = row.push.filter((f) => f.field !== GROUP_FIELD);
+        const move = row.push.find((f) => f.field === GROUP_FIELD);
+        const current = Object.fromEntries(fields.map((f) => [f.field, f.monday]));
+        const { name, values, skipped } = itemValues(fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
+        // ריקון (clear): רק אם השדה עדיין ריק ב-Base44 גם עכשיו (דילוג "empty"). ערך שנוסף בינתיים נכתב כרגיל.
+        for (const p of fields.filter((f) => f.clear)) {
+          const i = skipped.findIndex((x) => x.field === p.field && x.reason === "empty");
+          if (i < 0) continue;
+          values[fieldsOf.get(p.field).col] = null;
+          skipped.splice(i, 1);
+        }
         if (name !== null) values.name = name;
         if (Object.keys(values).length) await pushUpdateItem(t.push.boardId, row.itemId, values);
+        // העברת קבוצה: אחרי הכתיבה. אם הסטטוס שקבע את הקבוצה לא נכתב — הפריט נשאר בקבוצה שלו.
+        if (move) {
+          if (move.statusField && skipped.some((x) => x.field === move.statusField)) skipped.push({ field: GROUP_FIELD, label: move.label, reason: "status_not_written" });
+          else await pushMoveItem(t.push.boardId, row.itemId, move.group);
+        }
+        out.skipped = skipped;
         out.pushed = row.push.map((f) => f.field).filter((f) => !skipped.some((s) => s.field === f));
       }
       results.push({ ...out, status: "written" });
@@ -282,7 +296,7 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
     // זוג שסונכרן בשמירה בזמן ההרצה הזו: הזיכרון שלו עדכני יותר, ולא נדרס.
     saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memory), { skipSince: new Date(started).toISOString() });
   } else if (after && store.legacyOnly) {
-    saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), bothFields(t.spec));
+    saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
   return {

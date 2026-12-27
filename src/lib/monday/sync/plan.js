@@ -5,6 +5,10 @@
 //                               השתנה בשניהם, או אין זיכרון לשדה ושני הצדדים מלאים ← הצד שבכלל ההתנגשות מכריע (ברירת מחדל: Base44).
 //                               זיכרון לא זמין (תקלה) ← רק ממלאים צד ריק, ושדה מלא ושונה מוחזק.
 //   התרוקן בצד אחד           — מוחזק (מחיקה לא עוברת בשלב הזה).
+//   חריג: שדה Base44 קובע עם clearMonday (המרצה בבורד ההרצאות) — כשהתרוקן ב-Base44, נמחק גם ב-Monday, אבל רק כשהערך
+//   ב-Monday הוא עדיין מה שהסנכרון ראה בפעם האחרונה (לפי הזיכרון). ערך ש-Monday שינה, או בלי זיכרון — מוחזק כמו קודם.
+// העברת קבוצה (groups, לבורד עם moveByStatus): פריט מקושר שהקבוצה שלו לא תואמת את הסטטוס עובר לקבוצה של הסטטוס.
+//   נרשם כ"דחיפה" של השדה GROUP_FIELD. רק בין הקבוצות שבהגדרות; פריט בקבוצה אחרת לא זז.
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
 import { pairStates } from "@/lib/monday/shadow/engine";
 import { blank } from "@/lib/monday/shadow/values";
@@ -102,6 +106,29 @@ export function memoryFromRows(rows) {
 }
 
 export const bothFields = (spec) => spec.fields.filter((f) => f.direction === "both").map((f) => f.field);
+// השדות שנשמרים בזיכרון: שני הצדדים עורכים, ושדות Base44 עם clearMonday (כדי לדעת שהערך ב-Monday הוא מה שהסנכרון ראה).
+// הזיכרון נשמר לפי שם שדה, ולכן שדה שנוסף כאן לא משבש זיכרון קיים — פשוט אין לו עדיין טביעה.
+export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === "both" || f.clearMonday).map((f) => f.field);
+
+// העברת קבוצה נרשמת בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
+export const GROUP_FIELD = "_group";
+const firstLabel = (v) => {
+  const x = Array.isArray(v) ? v[0] : v;
+  return blank(x) ? null : String(x);
+};
+// הקבוצה שהפריט צריך לעבור אליה, או null. התווית: זו שנדחפת עכשיו (אם סטטוס נדחף), אחרת מה שיש ב-Monday.
+function groupMove(groups, item, list, push, titleOf) {
+  const from = item?.group?.id != null ? String(item.group.id) : null;
+  if (!from || !groups.allowed.has(from)) return null;
+  const s = list.find((x) => x.f.col === groups.column);
+  if (!s) return null;
+  const byPush = push.some((p) => p.field === s.f.field);
+  const label = firstLabel(byPush ? s.base44.value : s.monday.value);
+  if (!label) return null;
+  const to = groups.of(label);
+  if (!to || to === from || !groups.allowed.has(to)) return null;
+  return { field: GROUP_FIELD, label: "קבוצה", monday: item.group.title || from, base44: titleOf.get(to) || to, group: to, statusField: byPush ? s.f.field : null };
+}
 
 // ערך מ-Monday ← ערך לשדה ב-Base44, לפי הגדרת המשיכה (sync/config).
 export function syncPullValue(def, value) {
@@ -152,8 +179,10 @@ const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.
 
 // התוכנית. report: דוח הצל (לזוגות המקושרים); items/records: המקור שהדוח נבנה ממנו; memory: Map מ-decodeMemory, או null אם אין זיכרון זמין.
 // conflict: מי מכריע בהתנגשות — "base44" (ברירת המחדל) או "monday". מההגדרות (sync/config).
-export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44" }) {
+// groups: העברת קבוצות לפי סטטוס (groupMoves ב-push/config), או null.
+export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null }) {
   const itemById = new Map((items || []).map((i) => [String(i.id), i]));
+  const titleOf = new Map((items || []).filter((i) => i.group?.id != null).map((i) => [String(i.group.id), i.group.title || String(i.group.id)]));
   const recById = new Map((records || []).map((r) => [String(r.id), r]));
   const rows = [];
   const states = new Map();
@@ -209,6 +238,7 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       }
       if (f.direction === "to_monday") {
         if (!bBlank) toMonday();
+        else if (f.clearMonday && !mBlank && known?.[f.field] && fingerprint(s.monday.value) === known[f.field][0]) toMonday({ clear: true });
         else if (!f.keepMonday) hold.push({ ...out, reason: "base44_empty" });
         continue;
       }
@@ -235,6 +265,8 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       else if (bChanged) bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday();
       else resolve("no_memory");
     }
+    const move = groups ? groupMove(groups, item, list, push, titleOf) : null;
+    if (move) push.push(move);
     if (!push.length && !pull.length && !hold.length) continue;
     rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold });
   }
@@ -299,10 +331,10 @@ export function pullTargets(rows) {
   return [...byTarget.values()];
 }
 
-// הזיכרון החדש, מהמצב שנקרא עכשיו: לכל זוג מקושר, לכל שדה ששני הצדדים עורכים — אם הצדדים זהים, הטביעות שלהם.
+// הזיכרון החדש, מהמצב שנקרא עכשיו: לכל זוג מקושר, לכל שדה בזיכרון (memoryFields) — אם הצדדים זהים, הטביעות שלהם.
 // שדה שעדיין שונה (מוחזק) שומר את הטביעה הקודמת, כדי שההחזקה תישאר עד שמחליטים.
 export function nextMemory({ spec, states, previous }) {
-  const fields = new Set(bothFields(spec));
+  const fields = new Set(memoryFields(spec));
   const out = new Map();
   for (const [itemId, { recordId, list }] of states) {
     const old = previous?.get(itemId);
