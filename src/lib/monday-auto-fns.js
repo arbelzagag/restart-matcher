@@ -58,6 +58,8 @@ function recordsSummary(key, records = []) {
     board: key,
     records: records.length,
     status,
+    // כמה רשומות בכל סטטוס, כשיש יותר מאחת (למשל 2 נוצרו, 1 עודכנה).
+    statusCounts: records.length > 1 ? Object.fromEntries(STATUS_ORDER.map((s) => [s, statuses.filter((x) => x === s).length]).filter(([, n]) => n)) : null,
     pushed: records.flatMap((r) => r.pushed || []),
     pulled: records.flatMap((r) => r.pulled || []),
     held: held.length,

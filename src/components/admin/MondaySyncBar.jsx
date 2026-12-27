@@ -58,7 +58,9 @@ function recordLine(b) {
     .filter(Boolean)
     .join(", ");
   const name = `${BOARD_NAMES[b.board]}${b.records > 1 ? ` (${b.records})` : ""}`;
-  return `${name}: ${STATUS[b.status] || b.status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
+  // כמה רשומות: כמה בכל סטטוס (למשל "נוצר פריט: 2, עודכן: 1").
+  const status = b.statusCounts ? Object.entries(b.statusCounts).map(([s, n]) => `${STATUS[s] || s}: ${n}`).join(", ") : STATUS[b.status] || b.status;
+  return `${name}: ${status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
 }
 
 // מה שנמשך ל-Base44 והועבר לבורדים האחרים.
