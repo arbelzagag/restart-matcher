@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import PublicFormField from "@/components/contact-form/PublicFormField";
 import FormSection from "@/components/contact-form/FormSection";
+import InquiryNumberChip from "@/components/contact-form/InquiryNumberChip";
 import { validateAnswers, placeKey, encodePlace, isFieldRequired, activeFields } from "@/lib/contact-form-defaults";
 import { groupFields } from "@/lib/form-sections";
 
@@ -89,11 +90,7 @@ export default function PublicContactForm({ config, onSubmit, hideHeader = false
               <CheckCircle2 className="h-8 w-8" />
             </span>
             <p className="mt-6 text-[22px] font-bold text-foreground">{config.success_message}</p>
-            {inquiryNumber && (
-              <p className="mt-3 text-[16px] text-muted-foreground">
-                מספר הפנייה: <span className="font-semibold text-foreground tabular-nums">{inquiryNumber}</span>
-              </p>
-            )}
+            {inquiryNumber && <InquiryNumberChip number={inquiryNumber} />}
           </motion.div>
         ) : (
           <motion.form key="form" onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
