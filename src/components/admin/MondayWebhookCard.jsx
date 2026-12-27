@@ -62,6 +62,7 @@ function pollText(r) {
   if (r.empty) parts.push(`ריקות ${r.empty}`);
   if (r.invalid) parts.push(`לא תקינות ${r.invalid}`);
   if (r.failed) parts.push(`לא נשמרו ${r.failed}`);
+  if (r.reportError) parts.push(`הדיווח ל-n8n נכשל: ${r.reportError}`);
   return parts.join(", ");
 }
 
@@ -270,7 +271,7 @@ export function MondayWebhookCard() {
             </StatusLine>
           </ul>
           <p className="text-xs text-muted-foreground">
-            n8n מוחק כל התראה ברגע שהיא נמשכת. המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
+            n8n מסמן כל התראה שנמשכה כנקראה, ומקבל חזרה אם היא נשמרה, ואם לא — את השגיאה. המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={pollOnce} disabled={polling || !status.poll.host || !status.poll.keySet}>
