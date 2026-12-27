@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, CalendarRange, Building2, IdCard, ClipboardList, History, Settings } from "lucide-react";
+import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, CalendarRange, Building2, IdCard, ClipboardList, History, Settings, BarChart3 } from "lucide-react";
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
@@ -7,6 +7,7 @@ export const adminNav = () => [
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   // badgeKey: מונה מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו (AppLayout ממלא אותו; אין שינויים — אין מונה).
   { to: "/lecturers", label: "מאגר מרצים", icon: Users, badgeKey: "lecturerChanges" },
+  { to: "/reports", label: "דוחות", icon: BarChart3 },
   { to: "/activity", label: "יומן פעילות", icon: History },
   { to: "/settings", label: "הגדרות", icon: Settings },
   // כפתור בולט בתחתית התפריט — פותח את הטופס הציבורי בלשונית חדשה.
