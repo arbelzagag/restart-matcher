@@ -16,16 +16,21 @@ export function webhookSetup(config = MONDAY_WEBHOOK) {
 
 const rowsOf = (res) => (Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : []);
 
-// שמירה ביומן, ואחריה ניקוי: נשארות רק ההתראות האחרונות. כשל בניקוי לא מכשיל את השמירה.
-export async function logWebhookEvent(service, entry, keep = MONDAY_WEBHOOK.log.keep) {
+// ניקוי היומן: נשארות רק ההתראות האחרונות. כשל בניקוי לא מכשיל את השמירה, והוא ינסה שוב בהתראה הבאה.
+export async function trimWebhookLog(service, keep = MONDAY_WEBHOOK.log.keep) {
   const E = service.entities.MondayWebhookEvent;
-  await E.create(entry);
   try {
     const rows = rowsOf(await E.list("-received_at", keep + 30));
     for (const row of rows.slice(keep)) await E.delete(row.id).catch(() => null);
   } catch {
-    // הניקוי ינסה שוב בהתראה הבאה.
+    // ינסה שוב בפעם הבאה.
   }
+}
+
+// שמירה ביומן, ואחריה ניקוי.
+export async function logWebhookEvent(service, entry, keep = MONDAY_WEBHOOK.log.keep) {
+  await service.entities.MondayWebhookEvent.create(entry);
+  await trimWebhookLog(service, keep);
 }
 
 async function forwardJson(url, text, timeoutMs) {

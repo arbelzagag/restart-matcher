@@ -1,12 +1,13 @@
 // ── ה-webhook מ-Monday: מצב, יצירת מפתח והיומן. למנהל בלבד. ──
 // המפתח נוצר בדפדפן ולא נשמר בשום מקום: שומרים אותו בסוד ב-Base44, ואצל Monday בתוך הכתובת (?key=).
-import { useEffect, useState } from "react";
-import { Bot, CircleCheck, CircleAlert, Copy, KeyRound, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, CircleCheck, CircleAlert, Copy, Download, KeyRound, Loader2, Pause, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MONDAY_WEBHOOK, WEBHOOK_EVENT_LABELS } from "@/lib/monday/webhook/config";
 import { newKey } from "@/lib/monday/webhook/keys";
-import { mondayWebhookEvents, mondayWebhookStatus } from "@/lib/monday-webhook-fns";
+import { MONDAY_WEBHOOK_POLL } from "@/lib/monday/webhook/poll-config";
+import { mondayWebhookEvents, mondayWebhookPoll, mondayWebhookStatus } from "@/lib/monday-webhook-fns";
 
 function StatusLine({ ok, children }) {
   const Icon = ok ? CircleCheck : CircleAlert;
@@ -51,6 +52,18 @@ const prettyJson = (text) => {
     return String(text);
   }
 };
+
+// סיכום משיכה אחת, במילים.
+function pollText(r) {
+  const parts = [`התקבלו ${r.received}`, `נשמרו ${r.logged}`];
+  if (r.duplicate) parts.push(`כפולות ${r.duplicate}`);
+  if (r.otherBoard) parts.push(`מבורד אחר ${r.otherBoard}`);
+  if (r.challenge) parts.push(`אימות כתובת ${r.challenge}`);
+  if (r.empty) parts.push(`ריקות ${r.empty}`);
+  if (r.invalid) parts.push(`לא תקינות ${r.invalid}`);
+  if (r.failed) parts.push(`לא נשמרו ${r.failed}`);
+  return parts.join(", ");
+}
 
 function Tag({ children, tone = "muted" }) {
   const tones = {
@@ -122,6 +135,11 @@ export function MondayWebhookCard() {
   const [logError, setLogError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(null);
+  const [auto, setAuto] = useState(false);
+  const [polling, setPolling] = useState(false);
+  const [pollResult, setPollResult] = useState(null);
+  const [pollError, setPollError] = useState(null);
+  const inFlight = useRef(false);
 
   const load = async () => {
     setBusy(true);
@@ -135,10 +153,48 @@ export function MondayWebhookCard() {
     setBusy(false);
   };
 
+  // רענון היומן בלבד, בלי קריאה ל-Monday: משתמש מפתח ה-API כבר ידוע.
+  const reloadEvents = async () => {
+    try {
+      const l = await mondayWebhookEvents({ data: { withKeyUser: false } });
+      setLog((prev) => ({ ...l, keyUser: prev?.keyUser ?? null, keyUserError: prev?.keyUserError ?? null }));
+    } catch (e) {
+      setLogError(e?.message || "שגיאה בקריאת היומן");
+    }
+  };
+
+  // משיכה אחת מ-n8n. לא מתחילים משיכה חדשה לפני שהקודמת הסתיימה.
+  const pollOnce = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPolling(true);
+    try {
+      const r = await mondayWebhookPoll();
+      setPollError(r.configured ? null : "המשיכה לא מוגדרת: חסרים הסודות של n8n");
+      if (r.configured) {
+        setPollResult(r);
+        if (r.logged + r.otherBoard + r.challenge > 0) await reloadEvents();
+      } else setAuto(false);
+    } catch (e) {
+      setPollError(e?.message || "שגיאה במשיכה מ-n8n");
+    } finally {
+      inFlight.current = false;
+      setPolling(false);
+    }
+  };
+
   useEffect(() => {
     setOrigin(window.location.origin);
     load();
   }, []);
+
+  // משיכה אוטומטית: מיד, ואחר כך כל כמה שניות. רק כשהעמוד פתוח.
+  useEffect(() => {
+    if (!auto) return undefined;
+    pollOnce();
+    const id = setInterval(pollOnce, MONDAY_WEBHOOK_POLL.intervalSec * 1000);
+    return () => clearInterval(id);
+  }, [auto]);
 
   const url = `${origin}${MONDAY_WEBHOOK.path}`;
   const keyUser = log?.keyUser || null;
@@ -189,6 +245,60 @@ export function MondayWebhookCard() {
             </StatusLine>
           )}
         </ul>
+      )}
+
+      {status?.poll && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">משיכה מ-n8n (מעקף זמני)</h3>
+          <ul className="space-y-1 text-sm">
+            <StatusLine ok={Boolean(status.poll.host && status.poll.keySet)}>
+              {status.poll.host ? (
+                <>
+                  מושכים מ-<code dir="ltr">{status.poll.host}</code>
+                </>
+              ) : status.poll.urlSet ? (
+                "כתובת המשיכה לא תקינה (צריכה להתחיל ב-https://)"
+              ) : (
+                "חסרה כתובת המשיכה"
+              )}{" "}
+              (סוד <code dir="ltr">{MONDAY_WEBHOOK_POLL.urlSecret}</code>)
+              {!status.poll.keySet && (
+                <>
+                  . חסר המפתח (סוד <code dir="ltr">{MONDAY_WEBHOOK_POLL.keySecret}</code>)
+                </>
+              )}
+            </StatusLine>
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            n8n מוחק כל התראה ברגע שהיא נמשכת. המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={pollOnce} disabled={polling || !status.poll.host || !status.poll.keySet}>
+              {polling ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+              משיכה עכשיו
+            </Button>
+            <Button
+              type="button"
+              variant={auto ? "default" : "outline"}
+              onClick={() => setAuto((v) => !v)}
+              disabled={!status.poll.host || !status.poll.keySet}
+              aria-pressed={auto}
+            >
+              {auto ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+              {auto ? "עצירת המשיכה האוטומטית" : "הפעלת משיכה אוטומטית"}
+            </Button>
+          </div>
+          {pollResult && (
+            <p className="text-sm text-muted-foreground">
+              משיכה אחרונה {timeText(pollResult.at)}: {pollText(pollResult)}
+            </p>
+          )}
+          {pollError && (
+            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm text-destructive">
+              {pollError}
+            </p>
+          )}
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">
