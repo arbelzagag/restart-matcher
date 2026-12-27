@@ -184,7 +184,7 @@ export default function ReportsScreen() {
         );
       case "cancels":
         return (
-          <Section key={id} {...common} title="מי ביטל הרצאות" subtitle={m.cancelled.value === 1 ? "הרצאה אחת בוטלה או לא התקיימה" : `${m.cancelled.value} הרצאות בוטלו או לא התקיימו`}>
+          <Section key={id} {...common} title="מי ביטל הרצאות" subtitle={m.cancelled.value === 0 ? "אף הרצאה לא בוטלה בתקופה" : m.cancelled.value === 1 ? "הרצאה אחת בוטלה או לא התקיימה" : `${m.cancelled.value} הרצאות בוטלו או לא התקיימו`}>
             <BarList rows={report.cancelReasons} color="bg-rose-600" empty="אין הרצאות שבוטלו בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
           </Section>
         );
