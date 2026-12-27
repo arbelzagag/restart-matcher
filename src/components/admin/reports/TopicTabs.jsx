@@ -2,6 +2,8 @@
 // לפי אותה תקופה ואותם מסננים שנבחרו למעלה. לחיצה על כל מספר פותחת את הפניות שמאחוריו.
 import { useMemo } from "react";
 import { metricContext, measure, measureSeries, lecturerAnswerTable, pct } from "@/lib/report-metrics";
+import { formatMoney } from "@/lib/reports";
+import { tiersFromStored } from "@/lib/payment-split";
 import { Section, BarList, GroupedBars, StatTile, AnswersTable } from "./ReportCards";
 
 const LOG_SINCE = "19/12/2026";
@@ -128,17 +130,83 @@ function LecturersTab({ ctx, period, open }) {
   );
 }
 
+function MoneyTab({ ctx, period, grain, onGrain, open, yearStart }) {
+  const revenue = measure(ctx, "revenue", period);
+  const closed = measure(ctx, "closedPaid", period);
+  const due = measure(ctx, "lecturerDue", period);
+  const paid = measure(ctx, "lecturerPaid", period);
+  const openPay = measure(ctx, "lecturerOpen", period, { breakdown: "lecturer" });
+  const sent = measure(ctx, "feedbackSent", period);
+  const filled = measure(ctx, "feedbackFilled", period);
+  const withAttendees = filled.events.filter((e) => e.hasAttendees);
+  const series = measureSeries(ctx, ["revenue", "closedPaid"], period, grain, yearStart);
+  return (
+    <>
+      <section aria-label="כסף ומשוב במספרים" className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="הכנסות מהרצאות שהתקיימו" value={revenue.sum} money of={`${revenue.value} הרצאות בתשלום`} onOpen={() => open("הרצאות בתשלום שהתקיימו", revenue.ids)} />
+        <StatTile label="הושלמו (שולמו / סיום טיפול)" value={closed.value} note="לפי היום שבו סומן" onOpen={() => open("פניות שהושלמו", closed.ids)} />
+        <StatTile label="מגיע למרצים" value={due.sum} money of={`שולם ${formatMoney(paid.sum)} · נותר ${formatMoney(due.sum - paid.sum)}`} note="לפי מה שנקבע להרצאה, או לפי מפתח התשלומים" onOpen={() => open("הרצאות שמגיע עליהן תשלום למרצה", due.ids)} />
+        <StatTile label="משובים שמולאו" value={filled.value} of={ofText(filled.value, sent.value, "משובים שנשלחו")} note={withAttendees.length ? `ממוצע ${Math.round(filled.sum / withAttendees.length)} משתתפים בהרצאה` : ""} onOpen={() => open("משובים שמולאו", filled.ids)} />
+      </section>
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Section wide title="הרצאות לאורך זמן: התקיימו בתשלום והושלמו">
+          <GrainSelect value={grain} onChange={onGrain} />
+          <GroupedBars
+            series={series}
+            metrics={[{ id: "revenue", label: "התקיימו בתשלום", color: "bg-primary" }, { id: "closedPaid", label: "הושלמו", color: "bg-emerald-500" }]}
+            onOpen={(b, m) => open(`${m.label} · ${b.label}`, b.values[m.id].ids, m.id === "revenue" ? `הכנסות: ${formatMoney(b.values.revenue.sum)}` : undefined)}
+            empty="אין הרצאות בתקופה הזו"
+          />
+        </Section>
+        <Section title="עוד לא שולם למרצים" subtitle={openPay.value ? `${openPay.value} הרצאות · ${formatMoney(openPay.sum)}` : "הכול שולם"}>
+          <BarList rows={openPay.groups.map((g) => ({ ...g, label: `${g.label} · ${formatMoney(g.sum)}` }))} color="bg-amber-500" empty="אין תשלומים פתוחים למרצים בתקופה הזו" onOpen={(r) => open(`עוד לא שולם · ${r.label}`, r.ids)} />
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function OpsTab({ ctx, period, open }) {
+  const joined = measure(ctx, "lecturersJoined", period, { breakdown: "stage" });
+  const signed = measure(ctx, "consentsSigned", period);
+  const acts = measure(ctx, "actions", period, { breakdown: "actor" });
+  const admin = acts.groups.find((g) => g.key === "admin")?.value || 0;
+  const assigned = new Set(acts.events.filter((e) => e.actor === "admin" && e.oppId).map((e) => e.oppId)).size;
+  return (
+    <>
+      <section aria-label="תפעול במספרים" className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="מרצים שהצטרפו" value={joined.value} note="מרצים שנוספו למאגר בתקופה" />
+        <StatTile label="אישרו מסמכי הסכמה" value={signed.value} note="מרצים שאישרו בתקופה (פרטיות ותנאים)" />
+        <StatTile label="פעולות במערכת" value={acts.value} note="שינויים בפניות ובבקשות זמינות" since={LOG_SINCE} onOpen={() => open("פניות שהיו בהן פעולות", acts.ids)} />
+        <StatTile label="פעולות של ניר לכל פנייה" value={assigned ? Math.round((admin / assigned) * 10) / 10 : 0} note={assigned ? `${admin} פעולות ב־${assigned} פניות` : "אין פעולות בתקופה"} since={LOG_SINCE} />
+      </section>
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Section title="מי עושה את העבודה" subtitle="כל השינויים בפניות ובבקשות הזמינות, לפי מי שביצע אותם.">
+          <BarList rows={acts.groups} empty="אין פעולות בתקופה הזו" onOpen={(r) => open(`פעולות · ${r.label}`, r.ids)} />
+        </Section>
+        <Section title="מרצים חדשים לפי שלב" subtitle="השלב שבו הם נמצאים היום במאגר.">
+          <BarList rows={joined.groups} color="bg-sky-600" empty="לא הצטרפו מרצים בתקופה הזו" onOpen={() => {}} />
+        </Section>
+      </div>
+    </>
+  );
+}
+
 export const TABS = [
   { id: "overview", label: "סקירה" },
   { id: "lectures", label: "הרצאות" },
   { id: "inquiries", label: "פניות" },
   { id: "lecturers", label: "מרצים" },
+  { id: "money", label: "כסף ומשוב" },
+  { id: "ops", label: "תפעול" },
 ];
 
-export default function TopicTab({ tab, fd, lecturers, ...rest }) {
-  const ctx = useMemo(() => metricContext(fd, lecturers), [fd, lecturers]);
+export default function TopicTab({ tab, fd, lecturers, paymentTiers, ...rest }) {
+  const ctx = useMemo(() => metricContext(fd, lecturers, { tiers: tiersFromStored(paymentTiers) }), [fd, lecturers, paymentTiers]);
   if (tab === "lectures") return <LecturesTab ctx={ctx} {...rest} />;
   if (tab === "inquiries") return <InquiriesTab ctx={ctx} {...rest} />;
   if (tab === "lecturers") return <LecturersTab ctx={ctx} {...rest} />;
+  if (tab === "money") return <MoneyTab ctx={ctx} {...rest} />;
+  if (tab === "ops") return <OpsTab ctx={ctx} {...rest} />;
   return null;
 }

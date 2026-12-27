@@ -186,12 +186,12 @@ export function GroupedBars({ series, metrics, onOpen, empty = "אין נתונ�
 }
 
 // מספר עם ״מתוך״ — למשל 7 בוטלו מתוך 33 שתוכננו. לחיצה פותחת את הרשומות.
-export function StatTile({ label, value, of, note, tone, onOpen, since }) {
+export function StatTile({ label, value, of, note, tone, onOpen, since, money }) {
   const color = tone === "bad" ? "text-rose-700" : tone === "good" ? "text-emerald-700" : "text-foreground";
   return (
-    <button type="button" onClick={onOpen} disabled={!onOpen || !value} className="surface-card flex min-w-0 flex-col gap-1 p-5 text-right transition-colors enabled:hover:bg-accent/40">
+    <button type="button" onClick={onOpen} disabled={!onOpen || !value} className="surface-card disabled:cursor-default flex min-w-0 flex-col gap-1 p-5 text-right transition-colors enabled:hover:bg-accent/40">
       <span className="text-[15px] text-muted-foreground">{label}</span>
-      <span className={`text-[34px] font-bold leading-tight ${color}`}>{Number(value || 0).toLocaleString("he-IL")}</span>
+      <span className={`text-[34px] font-bold leading-tight ${color}`}>{money ? `₪${Number(value || 0).toLocaleString("he-IL")}` : Number(value || 0).toLocaleString("he-IL")}</span>
       {of && <span className="text-[14px] font-semibold text-foreground/80">{of}</span>}
       {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
       {since && <span className="text-[12px] text-muted-foreground">נספר מ־{since}</span>}

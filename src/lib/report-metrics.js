@@ -3,13 +3,14 @@
 // בונה הדוחות העתידי ישתמש באותם METRICS ו-BREAKDOWNS, בלי לכתוב את החישובים מחדש.
 import { labelOf } from "@/lib/enum-labels";
 import { isFreeRecord } from "@/lib/client-paid";
+import { defaultLecturerFee, SPLIT_TIERS } from "@/lib/payment-split";
 import { dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost, isScheduled } from "@/lib/reports";
 
 // ---------- יומן הפעילות ----------
 
 // שורת שינוי ביומן נכתבת כך: ״תווית: ⁨לפני⁩ ← ⁨אחרי⁩״ (ראו schema/activity-log.server.js).
 // התוויות כאן חייבות להתאים ל-FIELD_LABELS שם.
-const LOG_LABEL = { answer: "תשובת המרצה", alt: "מועד חלופי", confirmed: "מועד מאושר", date: "תאריך", time: "שעה" };
+const LOG_LABEL = { answer: "תשובת המרצה", alt: "מועד חלופי", confirmed: "מועד מאושר", date: "תאריך", time: "שעה", clientPay: "תשלום לקוח" };
 const EMPTY = "ריק";
 const ANSWER = { available: labelOf("availability_request_status", "available"), unavailable: labelOf("availability_request_status", "unavailable") };
 
@@ -51,8 +52,31 @@ export function dateChangeEvents(fd) {
     .map((l) => ({ key: l.id, oppId: l.opportunity_id, day: dayOf(l.created_date), afterAssignment: l.after_assignment === true, actor: l.actor_kind || "" }));
 }
 
+// הפנייה הושלמה: ״הלקוח שילם״ או ״סיום טיפול״. היום — מהיומן (מ-19/12); בלי שורה ביומן — יום העדכון האחרון.
+export function closedPaidEvents(fd) {
+  const PAID = labelOf("payment_status", "paid");
+  const byOpp = new Map();
+  for (const l of fd.logs) {
+    if (l.entity !== "Opportunity") continue;
+    if (!changesOf(l).some((c) => c.label === LOG_LABEL.clientPay && c.after === PAID)) continue;
+    const day = dayOf(l.created_date);
+    if (!byOpp.has(l.opportunity_id) || byOpp.get(l.opportunity_id) < day) byOpp.set(l.opportunity_id, day);
+  }
+  return fd.opportunities
+    .filter(isClosedRecord)
+    .map((o) => ({ ...oppEvent(o, byOpp.get(o.id) || dayOf(o.updated_date)), amount: isFreeRecord(o) ? 0 : Number(o.quoted_amount) || 0 }));
+}
+
+// התגמול למרצה: מה שניר קבע להרצאה, או לפי מפתח התשלומים.
+export const lecturerFeeOf = (o, tiers = SPLIT_TIERS) => {
+  if (o.lecturer_fee !== null && o.lecturer_fee !== undefined && o.lecturer_fee !== "") return Number(o.lecturer_fee) || 0;
+  if (isFreeRecord(o)) return 0;
+  return defaultLecturerFee(o.quoted_amount, tiers) || 0;
+};
+
 // ---------- המדדים ----------
 
+const isClosedRecord = (o) => o.sales_status === "approved" && o.operational_status === "completed" && o.client_payment_status === "paid";
 const oppEvent = (o, day) => ({ key: o.id, oppId: o.id, lecturerId: o.assigned_lecturer_id || "", day });
 const sentChecks = (fd) => fd.checks.filter((c) => c.delivery_status && c.delivery_status !== "draft");
 const checkEvent = (c) => ({ key: c.id, oppId: c.opportunity_id, lecturerId: c.lecturer_id, day: dayOf(c.sent_at || c.created_date), answer: c.availability_request_status });
@@ -71,6 +95,18 @@ export const METRICS = {
   noReply: { label: "עוד לא ענו", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "pending").map(checkEvent) },
   altProposed: { label: "הציעו מועד אחר", group: "lecturers", events: altProposalEvents },
   withdrawals: { label: "חזרו בהם", group: "lecturers", since: "2026-12-19", events: withdrawalEvents },
+  // כסף ומשוב
+  revenue: { label: "הכנסות מהרצאות שהתקיימו", group: "money", events: (fd) => fd.opportunities.filter((o) => isHeld(o) && !isFreeRecord(o) && Number(o.quoted_amount) > 0).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: Number(o.quoted_amount) })) },
+  closedPaid: { label: "הושלמו (שולמו / סיום טיפול)", group: "money", events: closedPaidEvents },
+  lecturerDue: { label: "מגיע למרצים", group: "money", events: (fd, ctx) => fd.opportunities.filter((o) => isHeld(o) && o.assigned_lecturer_id).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: lecturerFeeOf(o, ctx.tiers), status: o.lecturer_payment_status || "pending" })).filter((e) => e.amount > 0) },
+  lecturerPaid: { label: "שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => e.status === "paid") },
+  lecturerOpen: { label: "עוד לא שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => !["paid", "not_required"].includes(e.status)) },
+  feedbackSent: { label: "משובים שנשלחו", group: "money", events: (fd) => fd.feedback.filter((f) => f.sent_at || f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.sent_at || f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.sent_at || f.submitted_at) })) },
+  feedbackFilled: { label: "משובים שמולאו", group: "money", events: (fd) => fd.feedback.filter((f) => f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.submitted_at), amount: Number(f.attendees_count) || 0, hasAttendees: Number(f.attendees_count) > 0 })) },
+  // תפעול
+  lecturersJoined: { label: "מרצים שהצטרפו", group: "ops", events: (fd) => (fd.lecturers || []).map((l) => ({ key: l.id, lecturerId: l.id, day: dayOf(l.created_date), stage: l.lecturer_stage || "" })) },
+  consentsSigned: { label: "מרצים שחתמו על המדיניות", group: "ops", events: (fd) => [...new Map((fd.consents || []).filter((c) => c.accepted_at).map((c) => [c.lecturer_id, { key: c.lecturer_id, lecturerId: c.lecturer_id, day: dayOf(c.accepted_at) }])).values()] },
+  actions: { label: "פעולות במערכת", group: "ops", since: "2026-12-19", events: (fd) => fd.logs.map((l) => ({ key: l.id, oppId: l.opportunity_id, lecturerId: l.lecturer_id || "", day: dayOf(l.created_date), actor: l.actor_kind || "" })) },
 };
 
 // ---------- חלוקות ----------
@@ -89,13 +125,15 @@ export const BREAKDOWNS = {
   lossReason: { label: "סיבת אובדן", key: (ev, ctx) => oppOf(ctx, ev).loss_reason || "", name: (k) => labelOf("loss_reason", k) || k },
   answer: { label: "תשובת המרצה", key: (ev) => ev.answer || "", name: (k) => ANSWER_LABEL[k] || k },
   afterAssignment: { label: "לפני / אחרי שיבוץ", key: (ev) => (ev.afterAssignment ? "after" : "before"), name: (k) => (k === "after" ? "אחרי ששובץ מרצה" : "לפני השיבוץ") },
+  stage: { label: "שלב במאגר", key: (ev) => ev.stage || "", name: (k) => labelOf("lecturer_stage", k) || k },
   actor: { label: "מי שינה", key: (ev) => ev.actor || "", name: (k) => ACTOR[k] || k },
 };
 
 // ---------- חישוב ----------
 
-export function metricContext(fd, lecturers = []) {
+export function metricContext(fd, lecturers = [], { tiers = SPLIT_TIERS } = {}) {
   return {
+    tiers,
     fd,
     oppById: new Map(fd.opportunities.map((o) => [o.id, o])),
     accounts: fd.accounts,
@@ -105,7 +143,7 @@ export function metricContext(fd, lecturers = []) {
 }
 
 const eventsOf = (ctx, id) => {
-  if (!ctx.cache.has(id)) ctx.cache.set(id, METRICS[id].events(ctx.fd).filter((e) => e.day));
+  if (!ctx.cache.has(id)) ctx.cache.set(id, METRICS[id].events(ctx.fd, ctx).filter((e) => e.day));
   return ctx.cache.get(id);
 };
 
@@ -114,7 +152,7 @@ const idsOf = (events) => [...new Set(events.map((e) => e.oppId).filter(Boolean)
 // כמה אירועים בתקופה, ואם ביקשו — מחולקים לפי מאפיין (מהגדול לקטן; ״לא צוין״ בסוף).
 export function measure(ctx, id, period, { breakdown } = {}) {
   const events = eventsOf(ctx, id).filter((e) => inRange(e.day, period));
-  const res = { id, label: METRICS[id].label, value: events.length, ids: idsOf(events), events };
+  const res = { id, label: METRICS[id].label, value: events.length, sum: events.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(events), events };
   if (breakdown) {
     const b = BREAKDOWNS[breakdown];
     const groups = new Map();
@@ -123,7 +161,7 @@ export function measure(ctx, id, period, { breakdown } = {}) {
       (groups.get(k) || groups.set(k, []).get(k)).push(e);
     }
     res.groups = [...groups.entries()]
-      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : "לא צוין", value: evs.length, ids: idsOf(evs) }))
+      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : "לא צוין", value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }))
       .sort((a, b2) => (a.key === "") - (b2.key === "") || b2.value - a.value);
   }
   return res;
@@ -141,7 +179,7 @@ export function measureSeries(ctx, ids, period, grain = "auto", yearStart = 1) {
     ...b,
     values: Object.fromEntries(ids.map((id) => {
       const evs = eventsOf(ctx, id).filter((e) => inRange(e.day, b));
-      return [id, { value: evs.length, ids: idsOf(evs) }];
+      return [id, { value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }];
     })),
   }));
 }

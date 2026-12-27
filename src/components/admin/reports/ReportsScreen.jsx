@@ -298,6 +298,7 @@ export default function ReportsScreen() {
           tab={tab}
           fd={report.fd}
           lecturers={data.lecturers}
+          paymentTiers={data.paymentTiers}
           period={period}
           grain={view.grain}
           onGrain={(g) => setView({ grain: g })}

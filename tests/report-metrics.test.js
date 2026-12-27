@@ -109,3 +109,52 @@ describe("metrics", () => {
     expect(pct(1, 0)).toBeNull();
   });
 });
+
+describe("money, feedback and operations", () => {
+  function moneyData() {
+    const d = data();
+    d.opportunities.push(
+      // הושלמה: התקיימה ושולמה. תגמול לפי המפתח (2000 → 75% = 1500), עוד לא שולם למרצה
+      opp({ id: "m1", sales_status: "approved", operational_status: "completed", confirmed_datetime: "2026-12-08T10:00", assigned_lecturer_id: "L1", quoted_amount: 2000, client_payment_status: "paid", updated_date: "2026-12-25T08:00:00" }),
+      // התקיימה, ניר קבע תגמול 900, שולם למרצה
+      opp({ id: "m2", sales_status: "approved", operational_status: "completed", confirmed_datetime: "2026-12-09T10:00", assigned_lecturer_id: "L2", quoted_amount: 1000, lecturer_fee: 900, lecturer_payment_status: "paid" }),
+      // התנדבות — אין הכנסה ואין תגמול
+      opp({ id: "m3", sales_status: "approved", operational_status: "completed", confirmed_datetime: "2026-12-11T10:00", assigned_lecturer_id: "L2", is_volunteer: true }),
+    );
+    d.logs.push({ id: "g9", entity: "Opportunity", record_id: "m1", opportunity_id: "m1", actor_kind: "admin", changes: [ch("תשלום לקוח", "ממתין לתשלום", "שולם")], created_date: "2026-12-21T09:00:00" });
+    d.feedback = [
+      { opportunity_id: "m1", sent_at: "2026-12-08T20:00:00", submitted_at: "2026-12-09T08:00:00", rating: 5, attendees_count: 40 },
+      { opportunity_id: "m2", sent_at: "2026-12-09T20:00:00" },
+    ];
+    d.lecturers = [{ id: "L1", full_name: "דנה", lecturer_stage: "active", created_date: "2026-11-01T08:00:00" }, { id: "L2", full_name: "אבי", lecturer_stage: "onboarding", created_date: "2026-12-10T08:00:00" }];
+    d.consents = [{ lecturer_id: "L2", accepted_at: "2026-12-12T08:00:00" }, { lecturer_id: "L2", accepted_at: "2026-12-13T08:00:00" }];
+    return d;
+  }
+
+  it("sums revenue and lecturer pay, and finds closed lectures by the day they were marked", () => {
+    const ctx = ctxOf(moneyData());
+    expect(measure(ctx, "revenue", DEC).sum).toBe(3000);
+    const closed = measure(ctx, "closedPaid", DEC);
+    expect(closed.events.map((e) => [e.oppId, e.day])).toEqual([["m1", "2026-12-21"]]);
+    expect(measure(ctx, "lecturerDue", DEC).sum).toBe(2400);
+    expect(measure(ctx, "lecturerPaid", DEC).sum).toBe(900);
+    expect(measure(ctx, "lecturerOpen", DEC).sum).toBe(1500);
+  });
+
+  it("counts feedback sent and filled, with attendees", () => {
+    const ctx = ctxOf(moneyData());
+    expect(measure(ctx, "feedbackSent", DEC).value).toBe(2);
+    const filled = measure(ctx, "feedbackFilled", DEC);
+    expect([filled.value, filled.sum]).toEqual([1, 40]);
+  });
+
+  it("counts lecturers who joined and signed, and actions by who did them", () => {
+    const ctx = ctxOf(moneyData());
+    const joined = measure(ctx, "lecturersJoined", DEC, { breakdown: "stage" });
+    expect(joined.groups.map((g) => [g.label, g.value])).toEqual([["בקליטה", 1]]);
+    expect(measure(ctx, "consentsSigned", DEC).value).toBe(1);
+    const acts = measure(ctx, "actions", DEC, { breakdown: "actor" });
+    expect(acts.value).toBe(6);
+    expect(acts.groups[0]).toMatchObject({ label: "ניר / מנהל", value: 3 });
+  });
+});
