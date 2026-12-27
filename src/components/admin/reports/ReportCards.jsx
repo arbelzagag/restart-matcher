@@ -143,3 +143,109 @@ export function LecturersTable({ rows, onOpen }) {
     </div>
   );
 }
+
+// גרף עמודות לכמה מדדים זה לצד זה (למשל: פניות שנכנסו / נסגרו / לא יצאו לפועל). לחיצה על עמודה פותחת את הרשומות.
+export function GroupedBars({ series, metrics, onOpen, empty = "אין נתונים בתקופה הזו" }) {
+  const max = Math.max(1, ...series.flatMap((b) => metrics.map((m) => b.values[m.id].value)));
+  if (!series.some((b) => metrics.some((m) => b.values[m.id].value))) return <Empty>{empty}</Empty>;
+  const width = Math.max(34, metrics.length * 22 + 14);
+  return (
+    <div>
+      <div className="flex flex-wrap gap-4 pb-2 text-[13px] text-muted-foreground">
+        {metrics.map((m) => <span key={m.id} className="flex items-center gap-1.5"><span className={`h-3 w-3 rounded-sm ${m.color}`} />{m.label}</span>)}
+      </div>
+      <div className="overflow-x-auto">
+        <div className="flex h-[220px] items-end gap-3 border-b border-border" style={{ minWidth: series.length * width }}>
+          {series.map((b) => (
+            <div key={b.start} className="flex h-full flex-1 items-end justify-center gap-1">
+              {metrics.map((m) => {
+                const v = b.values[m.id];
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!v.value}
+                    onClick={() => onOpen(b, m)}
+                    aria-label={`${b.label} · ${m.label}: ${v.value}`}
+                    className="group flex h-full w-full max-w-[22px] flex-col items-center justify-end gap-0.5"
+                  >
+                    <span className="text-[11px] font-bold text-foreground">{v.value || ""}</span>
+                    <span className={`block w-full rounded-t-md ${m.color} group-enabled:group-hover:opacity-80`} style={{ height: `${(v.value / max) * 85}%` }} />
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-3 pt-1.5 text-[12px] text-muted-foreground" style={{ minWidth: series.length * width }}>
+          {series.map((b) => <span key={b.start} className="flex-1 text-center">{b.label}</span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// מספר עם ״מתוך״ — למשל 7 בוטלו מתוך 33 שתוכננו. לחיצה פותחת את הרשומות.
+export function StatTile({ label, value, of, note, tone, onOpen, since }) {
+  const color = tone === "bad" ? "text-rose-700" : tone === "good" ? "text-emerald-700" : "text-foreground";
+  return (
+    <button type="button" onClick={onOpen} disabled={!onOpen || !value} className="surface-card flex min-w-0 flex-col gap-1 p-5 text-right transition-colors enabled:hover:bg-accent/40">
+      <span className="text-[15px] text-muted-foreground">{label}</span>
+      <span className={`text-[34px] font-bold leading-tight ${color}`}>{Number(value || 0).toLocaleString("he-IL")}</span>
+      {of && <span className="text-[14px] font-semibold text-foreground/80">{of}</span>}
+      {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+      {since && <span className="text-[12px] text-muted-foreground">נספר מ־{since}</span>}
+    </button>
+  );
+}
+
+const ANSWER_COLS = [
+  { id: "asked", label: "נשאלו" },
+  { id: "available", label: "יכלו" },
+  { id: "unavailable", label: "לא יכלו" },
+  { id: "noReply", label: "לא ענו" },
+  { id: "altProposed", label: "הציעו מועד אחר" },
+  { id: "withdrawals", label: "חזרו בהם" },
+  { id: "held", label: "הרצאות שהתקיימו" },
+];
+
+// טבלת מרצים: כמה נשאלו, מה ענו, ומה קרה אחר כך. כל מספר פותח את הפניות. שורת סיכום בסוף.
+export function AnswersTable({ table, onOpen }) {
+  if (!table.rows.length) return <Empty>לא נשלחו בקשות זמינות ולא התקיימו הרצאות בתקופה הזו</Empty>;
+  const cell = (r, c, bold) => {
+    const v = r[c.id];
+    const share = c.id !== "asked" && c.id !== "held" && r.asked.value ? Math.round((v.value / r.asked.value) * 100) : null;
+    return (
+      <td key={c.id} className={`py-2.5 pe-3 ${bold ? "font-bold" : ""}`}>
+        {v.value ? (
+          <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => onOpen(r, c)}>{v.value}</button>
+        ) : "0"}
+        {share !== null && v.value > 0 && ["available", "unavailable", "noReply"].includes(c.id) && <span className="text-[12px] text-muted-foreground"> ({share}%)</span>}
+      </td>
+    );
+  };
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[760px] text-[15px]">
+        <thead>
+          <tr className="border-b border-border text-right text-[13px] text-muted-foreground">
+            <th scope="col" className="py-2 pe-3 font-semibold">מרצה</th>
+            {ANSWER_COLS.map((c) => <th key={c.id} scope="col" className="py-2 pe-3 font-semibold">{c.label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r) => (
+            <tr key={r.id} className="border-b border-border/70">
+              <th scope="row" className="py-2.5 pe-3 text-right font-bold">{r.name}</th>
+              {ANSWER_COLS.map((c) => cell(r, c))}
+            </tr>
+          ))}
+          <tr className="bg-muted/50">
+            <th scope="row" className="py-2.5 pe-3 text-right font-bold">{table.total.name}</th>
+            {ANSWER_COLS.map((c) => cell(table.total, c, true))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}

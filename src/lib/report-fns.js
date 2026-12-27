@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth-middleware";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const LIMIT = 5000;
-const all = async (E, query = {}) => rowsOf(await E.filter(query, { limit: LIMIT }));
+const all = async (E, query = {}, sort) => rowsOf(await E.filter(query, sort ? { sort, limit: LIMIT } : { limit: LIMIT }));
 const pick = (row, fields) => Object.fromEntries(fields.map((f) => [f, row[f] ?? null]));
 
 const OPP_FIELDS = [
@@ -14,19 +14,22 @@ const OPP_FIELDS = [
   "assigned_lecturer_id", "quoted_amount", "is_volunteer", "no_client_charge", "client_payment_status",
   "loss_reason", "not_held_reason", "lead_source", "lecture_format", "client_rating",
 ];
-const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date"];
+const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date", "alt_datetime", "answered_by"];
+// יומן הפעילות (מ-19/12/2026): רק שינויים בפניות ובבקשות זמינות, ורק השדות שהדוחות צריכים.
+const LOG_FIELDS = ["id", "entity", "record_id", "opportunity_id", "lecturer_id", "actor_kind", "fields", "changes", "after_assignment", "created_date"];
 
 export const adminLoadReportData = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
     const E = context.getBase44().asServiceRole.entities;
-    const [opportunities, accounts, checks, feedback, lecturers] = await Promise.all([
+    const [opportunities, accounts, checks, feedback, lecturers, logs] = await Promise.all([
       all(E.Opportunity),
       all(E.Account),
       all(E.AvailabilityCheck),
       all(E.LectureFeedback, { submitted_at: { $exists: true } }),
       all(E.Lecturer),
+      all(E.ActivityLog, { entity: { $in: ["Opportunity", "AvailabilityCheck"] }, action: "update" }, "-created_date").catch(() => []),
     ]);
     return {
       loadedAt: new Date().toISOString(),
@@ -35,7 +38,8 @@ export const adminLoadReportData = createServerFn({ method: "GET" })
       checks: checks.map((c) => pick(c, CHECK_FIELDS)),
       feedback: feedback.map((f) => pick(f, ["opportunity_id", "rating", "submitted_at"])),
       lecturers: lecturers.map((l) => pick(l, ["id", "full_name"])),
+      logs: logs.map((l) => pick(l, LOG_FIELDS)),
       // אם הגענו לתקרה — המסך מציין שהנתונים חלקיים.
-      truncated: [opportunities, checks].some((r) => r.length >= LIMIT),
+      truncated: [opportunities, checks, logs].some((r) => r.length >= LIMIT),
     };
   });

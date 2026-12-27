@@ -13,6 +13,7 @@ import PeriodPicker from "./PeriodPicker";
 import FilterBar from "./FilterBar";
 import DrillSheet from "./DrillSheet";
 import { KpiCard, Section, TrendChart, BarList, LecturersTable } from "./ReportCards";
+import TopicTab, { TABS } from "./TopicTabs";
 
 // הנתונים נטענים מחדש בכל כניסה למסך, בחזרה ללשונית ובכל 5 דקות — כך המספרים תמיד לפי המצב בפועל.
 const REFRESH_MS = 5 * 60_000;
@@ -77,6 +78,7 @@ export default function ReportsScreen() {
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState(false);
   const [drill, setDrill] = useState(null);
+  const [tab, setTab] = useState("overview");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -261,9 +263,9 @@ export default function ReportsScreen() {
               </form>
             </PopoverContent>
           </Popover>
-          <button type="button" className={editing ? `${btn} border-primary bg-primary text-primary-foreground` : btn} onClick={() => setEditing((e) => !e)}>
+          {tab === "overview" && <button type="button" className={editing ? `${btn} border-primary bg-primary text-primary-foreground` : btn} onClick={() => setEditing((e) => !e)}>
             {editing ? <><Check className="h-4 w-4" /> סיום עריכה</> : <><Pencil className="h-4 w-4" /> עריכת המסך</>}
-          </button>
+          </button>}
           <Popover>
             <PopoverTrigger asChild><button type="button" className={btn}><Download className="h-4 w-4" /> ייצוא</button></PopoverTrigger>
             <PopoverContent dir="rtl" align="end" className="w-[240px] p-2">
@@ -275,6 +277,36 @@ export default function ReportsScreen() {
       </header>
 
       <div className="no-print mt-4"><FilterBar filters={view.filters} lecturers={data.lecturers} onChange={(f) => setView({ filters: f })} /></div>
+
+      <div role="tablist" aria-label="נושאי הדוח" className="no-print mt-4 flex gap-1 overflow-x-auto border-b border-border">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => { setTab(t.id); setEditing(false); }}
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[16px] font-semibold ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab !== "overview" && (
+        <TopicTab
+          tab={tab}
+          fd={report.fd}
+          lecturers={data.lecturers}
+          period={period}
+          grain={view.grain}
+          onGrain={(g) => setView({ grain: g })}
+          yearStart={prefs.yearStart}
+          open={open}
+        />
+      )}
+
+      {tab === "overview" && <>
 
       <section className="mt-5 rounded-2xl bg-primary px-6 py-4 text-[18px] leading-relaxed text-primary-foreground">
         <b>בקצרה:</b> {report.summary}
@@ -329,6 +361,8 @@ export default function ReportsScreen() {
           </div>
         </section>
       )}
+
+      </>}
 
       <p className="mt-6 text-[13px] text-muted-foreground">
         הרצאות נספרות לפי תאריך ההרצאה, ופניות לפי תאריך הפתיחה. פניות שיובאו מ־Monday נספרות לפי יום הייבוא.
