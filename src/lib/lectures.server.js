@@ -6,6 +6,7 @@
 // (process.server.js: assigned / completed / not_held), ולכן המיון והסינון לפי תאריך נעשים עליו.
 // הרצאה שבוטלה אחרי שיבוץ שומרת את המרצה ואת המועד, ומוצגת בארכיון עם סיבת הביטול.
 // פנייה שבוטלה לפני שיבוץ לא הפכה להרצאה — היא מוצגת בארכיון בתצוגה נפרדת (״בוטלו ← לפני שיבוץ״, DROP_TYPES).
+import { PAID, isClosedRecord, isFreeRecord } from "@/lib/client-paid";
 import { SCOPE_ENABLED, SHOWN_ORGS, SHOWN_FROM } from "@/lib/display-scope";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -40,7 +41,7 @@ const isDropped = (o) => o.sales_status === "did_not_happen" || (o.operational_s
 const FIELDS = [
   "id", "account_id", "sales_status", "operational_status", "confirmed_datetime", "completed_at", "requested_date", "requested_time",
   "requested_topic", "assigned_lecturer_id", "confirmed_location", "requested_location", "lecture_format",
-  "actual_attendees", "loss_reason", "requester_name",
+  "actual_attendees", "loss_reason", "requester_name", "client_payment_status", "is_volunteer", "no_client_charge",
 ];
 
 function baseQuery({ kinds, lecturerIds }) {
@@ -113,6 +114,8 @@ function lectureView(o, orgOf) {
     format: o.lecture_format || "",
     actualAttendees: o.actual_attendees ?? null,
     lossReason: o.loss_reason || "",
+    closed: isClosedRecord(o),
+    free: isFreeRecord(o),
   };
 }
 
@@ -147,10 +150,12 @@ export async function lecturesInRange(service, { from, to, lecturerIds }) {
 // ארכיון: עמוד אחד + מספר התוצאות הכולל, לפי המסננים. sort: desc = האחרונה קודם.
 // stage: after = הרצאות (ברירת המחדל); before = פניות שבוטלו לפני שיבוץ (DROP_TYPES), dropType = סוג אחד או all.
 // בתצוגת before אין kinds ואין סינון מרצים, והתאריך הוא המועד המבוקש.
-export async function lecturesPage(service, { page, pageSize, kinds, lecturerIds, from, to, format, reasons, q, sort, stage = "after", dropType = "all" }) {
+export async function lecturesPage(service, { page, pageSize, kinds, lecturerIds, from, to, format, reasons, q, sort, stage = "after", dropType = "all", completed = false }) {
   const E = service.entities;
   const dropped = stage === "before";
   const query = dropped ? {} : baseQuery({ kinds, lecturerIds });
+  // ״הושלמו״: רק הרצאות שהתקיימו ונסגרו (client-paid.js).
+  if (completed && !dropped) Object.assign(query, { operational_status: "completed", client_payment_status: PAID });
   const dateField = dropped ? "requested_date" : "confirmed_datetime";
   const range = {};
   // המועד המבוקש הוא תאריך בלבד (YYYY-MM-DD); המועד המאושר כולל שעה — לכן גבול עליון לא כולל של היום שאחרי.

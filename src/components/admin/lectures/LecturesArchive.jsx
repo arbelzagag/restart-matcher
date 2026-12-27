@@ -4,7 +4,7 @@ import { AlertCircle, ArrowDownUp, CalendarCheck, Check, Loader2, Search, Search
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination } from "@/components/Pagination";
 import { adminLecturesArchive } from "@/lib/lectures-fns";
-import { ARCHIVE_STATUS, CANCEL_STAGES, DROP_TYPE_OPTIONS, isDroppedView, kindsForArchive } from "@/lib/lectures";
+import { ARCHIVE_STATUS, CANCEL_STAGES, DROP_TYPE_OPTIONS, isCompletedView, isDroppedView, kindsForArchive } from "@/lib/lectures";
 import { DEFAULT_ARCHIVE } from "@/lib/lectures-prefs";
 import { optionsOf } from "@/lib/enum-labels";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dropped = isDroppedView(f);
+  const completed = isCompletedView(f);
   const request = {
     page: f.page,
     pageSize: PAGE_SIZE,
@@ -62,6 +63,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
     sort: f.sort,
     stage: dropped ? "before" : "after",
     dropType: dropped ? f.dropType : "all",
+    completed,
   };
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["lectures", "archive", request],
@@ -111,7 +113,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
             label="מצב ההרצאה"
           />
           {/* מתג ולא מצב נוסף: מוסיף את ההרצאות המתוכננות לכל בחירה. בתצוגת ״לפני שיבוץ״ לא רלוונטי (למתוכננת יש מרצה). */}
-          {!dropped && (
+          {!dropped && !completed && (
             <button
               type="button"
               onClick={() => set({ includePlanned: !f.includePlanned })}
@@ -234,7 +236,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
         </div>
       ) : data?.items?.length ? (
         <div className={cn("transition-opacity", isFetching && "opacity-60")}>
-          <LecturesList items={data.items} nameOf={nameOf} today={today} onOpen={onOpen} noun={noun} />
+          <LecturesList items={data.items} completedView={completed} nameOf={nameOf} today={today} onOpen={onOpen} noun={noun} />
           <Pagination page={f.page} pageCount={pageCount} pageSize={PAGE_SIZE} total={total} onPageChange={goPage} />
         </div>
       ) : null}

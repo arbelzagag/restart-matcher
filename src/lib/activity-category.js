@@ -47,7 +47,9 @@ export function categoryOf(row) {
     if (fields.includes("assigned_lecturer_id")) return { category: "assignment", quiet: false };
     if (any(fields, STAGE_FIELDS)) return { category: "stage", quiet: false };
     if (any(fields, PRICE_FIELDS) || any(fields, PAYMENT_FIELDS)) {
-      return { category: "price", quiet: fields.every((f) => QUIET_FIELDS.has(f)) };
+      // תשלום לקוח שמשתנה לבד הוא טכני; כשמנהל סימן אותו (״הלקוח שילם״ / חזרה ללוח) — זו פעולה שמוצגת.
+      const manualPaid = row.kind === "admin" && fields.length === 1 && fields[0] === "client_payment_status";
+      return { category: "price", quiet: !manualPaid && fields.every((f) => QUIET_FIELDS.has(f)) };
     }
     if (any(fields, SCHEDULE_FIELDS)) return { category: "schedule", quiet: false };
     if (any(fields, FOLLOWUP_FIELDS)) return { category: "contact", quiet: false };

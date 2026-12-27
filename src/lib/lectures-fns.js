@@ -43,6 +43,8 @@ export const adminLecturesArchive = createServerFn({ method: "GET" })
       // ״בוטלו״: after = הרצאות שבוטלו אחרי שיבוץ; before = פניות שבוטלו לפני שיבוץ, מכל הסוגים או מסוג אחד.
       stage: z.enum(["after", "before"]).default("after"),
       dropType: z.enum(["all", "did_not_happen", "cancelled"]).default("all"),
+      // ״הושלמו״: רק הרצאות שהלקוח שילם עליהן / שהטיפול בהן הסתיים.
+      completed: z.boolean().default(false),
     })
   )
   .handler(async ({ data, context }) => lecturesPage(requireAdmin(context), data));

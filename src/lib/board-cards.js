@@ -6,7 +6,6 @@ import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
 import { hasPriceDecision } from "@/lib/assign-gate";
 
 export const RECENT_DAYS = 30;
-export const RECENT_MAX = 5;
 const NONE = "טרם נקבע";
 
 // אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
@@ -33,8 +32,9 @@ export const LANE_SORT = {
   "אושרה": byDate,
 };
 
-// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30), מהחדשה לישנה.
+// התקיימו לאחרונה: טווח הימים הנבחר (ברירת מחדל 30; 0 = בלי הגבלה), מהחדשה לישנה.
 export function recentDone(items, days = RECENT_DAYS) {
+  if (!days) return [...items].sort((a, b) => byDate(b, a));
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   return items.filter((o) => (o.date || o.executionDate || "") >= since).sort((a, b) => byDate(b, a));
 }

@@ -6,7 +6,7 @@
 // ארכיון אינו סטטוס: כל הרצאה שסומנה ״התקיימה״ נשארת בו לצמיתות, בלי תלות בקריאת משוב או בטווח זמן.
 // הרצאה שבוטלה אפשר לשחזר מהארכיון — היא חוזרת ל״בירור וסגירת פרטים״ (lecture-restore.js / .server.js).
 // ״בוטלו״ מתחלק ל״אחרי שיבוץ״ (הרצאות) ול״לפני שיבוץ״ — פניות שבוטלו לפני שנקבע מרצה (DROP_TYPES ב-lectures.server.js).
-import { CalendarCheck, CalendarX, CircleCheck, CircleOff, LayoutList } from "lucide-react";
+import { BadgeCheck, CalendarCheck, CalendarX, CircleCheck, CircleOff, LayoutList } from "lucide-react";
 
 // שלושת מצבי ההרצאה — צבע, אייקון ותווית קבועים, כך שהמצב לעולם אינו מועבר בצבע בלבד.
 // ״מתוכננת״ בירוק ו״התקיימה״ באפור־כחלחל, כמו השלבים בלוח; ״בוטלה״ בגוון שקט — מידע היסטורי, לא התראה.
@@ -71,8 +71,11 @@ export const CALENDAR_STATUS = [
 export const ARCHIVE_STATUS = [
   { key: "all", label: "הכל", icon: LayoutList },
   { key: "held", label: "התקיימו", icon: CircleCheck },
+  { key: "completed", label: "הושלמו", icon: BadgeCheck },
   { key: "cancelled", label: "בוטלו", icon: CalendarX },
 ];
+// ״הושלמו״ — הרצאות שהתקיימו והלקוח שילם עליהן (או שהטיפול בהן הסתיים, כשאין חיוב). ראו client-paid.js.
+export const isCompletedView = (f) => f.status === "completed";
 // ״בוטלו״ — מתי בוטלו: אחרי שיבוץ (ברירת המחדל, הרצאות) או לפני שיבוץ (פניות).
 export const CANCEL_STAGES = [
   { key: "after", label: "אחרי שיבוץ" },
@@ -81,8 +84,8 @@ export const CANCEL_STAGES = [
 // האם הארכיון מציג עכשיו פניות שבוטלו לפני שיבוץ (f — מסנני הארכיון).
 export const isDroppedView = (f) => f.status === "cancelled" && f.cancelStage === "before";
 export const kindsForArchive = (status, includePlanned) => [
-  ...(status === "all" ? ["held", "cancelled"] : [status]),
-  ...(includePlanned ? ["planned"] : []),
+  ...(status === "all" ? ["held", "cancelled"] : [status === "completed" ? "held" : status]),
+  ...(includePlanned && status !== "completed" ? ["planned"] : []),
 ];
 
 // שם החודש בעברית — כמו בכותרת היומן (״דצמבר 2026״).

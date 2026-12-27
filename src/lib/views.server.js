@@ -1,4 +1,5 @@
 // ערכים מחושבים לתצוגה — לא נשמרים. כל מסך מקבל אותם מחושבים מחדש מהישויות.
+import { isClosedRecord } from "@/lib/client-paid";
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
@@ -238,6 +239,8 @@ export async function listOpportunityViews(service, query = {}) {
       executionDate: datePart(o.completed_at),
       ...statusOfOpportunity(o),
       paymentStatus: labelOf("payment_status", o.client_payment_status),
+      // הושלמה (הלקוח שילם / הטיפול הסתיים) — לא מוצגת בלוח.
+      closed: isClosedRecord(o),
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       source: o.inquiry_source || "",
