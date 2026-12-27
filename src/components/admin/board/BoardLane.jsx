@@ -26,7 +26,7 @@ export default function BoardLane({ lane, items, tone, nameOf, lecturerOf, onOpe
         <span className={`text-[16px] font-semibold leading-tight ${tone.name}`}>{lane.label}</span>
         <span className="rounded-full bg-card px-2 py-0.5 text-[12px] font-bold text-board-muted">{items.length}</span>
         {todo > 0 && (
-          <span className={`rounded-full px-2 py-0.5 text-[12px] ${lane.status === "אושרה" ? "bg-accent font-semibold text-primary ring-1 ring-inset ring-primary/25" : "bg-board-ink font-bold text-card"}`} title="כרטיסים שמחכים להחלטה שלך">
+          <span className="rounded-full bg-board-ink px-2 py-0.5 text-[12px] font-bold text-card" title="כרטיסים שמחכים להחלטה שלך">
             {todo} לטיפול
           </span>
         )}
