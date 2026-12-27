@@ -16,9 +16,9 @@ export default function ReturnToBoardButton({ opportunityId, org }) {
         await reopen(opportunityId);
         setBusy(false);
       }}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[12.5px] font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-board-line bg-card px-3 text-[12.5px] font-semibold text-board-ink transition-colors hover:border-primary/40 hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
     >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />}
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Undo2 className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />}
       החזרה ללוח
     </button>
   );
