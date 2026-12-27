@@ -51,6 +51,13 @@ export function assertReadOnly(query) {
   return text;
 }
 
+// מי מחזיק את מפתח ה-API: מספר המשתמש ושמו. קריאה בלבד, בלי בורדים.
+// משמש את יומן ה-webhook: כך רואים אילו התראות נוצרו מהכתיבה של הסנכרון עצמו.
+export async function getKeyUser() {
+  const data = await request(assertReadOnly("query { me { id name } }"));
+  return data?.me ? { id: String(data.me.id), name: String(data.me.name ?? "") } : null;
+}
+
 // מבנה בלבד: שם הבורד, העמודות (כולל ההגדרות — תוויות, קישורים לבורדים, נוסחאות) והקבוצות. בלי פריטים ובלי נתוני לקוחות.
 const STRUCTURE_FULL = `id name state board_kind items_count workspace_id
   columns { id title type description settings_str archived }

@@ -1,6 +1,6 @@
-// החיבור של הטיפול בהתראה לשרת: קריאת הסודות, קריאת הבקשה, והעברה ברשת.
+// החיבור של הטיפול בהתראה לשרת: קריאת הסודות, קריאת הבקשה, שמירה ביומן והעברה ברשת.
 // מהכותרות נקראות רק כותרת המפתח והגודל. לא מעבירים, לא שומרים ולא מחזירים כותרות של הבקשה הנכנסת
-// (הן כוללות הרשאה של האפליקציה).
+// (הן כוללות הרשאה של האפליקציה). גם הכתובת המלאה לא נשמרת, כי המפתח בתוכה.
 import { secrets } from "base44:runtime";
 import { MONDAY_WEBHOOK } from "@/lib/monday/webhook/config";
 import { handleWebhook } from "@/lib/monday/webhook/handle";
@@ -12,6 +12,20 @@ export function webhookSetup(config = MONDAY_WEBHOOK) {
     keys: parseKeys(secrets.get(config.keysSecret), config.minKeyLength),
     forwardUrl: String(secrets.get(config.forwardSecret) ?? "").trim(),
   };
+}
+
+const rowsOf = (res) => (Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : []);
+
+// שמירה ביומן, ואחריה ניקוי: נשארות רק ההתראות האחרונות. כשל בניקוי לא מכשיל את השמירה.
+export async function logWebhookEvent(service, entry, keep = MONDAY_WEBHOOK.log.keep) {
+  const E = service.entities.MondayWebhookEvent;
+  await E.create(entry);
+  try {
+    const rows = rowsOf(await E.list("-received_at", keep + 30));
+    for (const row of rows.slice(keep)) await E.delete(row.id).catch(() => null);
+  } catch {
+    // הניקוי ינסה שוב בהתראה הבאה.
+  }
 }
 
 async function forwardJson(url, text, timeoutMs) {
@@ -28,15 +42,25 @@ async function forwardJson(url, text, timeoutMs) {
   }
 }
 
-export async function mondayWebhook(request, config = MONDAY_WEBHOOK) {
+// המפתח: מהכתובת (?key=, כי Monday לא שולח כותרות), או מהכותרת.
+function tokenOf(request, config) {
+  const fromHeader = request.headers.get(config.tokenHeader);
+  if (fromHeader) return fromHeader;
+  try {
+    return new URL(request.url).searchParams.get(config.tokenParam);
+  } catch {
+    return null;
+  }
+}
+
+export async function mondayWebhook(request, context, config = MONDAY_WEBHOOK) {
   const declaredLength = request.headers.get("content-length");
   const tooLarge = Number(declaredLength) > config.maxBodyBytes;
   const bodyText = tooLarge ? "" : await request.text();
-  const { status, body } = await handleWebhook(
-    { token: request.headers.get(config.tokenHeader), bodyText, declaredLength },
-    webhookSetup(config),
-    config,
-    (to, text) => forwardJson(to, text, config.forwardTimeoutMs),
-  );
+  const { status, body } = await handleWebhook({ token: tokenOf(request, config), bodyText, declaredLength }, webhookSetup(config), config, {
+    log: (entry) => logWebhookEvent(context.getBase44().asServiceRole, entry, config.log.keep),
+    forward: (to, text) => forwardJson(to, text, config.forwardTimeoutMs),
+    now: () => new Date().toISOString(),
+  });
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
