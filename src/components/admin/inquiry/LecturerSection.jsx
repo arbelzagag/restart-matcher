@@ -9,8 +9,6 @@ import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
-import ReadyToAssignNote from "./ReadyToAssignNote";
-import CallFirstNotice from "./CallFirstNotice";
 import MoreRecommended from "./MoreRecommended";
 import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 
@@ -20,7 +18,7 @@ import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onRecordAnswer, onClearAnswer,
-  canSend, blockers, override, busy, waDetails, onResendDate, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned, onFixPrice, callPending,
+  canSend, blockers, override, busy, waDetails, onResendDate, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -78,8 +76,6 @@ export default function LecturerSection({
       {onResendDate && (
         <DateResendBanner live={live} date={opportunity?.date} time={opportunity?.time} dirty={!!editor?.scheduleDirty} busy={busy} onResend={onResendDate} />
       )}
-      {callPending && <CallFirstNotice />}
-      {stageNum === 4 && <ReadyToAssignNote live={live} opportunity={opportunity} onFixPrice={onFixPrice} />}
       <LecturerTabs tabs={tabs} value={view} onChange={onView} />
       <ClientPreferenceStrip
         preferred={preferred}

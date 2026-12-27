@@ -37,7 +37,7 @@ const display = (field, form) => {
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
-  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null, flagKeys = [], neededKeys = null,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null, neededKeys = null,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
@@ -65,8 +65,6 @@ export default function ChecklistGroup({
     .filter((f) => f && String(form[f.key] ?? "").trim())
     .map((f) => ({ key: f.key, label: f.label, value: display(f, form) }));
   const valuesCount = (form.valueIds || []).length;
-  // פרטים בקבוצה שמעכבים את הפעולה הבאה — הכותרת והשדות מודגשים באדום.
-  const flaggedCount = completed ? 0 : fields.filter((f) => flagKeys.includes(f.key)).length;
 
   const startEdit = () => {
     setSnap(snapshot?.(keys) ?? null);
@@ -122,11 +120,7 @@ export default function ChecklistGroup({
           <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
             {title}
           </h2>
-          {flaggedCount > 0 ? (
-            <span className="ms-1 shrink-0 rounded-full bg-destructive px-1.5 py-px text-[10.5px] font-bold leading-tight text-destructive-foreground">
-              {flaggedCount === 1 ? "חסר פרט אחד" : `חסרים ${flaggedCount} פרטים`}
-            </span>
-          ) : attention && !complete && !completed && openCount > 0 && (
+          {attention && !complete && !completed && openCount > 0 && (
             <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
               {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
             </span>
@@ -227,7 +221,6 @@ export default function ChecklistGroup({
               wide={f.type === "textarea"}
               readOnly={readOnly}
               completed={completed}
-              flagged={flagKeys.includes(f.key)}
             >
               <FieldInput field={f} value={form[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
               {extra?.[f.key]}
