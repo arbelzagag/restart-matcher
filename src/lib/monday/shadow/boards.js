@@ -1,7 +1,7 @@
 // ── כלי פיתוח: דוח צל. קריאה בלבד — לא כותב לא ל-Monday ולא ל-Base44. ──
 // בורדי ה-test_sync. בורד נכנס לדוח רק כשהלוגיקה שלו נבנתה (ready).
-// ארבעת הראשונים מסונכרנים מול רשומות ב-Base44. תשלומים וגבייה של Monday, ומשובים בצד (החלטה 8):
-// בהם הדוח בודק רק קישורים ומראות (linked.js).
+// ארבעת הראשונים מסונכרנים מול רשומות ב-Base44. תשלומים וגבייה של Monday: בהם הדוח בודק רק קישורים ומראות (linked.js).
+// 27.12: בורד המשובים הוסב לבורד אנשי הקשר, ולכן דוח המשובים הוצא מהרשימה (הקוד שלו נשאר, feedback.js).
 // המזהים לקוחים מרשימת הקריאה של test_sync, ולכן אין כאן דרך לפנות לבורד אחר.
 import { CONTACTS_BOARD, CONTACTS_ON } from "@/lib/monday/contacts-board";
 import { STRUCTURE_BOARDS } from "@/lib/monday/structure-boards";
@@ -17,7 +17,6 @@ export const SHADOW_BOARDS = [
   ...(CONTACTS_ON ? [{ key: "contacts", id: String(CONTACTS_BOARD.id), ready: true }] : []),
   { key: "payments", id: "18445214612", ready: true },
   { key: "collection", id: "18445214602", ready: true },
-  { key: "feedback", id: "18445214495", ready: true },
 ].map((b) => ({ ...b, name: nameOf(b.id) }));
 
 export const SHADOW_BOARD_KEYS = SHADOW_BOARDS.map((b) => b.key);

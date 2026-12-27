@@ -12,8 +12,8 @@ export const STRUCTURE_BOARDS = [
   { id: "18445214612", name: "תשלומים חודשיים מרצים test_sync" },
   { id: "18445214602", name: "גביה פרויקטים מרכז מרצים test_sync" },
   { id: "18445214542", name: "לקוחות משלמים test_sync" },
-  { id: "18445214495", name: "משובים והרצאות test_sync" },
   // בורד אנשי הקשר (25.12): נכנס לרשימה רק כשהמזהה שלו ידוע (contacts-board).
+  // 27.12: בורד המשובים (18445214495) הוסב לבורד אנשי הקשר, ולכן הוא כבר לא ברשימה בשם המשובים.
   ...(CONTACTS_BOARD.id ? [{ id: String(CONTACTS_BOARD.id), name: CONTACTS_BOARD.name }] : []),
 ];
 

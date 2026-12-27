@@ -222,7 +222,7 @@ export function MondayStructureView() {
               disabled={busy}
               inputMode="numeric"
               dir="ltr"
-              placeholder="18445607355"
+              placeholder="18445214542"
               aria-invalid={customId !== "" && !customValid}
               className="h-9 w-48 max-w-full rounded-md border bg-background px-2 text-left text-sm"
             />
