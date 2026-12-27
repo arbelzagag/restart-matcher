@@ -9,7 +9,6 @@ import LecturerTabs from "./LecturerTabs";
 import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
-import MoreRecommended from "./MoreRecommended";
 import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 
 // מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
@@ -48,8 +47,8 @@ export default function LecturerSection({
   const liveIds = useMemo(() => new Set(live.map((r) => r.lecturerId)), [live]);
   const valuesKey = (valueNames || []).join("|");
   const { featured, pool } = useMemo(
-    () => candidatesOf({ lecturers, preferred, liveIds, values: valueNames || [], refill: stageNum === 3 }),
-    [lecturers, preferred, liveIds, valuesKey, stageNum] // eslint-disable-line react-hooks/exhaustive-deps
+    () => candidatesOf({ lecturers, preferred, liveIds, values: valueNames || [] }),
+    [lecturers, preferred, liveIds, valuesKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
   // אותו דירוג ואותה קבוצת ייחוס כמו במועמדים — לסיכום ההתאמה של מי שכבר קיבל בקשה.
   const ranks = useMemo(() => {
@@ -116,9 +115,6 @@ export default function LecturerSection({
           busy={busy}
           waDetails={waDetails}
         />
-      )}
-      {view === "requests" && stageNum === 3 && (
-        <MoreRecommended featured={featured} onPick={(id) => { if (!selected.includes(id)) toggle(id); onView("candidates"); }} onAll={() => onView("candidates")} />
       )}
 
       <RecordAnswerDialog
