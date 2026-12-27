@@ -26,6 +26,7 @@ import CustomerTreatment from "./CustomerTreatment";
 import CustomerContactActions from "./CustomerContactActions";
 import WorkspaceHeading from "./WorkspaceHeading";
 import MissingFieldsHint from "./MissingFieldsHint";
+import FeedbackSection from "./FeedbackSection";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
@@ -495,6 +496,11 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         key: "assign", title: assignmentTitle(stageNum), tone: "match",
         body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} onReplace={replaceLecturer} />,
       });
+  // משוב הלקוח — רק בהרצאה שהתקיימה בפועל: שליחת הטופס ללקוח והצגת התשובות.
+  const feedbackArea = completed && !closed && opportunity.opStatus === "completed" && {
+    key: "feedback", title: "משוב הלקוח", tone: "ops",
+    body: <FeedbackSection opportunityId={opportunity.id} />,
+  };
   const heldArea = completed && !closed && {
     key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
     body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
@@ -507,7 +513,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     isNew || stageNum <= 2
       ? [orderArea, lecturersArea]
       : completed
-      ? [heldArea, orderArea, historyArea]
+      ? [heldArea, feedbackArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 
