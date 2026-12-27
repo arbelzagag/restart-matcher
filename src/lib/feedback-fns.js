@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { FEEDBACK_BOARD_ID, mondayItemUrl } from "@/lib/monday/boards";
-import { FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
+import { FEEDBACK_TEXT_QUESTIONS, FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -162,6 +162,14 @@ export const getPublicFeedback = createServerFn({ method: "GET" })
   });
 
 const textSchema = z.string().trim().max(FEEDBACK_TEXT_MAX).optional();
+// כל התשובות נשמרו ברשומה: בשדות שלהן, או כעותק מלא (לא מקוצר) בשדה ההערה.
+function answersSaved(row, data, texts, copy) {
+  if (!row) return false;
+  const inFields = Number(row.attendees_count) === data.attendees && Number(row.rating) === data.rating &&
+    FEEDBACK_TEXT_KEYS.every((k) => (row[k] || "") === texts[k]);
+  const inCopy = Number(row.rating) === data.rating && copy.length <= FEEDBACK_TEXT_MAX && row.comment === copy;
+  return inFields || inCopy;
+}
 // הלקוח רואה את שם המוסד, המרצה והתאריך כפי שנרשמו בפנייה, ויכול לתקן אותם — התיקון נשמר במשוב.
 export const submitPublicFeedback = createServerFn({ method: "POST" })
   .validator(z.object({
@@ -182,10 +190,20 @@ export const submitPublicFeedback = createServerFn({ method: "POST" })
     if (!f) return fail("הקישור לא תקין");
     if (f.submitted_at) return fail("המשוב כבר נשלח, תודה!");
     const texts = Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, data.answers[k] || ""]));
-    await service.entities.LectureFeedback.update(f.id, {
+    // עותק קריא של כל התשובות גם בשדה ההערה הקיים — כך שום תשובה לא הולכת לאיבוד גם אם שדות חדשים עוד לא קיימים בטבלה ב-Base44.
+    const copy = [
+      `נכחו: ${data.attendees}`, data.fillerName ? `מילא/ה: ${data.fillerName}` : "",
+      ...FEEDBACK_TEXT_QUESTIONS.filter((q) => texts[q.key]).map((q) => `${q.label}\n${texts[q.key]}`),
+    ].filter(Boolean).join("\n\n");
+    const E = service.entities.LectureFeedback;
+    const saved = await E.update(f.id, {
       org_name: data.orgName, filler_name: data.fillerName || "", lecturer_name: data.lecturerName, lecture_date: data.lectureDate,
-      attendees_count: data.attendees, rating: data.rating, ...texts, submitted_at: new Date().toISOString(),
-    });
+      attendees_count: data.attendees, rating: data.rating, ...texts, comment: copy.slice(0, FEEDBACK_TEXT_MAX),
+    }).then(() => E.get(f.id)).catch(() => null);
+    // המשוב מסומן כהתקבל רק אחרי שווידאנו שהתשובות באמת נשמרו — בשדות שלהן, או לפחות בעותק המלא שבשדה ההערה.
+    // אחרת הלקוח מתבקש לנסות שוב, ולא רואה ״תודה״ על משוב שחלקו אבד.
+    if (!answersSaved(saved, data, texts, copy)) return fail("לא הצלחנו לשמור את כל התשובות. אפשר לנסות לשלוח שוב בעוד רגע");
+    await E.update(f.id, { submitted_at: new Date().toISOString() });
     // המשוב כבר שמור. הפריט במאנדי נוצר עכשיו; כישלון נרשם על המשוב ולא מוצג ללקוח.
     await pushToMonday(service, f.id, { files: false });
     return { ok: true };

@@ -5,6 +5,7 @@ import { inquiryScenario, awaitingAssignment } from "./support/scenario.js";
 import { adminSendFeedbackRequest, adminGetFeedback, adminMarkFeedbackRead, getPublicFeedback, submitPublicFeedback } from "@/lib/feedback-fns";
 import { adminAttention } from "@/lib/activity-log-fns";
 import { uploadPublicFeedbackMedia } from "@/lib/feedback-fns";
+import { listOpportunityViews } from "@/lib/views.server";
 
 const full = (token, over = {}) => ({
   token, orgName: "חברת בדיקה בע״מ", fillerName: "רונית", lecturerName: "דנה כהן", lectureDate: "2027-03-10", attendees: 65, rating: 5,
@@ -120,5 +121,51 @@ describe("טופס משוב", () => {
     const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
     expect(view.media).toEqual([{ name: "stage.jpg", type: "image/jpeg", url: "https://files.example/abc.jpg?sig=1" }]);
     expect(JSON.stringify(await getPublicFeedback({ data: { token }, context: pub }))).not.toContain("private/abc.jpg");
+  });
+
+  it("אם השדות החדשים לא נשמרים בטבלה: התשובות נשמרות בעותק בשדה ההערה; ואם גם זה לא — הלקוח מתבקש לנסות שוב ולא מסומן שהתקבל", async () => {
+    const { fake, ctx } = setup();
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
+    const { token, id } = fake.rows("LectureFeedback")[0];
+    const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
+    const NEW = ["filler_name", "attendees_count", "recommend_text", "takeaway_text", "hear_more_text", "keep_text", "improve_text", "media"];
+    // טבלה ישנה: שדות שלא קיימים בה נזרקים בשקט.
+    const oldTable = (svc, dropped) => {
+      const real = svc.entities;
+      svc.entities = new Proxy({}, { get: (_, n) => {
+        const e = real[n];
+        return n === "LectureFeedback" ? { ...e, update: (rid, patch) => e.update(rid, Object.fromEntries(Object.entries(patch).filter(([k]) => !dropped.includes(k)))) } : e;
+      } });
+    };
+    oldTable(fake.service, NEW);
+    expect(await submitPublicFeedback({ data: full(token), context: pub })).toEqual({ ok: true });
+    const row = fake.row("LectureFeedback", id);
+    expect(row.attendees_count).toBeUndefined();
+    expect(row.comment).toContain("נכחו: 65");
+    expect(row.comment).toContain("במה לדעתכם ניתן לשפר בהרצאה?\nעוד זמן לשאלות");
+    const view = await adminGetFeedback({ data: { opportunityId: "opp_1" }, context: ctx });
+    expect(view.comment).toContain("לא לוותר");
+
+    // ואם גם ההערה לא נשמרת — לא ״תודה״, והמשוב לא מסומן כהתקבל.
+    const fake2 = setup();
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: fake2.ctx });
+    const r2 = fake2.fake.rows("LectureFeedback")[0];
+    oldTable(fake2.fake.service, [...NEW, "comment"]);
+    const res = await submitPublicFeedback({ data: full(r2.token), context: { getBase44: () => ({ asServiceRole: fake2.fake.service }) } });
+    expect(res.ok).toBe(false);
+    expect(fake2.fake.row("LectureFeedback", r2.id).submitted_at).toBeFalsy();
+  });
+
+  it("הלוח יודע את מצב המשוב: לא נשלח → נשלח → חדש (לא נקרא) → נקרא", async () => {
+    const { fake, ctx } = setup();
+    const state = async () => (await listOpportunityViews(fake.service)).find((o) => o.id === "opp_1").feedback;
+    expect((await state()).state).toBe("none");
+    await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin }, context: ctx });
+    expect(await state()).toMatchObject({ state: "sent", channel: "whatsapp" });
+    const f = fake.rows("LectureFeedback")[0];
+    await submitPublicFeedback({ data: full(f.token, { rating: 4 }), context: { getBase44: () => ({ asServiceRole: fake.service }) } });
+    expect(await state()).toMatchObject({ state: "received", rating: 4 });
+    await adminMarkFeedbackRead({ data: { id: f.id }, context: ctx });
+    expect((await state()).state).toBe("read");
   });
 });

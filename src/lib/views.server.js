@@ -132,13 +132,17 @@ export async function listOpportunityViews(service, query = {}) {
   const opps = await all(E.Opportunity, query, 500);
   if (!opps.length) return [];
   const ids = opps.map((o) => o.id);
-  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
+  const [accounts, contacts, checks, oppValues, values, feedbacks] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
     all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
     all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
     all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
     all(E.Value),
+    // משוב הלקוח — רק להרצאות שהתקיימו. כשל בטעינה לא מפיל את הלוח.
+    E.LectureFeedback ? all(E.LectureFeedback, { opportunity_id: { $in: opps.filter((o) => o.operational_status === "completed").map((o) => o.id) } }, 2000).catch(() => []) : [],
   ]);
+  const feedbackOf = new Map();
+  for (const f of [...feedbacks].sort((a, b) => String(a.created_date || "").localeCompare(String(b.created_date || "")))) feedbackOf.set(f.opportunity_id, f);
   const acc = byId(accounts);
   const con = byId(contacts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
@@ -179,8 +183,14 @@ export async function listOpportunityViews(service, query = {}) {
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
       !!assignedAnswer && assignedAnswer !== "approved";
     const contact = con.get(o.requester_contact_id);
+    const fb = feedbackOf.get(o.id);
     return {
       id: o.id,
+      // מצב המשוב בלוח: none · sent (ממתין ללקוח) · received (חדש, ניר עוד לא קרא) · read.
+      feedback: fb ? {
+        state: fb.submitted_at ? (fb.read_at ? "read" : "received") : fb.sent_at ? "sent" : "none",
+        rating: fb.rating ?? null, sentAt: fb.sent_at || null, submittedAt: fb.submitted_at || null, channel: fb.send_channel || "",
+      } : { state: "none" },
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
       createdDate: o.created_date || "",

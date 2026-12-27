@@ -5,7 +5,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { PrefStar } from "./CardCounters";
-import PendingDecision from "./PendingDecision";
+import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 import LecturerAvatar from "./LecturerAvatar";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
@@ -30,7 +31,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
   }
   if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
-  if (o.status === "בוצעה") return <FeedbackActions />;
+  if (o.status === "בוצעה") return <FeedbackActions o={o} />;
   return null;
 }
 
@@ -165,21 +166,50 @@ function HeldActions({ o }) {
   );
 }
 
-// הרצאות שהתקיימו — כפתורים שמורים למעקב המשוב, עד שיוחלט איך הוא עובד.
-function FeedbackActions() {
+// הרצאות שהתקיימו: שליחת טופס המשוב ללקוח, וקריאת המשוב שחזר. משוב חדש מודגש בכרטיס עד שניר מסמן שקרא.
+// הרצאה שלא התקיימה — אין משוב.
+function FeedbackActions({ o }) {
+  const { reload } = useOpportunityStore();
+  const [open, setOpen] = useState(false);
+  if (o.opStatus && o.opStatus !== "completed") return null;
+  const fb = o.feedback || { state: "none" };
+  const received = fb.state === "received" || fb.state === "read";
+  const fbSent = fb.sentAt ? new Date(fb.sentAt).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" }) : "";
   return (
-    <Row>
-      <PendingDecision
-        title="בקשת משוב מהלקוח"
-        open={["איך נשלח הטופס (מייל / וואטסאפ)", "מתי נשלח, ואם אוטומטית", "איך נראה טופס המשוב ללקוח"]}
-        trigger={<button type="button" className={SECONDARY}>בקשת משוב</button>}
-      />
-      <PendingDecision
-        title="קריאת המשוב"
-        open={["איפה ניר קורא את המשוב", "מתי ההרצאה יוצאת מהלוח אחרי הקריאה"]}
-        trigger={<button type="button" className={SECONDARY}>קריאת המשוב</button>}
-      />
-    </Row>
+    <>
+      {fb.state === "received" && (
+        <div className="mt-2 flex items-center gap-2 rounded-lg bg-amber-100 px-2.5 py-1.5 text-[13px] font-bold text-amber-900" {...stopProps}>
+          <span>משוב חדש מהלקוח</span>
+          <Stars value={fb.rating || 0} size="h-3.5 w-3.5" />
+        </div>
+      )}
+      <Row>
+        {!received && (
+          <BoardPopover
+            title="בקשת משוב מהלקוח"
+            headClass="bg-secondary text-board-ink"
+            trigger={<button type="button" className={SECONDARY}>{fb.state === "sent" ? "נשלח · שליחה שוב" : "בקשת משוב"}</button>}
+          >
+            <div className="space-y-2 px-3 py-2.5">
+              <p className="text-[12.5px] text-board-muted">
+                {fb.state === "sent" ? `הטופס נשלח ${fb.channel === "whatsapp" ? "בוואטסאפ" : "במייל"}${fbSent ? ` ב-${fbSent}` : ""} וממתין ללקוח` : "שליחת טופס המשוב ללקוח:"}
+              </p>
+              <FeedbackSendButtons opportunityId={o.id} f={fb.state === "sent" ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
+            </div>
+          </BoardPopover>
+        )}
+        <button type="button" disabled={!received} title={received ? undefined : "עוד לא התקבל משוב מהלקוח"} onClick={() => setOpen(true)}
+          className={fb.state === "received" ? PRIMARY : SECONDARY}>
+          קריאת המשוב
+        </button>
+        {fb.state === "read" && <span className="text-[12.5px] font-semibold text-board-muted">✓ נקרא</span>}
+      </Row>
+      {open && (
+        <span {...stopProps}>
+          <FeedbackDialog open={open} onOpenChange={setOpen} opportunityId={o.id} title={o.org || o.title} onRead={() => reload()} />
+        </span>
+      )}
+    </>
   );
 }
 
