@@ -2,7 +2,7 @@
 // המפתח נקרא מהסוד MondayApi, וכל בקשה נבדקת מול רשימת הבורדים המורשית לפני שהיא יוצאת.
 import { secrets } from "base44:runtime";
 import { isAllowedBoard } from "@/lib/monday/boards";
-import { isStructureBoard } from "@/lib/monday/structure-boards";
+import { NEVER_READ_BOARDS, isStructureBoard, isTestSyncName } from "@/lib/monday/structure-boards";
 import { isLinkTarget } from "@/lib/monday/link/config";
 import { MONDAY_PUSH, isPushTarget, pushGroups } from "@/lib/monday/push/config";
 
@@ -76,10 +76,8 @@ function assertStructureBoard(boardId) {
   return String(boardId);
 }
 
-export async function getBoardsStructure(boardIds) {
-  // כל מזהה נבדק מול רשימת הקריאה לפני שיוצאת בקשה כלשהי.
-  const ids = boardIds.map(assertStructureBoard);
-  if (!ids.length) throw Object.assign(new Error("לא נבחר בורד"), { status: 400 });
+// הקריאה עצמה, אחרי שהמזהים נבדקו.
+async function readStructure(ids) {
   let data;
   let basic = false;
   try {
@@ -92,6 +90,31 @@ export async function getBoardsStructure(boardIds) {
   // הגנה נוספת: רק בורדים שביקשנו נשמרים בתוצאה.
   const boards = (data?.boards || []).filter((b) => ids.includes(String(b.id)));
   return { boards, basic, apiVersion: API_VERSION };
+}
+
+export async function getBoardsStructure(boardIds) {
+  // כל מזהה נבדק מול רשימת הקריאה לפני שיוצאת בקשה כלשהי.
+  const ids = boardIds.map(assertStructureBoard);
+  if (!ids.length) throw Object.assign(new Error("לא נבחר בורד"), { status: 400 });
+  return readStructure(ids);
+}
+
+// בורד לפי מזהה ידני (27.12). שלבים:
+// 1. מזהה שאינו מספר, או בורד שאסור לקרוא — נדחה לפני שיוצאת בקשה.
+// 2. נקראים רק השם, המצב וסביבת העבודה.
+// 3. המבנה המלא נקרא רק אם השם כולל test_sync. אחרת מוחזר רק השם, כדי לדעת איזה בורד זה.
+const BOARD_HEADER = `query ($ids: [ID!]) { boards(ids: $ids, state: all) { id name state board_kind workspace_id } }`;
+
+export async function getBoardStructureById(boardId) {
+  const id = String(boardId ?? "");
+  if (!/^\d{1,20}$/.test(id)) throw Object.assign(new Error("מזהה בורד לא תקין"), { status: 400 });
+  if (NEVER_READ_BOARDS.includes(id)) throw Object.assign(new Error("את הבורד הזה אסור לקרוא"), { status: 403 });
+  const head = await request(assertReadOnly(BOARD_HEADER), { ids: [id] });
+  const header = (head?.boards || []).find((b) => String(b.id) === id) || null;
+  if (!header) return { found: false, refused: false, header: null, structure: null, basic: false, apiVersion: API_VERSION };
+  if (!isTestSyncName(header.name)) return { found: true, refused: true, header, structure: null, basic: false, apiVersion: API_VERSION };
+  const { boards, basic, apiVersion } = await readStructure([id]);
+  return { found: Boolean(boards[0]), refused: false, header, structure: boards[0] || null, basic, apiVersion };
 }
 
 // ── דוח צל: פריטי בורד test_sync, קריאה בלבד. ──

@@ -1,6 +1,7 @@
 // ── זמני: קריאת מבנה הבורדים לצורכי פיתוח. לא למזג ל-main — עושים revert אחרי שהנתונים נאספו. ──
 // קריאה בלבד של מבנה בורדי ה-test_sync (שם, עמודות, קבוצות) — בלי פריטים.
-// אפשר לקרוא את כל הבורדים או בורד אחד לפי מזהה, ולהוריד JSON של הכול או של בורד אחד.
+// אפשר לקרוא את כל הבורדים, בורד אחד מהרשימה, או בורד לפי מזהה ידני (רק בורד test_sync נקרא במלואו),
+// ולהוריד JSON של הכול או של בורד אחד.
 // לכל עמודת קישור ומראה מוצג לאיזה בורד היא מצביעה — כדי לזהות קישור שנשאר לעותק הקודם.
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { readMondayStructure } from "@/lib/monday-structure-fns";
 import { LINK_COLUMN_TYPES, STRUCTURE_BOARDS, describeLinkedBoard, linkedBoardIds } from "@/lib/monday/structure-boards";
 
 const ALL = "all";
+const CUSTOM = "custom";
 const jsonOf = (value) => JSON.stringify(value, null, 2);
 
 function downloadJson(value, fileName) {
@@ -25,6 +27,8 @@ const singleBoardJson = (result, row) => ({ ...result, scope: row.id, boards: [r
 // מצב כל בורד אחרי הקריאה: תקין / שם שונה / לא חזר.
 function statusOf(row) {
   if (!row.found) return { Icon: XCircle, tone: "text-destructive", text: "מאנדי לא החזיר את הבורד" };
+  if (row.refused) return { Icon: AlertTriangle, tone: "text-amber-600", text: `הבורד "${row.actualName || "—"}" אינו בורד test_sync, ולכן המבנה לא נקרא` };
+  if (!row.expectedName) return { Icon: CheckCircle2, tone: "text-emerald-600", text: "נקרא לפי מזהה" };
   if (!row.nameMatches) return { Icon: AlertTriangle, tone: "text-amber-600", text: `שם במאנדי: ${row.structure?.name || "—"}` };
   return { Icon: CheckCircle2, tone: "text-emerald-600", text: "השם תואם" };
 }
@@ -58,6 +62,7 @@ function LinkedTo({ column }) {
 
 function BoardRow({ row, result }) {
   const { Icon, tone, text } = statusOf(row);
+  const open = row.found && !row.refused;
   const columns = row.structure?.columns || [];
   const groups = row.structure?.groups || [];
   const links = linkSummary(columns);
@@ -68,16 +73,22 @@ function BoardRow({ row, result }) {
         <summary className="flex cursor-pointer list-none items-start gap-3 p-3">
           <Icon className={`mt-0.5 size-5 shrink-0 ${tone}`} aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="font-medium break-words">{row.expectedName}</p>
+            <p className="font-medium break-words">{row.expectedName || row.actualName || "בורד לפי מזהה"}</p>
             <p className="text-xs text-muted-foreground"><span dir="ltr">{row.id}</span></p>
             <p className={`mt-1 text-sm ${tone}`}>{text}</p>
-            {row.found && (
+            {!row.found && result.keyUser && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                כנראה שלמשתמש של מפתח ה-API, {result.keyUser.name || "בלי שם"} (<span dir="ltr">{result.keyUser.id}</span>), אין גישה לבורד, או
+                שהמזהה שגוי.
+              </p>
+            )}
+            {open && (
               <p className="mt-1 text-sm text-muted-foreground">
                 {columns.length} עמודות · {groups.length} קבוצות
                 {row.structure?.items_count != null && ` · ${row.structure.items_count} פריטים`}
               </p>
             )}
-            {row.found && links.total > 0 && (
+            {open && links.total > 0 && (
               <p className={`mt-1 text-sm ${warnLinks ? "text-amber-700" : "text-muted-foreground"}`}>
                 {links.total} עמודות קישור ומראה
                 {links.previous > 0 && ` · ${links.previous} מצביעות על עותק קודם`}
@@ -87,9 +98,9 @@ function BoardRow({ row, result }) {
               </p>
             )}
           </div>
-          {row.found && <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />}
+          {open && <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />}
         </summary>
-        {row.found && (
+        {open && (
           <div className="space-y-3 border-t p-3 text-sm">
             <Button variant="outline" size="sm" onClick={() => downloadJson(singleBoardJson(result, row), `monday-structure-${row.id}-${result.readAt.slice(0, 10)}.json`)}>
               <Download className="size-4" aria-hidden />
@@ -133,12 +144,15 @@ export function MondayStructureView() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [scope, setScope] = useState(ALL);
+  const [customId, setCustomId] = useState("");
+  const customValid = /^\d{1,20}$/.test(customId.trim());
 
   const read = async () => {
     setBusy(true);
     setError(null);
     try {
-      setResult(await readMondayStructure({ data: scope === ALL ? {} : { boardId: scope } }));
+      const data = scope === ALL ? {} : scope === CUSTOM ? { customBoardId: customId.trim() } : { boardId: scope };
+      setResult(await readMondayStructure({ data }));
     } catch (e) {
       setError(e?.message || "הקריאה נכשלה");
     } finally {
@@ -161,7 +175,14 @@ export function MondayStructureView() {
   };
 
   // לפני הקריאה מוצגת רשימת הבורדים שייקראו — כדי לראות מראש מה ייקרא.
-  const planned = scope === ALL ? STRUCTURE_BOARDS : STRUCTURE_BOARDS.filter((b) => b.id === scope);
+  const planned =
+    scope === ALL
+      ? STRUCTURE_BOARDS
+      : scope === CUSTOM
+        ? customValid
+          ? [{ id: customId.trim(), name: "בורד לפי מזהה" }]
+          : []
+        : STRUCTURE_BOARDS.filter((b) => b.id === scope);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 p-4">
@@ -171,7 +192,8 @@ export function MondayStructureView() {
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">כלי זמני לפיתוח</span>
         </div>
         <p className="text-sm text-muted-foreground">
-          קריאה בלבד של בורדי ה-test_sync: שם הבורד, העמודות (כולל ההגדרות שלהן) והקבוצות. בלי פריטים ובלי נתוני לקוחות.
+          קריאה בלבד של בורדי ה-test_sync: שם הבורד, העמודות (כולל ההגדרות שלהן) והקבוצות. בלי פריטים ובלי נתוני לקוחות. בקריאה לפי מזהה
+          נקרא קודם רק שם הבורד, והמבנה נקרא רק אם השם כולל test_sync.
         </p>
       </header>
 
@@ -188,9 +210,25 @@ export function MondayStructureView() {
             {STRUCTURE_BOARDS.map((b) => (
               <option key={b.id} value={b.id}>{`${b.name} · ${b.id}`}</option>
             ))}
+            <option value={CUSTOM}>מזהה אחר…</option>
           </select>
         </label>
-        <Button onClick={read} disabled={busy}>
+        {scope === CUSTOM && (
+          <label className="flex min-w-0 flex-col gap-1 text-sm">
+            <span className="text-muted-foreground">מזהה הבורד (המספר בכתובת הבורד)</span>
+            <input
+              value={customId}
+              onChange={(e) => setCustomId(e.target.value.replace(/\s/g, ""))}
+              disabled={busy}
+              inputMode="numeric"
+              dir="ltr"
+              placeholder="18445607355"
+              aria-invalid={customId !== "" && !customValid}
+              className="h-9 w-48 max-w-full rounded-md border bg-background px-2 text-left text-sm"
+            />
+          </label>
+        )}
+        <Button onClick={read} disabled={busy || (scope === CUSTOM && !customValid)}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ScanSearch className="size-4" aria-hidden />}
           {result ? "קריאה מחדש" : "קריאת המבנה"}
         </Button>

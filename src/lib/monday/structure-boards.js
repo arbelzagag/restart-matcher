@@ -19,6 +19,12 @@ export const STRUCTURE_BOARDS = [
 
 export const STRUCTURE_BOARD_IDS = STRUCTURE_BOARDS.map((b) => b.id);
 
+// קריאה לפי מזהה ידני (27.12), לבדיקת בורד שלא חוזר או מזהה חדש:
+// בורד שברשימה הזו לא נקרא בשום מצב — הבקשה נדחית לפני שהיא יוצאת.
+export const NEVER_READ_BOARDS = ["4207085357"];
+// בורד שאינו ברשימה נקרא קודם רק השם שלו. המבנה המלא נקרא רק אם השם כולל test_sync.
+export const isTestSyncName = (name) => /test_sync/i.test(String(name ?? ""));
+
 // השוואה מדויקת למזהה מהרשימה (בלי רווחים, בלי חלקי מזהה).
 export const isStructureBoard = (boardId) => STRUCTURE_BOARD_IDS.includes(String(boardId ?? ""));
 
