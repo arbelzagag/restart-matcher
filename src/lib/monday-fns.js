@@ -66,6 +66,15 @@ export const syncInquiriesWithMonday = createServerFn({ method: "POST" })
 
 // בדיקה תקופתית (כל דקה, כשהלוח פתוח): מה השתנה במאנדי מאז — משיכה בלבד, בהרשאות השרת.
 // במקום webhooks: בקשה אחת קבועה לדקה, בלי «גלים» של הודעות. פריטים שלא השתנו לא עולים אף קריאה ל-Base44.
+// משובי לקוחות שלא הגיעו לבורד המשובים במאנדי — ניסיון חוזר אוטומטי (בלי כפילויות), מהלוח, כל 10 דקות.
+export const retryFeedbackToMonday = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    adminOnly(context);
+    const { retryRecentFeedback } = await import("@/lib/monday/feedback-sync.server");
+    return retryRecentFeedback(context.getBase44().asServiceRole);
+  });
+
 export const pollMondayChanges = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ inquiries: z.boolean(), lecturers: z.boolean() }))

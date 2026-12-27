@@ -102,8 +102,6 @@ export function feedbackItemOf(feedback, meta) {
   };
 }
 
-const TEXT_FIELDS = ["keep_text", "improve_text", "recommend_text", "takeaway_text", "hear_more_text"];
-
 export const FIELD_LABELS = {
   lecturer_name: "שם המרצה", lecture_date: "תאריך ההרצאה", filler_name: "שם ממלא הטופס", rating: "דירוג",
   keep_text: "מה לשמר", improve_text: "במה לשפר", recommend_text: "מה לומר למי ששוקל להזמין", takeaway_text: "מה לקחת מההרצאה",
@@ -117,9 +115,6 @@ export function feedbackNoteOf(feedback, { missing, lecturerUnmatched }) {
     lines.push(`שם המרצה בטופס: ${feedback.lecturer_name} — אין תווית תואמת בעמודה «שם המרצה», לכן העמודה נשארה ריקה. אפשר לבחור את המרצה ידנית.`);
   }
   for (const field of missing) lines.push(`${FIELD_LABELS[field] || field}: ${feedback[field]}`);
-  // טבלה שעוד אין בה עמודות התשובות: התשובות שמורות רק בהערה (comment) — מעבירים אותה כמו שהיא.
-  const anyAnswer = TEXT_FIELDS.some((k) => String(feedback?.[k] ?? "").trim());
-  if (!anyAnswer && String(feedback?.comment ?? "").trim()) lines.push(`התשובות מהטופס:\n${String(feedback.comment).trim()}`);
   return lines.length ? `נשלח מטופס המשוב במערכת.\n${lines.join("\n")}` : "";
 }
 

@@ -174,6 +174,12 @@ export async function addFileToColumn(boardId, itemId, columnId, file, fileName)
   return String(json?.data?.add_file_to_column?.id || "");
 }
 
+// הטקסטים של העדכונים האחרונים על פריט (החדש ראשון).
+export async function itemUpdateTexts(itemId, limit = 10) {
+  const data = await request(`query ($item: ID!) { items(ids: [$item]) { updates(limit: ${Math.min(50, Math.max(1, limit | 0))}) { text_body } } }`, { item: String(itemId) });
+  return (data?.items?.[0]?.updates || []).map((u) => u?.text_body || "");
+}
+
 // הטקסט של העדכון האחרון על פריט (או null).
 export async function latestItemUpdate(itemId) {
   const data = await request(`query ($item: ID!) { items(ids: [$item]) { updates(limit: 1) { text_body } } }`, { item: String(itemId) });

@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { syncInquiriesWithMonday } from "@/lib/monday-fns";
 import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { markMondaySynced, pollOnce, POLL_MS } from "@/lib/monday-catch-up";
+import { markMondaySynced, pollOnce, retryFeedbackOnce, POLL_MS } from "@/lib/monday-catch-up";
 
 // שורות הסיכום — מה יקרה (תצוגה מקדימה) או מה קרה (אחרי הסנכרון).
 function linesOf(r, done) {
@@ -36,7 +36,9 @@ export default function MondayInquiriesSync() {
           toast.warning("חלק מהשינויים במאנדי לא נקלטו", { description: `${problems[0].name}: ${problems[0].message}` });
         }
       })
-      .catch(() => null);
+      .catch(() => null)
+      // משוב לקוח שלא הגיע לבורד המשובים — נשלח שוב לבד (כל 10 דקות).
+      .then(() => retryFeedbackOnce().catch(() => null));
     tick();
     const t = setInterval(tick, POLL_MS);
     return () => clearInterval(t);

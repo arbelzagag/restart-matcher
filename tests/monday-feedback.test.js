@@ -8,7 +8,8 @@ import {
   adminSendFeedbackRequest, adminGetFeedback, adminPushFeedbackToMonday, submitPublicFeedback, syncPublicFeedbackToMonday, uploadPublicFeedbackMedia,
 } from "@/lib/feedback-fns";
 import { FEEDBACK_BOARD_ID, SALES_BOARD_ID } from "@/lib/monday/boards";
-import { feedbackItemOf, feedbackNoteOf, lecturerLabelFor } from "@/lib/monday/feedback-map";
+import { retryFeedbackToMonday } from "@/lib/monday-fns";
+import { feedbackItemOf, lecturerLabelFor } from "@/lib/monday/feedback-map";
 
 const status = (labels) => JSON.stringify({ labels: Object.fromEntries(labels.map((l, i) => [String(i), l])) });
 // כמו בבורד בצילום של ארבל: כותרות השאלות של טופס המאנדי, והמרצים כתוויות סטטוס.
@@ -35,7 +36,7 @@ const held = { ...awaitingAssignment, operational_status: "completed", assigned_
 const answers = { takeaway_text: "לא לוותר", improve_text: "עוד זמן לשאלות", keep_text: "את הסיפור האישי" };
 const full = (token, over = {}) => ({ token, orgName: "חברת בדיקה בע״מ", fillerName: "רונית", lecturerName: "דנה כהן", lectureDate: "2027-03-10", attendees: 65, rating: 4, answers, ...over });
 
-async function setup({ media = false, meta = META } = {}) {
+async function setup({ media = false, meta = META, old = false } = {}) {
   const fake = inquiryScenario({ opportunity: held });
   fake.service.integrations = { Core: {
     SendEmail: vi.fn(async () => ({ success: true })),
@@ -46,6 +47,7 @@ async function setup({ media = false, meta = META } = {}) {
   await adminSendFeedbackRequest({ data: { opportunityId: "opp_1", channel: "whatsapp", origin: "https://app.example" }, context: ctx });
   const { token } = fake.rows("LectureFeedback")[0];
   const pub = { getBase44: () => ({ asServiceRole: fake.service }) };
+  if (old) oldTable(fake);
   if (media) {
     for (const name of ["stage.jpg", "clip.mp4"]) {
       const fd = new FormData();
@@ -143,6 +145,78 @@ describe("משוב לקוח → בורד המשובים במאנדי", () => {
   });
 });
 
+// טבלה ישנה ב-Base44: שדות שאין בה נזרקים בשקט בשמירה (כמו אצל ארבל ב-27.12).
+const OLD_FIELDS = new Set(["filler_name", "attendees_count", "recommend_text", "takeaway_text", "hear_more_text", "keep_text", "improve_text",
+  "media", "monday_item_id", "monday_note_posted", "monday_synced_at", "monday_error", "monday_claim_at"]);
+function oldTable(fake) {
+  const orig = fake.service.entities;
+  const strip = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => !OLD_FIELDS.has(k)));
+  fake.service.entities = new Proxy({}, { get: (_, name) => {
+    const e = orig[name];
+    return name === "LectureFeedback" ? { ...e, update: (id, data) => e.update(id, strip(data)) } : e;
+  } });
+}
+
+describe("טבלה ישנה ב-Base44 (בלי העמודות החדשות)", () => {
+  it("התשובות נלקחות מההערה, ושליחה חוזרת משלימה את אותה שורה בלי ליצור כפולה", async () => {
+    const { fake, pub, token, monday, row, ctx } = await setup();
+    oldTable(fake);
+    expect(await submitPublicFeedback({ data: full(token), context: pub })).toEqual({ ok: true });
+    expect(row().takeaway_text).toBeUndefined();
+    expect(row().comment).toContain("לא לוותר");
+    const [item] = monday.state[FEEDBACK_BOARD_ID];
+    expect(item.written).toMatchObject({ filler: "רונית", people: "65", takeaway: { text: "לא לוותר" }, improve: { text: "עוד זמן לשאלות" } });
+    // הבורד מחזיר את הערכים שנכתבו — כמו מאנדי אמיתי.
+    item.column_values = Object.entries(item.written).map(([id, v]) => ({ id, value: JSON.stringify(v), text: "" }));
+
+    await syncPublicFeedbackToMonday({ data: { token }, context: pub });
+    const res = await adminPushFeedbackToMonday({ data: { id: row().id }, context: ctx });
+    expect(res.ok).toBe(true);
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
+    expect(monday.updates.filter((u) => u.item === "501")).toHaveLength(1);
+    expect(res.itemId).toBe(item.id);
+  });
+
+  it("ניסיון חוזר אוטומטי מהלוח: שולח משוב שנכשל, ובפעם הבאה לא כותב כלום שוב", async () => {
+    const { fake, pub, token, monday, ctx } = await setup();
+    oldTable(fake);
+    monday.fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    await submitPublicFeedback({ data: full(token), context: pub });
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(0);
+
+    const first = await retryFeedbackToMonday({ context: ctx });
+    expect(first).toMatchObject({ checked: 1, sent: 1, failed: [] });
+    const [item] = monday.state[FEEDBACK_BOARD_ID];
+    item.column_values = Object.entries(item.written).map(([id, v]) => ({ id, value: JSON.stringify(v), text: typeof v === "string" ? v : v.text || v.label || "" }));
+    const writes = () => monday.calls.filter((c) => /create_item|change_multiple|create_update/.test(c.query)).length;
+    const before = writes();
+    await retryFeedbackToMonday({ context: ctx });
+    expect(writes()).toBe(before);
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
+    await expect(retryFeedbackToMonday({ context: fake.contextFor({ ...ADMIN, role: "user" }) })).rejects.toThrow();
+  });
+
+  it("תמונות בטבלה ישנה: נקראות מההערה, עולות למאנדי, ולא עולות פעמיים", async () => {
+    const { pub, token, monday, ctx, row } = await setup({ media: true, old: true });
+    expect(row().media).toBeUndefined();
+    await submitPublicFeedback({ data: full(token), context: pub });
+    await syncPublicFeedbackToMonday({ data: { token }, context: pub });
+    expect(monday.uploads.map((u) => u.name)).toEqual(["stage.jpg", "clip.mp4"]);
+    await retryFeedbackToMonday({ context: ctx });
+    await syncPublicFeedbackToMonday({ data: { token }, context: pub });
+    expect(monday.uploads).toHaveLength(2);
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(1);
+  });
+
+  it("משוב אחר של אותו מוסד (תאריך או דירוג אחר) מקבל שורה משלו", async () => {
+    const { fake, pub, token, monday } = await setup();
+    oldTable(fake);
+    monday.state[FEEDBACK_BOARD_ID].push({ id: "77", name: "חברת בדיקה בע״מ", column_values: [{ id: "date", value: JSON.stringify({ date: "2026-01-01" }) }, { id: "rating", value: JSON.stringify({ rating: 4 }) }] });
+    await submitPublicFeedback({ data: full(token), context: pub });
+    expect(monday.state[FEEDBACK_BOARD_ID]).toHaveLength(2);
+  });
+});
+
 describe("מיפוי לעמודות הבורד", () => {
   it("שם מרצה: התאמה מדויקת, או לפני המקף, ורק כשהיא יחידה", () => {
     const labels = ["אורי בן חיים", "רפאל כהן - מרצה", "דניאל כהן", "test", "חן חפץ test"];
@@ -151,14 +225,6 @@ describe("מיפוי לעמודות הבורד", () => {
     expect(lecturerLabelFor("כהן", labels)).toBeNull();
     expect(lecturerLabelFor("", labels)).toBeNull();
     expect(lecturerLabelFor("נועה", ["נועה - א", "נועה - ב"])).toBeNull();
-  });
-
-  it("כשהתשובות שמורות רק בהערה (טבלה ישנה), ההערה עוברת כעדכון על הפריט", () => {
-    const f = { org_name: "מוסד", lecturer_name: "דנה כהן", comment: "מה לקחת מההרצאה?\nלא לוותר\n\nנכחו: 40" };
-    const note = feedbackNoteOf(f, feedbackItemOf(f, META));
-    expect(note).toContain("התשובות מהטופס:");
-    expect(note).toContain("לא לוותר");
-    expect(feedbackNoteOf({ ...f, takeaway_text: "לא לוותר" }, feedbackItemOf({ ...f, takeaway_text: "x" }, META))).toBe("");
   });
 
   it("עמודה שחסרה בבורד לא נכתבת ונרשמת כחסרה", () => {

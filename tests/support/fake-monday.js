@@ -30,6 +30,15 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
       if (failWith) return reply({ errors: [{ message: failWith }] });
       const [, item, column] = query.match(/item_id: (\d+), column_id: "([^"]+)"/) || [];
       uploads.push({ item, column, name: file?.name, size: file?.size });
+      // הקובץ מופיע בעמודת הקבצים של הפריט, כמו במאנדי.
+      const found = findItem(item);
+      if (found) {
+        const cells = (found.item.column_values ||= []);
+        let cell = cells.find((c) => c.id === column);
+        if (!cell) cells.push((cell = { id: column, text: "", value: JSON.stringify({ files: [] }) }));
+        const v = JSON.parse(cell.value || "{}");
+        cell.value = JSON.stringify({ files: [...(v.files || []), { name: file?.name }] });
+      }
       return reply({ data: { add_file_to_column: { id: `asset${uploads.length}` } } });
     }
     if (url !== "https://api.monday.com/v2") throw new Error(`unexpected fetch to ${url}`);
@@ -62,6 +71,10 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
       return reply({ data: { delete_webhook: { id: variables.id } } });
     }
     if (query.includes("webhooks(")) return reply({ data: { webhooks: hooks.map(({ id, event }) => ({ id, event })) } });
+    if (query.includes("items(ids") && query.includes("updates(")) {
+      const texts = updates.filter((u) => u.item === String(variables.item)).map((u) => ({ text_body: u.body })).reverse();
+      return reply({ data: { items: [{ updates: texts }] } });
+    }
     if (query.includes("items(ids")) {
       const found = findItem(variables.item);
       return reply({ data: { items: found ? [{ ...found.item, board: { id: found.board } }] : [] } });
@@ -74,7 +87,10 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
       const id = String(nextItem++);
       const values = JSON.parse(variables.values || "{}");
       const group = (meta[variables.board]?.groups || []).find((g) => g.id === variables.group) || null;
-      (state[variables.board] ||= []).push({ id, name: variables.name, group, column_values: [], written: values });
+      // הפריט מחזיר את הערכים שנכתבו בו, כמו במאנדי (value כ-JSON, ו-text כפי שמוצג).
+      const shown = (v) => (typeof v === "string" ? v : v?.text ?? v?.label ?? (v?.labels || []).join(", ") ?? "");
+      const cells = Object.entries(values).map(([cid, v]) => ({ id: cid, value: JSON.stringify(v), text: String(v?.rating ?? v?.date ?? shown(v)) }));
+      (state[variables.board] ||= []).push({ id, name: variables.name, group, column_values: cells, written: values });
       return reply({ data: { create_item: { id } } });
     }
     if (query.includes("change_multiple_column_values")) {

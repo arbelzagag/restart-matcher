@@ -2,7 +2,7 @@
 // שיצרו «גלים» של הודעות ושרפו את מכסת הקריאות. רק לשונית אחת בדפדפן בודקת בכל דקה.
 // הבדיקה רצה רק בדפדפן שכבר הריץ סנכרון ידני ואישר אותו — כך שהסנכרון הראשון (שיוצר פניות מהבורד)
 // תמיד עובר דרך התצוגה המקדימה.
-import { pollMondayChanges } from "@/lib/monday-fns";
+import { pollMondayChanges, retryFeedbackToMonday } from "@/lib/monday-fns";
 
 // kind: "inquiries" (בורד מכירת הרצאות) או "lecturers" (בורד המרצים) — כל אחד בנפרד.
 const keyOf = (kind) => `restart:monday-synced-at:${kind}`;
@@ -35,4 +35,13 @@ export async function pollOnce(now = Date.now()) {
     ...(r.inquiries ? [...r.inquiries.failed] : []),
     ...(r.lecturers ? [...r.lecturers.pulled.failed] : []),
   ];
+}
+
+// משובי לקוחות שלא הגיעו למאנדי: ניסיון חוזר כל 10 דקות, מלשונית אחת, כשהלוח פתוח.
+const FEEDBACK_KEY = "restart:monday-feedback-retry-at";
+export const FEEDBACK_RETRY_MS = 10 * 60 * 1000;
+export async function retryFeedbackOnce(now = Date.now()) {
+  if (now - read(FEEDBACK_KEY) < FEEDBACK_RETRY_MS - 5000) return null;
+  write(FEEDBACK_KEY, now);
+  return retryFeedbackToMonday();
 }
