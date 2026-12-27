@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, CircleCheck, MoreHorizontal } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -13,8 +13,9 @@ import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
 const BTN = "inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
-const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
+// הפעולה המרכזית בכרטיס, באותו גובה של שאר הכפתורים העדינים: רק הרקע הבהיר מבדיל אותה.
+const SOFT_MAIN = `${CARD_BUTTON} !border-primary/25 !bg-accent !text-primary hover:!border-primary/50`;
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -125,7 +126,12 @@ function HeldActions({ o }) {
         title="ההרצאה התקיימה"
         headClass="bg-signal-ok-soft text-signal-ok"
         width="w-64"
-        trigger={<button type="button" className={PRIMARY}>התקיימה</button>}
+        trigger={
+          <button type="button" className={SOFT_MAIN}>
+            <CircleCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            התקיימה
+          </button>
+        }
       >
         <form
           className="space-y-2 px-3 py-2.5"
@@ -143,9 +149,9 @@ function HeldActions({ o }) {
               min={0}
               value={count}
               onChange={(e) => setCount(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-border bg-card px-2.5 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="h-8 w-full min-w-0 rounded-full border border-border bg-card px-3 text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             />
-            <button type="submit" disabled={!valid || busy} className={PRIMARY}>{busy ? "שומר…" : "שמירה"}</button>
+            <button type="submit" disabled={!valid || busy} className={`${SOFT_MAIN} shrink-0`}>{busy ? "שומר…" : "שמירה"}</button>
           </div>
           {error && <p role="alert" className="text-[12.5px] font-semibold text-signal-urgent">{error}</p>}
         </form>
@@ -154,11 +160,11 @@ function HeldActions({ o }) {
         title="למה לא התקיימה?"
         headClass="bg-secondary text-board-ink"
         width="w-56"
-        trigger={<button type="button" className={SECONDARY}>לא התקיימה</button>}
+        trigger={<button type="button" className={CARD_BUTTON}>לא התקיימה</button>}
       >
         {NOT_HELD.map((r) => (
           <PopoverRow key={r.key} name={r.label}>
-            <button type="button" disabled={busy} onClick={() => save(() => markNotHeld(o, r.key))} className={SECONDARY}>בחירה</button>
+            <button type="button" disabled={busy} onClick={() => save(() => markNotHeld(o, r.key))} className={CARD_BUTTON}>בחירה</button>
           </PopoverRow>
         ))}
         {error && <p role="alert" className="px-3 py-2 text-[12.5px] font-semibold text-signal-urgent">{error}</p>}
@@ -191,7 +197,7 @@ function FeedbackActions({ o }) {
   if (isNew || fb.state === "read") {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className={`${CARD_BUTTON} ${isNew ? "!border-primary/25 !bg-accent !text-primary hover:!border-primary/50" : ""}`}>
+        <button type="button" onClick={() => setOpen(true)} className={isNew ? SOFT_MAIN : CARD_BUTTON}>
           {isNew ? "משוב חדש" : "קריאת המשוב"}
           <Stars value={fb.rating || 0} size="h-3 w-3" />
           {isNew && <span className="font-normal">לקריאה</span>}
