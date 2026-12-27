@@ -19,7 +19,19 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
 
   const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 
+  const uploads = [];
   const fetchMock = vi.fn(async (url, init = {}) => {
+    // קבצים פרטיים של Base44 (קישור זמני) — מחזירים תוכן קטן.
+    if (String(url).startsWith("https://files.example/")) return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode("img").buffer };
+    if (url === "https://api.monday.com/v2/file") {
+      const form = init.body;
+      const query = form.get("query");
+      const file = form.get("variables[file]");
+      if (failWith) return reply({ errors: [{ message: failWith }] });
+      const [, item, column] = query.match(/item_id: (\d+), column_id: "([^"]+)"/) || [];
+      uploads.push({ item, column, name: file?.name, size: file?.size });
+      return reply({ data: { add_file_to_column: { id: `asset${uploads.length}` } } });
+    }
     if (url !== "https://api.monday.com/v2") throw new Error(`unexpected fetch to ${url}`);
     const { query, variables } = JSON.parse(init.body);
     calls.push({ query, variables, headers: init.headers });
@@ -75,7 +87,7 @@ export function installFakeMonday({ boards = {}, meta = {}, webhooks = [], failW
   });
 
   vi.stubGlobal("fetch", fetchMock);
-  return { calls, fetchMock, state, updates, hooks };
+  return { calls, fetchMock, state, updates, hooks, uploads };
 }
 
 // פריט בבורד המרצים, עם העמודות שהמערכת קוראת.

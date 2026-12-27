@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, FileVideo, ImageIcon, Loader2, Star, Upload } from "lucide-react";
 import FormSection from "@/components/contact-form/FormSection";
-import { submitPublicFeedback, uploadPublicFeedbackMedia } from "@/lib/feedback-fns";
+import { submitPublicFeedback, syncPublicFeedbackToMonday, uploadPublicFeedbackMedia } from "@/lib/feedback-fns";
 import {
   FEEDBACK_TEXT_QUESTIONS, FEEDBACK_TEXT_MAX, RATING_LABELS, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType,
 } from "@/lib/feedback-questions";
@@ -34,6 +34,7 @@ function Field({ id, label, required, hint, error, counter, children }) {
 export default function PublicFeedbackForm({ token, info }) {
   const submit = useServerFn(submitPublicFeedback);
   const upload = useServerFn(uploadPublicFeedbackMedia);
+  const syncMonday = useServerFn(syncPublicFeedbackToMonday);
   const [form, setForm] = useState(() => ({
     orgName: info.orgName || "", fillerName: info.contactName || "", lecturerName: info.lecturerName || "",
     lectureDate: info.lectureDate || "", attendees: "", rating: 0, answers: {},
@@ -101,8 +102,11 @@ export default function PublicFeedbackForm({ token, info }) {
     const answers = Object.fromEntries(Object.entries(form.answers).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
     const res = await submit({ data: { token, ...data, fillerName: form.fillerName.trim() || undefined, answers } }).catch(() => null);
     setBusy(false);
-    if (res?.ok) setDone(true);
-    else setErrors(res?.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
+    if (res?.ok) {
+      setDone(true);
+      // התמונות והסרטונים עולים למאנדי ברקע — הלקוח לא מחכה לזה, וניר יכול לשלוח שוב אם זה נכשל.
+      if (files.length) syncMonday({ data: { token } }).catch(() => {});
+    } else setErrors(res?.errors || { _form: "השליחה נכשלה, נסו שוב בעוד רגע" });
   };
 
   const aria = (key) => ({ "aria-invalid": errors[key] ? "true" : undefined, "aria-describedby": errors[key] ? `fb-${key}-err` : undefined });

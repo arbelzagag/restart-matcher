@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { FEEDBACK_BOARD_ID, mondayItemUrl } from "@/lib/monday/boards";
 import { FEEDBACK_TEXT_KEYS, FEEDBACK_TEXT_MAX, feedbackErrorsOf, MEDIA_MAX_FILES, MEDIA_MAX_BYTES, isMediaType } from "@/lib/feedback-questions";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -27,6 +28,7 @@ export const feedbackView = (f) => (f ? {
   fillerName: f.filler_name || "", attendees: f.attendees_count ?? null,
   orgName: f.org_name || "", lecturerName: f.lecturer_name || "", lectureDate: f.lecture_date || "",
   answers: Object.fromEntries(FEEDBACK_TEXT_KEYS.map((k) => [k, f[k] || ""])),
+  monday: { itemUrl: f.monday_item_id ? mondayItemUrl(FEEDBACK_BOARD_ID, f.monday_item_id) : "", syncedAt: f.monday_synced_at || null, error: f.monday_error || "" },
 } : null);
 
 export async function latestFeedback(service, opportunityId) {
@@ -109,6 +111,27 @@ export const adminSendFeedbackRequest = createServerFn({ method: "POST" })
     return { ok: true, feedback: feedbackView(f), link, text, phone };
   });
 
+// שליחה (חוזרת) של משוב שהתקבל לבורד המשובים במאנדי — כשהשליחה האוטומטית נכשלה.
+export const adminPushFeedbackToMonday = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: idSchema }))
+  .handler(async ({ data, context }) => {
+    const service = adminService(context);
+    const res = await pushToMonday(service, data.id, { files: true });
+    const f = await service.entities.LectureFeedback.get(data.id).catch(() => null);
+    return { ...res, feedback: feedbackView(f) };
+  });
+
+// הקוד של מאנדי נטען רק כשצריך אותו (כמו בסנכרון הפניות).
+async function pushToMonday(service, id, options) {
+  try {
+    const { pushFeedbackToMonday } = await import("@/lib/monday/feedback-sync.server");
+    return await pushFeedbackToMonday(service, id, options);
+  } catch (error) {
+    return { ok: false, message: String(error?.message || error) };
+  }
+}
+
 export const adminMarkFeedbackRead = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: idSchema }))
@@ -163,7 +186,20 @@ export const submitPublicFeedback = createServerFn({ method: "POST" })
       org_name: data.orgName, filler_name: data.fillerName || "", lecturer_name: data.lecturerName, lecture_date: data.lectureDate,
       attendees_count: data.attendees, rating: data.rating, ...texts, submitted_at: new Date().toISOString(),
     });
+    // המשוב כבר שמור. הפריט במאנדי נוצר עכשיו; כישלון נרשם על המשוב ולא מוצג ללקוח.
+    await pushToMonday(service, f.id, { files: false });
     return { ok: true };
+  });
+
+// אחרי השליחה הטופס מבקש להעלות את התמונות והסרטונים למאנדי — בנפרד, כדי שהלקוח לא יחכה להם.
+export const syncPublicFeedbackToMonday = createServerFn({ method: "POST" })
+  .validator(z.object({ token: tokenSchema }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const f = await byToken(service, data.token);
+    if (!f?.submitted_at) return { ok: false };
+    const res = await pushToMonday(service, f.id, { files: true });
+    return { ok: !!res.ok };
   });
 
 // העלאת תמונה או סרטון מהטופס הציבורי — רק עם קישור תקין, לפני שהמשוב נשלח, עד 10 קבצים ו-50MB לקובץ.

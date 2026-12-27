@@ -103,9 +103,31 @@
         "properties": {
           "uri": { "type": "string" },
           "name": { "type": "string" },
-          "type": { "type": "string" }
+          "type": { "type": "string" },
+          "in_monday": { "type": "boolean", "description": "הקובץ כבר הועלה לפריט המשוב במאנדי" }
         }
       }
+    },
+    "monday_item_id": {
+      "type": "string",
+      "description": "הפריט בבורד «משובים הרצאות» במאנדי"
+    },
+    "monday_note_posted": {
+      "type": "boolean",
+      "description": "נכתב עדכון עם הדירוג על פריט ההרצאה בבורד «מכירת הרצאות»"
+    },
+    "monday_synced_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "monday_error": {
+      "type": "string",
+      "description": "השגיאה האחרונה בשליחה למאנדי — ניר יכול לשלוח שוב"
+    },
+    "monday_claim_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "שליחה למאנדי בתהליך — מונע שתי שליחות במקביל"
     },
     "comment": {
       "type": "string",

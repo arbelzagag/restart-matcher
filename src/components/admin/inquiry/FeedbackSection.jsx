@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Copy, FileVideo, ImageIcon, Loader2, Mail, Star } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, FileVideo, ImageIcon, Loader2, Mail, RefreshCw, Star } from "lucide-react";
 import { FEEDBACK_TEXT_QUESTIONS } from "@/lib/feedback-questions";
 import { toast } from "sonner";
-import { adminGetFeedback, adminMarkFeedbackRead, adminSendFeedbackRequest, feedbackLink } from "@/lib/feedback-fns";
+import { adminGetFeedback, adminMarkFeedbackRead, adminPushFeedbackToMonday, adminSendFeedbackRequest, feedbackLink } from "@/lib/feedback-fns";
 import { normalizePhone } from "@/lib/summons";
 import { fmtDateTime } from "@/lib/treatment-history";
 
@@ -20,6 +20,7 @@ export default function FeedbackSection({ opportunityId }) {
   const get = useServerFn(adminGetFeedback);
   const sendReq = useServerFn(adminSendFeedbackRequest);
   const markRead = useServerFn(adminMarkFeedbackRead);
+  const pushMonday = useServerFn(adminPushFeedbackToMonday);
   const [f, setF] = useState(undefined);
   const [busy, setBusy] = useState("");
 
@@ -38,6 +39,14 @@ export default function FeedbackSection({ opportunityId }) {
     setF(res.feedback);
     if (channel === "whatsapp") window.open(`https://wa.me/${normalizePhone(res.phone)}?text=${encodeURIComponent(res.text)}`, "_blank");
     else toast.success("טופס המשוב נשלח ללקוח במייל");
+  };
+  const resendMonday = async () => {
+    setBusy("monday");
+    const res = await pushMonday({ data: { id: f.id } }).catch(() => null);
+    setBusy("");
+    if (res?.feedback) setF((cur) => ({ ...cur, monday: res.feedback.monday }));
+    if (res?.ok) toast.success("המשוב נשלח למאנדי");
+    else toast.error(res?.message || "השליחה למאנדי נכשלה");
   };
   const copy = () => navigator.clipboard?.writeText(feedbackLink(window.location.origin, f.token)).then(() => toast.success("הקישור הועתק"));
 
@@ -66,6 +75,7 @@ export default function FeedbackSection({ opportunityId }) {
           </div>
         ))}
         {!answered.length && f.comment && <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2 text-[14px] leading-relaxed text-foreground">״{f.comment}״</p>}
+        <MondayStatus monday={f.monday} busy={busy === "monday"} onResend={resendMonday} />
         {f.media?.length > 0 && (
           <div>
             <p className="text-[12.5px] font-semibold text-muted-foreground">תמונות וסרטונים מהלקוח</p>
@@ -106,6 +116,28 @@ export default function FeedbackSection({ opportunityId }) {
           <button type="button" onClick={copy} className="btn-ghost h-9 px-3 text-[13px]"><Copy className="h-4 w-4" /> העתקת הקישור</button>
         )}
       </div>
+    </div>
+  );
+}
+
+// איפה המשוב במאנדי: קישור לפריט בבורד המשובים, או השגיאה וכפתור לשליחה חוזרת.
+function MondayStatus({ monday, busy, onResend }) {
+  if (!monday) return null;
+  const failed = !!monday.error || !monday.itemUrl;
+  return (
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[13px] ${monday.error ? "bg-amber-50 text-amber-900" : "bg-muted/50 text-foreground"}`}>
+      {monday.error ? <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" /> : monday.itemUrl ? <CheckCircle2 className="h-4 w-4 shrink-0 text-board-match" aria-hidden="true" /> : null}
+      <span>
+        {monday.error ? `לא הכול נשלח למאנדי: ${monday.error}` : monday.itemUrl ? "נשמר בבורד המשובים במאנדי" : "המשוב עוד לא נשלח למאנדי"}
+      </span>
+      {monday.itemUrl && (
+        <a href={monday.itemUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost h-8 px-2 text-[13px]"><ExternalLink className="h-4 w-4" /> פתיחה במאנדי</a>
+      )}
+      {failed && (
+        <button type="button" onClick={onResend} disabled={busy} className="btn-secondary h-8 px-2 text-[13px]">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} שליחה שוב למאנדי
+        </button>
+      )}
     </div>
   );
 }

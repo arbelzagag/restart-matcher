@@ -96,7 +96,7 @@ export async function getBoardMeta(boardId) {
   const board = assertBoard(boardId);
   const data = await request(
     `query ($board: ID!) {
-      boards(ids: [$board]) { columns { id title type } groups { id title } }
+      boards(ids: [$board]) { columns { id title type settings_str } groups { id title } }
     }`,
     { board }
   );
@@ -156,6 +156,22 @@ export async function moveItemToGroup(boardId, itemId, groupId) {
 export async function postItemUpdate(boardId, itemId, body) {
   assertBoard(boardId);
   await request(`mutation ($item: ID!, $body: String!) { create_update(item_id: $item, body: $body) { id } }`, { item: String(itemId), body });
+}
+
+// העלאת קובץ לעמודת קבצים של פריט (נקודת הקצה /v2/file של Monday, multipart).
+export async function addFileToColumn(boardId, itemId, columnId, file, fileName) {
+  assertBoard(boardId);
+  const item = String(itemId);
+  if (!/^\d+$/.test(item)) throw new Error("מזהה פריט לא תקין");
+  const form = new FormData();
+  // כך מתועד ב-Monday: הקובץ נשלח בשדה variables[file], ושאר הערכים כתובים בשאילתה עצמה.
+  form.append("query", `mutation ($file: File!) { add_file_to_column(item_id: ${item}, column_id: ${JSON.stringify(String(columnId))}, file: $file) { id } }`);
+  form.append("variables[file]", file, fileName || "file");
+  const res = await fetch(`${API_URL}/file`, { method: "POST", headers: { Authorization: token(), "API-Version": API_VERSION }, body: form });
+  const json = await res.json().catch(() => ({}));
+  const message = json?.errors?.[0]?.message || json?.error_message;
+  if (!res.ok || message) throw new Error(message || `העלאת הקובץ למאנדי נכשלה (${res.status})`);
+  return String(json?.data?.add_file_to_column?.id || "");
 }
 
 // הטקסט של העדכון האחרון על פריט (או null).
