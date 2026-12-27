@@ -1,44 +1,33 @@
-import { CalendarDays, MapPin, Users } from "lucide-react";
-import { formatDateLong, daysFromToday, relativeLabel, dayOfMonth, monthShort } from "@/lib/lecturer-format";
-import { LectureDetail } from "@/components/lecturer/LectureDetail";
+import { daysFromToday, relativeLabel } from "@/lib/lecturer-format";
+import LectureCardHead from "@/components/lecturer/LectureCardHead";
+import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { ChevronLeft } from "lucide-react";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 import { WithdrawControl } from "@/components/lecturer/WithdrawControl";
 
 // ההרצאה הקרובה ביותר — הכרטיס הבולט של המסך.
+// onChanged — אחרי שהמרצה עדכן שאינו יכול להעביר את ההרצאה (או שהיא בתוקף), לרענון הרשימה.
 export function FeaturedLectureCard({ lecture, onChanged }) {
+  const openLecture = useLectureDetails();
   if (!lecture) return null;
-  const days = daysFromToday(lecture.date);
-
+  // לחיצה על הכרטיס פותחת את פרטי ההרצאה המלאים (lecture.id = מזהה ההזמנה).
+  const onOpen = openLecture ? () => openLecture(lecture.id, lecture) : null;
   return (
-    <div className="overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-sm">
+    <LectureOpenable onOpen={onOpen} hasActions className="overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-sm">
       <div className="h-1.5 w-full bg-primary" />
-      <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-start">
-        <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <span className="text-3xl font-bold leading-none">{dayOfMonth(lecture.date) ?? "—"}</span>
-          <span className="mt-1 text-xs leading-none opacity-90">{monthShort(lecture.date)}</span>
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
-              ההרצאה הקרובה
-            </span>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-              {relativeLabel(days)}
-            </span>
-          </div>
-
-          <h3 className="mt-2 text-xl font-semibold leading-snug text-foreground">{lecture.topic}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{lecture.org}</p>
-
-          <div className="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <LectureDetail icon={CalendarDays} label="מועד" value={`${formatDateLong(lecture.date)} · ${lecture.time}`} />
-            <LectureDetail icon={MapPin} label="מיקום" value={lecture.location} />
-            <LectureDetail icon={Users} label="משתתפים" value={`${lecture.participants} משתתפים`} />
-          </div>
-          <WithdrawControl lecture={lecture} onChanged={onChanged} />
-        </div>
+      <div className="p-6">
+        <LectureCardHead item={lecture} size="lg" onOpen={onOpen}>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">ההרצאה הקרובה</span>
+          <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">{relativeLabel(daysFromToday(lecture.date))}</span>
+          {onOpen && <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+        </LectureCardHead>
+        {/* בלי מספר משתתפים — רק ״שובצת״ (ולא ״0 משתתפים״). */}
+        <LectureCardFacts item={lecture} status={`שובצת${lecture.participants ? ` · ${lecture.participants} משתתפים` : ""}`} />
+        {/* עדכון ״אני לא יכול/ה״ — לא פותח את חלון הפרטים. */}
+        <div data-no-open><WithdrawControl lecture={lecture} onChanged={onChanged} /></div>
       </div>
-    </div>
+    </LectureOpenable>
   );
 }
 

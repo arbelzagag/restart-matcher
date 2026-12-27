@@ -15,7 +15,8 @@ const str = (v) => String(v ?? "").trim();
 // תוכן חלון השיבוץ, לפי הסדר: המרצה · פרטי ההרצאה והלקוח · השלמת הפרטים · אישור הלקוח · אישור השיבוץ.
 // אותם תנאים שהשרת אוכף; הפעולה נפתחת ברגע שכולם מתקיימים — בלי שמירה נפרדת או רענון.
 // tiers — מפתח התשלומים השמור; עד שהוא נטען אי אפשר לאשר.
-export default function AssignmentForm({ opportunity: o, lecturer, editor, busy, error, onCancel, onConfirm, tiers }) {
+// direct — שיבוץ ישיר: הזמינות תואמה בשיחה ונרשמת בשרת יחד עם השיבוץ, ולכן אין עדיין אישור לבדוק.
+export default function AssignmentForm({ opportunity: o, lecturer, editor, busy, error, onCancel, onConfirm, tiers, direct }) {
   const saved = formFromView(o);
   const current = editor?.form || saved;
   // הפרטים שחסרו בפתיחת החלון נשארים מוצגים גם בזמן ההקלדה.
@@ -40,8 +41,8 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   const missing = assignMissingOf({ ...current, ...values });
   // חסימות ממשיות — מוצגות בבולטות. פרטים פתוחים — רמז שקט ליד הפעולה.
   const blocks = [
-    !approval && "למרצה אין אישור זמינות פעיל להרצאה הזו",
-    approval && !valid && "אישור הזמינות ניתן למועד אחר. יש לבקש מהמרצה זמינות למועד הנוכחי",
+    !direct && !approval && "למרצה אין אישור זמינות פעיל להרצאה הזו",
+    !direct && approval && !valid && "אישור הזמינות ניתן למועד אחר. יש לבקש מהמרצה זמינות למועד הנוכחי",
     editor?.scheduleDirty && "יש שינוי שלא נשמר במועד או במיקום ההרצאה. יש לשמור אותו לפני השיבוץ",
   ].filter(Boolean);
   const open = [
@@ -58,7 +59,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
 
   return (
     <div className="space-y-3">
-      <AssignLecturerBlock lecturer={lecturer} approval={approval} valid={valid} preferred={(o.preferred || []).includes(lecturer.id)} />
+      <AssignLecturerBlock lecturer={lecturer} approval={approval} valid={valid} direct={direct} preferred={(o.preferred || []).includes(lecturer.id)} />
       <AssignLectureDetails form={saved} />
       <AssignCompletion
         values={values}

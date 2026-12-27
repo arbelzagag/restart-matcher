@@ -10,9 +10,7 @@ import BoardEmptyState from "./board/BoardEmptyState";
 import { LANE_SORT, recentDone, RECENT_MAX } from "@/lib/board-cards";
 import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
 import { readBoardPrefs, writeBoardPrefs, readLaneScroll } from "@/lib/board-prefs";
-
-const SHOWN_ORGS = ["test", "test1"];
-const SHOWN_FROM = "2026-12-05";
+import { inDisplayScope } from "@/lib/display-scope";
 
 export function AdminHome() {
   const navigate = useNavigate();
@@ -20,6 +18,11 @@ export function AdminHome() {
   const nameOf = useMemo(() => {
     const names = new Map(lecturers.map((l) => [l.id, l.name]));
     return (id) => names.get(id) || "";
+  }, [lecturers]);
+  // פרטי המרצה (שם וטלפון) — לחלוניות ולוואטסאפ מתוך הכרטיס.
+  const lecturerOf = useMemo(() => {
+    const byId = new Map(lecturers.map((l) => [l.id, l]));
+    return (id) => byId.get(id) || null;
   }, [lecturers]);
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
@@ -72,9 +75,8 @@ export function AdminHome() {
     });
   }, [ready, opportunities.length]);
 
-  // תצוגה בלבד: בלוח מוצגות רק הפניות של TEST ו-TEST1. שאר הנתונים נשמרים במערכת.
-  // פניות חדשות (מהיום והלאה) מוצגות תמיד.
-  const shown = useMemo(() => opportunities.filter((o) => SHOWN_ORGS.includes(String(o.org || "").trim().toLowerCase()) || String(o.createdDate || "") >= SHOWN_FROM), [opportunities]);
+  // תצוגה בלבד: היקף התצוגה (נתוני הדמו מוסתרים) מוגדר במקום אחד, משותף ללוח ולמסך ״לוח הרצאות״.
+  const shown = useMemo(() => opportunities.filter(inDisplayScope), [opportunities]);
   const opps = useMemo(() => shown.filter((o) => o.boardState === "open"), [shown]);
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
   const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done"), range), [shown, range]);
@@ -150,6 +152,7 @@ export function AdminHome() {
                 onToggle={() => toggleGroup(g)}
                 byStatus={byStatus}
                 nameOf={nameOf}
+                lecturerOf={lecturerOf}
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}

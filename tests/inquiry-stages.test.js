@@ -68,7 +68,7 @@ describe("moving an inquiry between stages", () => {
     expect(res).toEqual({ ok: false, errors: { _form: "ההתקדמות לשיבוץ נעשית מאזור השיבוץ, לפי תשובות המרצים" } });
   });
 
-  it("moving a planned lecture back to stage 2 removes the assigned lecturer", async () => {
+  it("a planned lecture does not move back to stage 2 while a lecturer is assigned (release first)", async () => {
     const fake = inquiryScenario({
       opportunity: {
         ...awaitingAssignment,
@@ -80,10 +80,10 @@ describe("moving an inquiry between stages", () => {
       checks: [sentCheck("chk_a", "lec_a", "available")],
     });
     expect(stageNum(fake)).toBe(5);
+    // מאז ״החלפת מרצה״ (main): קודם משחררים את השיבוץ במפורש, ורק אז אפשר לחזור אחורה.
     const res = await move(fake, { action: "set", stage: 2 });
-    expect(res).toEqual({ ok: true, stage: 2 });
-    const opp = fake.row("Opportunity", "opp_1");
-    expect(opp).toMatchObject({ assigned_lecturer_id: null, sales_status: "in_review", operational_status: "not_started", approved_at: null });
+    expect(res.ok).toBe(false);
+    expect(fake.row("Opportunity", "opp_1")).toMatchObject({ assigned_lecturer_id: "lec_a", operational_status: "assigned" });
   });
 
   describe("marking a lecture as held (stage 6)", () => {

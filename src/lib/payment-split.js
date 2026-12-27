@@ -102,3 +102,14 @@ export function lecturerFeeError(price, lecturerFee) {
   if (valid(p) && f > p) return "התגמול למרצה לא יכול להיות גבוה מהמחיר ללקוח";
   return "";
 }
+
+// התגמול שיישמר למרצה בשיבוץ. הרצאה בהתנדבות — בלי תגמול. יש מחיר — הסכום שניר קבע, או לפי המפתח הקבוע.
+// אין מחיר (״ללא חיוב ללקוח״) — רק סכום שניר הזין; אחרת נשאר השכר שהוצע בבקשת הזמינות.
+export function lecturerFeeFor(opp, requested, tiers) {
+  if (opp.is_volunteer === true) return {};
+  const err = lecturerFeeError(opp.quoted_amount, requested);
+  if (err) return { error: err };
+  if (requested != null) return { value: requested };
+  if (opp.quoted_amount != null) return { value: defaultLecturerFee(opp.quoted_amount, tiers) };
+  return {};
+}

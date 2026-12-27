@@ -21,7 +21,7 @@ export default function CalendarDayCell({ day, inMonth, isToday, isPast, selecte
         <span className="absolute inset-0 flex">
           {events.map((e) => (
             <span key={e.id} className={cn("flex min-w-0 flex-1 items-end p-1.5 md:p-2", KINDS[e.kind].fill)}>
-              <span className="hidden w-full truncate text-[12px] font-semibold md:block">{e.org || e.topic}</span>
+              <span className="hidden w-full truncate text-[12px] font-semibold md:block">{e.org || "לקוח טרם נקבע"}</span>
             </span>
           ))}
         </span>

@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Clock, Users } from "lucide-react";
+import { CalendarClock, Check, Clock, Hourglass, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { responseGroupOf } from "@/lib/response-groups";
 
@@ -13,6 +13,7 @@ export default function ParallelActivity({ invited = [], nameOf }) {
   const waiting = inGroup("pending");
   const approved = inGroup("approved");
   const alt = inGroup("alt");
+  const interested = inGroup("interested");
   const names = waiting.slice(0, 3).map((r) => nameOf(r.lecturerId));
   const rest = waiting.length - names.length;
 
@@ -32,6 +33,7 @@ export default function ParallelActivity({ invited = [], nameOf }) {
           פעילות מקבילה לפנייה
         </span>
         {chip(<Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, approved.length, "אישרו זמינות", "text-signal-ok")}
+        {chip(<Hourglass className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, interested.length, "מעוניינים · מועד פתוח", "text-[#4b3db0]")}
         {chip(<Clock className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, waiting.length, "ממתינים לתשובה", "text-signal-wait")}
         {chip(<CalendarClock className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />, alt.length, "הציעו מועד חלופי", "text-board-sales")}
       </div>

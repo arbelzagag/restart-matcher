@@ -6,7 +6,7 @@ import PhoneInput from "@/components/contact-form/PhoneInput";
 import TimeSlotPicker from "@/components/contact-form/TimeSlotPicker";
 import { ArrowLeft, Users } from "lucide-react";
 import { isFieldRequired, isAddressField, MAX_VALUES } from "@/lib/contact-form-defaults";
-import { hintFor } from "@/lib/form-hints";
+import { hintFor, placeholderFor } from "@/lib/form-hints";
 import { todayIL } from "@/lib/schedule-rules";
 
 const INPUT =
@@ -98,7 +98,7 @@ export default function PublicFormField({ field: rawField, value, error, onChang
       </div>
     );
   } else {
-    control = <input id={id} {...aria} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} min={field.type === "date" ? minDate : undefined} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
+    control = <input id={id} {...aria} placeholder={placeholderFor(rawField)} autoComplete={AUTOCOMPLETE[rawField.maps_to]} type={HTML_TYPE[field.type] || "text"} min={field.type === "date" ? minDate : undefined} dir={field.type === "email" || field.type === "phone" ? "ltr" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} ${field.type === "email" || field.type === "phone" ? "text-right" : ""}`} />;
   }
   return (
     <div className={inRow ? "flex h-full flex-col" : undefined}>

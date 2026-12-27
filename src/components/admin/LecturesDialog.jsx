@@ -1,4 +1,5 @@
 // חלונית הצגת ההרצאות שהמרצה העביר — כותרות ההזדמנויות שהושלמו.
+import { topicLine } from "@/lib/topic-label";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2, ExternalLink } from "lucide-react";
@@ -70,7 +71,7 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[15px] font-semibold leading-snug" style={{ color: "#12363b" }}>
-                      {r.topic || "ללא כותרת"}
+                      {r.org || "ללא שם ארגון"}
                     </p>
                     <ExternalLink
                       className="h-4 w-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
@@ -79,7 +80,7 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
                     />
                   </div>
                   <p className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>
-                    {[r.org, r.date].filter(Boolean).join(" · ")}
+                    {[topicLine(r.topic), r.date].filter(Boolean).join(" · ")}
                   </p>
                 </button>
               </li>

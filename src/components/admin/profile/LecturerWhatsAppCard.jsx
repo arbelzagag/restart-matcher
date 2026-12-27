@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { MessageCircle, ExternalLink } from "lucide-react";
 import { normalizePhone } from "@/lib/summons";
-import { DEFAULT_WA_ASSIGN, fillTemplate } from "@/lib/assignment-template";
+import { DEFAULT_WA_ASSIGN, DEFAULT_WA_DIRECT, fillTemplate } from "@/lib/assignment-template";
 import { withOrigin } from "./LecturerInviteEmail";
 
 // הודעת WhatsApp מוכנה למרצה — נפתחת בשיחה, והשליחה עצמה נעשית מתוך WhatsApp.
 // template — הנוסח השמור במסך ״הגדרות״. שינוי כאן חל רק על ההודעה הזו.
-export default function LecturerWhatsAppCard({ lecturer, values, template }) {
-  const [text, setText] = useState(() => fillTemplate(template || DEFAULT_WA_ASSIGN, withOrigin(values)));
+// direct — שיבוץ ישיר: נוסח ״כפי שסיכמנו בשיחה״ (הנוסח השמור בהגדרות הוא לשיבוץ רגיל).
+export default function LecturerWhatsAppCard({ lecturer, values, template, direct = false }) {
+  const [text, setText] = useState(() => fillTemplate(direct ? DEFAULT_WA_DIRECT : template || DEFAULT_WA_ASSIGN, withOrigin(values)));
   const phone = normalizePhone(lecturer.phone);
   const open = () => window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");
 

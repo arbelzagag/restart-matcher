@@ -35,6 +35,8 @@ export function inquiryScenario({ opportunity = {}, checks = [], extra = {} } = 
       ...opportunity,
     }],
     AvailabilityCheck: checks,
+    // ערך אחד מקושר לפנייה — לפחות ערך אחד נדרש לשליחת בקשות זמינות.
+    OpportunityValue: [{ id: "ov_1", opportunity_id: "opp_1", value_id: "val_1" }],
     ...extra,
   });
 }
@@ -47,6 +49,8 @@ export const sentCheck = (id, lecturerId, status = "pending", over = {}) => ({
   delivery_status: "sent",
   delivery_channel: "whatsapp",
   sent_at: "2026-11-01T08:00:00.000Z",
+  // בקשה למועד הפנייה (בקשה בלי מועד = ״מועד פתוח״, ראו process.server.js).
+  proposed_datetime: "2027-03-10T10:00:00",
   ...(status === "available" || status === "unavailable" ? { responded_at: "2026-11-02T08:00:00.000Z" } : {}),
   ...over,
 });

@@ -4,7 +4,7 @@ import LecturerInviteEmail from "./LecturerInviteEmail";
 import ClientConfirmationEmail from "./ClientConfirmationEmail";
 
 // תוצאת השיבוץ לפי ערוץ — הודעה במערכת, WhatsApp ומייל זימון למרצה, ואישור שיבוץ ללקוח (נשלח בלחיצה).
-export function AssignmentOutcome({ channels, opportunityId }) {
+export function AssignmentOutcome({ channels, opportunityId, direct = false }) {
   const { inApp, clientEmail, lecturer, values, whatsappTemplate } = channels;
   return (
     <div className="space-y-3">
@@ -17,7 +17,7 @@ export function AssignmentOutcome({ channels, opportunityId }) {
         tone={inApp.status === "sent" ? "ok" : "warn"}
         detail={inApp.status === "sent" ? "המרצה יראה ״מחכה לך הרצאה חדשה״ בכניסה הבאה" : "השיבוץ נשמר, אך ההודעה למרצה לא נשמרה"} />
 
-      <LecturerWhatsAppCard lecturer={lecturer} values={values} template={whatsappTemplate} />
+      <LecturerWhatsAppCard lecturer={lecturer} values={values} template={whatsappTemplate} direct={direct} />
       <LecturerInviteEmail opportunityId={opportunityId} lecturer={lecturer} values={values} />
 
       <ClientConfirmationEmail opportunityId={opportunityId} email={clientEmail} />
