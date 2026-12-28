@@ -6,21 +6,10 @@ import { createdDayIL, fmtDay } from "@/lib/board-overview";
 const BASE = "inline-flex shrink-0 items-center gap-1 text-[13px] font-medium leading-tight tabular-nums";
 
 // המועד בצד הכרטיס, בשורה אחת. שני סוגי זמן שנראים אחרת: מתי הפנייה התקבלה — ״לפני 4 ימים״ באפור; מועד ההרצאה — תאריך מלא, כהה.
-// פנייה חדשה — מתי התקבלה; הרצאה מתוכננת — היום / מחר והשעה; השאר — התאריך.
+// הרצאה מתוכננת — היום / מחר והשעה; השאר — התאריך. הפנייה יכולה להיכנס בלי מועד, ואז ״טרם נקבע״.
 // late — המועד עבר: אדום עם משולש. urgent — המועד קרוב ועוד אין מרצה: שעון קטן, והסיבה בריחוף ולקורא מסך.
-export default function CardDate({ o, late, urgent, untouched }) {
-  if (o.status === "חדשה") {
-    const age = ageText(o.createdDate);
-    return (
-      <span className={`${BASE} ${untouched ? "font-semibold text-board-ink" : "font-normal text-board-muted"}`} title={age ? `התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}${untouched ? ", ועוד לא טופלה" : ""}` : undefined}>
-        <span className="flex flex-col items-end gap-0.5">
-          {age && <span className="board-col-label text-[12px] font-normal text-board-muted">התקבלה</span>}
-          {age || "טרם נקבע"}
-        </span>
-      </span>
-    );
-  }
-  if (!o.date) return <span className={`${BASE} text-board-muted`}>בלי מועד</span>;
+export default function CardDate({ o, late, urgent }) {
+  if (!o.date) return <span className={`${BASE} text-board-muted`}>טרם נקבע</span>;
   const d = daysUntil(o.date);
   const planned = o.status === "אושרה";
   const day = planned && d === 0 ? "היום" : planned && d === 1 ? "מחר" : <bdi dir="ltr">{fmtDay(o.date)}</bdi>;
@@ -32,6 +21,18 @@ export default function CardDate({ o, late, urgent, untouched }) {
         {day}
         {planned && o.time && <bdi dir="ltr" className="text-[12.5px] font-normal text-board-muted">{o.time}</bdi>}
       </span>
+    </span>
+  );
+}
+
+// פנייה חדשה: מתי התקבלה, בעמודה האמצעית. untouched — עוד לא טופלה מאז, ועבר הזמן הסביר: מודגש.
+export function ReceivedAge({ o, untouched }) {
+  const age = ageText(o.createdDate);
+  if (!age) return null;
+  return (
+    <span className="board-side-text text-[13px] leading-tight" title={`התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}${untouched ? ", ועוד לא טופלה" : ""}`}>
+      <span className="board-col-label text-[12px] text-board-muted">התקבלה</span>
+      <span className={untouched ? "font-semibold text-board-ink" : "text-board-muted"}>{age}</span>
     </span>
   );
 }

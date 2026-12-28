@@ -4,12 +4,11 @@ import { AlertTriangle } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, STALE_DAYS, staleDaysOf, urgencyText } from "@/lib/board-cards";
-import { fmtDay } from "@/lib/board-overview";
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
 import CardCounters, { CounterTag } from "./CardCounters";
-import CardDate from "./CardDate";
+import CardDate, { ReceivedAge } from "./CardDate";
 import CardIndicators from "./CardIndicators";
 import CardActions, { HeldMenu, PlannedMenu } from "./CardActions";
 import LecturerAvatar from "./LecturerAvatar";
@@ -19,7 +18,7 @@ import QuickComplete from "./QuickComplete";
 const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 
 // פנייה בלוח — שלוש עמודות קבועות, זהות בכל השלבים: שם הלקוח ומתחתיו המספר והחיוויים · הפרט החשוב באותו שלב (מה להשלים · מוני התשובות · המרצה) · המועד.
-// בפנייה חדשה אין פרט נוסף: שם ומספר בלבד. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
+// בפנייה חדשה הפרט הוא מתי התקבלה. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
 // לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
 // הרצאה שהתקיימה: המרצה מוביל, והארגון קטן מתחתיו.
 export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touches }) {
@@ -33,11 +32,11 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
   const alert = history || risk ? null : cardAlert(o);
   const stuck = matching && alert?.tone === "risk";
   const missing = o.status === "פרטים אושרו" ? missingText(o) : "";
-  const late = !history && !planned && !!o.date && daysUntil(o.date) < 0 && o.status !== "חדשה";
+  const late = !history && !planned && !!o.date && daysUntil(o.date) < 0;
   const urgent = !history && !late && isUrgentCard(o) ? urgencyText(o) : null;
   const lecturer = (history || planned) && !risk && o.lecturer ? lecturerOf(o.lecturer) : null;
-  // בלי פרט בעמודה האמצעית (פנייה חדשה, שיבוץ בסיכון) — החיוויים נמשכים אליה.
-  const plain = risk || history || (o.status === "חדשה" && !history);
+  // בלי פרט בעמודה האמצעית (שיבוץ בסיכון, הרצאה שהתקיימה) — החיוויים נמשכים אליה.
+  const plain = risk || history;
   const name = o.org || o.contact || "פנייה";
   const held = history && !!lecturer;
   const tags = matching ? matchTags(o) : [];
@@ -68,18 +67,17 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="block truncate">{lecturer.name || "מרצה"}</LecturerLink> : orgName}
       </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
-        <CardDate o={o} late={late} urgent={urgent} untouched={untouched} />
+        <CardDate o={o} late={late} urgent={urgent} />
         {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
         {history && <HeldMenu />}
       </span>
       <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
         {held && orgName}
         <InquiryNumber number={o.number} />
-        {urgent && o.status === "חדשה" && <span title={`דחוף · ${urgent}`} className="whitespace-nowrap">הרצאה ב־<bdi dir="ltr" className="tabular-nums">{fmtDay(o.date)}</bdi></span>}
         {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
         {stale > 0 && !untouched && (
           <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap text-[12px] ${stale >= 2 * STALE_DAYS[o.status] ? "text-board-ink" : ""}`}>
-            עומדת {stale} ימים
+            עומדת {stale === 2 ? "יומיים" : `${stale} ימים`}
           </span>
         )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
@@ -94,6 +92,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
       </span>
       <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
         {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
+        {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} untouched={untouched} />}
         {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
         {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
         {lecturer && !held && (
