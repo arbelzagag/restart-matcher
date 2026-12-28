@@ -98,6 +98,25 @@ export default function ChecklistGroup({
   // פרטים מהטופס הציבורי שהמנהל טרם שמר — אימות בלחיצה אחת, בלי מעבר לעריכה.
   const toVerify = completed ? 0 : items.filter((f) => isFilled(form, f.key) && !confirmed.includes(f.key)).length;
 
+  const narrow = panel || side;
+  const verifyButton = toVerify > 0 && (
+    <button
+      type="button"
+      onClick={persist}
+      disabled={saving}
+      className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
+    >
+      {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+      אימות הפרטים
+    </button>
+  );
+  const verifyLine = narrow && editable && open && !editing && !!verifyButton;
+  const openBadge = attention && !complete && !completed && openCount > 0 && (
+    <span className="shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+      {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
+    </span>
+  );
+
   return (
     <section
       id={anchorId}
@@ -106,12 +125,12 @@ export default function ChecklistGroup({
         panel ? "border-t border-border/60 first:border-t-0" : side ? SIDE_CARD : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >
-      <div className={cn("flex items-center gap-2", panel ? "py-2" : side ? "px-4 pb-1.5 pt-3" : cn("px-4 py-2.5", tone?.soft))}>
+      <div className={cn("flex items-center gap-2", narrow && "flex-wrap gap-y-1.5", panel ? "py-2" : side ? "px-4 pb-1.5 pt-3" : cn("px-4 py-2.5", tone?.soft))}>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-right"
+          className={cn("flex min-w-0 items-center gap-2 text-right", narrow && editing ? "flex-auto" : "flex-1", narrow && "flex-wrap gap-y-1")}
         >
           <ChevronDown
             className={cn(
@@ -124,17 +143,13 @@ export default function ChecklistGroup({
           <h2 className={cn("truncate", side ? cn("text-[15px] font-bold", tone?.text) : "text-foreground", panel && "text-[13px] font-bold", !panel && !side && "text-[16px] font-semibold")}>
             {title}
           </h2>
-          {attention && !complete && !completed && openCount > 0 && (
-            <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
-              {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
-            </span>
-          )}
+          {!verifyLine && openBadge}
         </button>
 
         {actions}
 
         {editable && open && (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             {editing ? (
               <>
                 <button
@@ -157,17 +172,7 @@ export default function ChecklistGroup({
               </>
             ) : (
               <>
-              {toVerify > 0 && (
-                <button
-                  type="button"
-                  onClick={persist}
-                  disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
-                  אימות הפרטים
-                </button>
-              )}
+              {!narrow && verifyButton}
               <button
                 type="button"
                 onClick={startEdit}
@@ -181,6 +186,8 @@ export default function ChecklistGroup({
             )}
           </div>
         )}
+        {/* בטור הצר האימות בשורה משלו — כדי שלא יכסה את הכותרת, והעיפרון נשאר תמיד באותו מקום. */}
+        {verifyLine && <div className="flex basis-full flex-wrap items-center gap-2">{verifyButton}{openBadge}</div>}
       </div>
 
       {!open && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
