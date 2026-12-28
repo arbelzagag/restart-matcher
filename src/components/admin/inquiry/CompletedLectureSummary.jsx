@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { dayDate } from "@/lib/lecture-countdown";
-import { SIDE_CARD } from "./ChecklistGroup";
+import { SIDE_CARD } from "./FoldCard";
 import HeldConfetti from "./HeldConfetti";
 import LectureSummaryRow from "./LectureSummaryRow";
 import MatchBanner from "./MatchBanner";

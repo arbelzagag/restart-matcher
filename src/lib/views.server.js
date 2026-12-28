@@ -7,8 +7,6 @@ import { isDirectCheck } from "@/lib/answer-tag";
 import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
-// מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
-const TOPIC_TBD = "נושא ההרצאה טרם נקבע";
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
 const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
@@ -116,10 +114,10 @@ export async function listLecturerViews(service) {
   return { lecturers: lecturers.map((l) => lecturerView(l, stats)), topicValues };
 }
 
-// נושא ההזדמנות: requested_topic + הערכים מ-OpportunityValue.
+// הערכים שהלקוח ביקש, בשורה אחת (OpportunityValue).
 function topicOf(o, oppValues, valueName) {
   const names = oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean);
-  return [o.requested_topic, ...names].filter(Boolean).join(" · ");
+  return names.join(" · ");
 }
 
 // 3+4: הזדמנויות עם שם הלקוח ואיש הקשר (נשלפים), והמרצים שהוזמנו (מ-AvailabilityCheck).
@@ -323,8 +321,6 @@ export async function listRequestCards(service, lecturerId) {
           contact: con.get(o.requester_contact_id)?.full_name || o.requester_name || "",
           contactPhone: con.get(o.requester_contact_id)?.phone || o.requester_phone || "",
         } : {}),
-        // נושא ההרצאה לבד; הערכים שהלקוח ביקש — רשימה נפרדת (כמו ביומן המרצה).
-        topic: o.requested_topic || TOPIC_TBD,
         values: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
         format: o.lecture_format || "",
         location: o.confirmed_location || o.requested_location || "",
@@ -363,10 +359,6 @@ const HISTORY_STATUS = {
   assigned: { key: "scheduled", label: "מתוכננת" },
 };
 
-// בממשק המרצה: נושא ההרצאה מהשדה הייעודי בלבד, בלי ערכי הלקוח.
-// שם הפנייה הוא שם הארגון (מוצג בנפרד) — לכן בלי נושא מציגים "טרם נקבע" ולא את שם הפנייה.
-const lecturerTopic = (o) => o.requestedTopic || TOPIC_TBD;
-
 // forLecturer — התצוגה שהמרצה מקבל: בלי שום נתון כספי. האדמין מקבל גם את השכר וסטטוס התשלום.
 export async function listLecturerHistoryViews(service, lecturerId, { forLecturer = false } = {}) {
   const opps = await listOpportunityViews(service, {
@@ -379,7 +371,6 @@ export async function listLecturerHistoryViews(service, lecturerId, { forLecture
       id: o.id,
       date: o.date,
       time: o.time,
-      topic: forLecturer ? lecturerTopic(o) : o.topic,
       org: o.org,
       location: o.location,
       participants: o.actualAttendees ?? o.participants ?? 0,
@@ -390,7 +381,7 @@ export async function listLecturerHistoryViews(service, lecturerId, { forLecture
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
 
-// חלונית "ההרצאות שהעביר" במאגר המרצים — רק מה שהתקיים, רק השדות שמוצגים (נושא, ארגון, תאריך, מזהה לפתיחת הליד).
+// חלונית "ההרצאות שהעביר" במאגר המרצים — רק מה שהתקיים, רק השדות שמוצגים (ערכים, ארגון, תאריך, מזהה לפתיחת הליד).
 // מדלג על אנשי קשר, בקשות זמינות, דירוגים ושאר סטטוסים כדי לקצר את זמן הטעינה.
 export async function listPerformedLecturesLean(service, lecturerId) {
   const E = service.entities;
@@ -422,7 +413,6 @@ export async function listMyLectureViews(service, lecturerId) {
     id: o.id,
     date: o.date,
     time: o.time,
-    topic: lecturerTopic(o),
     org: o.org,
     customerType: o.customerType,
     format: o.format,

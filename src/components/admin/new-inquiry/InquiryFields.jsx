@@ -13,7 +13,6 @@ const GROUPS = [
   {
     title: "ההרצאה",
     fields: [
-      { key: "topic", label: "נושא ההרצאה", placeholder: "לדוגמה: שיקום וחוסן", span: true },
       { key: "date", label: "תאריך", type: "date" },
       { key: "time", label: "שעה", type: "time" },
       { key: "location", label: "מיקום", placeholder: "כתובת או אזור" },

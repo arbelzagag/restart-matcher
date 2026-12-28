@@ -135,7 +135,6 @@ export async function restorePreview(service, id) {
     // השחזור יסמן ״השיחה התקיימה״ (ראו למעלה).
     marksCall: !opp.call_completed_at,
     org: account?.account_name || opp.requester_name || "",
-    topic: opp.requested_topic || "",
     lecturerName: lecture ? lecturer?.full_name || "" : "",
     lossReason: opp.loss_reason ? labelOf("loss_reason", opp.loss_reason) : "",
     keys,

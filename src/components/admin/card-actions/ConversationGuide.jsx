@@ -10,7 +10,6 @@ export const FIELDS_BY_STATUS = {
   "חדשה": [
     { key: "org", label: "ארגון" },
     { key: "contact", label: "איש קשר" },
-    { key: "topic", label: "נושא" },
     { key: "date", label: "תאריך" },
     { key: "time", label: "שעה" },
     { key: "participants", label: "משתתפים" },
@@ -20,7 +19,6 @@ export const FIELDS_BY_STATUS = {
     { key: "date", label: "תאריך" },
     { key: "time", label: "שעה" },
     { key: "participants", label: "משתתפים" },
-    { key: "topic", label: "נושא" },
   ],
   "ממתין לתשובות": [{ key: "lecturer", label: "אישור זמינות", fromAnswers: true }],
   "מרצה נבחר": [

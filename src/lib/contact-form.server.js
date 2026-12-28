@@ -12,7 +12,9 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 export async function loadFormConfig(service) {
   const [row] = rowsOf(await service.entities.ContactFormConfig.list("-updated_date", 1));
-  return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
+  // נושא ההרצאה הוסר — גם מטופס שנשמר כשהשדה עוד היה בו.
+  const fields = (row?.fields || []).filter((f) => f.maps_to !== "requested_topic");
+  return row ? { ...DEFAULT_FORM, ...row, fields: fields.length ? fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
 }
 
 // מרצים שאפשר לבקש — רק מרצים פעילים.
@@ -172,9 +174,8 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     requester_phone: mapped.phone,
     contact_review_needed: review ? true : undefined,
     contact_review_note: review || undefined,
-    // שם הפנייה — תמיד שם הארגון (בלקוח פרטי: שם הפונה). הנושא נשמר בנפרד ב-requested_topic.
+    // שם הפנייה — תמיד שם הארגון (בלקוח פרטי: שם הפונה).
     opportunity_title: (isOrg ? mapped.org_name : "") || name,
-    requested_topic: mapped.requested_topic,
     requested_date: mapped.requested_date,
     requested_time: mapped.requested_time,
     requested_location: mapped.lecture_format === VIRTUAL_FORMAT ? VIRTUAL_FORMAT : mapped.requested_location,
@@ -198,7 +199,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
   // בקשות זמינות אינן נשלחות מהטופס הציבורי. המרצים שהלקוח ביקש נשמרים כהעדפה בלבד,
   // והמנהל שולח בקשות בפעולה מפורשת אחרי שיחה, השלמת הצ׳קליסט ובחירת מרצים.
-  // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
+  // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בה.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (!values.some((v) => v.id === value_id)) continue;
     const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });

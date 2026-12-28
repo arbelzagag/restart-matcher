@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { ChevronDown, History as HistoryIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { responseGroupOf } from "@/lib/response-groups";
-import { SIDE_CARD } from "./ChecklistGroup";
+import FoldCard, { FoldPreview } from "./FoldCard";
 import LecturerLink from "./LecturerLink";
 import LecturerThumb from "./LecturerThumb";
 
@@ -23,15 +22,22 @@ export default function AssignmentHistory({ invited = [], assignedId, lecturerOf
   if (!rows.length) return null;
 
   return (
-    <section className={cn(SIDE_CARD, "overflow-hidden")}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-2.5 text-right">
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
-        <HistoryIcon className="h-4 w-4 shrink-0 text-board-match" strokeWidth={1.9} aria-hidden="true" />
-        <h3 className="text-[16px] font-semibold text-foreground">היסטוריית השיבוץ</h3>
-        <span className="text-[12.5px] text-muted-foreground">{rows.length === 1 ? "בקשת זמינות אחת" : `${rows.length} בקשות זמינות`}</span>
-      </button>
-      {open && (
-        <ul className="divide-y divide-border/60 border-t border-border/50 px-4">
+    <FoldCard
+      id="assignment-history-heading"
+      title="היסטוריית השיבוץ"
+      tone="text-board-match"
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+      preview={
+        <FoldPreview
+          items={[
+            { key: "count", label: "בקשות זמינות", value: rows.length },
+            { key: "assigned", label: "שובץ", value: assignedId ? lecturerOf(assignedId)?.name : "" },
+          ]}
+        />
+      }
+    >
+        <ul className="divide-y divide-border/60">
           {rows.map((r) => {
             const s = STATUS[r.status === "cancelled" ? "cancelled" : responseGroupOf(r)];
             const l = lecturerOf(r.lecturerId);
@@ -50,7 +56,6 @@ export default function AssignmentHistory({ invited = [], assignedId, lecturerOf
             );
           })}
         </ul>
-      )}
-    </section>
+    </FoldCard>
   );
 }

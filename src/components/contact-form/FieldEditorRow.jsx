@@ -21,7 +21,7 @@ export default function FieldEditorRow({ field, index, total, onChange, onMove, 
         </select>
         {field.type === "lecturer" || field.type === "values" ? (
           <div className="flex h-10 items-center rounded-lg border border-border bg-card px-3 text-[13px] text-muted-foreground">
-            {field.type === "lecturer" ? 'נכנס כ"מרצה מבוקש" בפנייה' : "נכנס כנושאי הפנייה"}
+            {field.type === "lecturer" ? 'נכנס כ"מרצה מבוקש" בפנייה' : "נכנס כערכי הפנייה"}
           </div>
         ) : (
           <select value={field.maps_to || ""} onChange={(e) => set("maps_to", e.target.value)} className={INPUT} title="לאן הערך נכנס בפנייה">

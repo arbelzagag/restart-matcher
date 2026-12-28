@@ -1,7 +1,7 @@
 import { AlertTriangle, Clock, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { countdownOf, dayDate } from "@/lib/lecture-countdown";
-import { SIDE_CARD } from "./ChecklistGroup";
+import { SIDE_CARD } from "./FoldCard";
 import PlannedLecturerRow from "./PlannedLecturerRow";
 
 const TONES = {

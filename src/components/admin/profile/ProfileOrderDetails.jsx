@@ -10,7 +10,6 @@ const READONLY = [
   { key: "contact", label: "איש קשר", type: "text" },
 ];
 const FIELDS = [
-  { key: "topic", label: "נושא ההרצאה", type: "text" },
   { key: "audience", label: "קהל יעד", type: "text" },
   { key: "date", label: "תאריך מבוקש", type: "date" },
   { key: "time", label: "שעה", type: "time" },

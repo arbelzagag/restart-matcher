@@ -160,7 +160,6 @@ export function ProfileGuidance({ opportunity: o }) {
 
 function getMissingDetails(o) {
   const missing = [];
-  if (!o.topic) missing.push("נושא");
   if (!o.audience) missing.push("קהל");
   if (!o.date) missing.push("תאריך");
   if (!o.time) missing.push("שעה");

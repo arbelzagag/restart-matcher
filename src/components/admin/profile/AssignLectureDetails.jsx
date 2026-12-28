@@ -2,8 +2,7 @@ import { Pencil } from "lucide-react";
 import { FORMATS, isIndividual } from "@/lib/inquiry";
 import { dayDate } from "@/lib/lecture-countdown";
 
-// מה שכבר ידוע, בקצרה: לקוח ונושא, מועד ומקום, והמחיר אם כבר נקבע (עם אפשרות לשנות).
-// נושא ההרצאה בלבד, בלי הערכים שבחר הלקוח.
+// מה שכבר ידוע, בקצרה: לקוח, מועד ומקום, והמחיר אם כבר נקבע (עם אפשרות לשנות).
 export default function AssignLectureDetails({ form, price, onEditPrice }) {
   const virtual = form.format === "virtual";
   const client = (isIndividual(form) ? "" : form.orgName) || form.contactName;
@@ -11,7 +10,7 @@ export default function AssignLectureDetails({ form, price, onEditPrice }) {
   const where = virtual ? FORMATS.find((f) => f.value === "virtual")?.label || "וירטואלי" : form.location || "מיקום טרם נקבע";
   return (
     <section aria-label="פרטי ההרצאה" className="space-y-0.5 rounded-xl bg-muted/50 px-3.5 py-2.5 text-[14px]">
-      <p className="font-bold text-foreground"><bdi>{[client, form.topic].filter(Boolean).join(" · ") || "פרטי ההרצאה"}</bdi></p>
+      <p className="font-bold text-foreground"><bdi>{client || "פרטי ההרצאה"}</bdi></p>
       <p className="text-muted-foreground"><bdi className="tabular-nums">{when}</bdi> · <bdi>{where}</bdi></p>
       {price && (
         <p className="flex items-center gap-1 text-muted-foreground">

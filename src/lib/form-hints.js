@@ -13,9 +13,3 @@ const BY_ID = {
 
 export const hintFor = (field) => BY_MAPS_TO[field.maps_to] || BY_ID[field.id] || "";
 
-// טקסט בתוך השדה — דוגמה קצרה במקום שורת הסבר.
-const PLACEHOLDER_BY_MAPS_TO = {
-  requested_topic: "אם כבר יש לכם כיוון, כתבו אותו כאן",
-};
-
-export const placeholderFor = (field) => PLACEHOLDER_BY_MAPS_TO[field.maps_to] || undefined;

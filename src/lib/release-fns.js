@@ -101,7 +101,7 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
       else {
         const ics = buildIcs({
           uid: opp.id, date, time, cancel: true,
-          title: [values["נושא"], values["ארגון"]].filter(Boolean).join(" · ") || "הרצאה",
+          title: ["הרצאה", values["ארגון"]].filter(Boolean).join(" · "),
           description: data.message, location: values["מיקום"],
         });
         const res = await service.integrations.Core.SendEmail({

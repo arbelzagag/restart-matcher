@@ -18,13 +18,14 @@ import { stageByStatus } from "@/lib/stages";
 import { FAMILIES, openSectionsOf } from "@/lib/inquiry-stages";
 import { treatmentEventsOf } from "@/lib/treatment-history";
 import InquiryHeader from "./InquiryHeader";
-import ChecklistGroup, { SIDE_CARD } from "./ChecklistGroup";
+import ChecklistGroup from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
 import CallPrep from "./CallPrep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
+import FoldCard, { FoldPreview, SIDE_CARD } from "./FoldCard";
 import ContextPanel from "./ContextPanel";
-import CustomerTreatment from "./CustomerTreatment";
+import CustomerTreatment, { TreatmentPreview } from "./CustomerTreatment";
 import HeaderContact from "./HeaderContact";
 import ContactsList from "./ContactsList";
 import WorkspaceHeading from "./WorkspaceHeading";
@@ -69,6 +70,8 @@ const GROUP_KEY = {
   "קהל ומשתתפים": "audience",
   "פרטי העסקה": "deal",
 };
+// הכרטיס המתקפל שבו כל קבוצה נמצאת: תוכן, מועד וקהל הם חלקים של ״פרטי ההרצאה״.
+const CARD_OF_GROUP = { content: "lecture", logistics: "lecture", audience: "lecture" };
 // הקבוצה שאליה שייך כל פרט — לפתיחה ולמיקוד כשלוחצים על פרט חסר.
 const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]]))), valueIds: "content" };
 
@@ -208,10 +211,11 @@ export default function InquiryWorkspace({ opportunity }) {
     : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
   const skip = [...(form.format === "virtual" ? ["location"] : []), ...(isIndividual(form) ? ["orgName"] : [])];
 
-  // מעבר לפרט חסר: פתיחת הקבוצה שלו, גלילה אליו ומיקוד, עם הדגשה רגעית.
+  const cardOf = (key) => (isNew ? key : CARD_OF_GROUP[key] || key);
+  // מעבר לפרט חסר: פתיחת הכרטיס שלו, גלילה אליו ומיקוד, עם הדגשה רגעית.
   const focusField = (key) => {
     const groupKey = GROUP_OF_FIELD[key];
-    if (groupKey) setSectionOverride((s) => ({ ...s, [groupKey]: true }));
+    if (groupKey) setSectionOverride((s) => ({ ...s, [cardOf(groupKey)]: true }));
     setTimeout(() => {
       const el = document.getElementById(`field-${key}`);
       if (!el) return;
@@ -317,7 +321,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const nameOf = (id) => lecturerOf(id)?.name || "מרצה";
 
   // ---- קבוצות המידע: ברירת מחדל לפי שלב, פתיחה ידנית גוברת ----
-  const defaults = openSectionsOf(stageNum);
+  const defaults = openSectionsOf(isNew ? "new" : closed ? "closed" : stageNum);
   const attentionKeys = new Set([...missing, ...assignMissing].map((m) => m.key));
   const sectionOpen = (key, extra = false) =>
     key in sectionOverride ? sectionOverride[key] : defaults.includes(key) || !!extra;
@@ -325,7 +329,7 @@ export default function InquiryWorkspace({ opportunity }) {
     setSectionOverride((s) => ({ ...s, [key]: !sectionOpen(key, extra) }));
   // פתיחת קבוצת פרטים קיימת במצב עריכה, וגלילה אליה — אותו טופס ואותה שמירה.
   const editGroup = (key) => {
-    setSectionOverride((s) => ({ ...s, [key]: true }));
+    setSectionOverride((s) => ({ ...s, [cardOf(key)]: true }));
     setEditRequest((r) => ({ key, n: (r?.n || 0) + 1 }));
     setTimeout(() => document.getElementById(`group-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
@@ -359,10 +363,10 @@ export default function InquiryWorkspace({ opportunity }) {
   const groupProps = (group, variant = "card", tone = FAMILIES.sales) => {
     const key = GROUP_KEY[group.title];
     // בהרצאה שהתקיימה אין דרישות השלמה — הקבוצות מכווצות כברירת מחדל ולא נפתחות בגלל פרט פתוח.
-    const attention = !completed && groupAttention(group);
+    // משלב 5 אין מה שמעכב — ההשלמות מופיעות בשורת הצעד הבא, והכרטיס נשאר סגור.
+    const attention = !completed && stageNum < 5 && groupAttention(group);
     return {
       group, variant, tone, form, confirmed, set, errors, skip, excluded, attention, completed,
-      hidePreview: completed && key !== "client",
       open: sectionOpen(key, attention),
       onToggle: () => toggleSection(key, attention),
       editable: !isNew,
@@ -546,6 +550,10 @@ export default function InquiryWorkspace({ opportunity }) {
   );
 
   // צד ימין: הלקוח ופרטי ההרצאה — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
+  const lectureGroups = [GROUP_TITLES.content, GROUP_TITLES.logistics, GROUP_TITLES.audience].map(groupOf);
+  const lectureAttention = !isNew && !completed && stageNum < 5 && lectureGroups.some(groupAttention);
+  const lectureOpen = sectionOpen("lecture", lectureAttention);
+  const lectureMissing = lectureAttention ? [...lectureGroups.flatMap((g) => g.fields.map((f) => f.key)), "valueIds"].filter((k) => attentionKeys.has(k)).length : 0;
   const detailsColumn = !isNew && (
     <div className="min-w-0 space-y-3">
       {completed && opportunity.formAnswers?.length > 0 && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
@@ -554,24 +562,47 @@ export default function InquiryWorkspace({ opportunity }) {
         label="הלקוח"
         footer={<ContactsList opportunityId={opportunity.id} onChanged={reload} />}
       />
-      {/* כרטיס אחד לפרטי ההרצאה; כל חלק נפתח, נערך ונשמר בנפרד — כמו קודם. */}
-      <section aria-labelledby="lecture-details-heading" className={cn(SIDE_CARD, "px-4 pb-1 pt-3")}>
-        <h2 id="lecture-details-heading" className="pb-1 text-[15px] font-bold text-board-match">פרטי ההרצאה</h2>
+      {/* כרטיס אחד לפרטי ההרצאה, שנפתח ונסגר כולו. בפנים כל חלק נערך ונשמר בנפרד — כמו קודם. */}
+      <FoldCard
+        id="lecture-details-heading"
+        title="פרטי ההרצאה"
+        tone="text-board-match"
+        open={lectureOpen}
+        onToggle={() => toggleSection("lecture", lectureAttention)}
+        badge={!lectureOpen && lectureMissing > 0 && (
+          <span className="shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+            {lectureMissing === 1 ? "פרט אחד פתוח" : `${lectureMissing} פרטים פתוחים`}
+          </span>
+        )}
+        preview={
+          <FoldPreview
+            items={[
+              { key: "values", label: "ערכים", value: valueNames.join(" · ") },
+              { key: "participants", label: "משתתפים", value: form.participants },
+              { key: "audience", label: "קהל", value: form.audience },
+            ]}
+          />
+        }
+      >
         {contentGroup}
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics), "panel")} />
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience), "panel")} />
-      </section>
+      </FoldCard>
     </div>
   );
   // צד שמאל, מתחת לניהול הטיפול ובכל שלב: מחיר ותשלום. אחרי ההרצאה הקבוצה פתוחה, עם רישום התשלום מהלקוח.
   const dealProps = !isNew && groupProps(groupOf(GROUP_TITLES.deal), "side", FAMILIES.ops);
+  const free = form.noCharge && !String(form.fee || "").trim();
+  const dealPreview = isNew ? [] : [
+    free && { key: "free", label: "מחיר", value: "ללא חיוב" },
+    completed && !closed && !form.noCharge && { key: "paid", label: "תשלום", value: opportunity.paymentKey === "paid" ? "התקבל" : "ממתין" },
+  ].filter(Boolean);
   const dealCard = dealProps && (
     <ChecklistGroup
       {...dealProps}
       label="מחיר ותשלום"
-      open={sectionOpen("deal", dealProps.attention || completed)}
-      onToggle={() => toggleSection("deal", dealProps.attention || completed)}
-      hidePreview={false}
+      extraPreview={dealPreview}
+      emptyPreview="המחיר עוד לא נקבע"
       footer={completed && !closed ? <div className="mt-1 border-t border-border/60 pt-3"><ClientPayment opportunity={opportunity} onPayment={actions.setPayment} busy={actions.busy} /></div> : null}
     />
   );
@@ -655,7 +686,7 @@ export default function InquiryWorkspace({ opportunity }) {
           <ContextPanel
             openOf={sectionOpen}
             toggle={toggleSection}
-            completed={completed}
+            preview={!isNew && <TreatmentPreview opportunityId={opportunity.id} events={treatmentEventsOf(opportunity)} />}
             contact={
               <CustomerTreatment opportunityId={opportunity?.id} stage={completed ? 6 : stageNum} events={isNew ? [] : treatmentEventsOf(opportunity)}>
                 <ConversationNotes notes={form.notes} set={set} />

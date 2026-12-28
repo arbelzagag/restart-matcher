@@ -39,7 +39,6 @@ export async function listCalendarEvents(service, lecturerId) {
   const base = (o) => ({
     opportunityId: o.id,
     // שם הפנייה הוא שם הארגון (מוצג בנפרד) — בלי נושא, היומן מציג רק את הארגון.
-    topic: o.requested_topic || "",
     org: orgOf.get(o.account_id) || "",
     customerType: typeOf.get(o.account_id) || "",
     format: o.lecture_format || "",

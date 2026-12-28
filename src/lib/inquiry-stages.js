@@ -41,14 +41,18 @@ export const FAMILY_ORDER = [FAMILIES.sales, FAMILIES.match, FAMILIES.ops];
 // שלב 1–2 מכירה ובירור · 3–4 התאמה ושיבוץ · 5–6 תפעול וביצוע
 export const familyOf = (num) => FAMILIES[num <= 2 ? "sales" : num <= 4 ? "match" : "ops"];
 
-// קבוצות המידע שנפתחות כברירת מחדל בכל שלב. המנהל יכול לפתוח ולכווץ כל קבוצה ידנית.
-export const OPEN_SECTIONS = {
-  1: ["client", "content", "logistics", "audience", "clientNotes", "notes"],
-  2: ["client", "content", "logistics", "audience", "deal"],
-  3: ["content", "logistics", "audience"],
-  4: ["deal", "content"],
-  5: [],
-  6: [],
+// הכרטיסים שפתוחים כברירת מחדל בכל שלב — רק מה שעובדים איתו עכשיו; השאר סגורים, עם תצוגה מקדימה.
+// client הלקוח · lecture פרטי ההרצאה · contact ניהול הטיפול · deal מחיר ותשלום.
+// כרטיס שחסר בו פרט שנדרש לצעד הבא נפתח מעצמו, ופתיחה או סגירה ידנית גוברת.
+const OPEN_SECTIONS = {
+  new: ["client", "content", "logistics", "audience"],
+  1: ["client", "lecture", "contact"],
+  2: ["lecture", "contact"],
+  3: ["contact"],
+  4: ["contact"],
+  5: ["contact"],
+  6: ["deal"],
+  closed: [],
 };
 
-export const openSectionsOf = (num) => OPEN_SECTIONS[num] || OPEN_SECTIONS[1];
+export const openSectionsOf = (key) => OPEN_SECTIONS[key] || [];

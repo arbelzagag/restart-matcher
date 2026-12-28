@@ -94,7 +94,6 @@ export function TreatmentViews() {
                   >
                     <td className="px-4 py-2.5">
                       <p className="font-semibold text-foreground">{r.name}</p>
-                      {r.topic && <p className="truncate text-[12px] text-muted-foreground">{r.topic}</p>}
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">{LANE.get(r.status) || r.status}</td>
                     <td className="max-w-[260px] px-4 py-2.5">

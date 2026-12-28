@@ -17,7 +17,6 @@ const optionKey = (o) => `${o.enumName}:${o.value}`;
 const COLUMNS = [
   { key: "id", label: "מזהה", sortable: true, align: "start" },
   { key: "org", label: "ארגון", sortable: true, align: "start" },
-  { key: "topic", label: "נושא", sortable: false, align: "start" },
   { key: "date", label: "תאריך", sortable: true, align: "start" },
   { key: "participants", label: "משתתפים", sortable: true, align: "center" },
   { key: "status", label: "סטטוס", sortable: true, align: "center" },
@@ -134,7 +133,6 @@ export function OpportunitiesTable({ rows, onRowClick }) {
                     <div className="font-semibold text-foreground">{o.org}</div>
                     <div className="text-[13px] text-muted-foreground">{o.contact}</div>
                   </td>
-                  <td className="px-4 py-3.5 text-foreground">{o.topic}</td>
                   <td className="px-4 py-3.5 whitespace-nowrap text-foreground">
                     <div>{formatDate(o.date)}</div>
                     <div className="text-[13px] text-muted-foreground">{o.time}</div>

@@ -87,8 +87,8 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
               type="search"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="חיפוש לקוח, נושא או מספר פנייה"
-              aria-label="חיפוש לפי לקוח, נושא או מספר פנייה"
+              placeholder="חיפוש לקוח או מספר פנייה"
+              aria-label="חיפוש לפי לקוח או מספר פנייה"
               maxLength={100}
               className="h-9 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary sm:w-72"
             />

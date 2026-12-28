@@ -39,22 +39,44 @@ const activityEvent = (a) => {
   };
 };
 
+const useActivities = (opportunityId) => {
+  const listFn = useServerFn(listInquiryActivities);
+  return useQuery({
+    queryKey: ["inquiry-activities", opportunityId],
+    queryFn: () => listFn({ data: { id: opportunityId } }),
+    enabled: !!opportunityId,
+  });
+};
+const timelineOf = (activities, events) => [...activities.map(activityEvent), ...events].sort((a, b) => toDate(b.at) - toDate(a.at));
+
+// הכרטיס סגור: העדכון האחרון בלבד — מה קרה, מתי, והתוכן בשתי שורות. תזכורת שנקבעה עליו מוצגת מתחתיו.
+export function TreatmentPreview({ opportunityId, events = [] }) {
+  const { data } = useActivities(opportunityId);
+  const last = timelineOf(data?.activities || [], events)[0];
+  if (!last) return <p className="px-4 pb-3 text-[12.5px] text-muted-foreground">עדיין אין עדכונים</p>;
+  return (
+    <div className="px-4 pb-3 text-[12.5px] leading-snug">
+      <p className="flex flex-wrap items-baseline gap-x-1.5">
+        <span className="font-semibold text-foreground">{last.title}</span>
+        <span className="tabular-nums text-muted-foreground">{last.when}</span>
+      </p>
+      {last.detail && <p className="mt-0.5 line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]">{last.detail}</p>}
+      {last.followup && <p className="mt-0.5 tabular-nums text-muted-foreground">{last.followup}</p>}
+    </div>
+  );
+}
+
 // קשר עם הלקוח: מצב הטיפול, המעקב הפעיל, היסטוריית הטיפול עם תיעוד חדש, וסיכום השיחה הקיים.
 export default function CustomerTreatment({ opportunityId, stage = 1, events = [], children }) {
   const [editingKey, setEditingKey] = useState(null);
   // הגעה מ״תיעוד״ בלוח הראשי — העדכון נפתח מיד לכתיבה.
   const wantsLog = !!useSearch({ strict: false })?.log;
   const removeReminder = useRemoveReminder(opportunityId);
-  const listFn = useServerFn(listInquiryActivities);
-  const { data, isLoading } = useQuery({
-    queryKey: ["inquiry-activities", opportunityId],
-    queryFn: () => listFn({ data: { id: opportunityId } }),
-    enabled: !!opportunityId,
-  });
+  const { data, isLoading } = useActivities(opportunityId);
   if (!opportunityId) return <div>{children}</div>;
 
   const activities = data?.activities || [];
-  const timeline = [...activities.map(activityEvent), ...events].sort((a, b) => toDate(b.at) - toDate(a.at));
+  const timeline = timelineOf(activities, events);
 
   return (
     <div className="space-y-3">

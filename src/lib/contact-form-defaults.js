@@ -14,7 +14,7 @@ export const FIELD_TYPES = [
   { value: "radio", label: "בחירה אחת (עיגולים)" },
   { value: "address", label: "כתובת (עם השלמה אוטומטית)" },
   { value: "lecturer", label: "בחירת מרצה (ממאגר המרצים)" },
-  { value: "values", label: "ערכים ונושאים (ממאגר המרצים)" },
+  { value: "values", label: "ערכים (ממאגר המרצים)" },
 ];
 
 // לאן ערך השדה נכנס בפנייה שנוצרת. שדה בלי שיוך נשמר בהערות הפנייה.
@@ -25,7 +25,6 @@ export const MAPS_TO = [
   { value: "email", label: "אימייל איש הקשר" },
   { value: "phone", label: "טלפון איש הקשר" },
   { value: "org_name", label: "שם הארגון / חברה" },
-  { value: "requested_topic", label: "נושא ההרצאה" },
   { value: "requested_date", label: "תאריך מבוקש" },
   { value: "requested_time", label: "שעה מבוקשת" },
   { value: "requested_location", label: "מיקום" },
@@ -71,7 +70,6 @@ export const DEFAULT_FORM = {
     { id: "email", label: "אימייל", type: "email", required: true, maps_to: "email" },
     { id: "phone", label: "טלפון", type: "phone", required: true, maps_to: "phone" },
     { id: "org_name", label: "שם הארגון / חברה", type: "text", required: true, maps_to: "org_name" },
-    { id: "topic", label: "נושא ההרצאה המבוקש", type: "text", required: false, maps_to: "requested_topic" },
     { id: "values", label: "ערכים חשובים להרצאה", type: "values", required: true, maps_to: "" },
     { id: "date", label: "תאריך מועדף", type: "date", required: false, maps_to: "requested_date" },
     { id: "time", label: "שעה מועדפת", type: "time", required: false, maps_to: "requested_time" },

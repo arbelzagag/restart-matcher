@@ -19,7 +19,7 @@ export default function BoardToolbar({ query, setQuery, onNew }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="חיפוש פנייה"
-            placeholder="חיפוש לקוח, נושא או מספר פנייה"
+            placeholder="חיפוש לקוח או מספר פנייה"
             className="h-9 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 sm:w-64"
           />
         </div>

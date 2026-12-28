@@ -4,7 +4,7 @@ import { FIELDS, ASSIGN_ONLY_KEYS, isFilled, hasValues, requiredKeys } from "@/l
 import { FAMILIES } from "@/lib/inquiry-stages";
 import { daysUntil } from "@/lib/next-action";
 import { cn } from "@/lib/utils";
-import { SIDE_CARD } from "./ChecklistGroup";
+import { SIDE_CARD } from "./FoldCard";
 import ClientValuesEditor from "./ClientValuesEditor";
 import FieldInput from "./FieldInput";
 import CallMissed from "./CallMissed";

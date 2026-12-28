@@ -73,7 +73,7 @@ function CompleteForm({ o, onOpen, onDone }) {
   // פרט שכבר מלא אבל עוד לא אושר — הסבר אחד לכל החלון.
   const prefilled = shown.some((f) => f.key !== VALUES_KEY && isFilled(saved, f.key));
   const name = o.org || o.contact || "פנייה";
-  const summary = [o.org ? o.contact : null, o.contactPhone, o.requestedTopic].filter(Boolean);
+  const summary = [o.org ? o.contact : null, o.contactPhone].filter(Boolean);
 
   return (
     <form onSubmit={save} noValidate>

@@ -60,7 +60,7 @@ export const sendAssignmentInvite = createServerFn({ method: "POST" })
     const body = fillTemplate(data.body, values);
     const ics = buildIcs({
       uid: opp.id, date, time,
-      title: [values["נושא"], values["ארגון"]].filter(Boolean).join(" · ") || "הרצאה",
+      title: ["הרצאה", values["ארגון"]].filter(Boolean).join(" · "),
       description: body, location: values["מיקום"],
     });
     const res = await service.integrations.Core.SendEmail({

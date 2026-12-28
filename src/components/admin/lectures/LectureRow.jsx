@@ -56,10 +56,6 @@ export default function LectureRow({ l, lecturerName, today, onOpen, reason, onR
             )}
             <ReturnedTag at={l.returnedAt} />
           </span>
-          <span className={cn("mt-0.5 block truncate text-[13.5px]", l.topic ? "text-board-ink" : "text-board-muted")}>
-            <span className="sr-only">נושא: </span>
-            {l.topic || "נושא טרם נקבע"}
-          </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[12.5px] text-board-muted">
             {fallen && <Meta icon={Flag} label="מתי נפלה">{l.fellAt ? `נפלה בשלב: ${l.fellAt}` : "ההרצאה לא התקיימה"}</Meta>}
             {(!fallen || l.lecturer) && <Meta icon={User} label="מרצה">{lecturerName || NONE}</Meta>}
