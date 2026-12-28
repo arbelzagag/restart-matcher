@@ -105,7 +105,8 @@ export const METRICS = {
   asked: { label: "בקשות זמינות שנשלחו", group: "lecturers", events: (fd) => sentChecks(fd).map(checkEvent) },
   available: { label: "סימנו שיכולים", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "available").map(checkEvent) },
   unavailable: { label: "סימנו שלא יכולים", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "unavailable").map(checkEvent) },
-  declined: { label: "לא יכלו (בלי מועד אחר)", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "unavailable" && !c.alt_datetime).map(checkEvent) },
+  // ״לא יכלו״ = תשובות מסוג ״לא יכול/ה״ או ״חזר/ה בו/ה״ (בלי הצעת מועד אחר), ביום התשובה — אותה ספירה כמו ״איך ענו המרצים״.
+  declined: { label: "לא יכלו (בלי מועד אחר)", group: "lecturers", events: (fd, ctx) => eventsOf(ctx, "answers").filter((e) => ["unavailable", "withdrew"].includes(e.answerKind)) },
   // כל תשובה שהמרצה נתן — גם בבקשה שבוטלה אחר כך או בשיבוץ ישיר. היום = יום התשובה.
   answers: { label: "תשובות של מרצים", group: "lecturers", events: (fd) => fd.checks.filter((c) => answerKindOfCheck(c)).map((c) => ({ ...checkEvent(c), day: dayOf(c.responded_at || c.sent_at || c.created_date) })) },
   noReply: { label: "עוד לא ענו", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "pending").map(checkEvent) },

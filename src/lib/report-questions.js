@@ -190,7 +190,7 @@ const declines = {
   bys: ["declineReason", "lecturer", "time"],
   defaultBy: "declineReason",
   kinds: ["rows", "columns"],
-  info: `תשובות ״לא יכול/ה״ (בלי הצעת מועד אחר) לבקשות שנשלחו בתקופה. הסיבה לא חובה, ונשמרת מ־${REASONS_SINCE}; בלי סיבה — ״לא צוין״.`,
+  info: `תשובות ״לא יכול/ה״ או ״חזר/ה בו/ה״ (בלי הצעת מועד אחר) שניתנו בתקופה, גם אם הבקשה בוטלה אחר כך. הסיבה לא חובה, ונשמרת מ־${REASONS_SINCE}; בלי סיבה — ״לא צוין״.`,
   answer(ctx, period) {
     const d = measure(ctx, "declined", period, { breakdown: "declineReason" });
     const named = d.groups.filter((g) => g.key);
