@@ -47,6 +47,17 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
   // פנייה חדשה שלא טופלה מאז שהתקבלה: ״לפני 6 ימים״ כבר אומר את זה, ולכן מדגישים אותו ולא כותבים פעמיים.
   const untouched = o.status === "חדשה" && stale > 0 && stale === staleDaysOf(o);
   const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
+  // כלל קבוע: סימון (פעמון, אזהרה) לעולם לא מזיז את מה שלצידו. כשיש בשורה כפתורים הוא עובר לסוף שם הארגון, והם נשארים במקומם.
+  const withButtons = planned && !risk && !!o.date && daysUntil(o.date) <= 0;
+  const indicators = (
+    <CardIndicators
+      contactReview={o.contactReview}
+      alert={planned || (o.status === "פרטים אושרו" && missing) ? alert : null}
+      signals={matching ? [] : matchSignals(o)}
+      followup={followup}
+      compact={withButtons}
+    />
+  );
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();
@@ -63,7 +74,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
       className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
     >
       <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
-        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><LecturerAvatar lecturer={lecturer} size={28} className="-my-1" /><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : orgName}
+        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><LecturerAvatar lecturer={lecturer} size={28} className="-my-1" /><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
       </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
         <CardDate o={o} late={late} urgent={urgent} />
@@ -80,13 +91,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
           </span>
         )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
-        <CardIndicators
-          contactReview={o.contactReview}
-          alert={planned || (o.status === "פרטים אושרו" && missing) ? alert : null}
-          signals={matching ? [] : matchSignals(o)}
-          followup={followup}
-          compact={planned && !!o.date && daysUntil(o.date) <= 0}
-        />
+        {!withButtons && indicators}
         {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
       </span>
       <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
@@ -95,7 +100,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
         {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
         {lecturer && !held && (
-          <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="inline-flex min-w-0 items-center gap-2">
+          <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="board-side-lecturer inline-flex min-w-0 items-center gap-2">
             <LecturerAvatar lecturer={lecturer} size={26} />
             <span className="truncate text-board-ink">{lecturer.name || "מרצה"}</span>
           </LecturerLink>
