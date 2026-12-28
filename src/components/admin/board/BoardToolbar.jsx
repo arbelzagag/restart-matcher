@@ -6,8 +6,9 @@ import CategorySelect from "./CategorySelect";
 // החיפוש, הניקוי ו״פנייה חדשה״ נשארים יחד גם כשהשורה נשברת ברוחב מצומצם.
 // totals — סיכום כל הפניות הפעילות; counts — המונים על המסננים לפי הקטגוריה והחיפוש הנוכחיים.
 export default function BoardToolbar({ counts, totals, filter, setFilter, category, setCategory, query, setQuery, onClear, onNew }) {
+  // במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:pe-11).
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:pe-11">
       <div className="me-auto min-w-0">
         <h1 className="text-[22px] font-bold leading-tight text-foreground">לוח ראשי</h1>
         <p className="text-[12.5px] leading-snug text-muted-foreground">{totals.all} פניות פעילות · {totals.mine} דורשות את טיפולך</p>
@@ -22,7 +23,7 @@ export default function BoardToolbar({ counts, totals, filter, setFilter, catego
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="חיפוש לקוח, נושא או מספר פנייה"
-              className="h-9 w-48 rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary"
+              className="h-9 w-60 rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary"
             />
           </div>
           {onClear && (
