@@ -1,6 +1,6 @@
 import InquiryNumber from "@/components/admin/InquiryNumber";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, ChevronLeft, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronLeft, Clock, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import FormAnswersPanel from "./FormAnswersPanel";
 import { InquiryMenu, PhoneSourceTag } from "./InquiryMenu";
@@ -21,7 +21,7 @@ function Cell({ icon: Icon, label, children, className }) {
   );
 }
 
-// כותרת הפנייה: חזרה (אייקון), שם הארגון ומתחתיו מספר הפנייה, המקור וכרטיס הלקוח.
+// כותרת הפנייה: חזרה (אייקון), שם הארגון (לחיצה עליו פותחת את כרטיס הלקוח) ומתחתיו מספר הפנייה והמקור.
 // תמיד שתי שורות, באותו סדר בכל רוחב: למעלה השם ותפריט ⋮; מתחת מועד · מיקום, ובקצה השמאלי איש הקשר עם וואטסאפ / חיוג / מייל.
 // הכותרת קפואה בגלילה (inq-frozen). מתחתיה: סרגל השלבים, ושורת הצעד הבא (nextStep).
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
@@ -73,20 +73,21 @@ export default function InquiryHeader({
               <ArrowRight className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
-              <h1 title={title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">{title}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
-                <InquiryNumber number={number} className="font-semibold" />
-                {sourceTag}
-                {accountId && (
+              <h1 title={accountId ? `${title} · לכרטיס הלקוח` : title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">
+                {accountId ? (
                   <Link
                     to="/accounts/$accountId"
                     params={{ accountId }}
                     search={{ from: pathname }}
-                    className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-primary"
+                    className="rounded-sm decoration-primary/50 decoration-2 underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
-                    <ExternalLink className="h-3 w-3" /> כרטיס הלקוח
+                    {title}
                   </Link>
-                )}
+                ) : title}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+                <InquiryNumber number={number} className="font-semibold" />
+                {sourceTag}
               </div>
             </div>
           </div>
