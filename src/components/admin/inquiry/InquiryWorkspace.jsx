@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
@@ -36,7 +37,7 @@ import ClientMatchHint from "./ClientMatchHint";
 import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
-import ActionBar from "./ActionBar";
+import NextStep from "./NextStep";
 import ParallelActivity from "./ParallelActivity";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
@@ -374,17 +375,8 @@ export default function InquiryWorkspace({ opportunity }) {
     };
   };
 
-  // פרטי ההזמנה בשתי עמודות עצמאיות (בלי חללים בין שורות): לקוח ומועד · תוכן ההרצאה וקהל, זה לצד זה.
-  const fieldsBlock = (
-    <div className="grid items-start gap-3 md:grid-cols-2">
-      <div className="min-w-0 space-y-3">
-        <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.client))}
-          actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
-        />
-        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
-      </div>
-      <div className="min-w-0 space-y-3">
+  // קבוצת תוכן ההרצאה — עם הערכים והבקשות מהלקוח. משמשת גם בטופס הפתיחה וגם בטור הימני.
+  const contentGroup = (
         <ChecklistGroup
           {...groupProps(groupOf(GROUP_TITLES.content))}
           extraKeys={["valueIds", "clientNotes"]}
@@ -405,6 +397,20 @@ export default function InquiryWorkspace({ opportunity }) {
             </div>
           )}
         />
+  );
+
+  // פרטי ההזמנה בשתי עמודות עצמאיות (בלי חללים בין שורות): לקוח ומועד · תוכן ההרצאה וקהל, זה לצד זה.
+  const fieldsBlock = (
+    <div className="grid items-start gap-3 md:grid-cols-2">
+      <div className="min-w-0 space-y-3">
+        <ChecklistGroup
+          {...groupProps(groupOf(GROUP_TITLES.client))}
+          actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
+        />
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
+      </div>
+      <div className="min-w-0 space-y-3">
+        {contentGroup}
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
       </div>
     </div>
@@ -500,15 +506,46 @@ export default function InquiryWorkspace({ opportunity }) {
     />
   );
 
+  // הצעד הבא — בקצה סרגל השלבים. בשלב 5 אישור הביצוע נפתח בתוך אזור העבודה (HeldStep), ולכן בסרגל רק שורת המצב.
+  const nextStep = !completed && (
+    <NextStep
+      label={step.key === "held" ? null : step.label}
+      onStep={onStep}
+      busy={actions.busy}
+      hint={hint}
+      note={step.desc}
+      dirty={dirty}
+      onSave={actions.save}
+    />
+  );
+  const headerContact = isNew ? null : { name: opportunity.contact, phone: opportunity.contactPhone, email: opportunity.contactEmail };
+
+  // צד ימין: הלקוח, פרטי ההרצאה, ומחיר ותשלום — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
+  const detailsColumn = !isNew && (
+    <div className="min-w-0 space-y-3">
+      {completed && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
+      <ChecklistGroup
+        {...groupProps(groupOf(GROUP_TITLES.client))}
+        actions={<CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
+      />
+      {contentGroup}
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "card", FAMILIES.match)} label="מחיר ותשלום" />
+    </div>
+  );
+  // באמצע: העבודה של השלב. פנייה חדשה — טופס הפתיחה המלא, כמו קודם.
+  const workAreas = (isNew ? [orderArea] : [first, ...rest].filter((a) => a && a.key !== "order"));
+  const [lead, ...others] = workAreas;
+
   return (
-    <div className="mx-auto max-w-[1440px] px-5 py-5 md:px-8">
+    <div className="mx-auto max-w-[1640px] px-5 py-5 md:px-8">
       <InquiryHeader
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
-        topic={form.topic}
         date={form.date}
         time={form.time}
-        source={opportunity?.source}
         accountId={opportunity?.accountId}
+        contact={headerContact}
         stageNum={stageNum}
         onSelectStage={!isNew && !closed ? goTo : undefined}
         closedNotice={closed && <ClosedInquiryNotice opportunity={opportunity} />}
@@ -518,6 +555,7 @@ export default function InquiryWorkspace({ opportunity }) {
         urgency={urgency}
         format={form.format}
         location={form.location}
+        nextStep={nextStep}
       />
 
       {notice && (
@@ -526,17 +564,25 @@ export default function InquiryWorkspace({ opportunity }) {
         </p>
       )}
 
-      {/* רשת אחת לשתי העמודות (כ־68% / 32%): שורת כותרות משותפת על אותו קו בסיס,
-          ומתחתיה התוכן — הכרטיס הראשון בשתי העמודות מתחיל באותו גובה. */}
-      <div className="mt-4 grid items-start gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)]">
-        <WorkspaceHeading id={`${first.key}-heading`} tone={first.tone} action={first.action} className="lg:col-start-1 lg:row-start-1">
-          {first.title}
-        </WorkspaceHeading>
-        <div className="rise-anim min-w-0 space-y-3 lg:col-start-1 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
+      {/* שלושה טורים קבועים, כמו בעמוד רשומה ב־Salesforce: כרטיסים לבנים על רקע העמוד, כל כרטיס בגובה התוכן שלו.
+          מימין הלקוח ופרטי ההרצאה · באמצע העבודה של השלב · משמאל ניהול הטיפול, שנשאר מול העיניים בגלילה. */}
+      <div className={cn("mt-4 grid items-start gap-5", isNew ? "lg:grid-cols-[minmax(0,1fr)_320px]" : "xl:grid-cols-[320px_minmax(0,1fr)_310px]")}>
+        {detailsColumn && <div className="order-2 xl:order-1">{detailsColumn}</div>}
+
+        <div className={cn("rise-anim min-w-0 space-y-3", !isNew && "order-1 xl:order-2")} style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
 
-          {first.body}
-          {rest.map((area) => (
+          {lead && (
+            <section aria-labelledby={lead.title ? `${lead.key}-heading` : undefined} className="space-y-2.5">
+              {lead.title && (
+                <WorkspaceHeading id={`${lead.key}-heading`} tone={lead.tone} action={lead.action}>
+                  {lead.title}
+                </WorkspaceHeading>
+              )}
+              {lead.body}
+            </section>
+          )}
+          {others.map((area) => (
             <section key={area.key} aria-labelledby={area.title ? `${area.key}-heading` : undefined} className="space-y-2.5 pt-1.5">
               {area.title && (
                 <WorkspaceHeading id={`${area.key}-heading`} tone={area.tone} action={area.action}>
@@ -547,50 +593,45 @@ export default function InquiryWorkspace({ opportunity }) {
             </section>
           ))}
 
+          {step.key === "held" && !completed && (
+            <div className="rounded-xl border border-border bg-card px-4 py-3">
+              <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
+            </div>
+          )}
+
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
 
           {isNew && (
-            <p className="text-[13px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
+            <>
+              <p className="text-[13px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
+              <NextStep label={step.label} onStep={onStep} busy={actions.busy} dirty={false} />
+            </>
           )}
 
-          {/* בהרצאה שהתקיימה הטופס המקורי נפתח מהקישור שליד ״פרטי ההזמנה״. */}
+          {/* בהרצאה שהתקיימה הטופס המקורי נפתח מהקישור שמעל פרטי ההזמנה. */}
           {!isNew && !completed && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
 
           {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
           {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
-
-          {!completed && (
-            <ActionBar
-              label={step.label}
-              stepAction={step.key === "held" && (
-                <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
-              )}
-              onStep={onStep}
-              busy={actions.busy}
-              dirty={dirty}
-              onSave={actions.save}
-              hint={hint}
-            />
-          )}
         </div>
 
-        <WorkspaceHeading id="treatment-heading" tone="primary" className="mt-3 lg:col-start-2 lg:row-start-1 lg:mt-0">
-          ניהול הטיפול
-        </WorkspaceHeading>
-        <ContextPanel
-          className="lg:col-start-2 lg:row-start-2"
-          openOf={sectionOpen}
-          toggle={toggleSection}
-          completed={completed}
-          contact={
-            <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
-              <ConversationNotes notes={form.notes} set={set} />
-            </CustomerTreatment>
-          }
-          deal={<ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />}
-          saveState={isNew ? null : actions.saveState}
-          cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
-        />
+        <div className={cn("min-w-0 space-y-2.5 xl:sticky xl:top-4", !isNew && "order-3")}>
+          <WorkspaceHeading id="treatment-heading" tone="primary">
+            ניהול הטיפול
+          </WorkspaceHeading>
+          <ContextPanel
+            openOf={sectionOpen}
+            toggle={toggleSection}
+            completed={completed}
+            contact={
+              <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
+                <ConversationNotes notes={form.notes} set={set} />
+              </CustomerTreatment>
+            }
+            saveState={isNew ? null : actions.saveState}
+            cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
+          />
+        </div>
       </div>
 
       <ExtraLecturerConfirmDialog
