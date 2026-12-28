@@ -208,7 +208,7 @@ export default function ChecklistGroup({
       {open && (
         <div
           className={cn(
-            "grid gap-x-6 gap-y-2",
+            "grid gap-x-6 gap-y-2 [overflow-wrap:anywhere]",
             (panel || side) && "grid-cols-[repeat(auto-fit,minmax(min(6.75rem,100%),1fr))] gap-x-4",
             panel ? "pb-3" : side ? "px-4 pb-3.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
           )}
@@ -223,7 +223,7 @@ export default function ChecklistGroup({
               error={errors[f.key]}
               required={!starKeys && (neededKeys ? isNeeded(f) : !f.optional && !excluded.includes(f.key))}
               star={starKeys ? starKeys.includes(f.key) : undefined}
-              wide={f.type === "textarea"}
+              wide={f.type === "textarea" || ((side || panel) && f.key === "email")}
               readOnly={readOnly}
               completed={completed}
             >
