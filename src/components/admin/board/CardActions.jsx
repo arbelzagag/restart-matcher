@@ -10,7 +10,7 @@ import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
-const BTN = "inline-flex min-h-8 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+const BTN = "inline-flex min-h-7 items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
 const QUIET = "min-h-6 rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
@@ -36,7 +36,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
 }
 
 function Row({ children }) {
-  return <div className="mt-1.5 flex flex-wrap items-center gap-2 pb-0.5" {...stopProps}>{children}</div>;
+  return <div className="flex flex-wrap items-center gap-2" {...stopProps}>{children}</div>;
 }
 
 // שיבוץ בסיכון: מצב אחד ברור — מי ביטל, וואטסאפ מהיר אליו, והחלפת מרצה בתוך הפנייה.
@@ -44,7 +44,7 @@ function RiskActions({ o, lecturerOf, onOpen }) {
   const lecturer = lecturerOf(o.lecturer);
   return (
     <>
-      <div className="mt-2 flex items-center gap-1 text-[13px] font-bold text-signal-risk">
+      <div className="flex items-center gap-1 text-[13px] font-bold text-signal-risk">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
         מרצה ביטל{lecturer?.name ? ` · ${lecturer.name}` : ""}
       </div>

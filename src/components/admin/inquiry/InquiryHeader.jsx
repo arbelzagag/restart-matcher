@@ -1,3 +1,4 @@
+import InquiryNumber from "@/components/admin/InquiryNumber";
 import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, ChevronLeft, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
@@ -74,7 +75,7 @@ export default function InquiryHeader({
             <div className="min-w-0">
               <h1 title={title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">{title}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
-                {number && <span className="font-semibold tabular-nums">פנייה {number}</span>}
+                <InquiryNumber number={number} className="font-semibold" />
                 {sourceTag}
                 {accountId && (
                   <Link

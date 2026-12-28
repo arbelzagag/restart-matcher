@@ -17,7 +17,7 @@ export default function CardIndicators({ contactReview, alert, signals, followup
   const wait = !alert && signals.find((s) => s.key === "wait");
   if (!contactReview && !alert && !alt && !open && !wait && !followup) return null;
   return (
-    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       {alert?.tone === "risk" && <SignalText tone="risk" icon={AlertTriangle}>{alert.text}</SignalText>}
       {contactReview && <SignalText tone="action" icon={Info}>לבדוק איש קשר</SignalText>}
       {alert && alert.tone !== "risk" && <SignalText tone={ALERT[alert.tone].tone} icon={ALERT[alert.tone].icon}>{alert.text}</SignalText>}

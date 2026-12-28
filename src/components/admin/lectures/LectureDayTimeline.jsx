@@ -1,3 +1,4 @@
+import InquiryNumber from "@/components/admin/InquiryNumber";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Clock, MapPin, User, Video } from "lucide-react";
@@ -120,7 +121,7 @@ function Block({ l, lecturerName, onOpen, full = false, narrow = false }) {
       </span>
       {l.topic && <span className="truncate text-[12.5px] opacity-90">{l.topic}</span>}
       <span className="flex min-w-0 flex-wrap gap-x-2.5 text-[11.5px] opacity-85">
-        {l.number && !narrow && <span className="tabular-nums">פנייה {l.number}</span>}
+        {!narrow && <InquiryNumber number={l.number} />}
         {l.time && (
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />

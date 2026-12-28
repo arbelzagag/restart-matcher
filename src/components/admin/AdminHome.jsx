@@ -1,3 +1,4 @@
+import { LogoBars } from "@/components/RestoryWordmark";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useOpportunityStore } from "@/lib/opportunityStore";
@@ -9,7 +10,9 @@ import BoardOverview from "./board/BoardOverview";
 import BoardGroup from "./board/BoardGroup";
 import BoardEmptyState from "./board/BoardEmptyState";
 
-import { LANE_SORT, recentDone } from "@/lib/board-cards";
+import { BellRing, Phone, UserRoundCheck } from "lucide-react";
+import { LANE_SORT, recentDone, isFollowupDue } from "@/lib/board-cards";
+import { stageByStatus } from "@/lib/stages";
 import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
 import { readBoardPrefs, writeBoardPrefs } from "@/lib/board-prefs";
 import { inDisplayScope } from "@/lib/display-scope";
@@ -87,8 +90,6 @@ export function AdminHome() {
   }, [opps, done, category, query]);
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scoped.open.filter(f.test).length])), [scoped]);
-  // הסיכום בכותרת — תמיד על כל הפניות הפעילות בלוח, בלי קשר לסינון.
-  const totals = useMemo(() => ({ all: opps.length }), [opps]);
 
   const byStatus = useMemo(() => {
     const test = filterTest(filter);
@@ -113,17 +114,35 @@ export function AdminHome() {
   const toggleLane = (status) => setExpanded((e) => ({ ...e, [status]: !e[status] }));
   // בסינון, קטגוריה שיש בה תוצאות תמיד פתוחה; ניקוי הסינון מחזיר את המצב השמור.
   const groupOpen = (g) => (filtering && g.lanes.some((l) => byStatus[l.status]?.length) ? true : !collapsed[g.key]);
+  // ריבוע בפתיח: פותח את השלב במקומו וגולל אליו.
+  const goToStage = (g, status) => {
+    clearFilters();
+    setCollapsed((c) => ({ ...c, [g]: false }));
+    setExpanded((e) => ({ ...e, [status]: true }));
+    setTimeout(() => document.getElementById(`board-lane-${stageByStatus(status).num}`)?.closest("section")?.scrollIntoView({ block: "start" }), 60);
+  };
+  const countOf = (status) => opps.filter((o) => o.status === status).length;
+  // מעקב שהגיע מועדו דורש פעולה עכשיו — ולכן הפעמון אדום; כשאין, הוא רגוע.
+  const due = opps.filter(isFollowupDue).length;
+  const tiles = [
+    { key: "call", label: "מחכות לשיחה", icon: Phone, chip: "bg-hero-sky text-hero-on", value: countOf("חדשה"), onClick: () => goToStage(BOARD_GROUPS[0].key, "חדשה") },
+    { key: "assign", label: "אפשר לשבץ", icon: UserRoundCheck, chip: "bg-hero-honey text-hero-on", value: countOf("מרצה נבחר"), onClick: () => goToStage(BOARD_GROUPS[1].key, "מרצה נבחר") },
+    { key: "followup", label: "מעקבים להיום", icon: BellRing, chip: due ? "bg-hero-alert text-hero-alert-on" : "bg-hero-mint text-hero-on", value: due, onClick: () => { clearFilters(); setFilter("followup"); } },
+  ];
   const onNew = () => navigate({ to: "/inquiries/new" });
 
   return (
     <div className="board-cq min-h-screen bg-board-page pb-6">
-      <div className="z-20 flex flex-col gap-2 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:sticky lg:top-0 lg:px-6">
-        <BoardToolbar totals={totals} query={query} setQuery={setQuery} onNew={onNew} />
+      <div className="board-hero">
+        <LogoBars className="board-hero-mark" />
+        <div className="px-4 py-2 lg:px-6"><BoardToolbar query={query} setQuery={setQuery} onNew={onNew} /></div>
+        <BoardOverview tiles={tiles} opps={shown} lecturerOf={lecturerOf} />
+      </div>
+      <div className="z-20 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:sticky lg:top-0 lg:px-6">
         <BoardFilters counts={counts} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} onClear={filtering ? clearFilters : null} />
       </div>
       <div className="flex flex-col gap-3 px-4 pt-3 lg:px-6">
         <AssignmentRiskAlert opps={opps} />
-        <BoardOverview opps={shown} lecturerOf={lecturerOf} onAllTasks={() => { clearFilters(); setFilter("mine"); }} />
         {results === 0 ? (
           <BoardEmptyState {...emptyMessage({ filter, category, query })} onClear={filtering ? clearFilters : null} onNew={onNew} />
         ) : (

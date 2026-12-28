@@ -33,7 +33,7 @@ export default function CardDate({ o, late, urgent }) {
 function Urgent({ text }) {
   return (
     <span title={`דחוף · ${text}. מועד ההרצאה בעוד ${URGENT_DAYS} ימים או פחות, ועוד לא שובץ מרצה`} className="inline-flex">
-      <Clock className="h-3.5 w-3.5 shrink-0 text-signal-urgent" strokeWidth={2.4} role="img" aria-label={`דחוף, ${text}`} />
+      <Clock className="h-3.5 w-3.5 shrink-0 text-board-muted" strokeWidth={2.4} role="img" aria-label={`דחוף, ${text}`} />
     </span>
   );
 }

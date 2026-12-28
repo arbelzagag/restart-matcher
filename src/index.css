@@ -57,16 +57,16 @@
     --font-body: "Assistant", ui-sans-serif, system-ui, sans-serif;
     --font-display: "Assistant", ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --board-sales: 223 60% 50%;
-    --board-sales-soft: 222 78% 96%;
+    --board-sales: 223 50% 50%;
+    --board-sales-soft: 222 52% 94%;
     --board-sales-lane: 222 70% 98%;
-    --board-match: 33 80% 32%;
-    --board-match-soft: 32 100% 95%;
+    --board-match: 32 48% 34%;
+    --board-match-soft: 37 58% 92%;
     --board-match-lane: 32 80% 98%;
     /* מילוי האייקון ומספרי השלבים של ״התאמה ושיבוץ״ — כתום בהיר עם סמל כהה; לטקסט משתמשים ב-board-match */
-    --board-match-fill: 29 80% 61%;
+    --board-match-fill: 35 66% 66%;
     --board-ops: 157 56% 28%;
-    --board-ops-soft: 149 40% 94%;
+    --board-ops-soft: 156 30% 91%;
     --board-ops-lane: 149 40% 97%;
     --board-ink: 194 26% 16%;
     --board-muted: 192 10% 42%;
@@ -565,25 +565,45 @@ main:has(.inq-page) { overflow-x: clip; }
 
 /* הלוח הראשי: הפריסה נקבעת לפי הרוחב הפנוי (גם כשהתפריט הצדדי נפתח), לא לפי רוחב המסך. */
 .board-cq { container-type: inline-size; }
-.board-overview { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
-.board-week { order: -1; }
-/* טלפון: השבוע כרשימה, רק ימים שיש בהם משהו (והיום). */
-.board-day { display: flex; gap: 0.75rem; }
-.board-day > :first-child { width: 3.5rem; flex: none; }
-.board-day-empty { display: none; }
-.board-day-empty.bg-accent { display: flex; }
-.board-events { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.375rem; }
+.board-opening { display: grid; gap: 1.25rem; }
+/* ראש הלוח — מעבר צבע עדין; בתוכו הצבעים מוחלפים במקום אחד כדי לשמור על ניגודיות. */
+/* צבעי הריבועים — אותם גוונים של הקטגוריות, בהירים, כדי לבלוט ברוגע על הפטרול. */
+.board-hero { --hero-sky: 222 75% 86%; --hero-honey: 37 78% 78%; --hero-mint: 166 45% 76%; --hero-on: 198 45% 16%; --hero-alert: 4 62% 50%; --hero-alert-on: 0 0% 100%; --logo: 180 62% 66%; }
+/* כשהתפריט הצדי פתוח הלוגו כבר מופיע בו. */
+[data-nav="open"] .board-hero-word { display: none; }
+.board-hero { position: relative; isolation: isolate; overflow: hidden; }
+/* שלושת הקווים של הלוגו, גדולים ושקופים כמעט לגמרי, מאחורי ההרצאה הבאה. */
+.board-hero-mark { position: absolute; z-index: -1; inset-block-start: -34px; inset-inline-start: -18px; height: 300px; fill: hsl(178 60% 80% / 0.1); pointer-events: none; mask-image: linear-gradient(to left, #000 35%, transparent 95%); }
+.board-hero { background: linear-gradient(100deg, hsl(198 42% 23%) 0%, hsl(190 38% 28%) 50%, hsl(172 30% 35%) 100%); }
+.board-hero :is(h1, p) { color: hsl(0 0% 100%); }
+.board-hero .btn-primary { background: hsl(0 0% 100%); color: hsl(198 42% 20%); }
+.board-opening { --board-ink: 0 0% 100%; --board-today: 198 42% 20%; --primary: 0 0% 100%; --secondary: 195 40% 18%; --card: 190 32% 36%; --board-muted: 180 20% 96%; }
+.board-cq section { scroll-margin-top: 4rem; }
+/* שורה בהתאמה ושיבוץ: שם ומספר · מונים בעמודות קבועות · מועד. במסך צר המונים יורדים לשורה משלהם. */
+.board-match-row { display: grid; align-items: center; column-gap: 0.75rem; grid-template-columns: minmax(0, 1fr) auto; }
+.board-match-counters { grid-column: 1 / -1; grid-row: 3; }
+@container (min-width: 1000px) {
+  .board-match-row { grid-template-columns: minmax(0, 1fr) auto 6.75rem; }
+  .board-match-counters { grid-column: 2; grid-row: 1 / span 2; }
+  .board-match-date { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; }
+}
+/* גלילה פנימית בשלב ארוך — במחשב בלבד; בטלפון גוללים את הדף כרגיל. ההצללה למטה מרמזת שיש עוד. */
+@media (min-width: 1024px) {
+  .board-scroll { max-height: max(20rem, 60vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--board-muted) / 0.5) transparent; 
+    background: linear-gradient(transparent, hsl(var(--card)) 60%) bottom / 100% 36px no-repeat local, linear-gradient(transparent, hsl(var(--board-ink) / 0.1)) bottom / 100% 12px no-repeat scroll; }
+  .board-scroll:focus-visible { outline: 2px solid hsl(var(--primary) / 0.4); outline-offset: 2px; }
+  .board-scroll > * { flex-shrink: 0; }
+}
+.board-tile { background: hsl(198 45% 14% / 0.28); }
+.board-tile:hover { background: hsl(198 45% 14% / 0.45); }
+/* הכותרת תמיד במרכז, ומה שלצידה נצמד לקצוות. */
+.board-head, .board-lane-head { display: grid; align-items: center; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
+/* שני השלבים זה לצד זה; בטלפון — זה מתחת לזה. */
 @container (min-width: 640px) {
-  .board-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .board-week { grid-column: 1 / -1; }
-  .board-days { display: flex; min-height: 104px; }
-  .board-day, .board-day-empty { display: block; flex: 1 1 0; }
-  .board-day-empty { flex-grow: 0.6; }
-  .board-events { margin-top: 0.25rem; }
   .board-lanes:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board-lanes > * + * { border-inline-start: 1px solid hsl(var(--board-line)); }
 }
 @container (min-width: 1000px) {
-  .board-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); }
-  .board-week { order: 0; grid-column: auto; }
+  .board-opening { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.35fr); }
+  .board-opening-mid { border-inline: 1px solid hsl(var(--board-ink) / 0.2); padding-inline: 1.25rem; }
 }

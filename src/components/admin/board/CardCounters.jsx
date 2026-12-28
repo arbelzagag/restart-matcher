@@ -46,17 +46,24 @@ const ROWS = {
   alt: (o) => live(o).filter((r) => r.status === "approved" && r.openDate),
 };
 
-// המונים בשורה אחת: ״3 ממתינים · 1 סירבו״. מונה שאינו אפס הוא כפתור.
-const ITEM = "inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-sm";
+// המונים קבועים בכל שלב ותמיד באותו סדר ובאותו מקום — גם כשהמספר אפס (אפור).
+// ממתינה לתשובות: ממתינים · סירבו. ממתינה לשיבוץ: אישרו (תמונות) · ממתינים · סירבו.
 export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen }) {
   return (
-    <div className="ms-auto flex flex-wrap items-center justify-end gap-x-2.5" {...stopProps}>
+    <div className="flex items-start" {...stopProps}>
       {counters.map((c) => {
-        const n = Number(c.value);
         const tone = TONE[c.tone];
-        // אישרו — תמונות המרצים (עד 3) והמספר המלא לידן. ריחוף על תמונה: שם, התאמה ושיבוץ.
-        if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} n={n} label={c.label} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
-        if (!n) return <span key={c.label} className={ITEM}>0 {c.label}</span>;
+        const n = Number(c.value);
+        // אישרו — תמונות המרצים במקום המספר (עד 3, ואז +N). ריחוף על תמונה: שם, התאמה ושיבוץ.
+        if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
+        const body = (
+          <>
+            <span className={`${TOP_ROW} text-[19px] font-bold leading-none tabular-nums`}>{n}</span>
+            <CounterLabel icon={tone.icon}>{c.label}</CounterLabel>
+          </>
+        );
+        const cell = `${CELL} ${c.tone === "positive" ? WIDE : NARROW}`;
+        if (!n) return <div key={c.label} className={`${cell} text-board-muted`}>{body}</div>;
         return (
           <BoardPopover
             key={c.label}
@@ -66,9 +73,9 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
               <button
                 type="button"
                 aria-label={`${c.label}: ${n} — הצגת המרצים`}
-                className={`${ITEM} text-board-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`}
+                className={`${cell} rounded-md transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${c.tone === "waiting" ? "text-board-ink" : tone.cls}`}
               >
-                <b className="tabular-nums">{n}</b> {c.label}
+                {body}
               </button>
             }
           >
@@ -80,21 +87,39 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
   );
 }
 
+const CELL = "flex shrink-0 flex-col items-center gap-0.5 py-0.5";
+const NARROW = "w-[68px]";
+const WIDE = "w-[112px]";
+// שורה עליונה בגובה קבוע — מספר או תמונות — כדי שכל התוויות יישבו על אותו קו.
+const TOP_ROW = "flex h-9 items-center justify-center";
 const MAX_FACES = 3;
-function ApprovedFaces({ o, n, label, lecturerOf, onAssign, onOpen }) {
+
+function CounterLabel({ icon: Icon, children }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold leading-tight">
+      <Icon className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   const preferred = new Set(o.preferred || []);
   const rows = ROWS.positive(o).sort((a, b) => Number(preferred.has(b.lecturerId)) - Number(preferred.has(a.lecturerId)));
+  const more = rows.length - MAX_FACES;
   return (
-    <span className={`${ITEM} text-signal-ok`}>
-      <span className="flex">
+    <div className={`${CELL} ${WIDE} ${tone.cls}`}>
+      <span className="sr-only">{rows.length}</span>
+      <span className={TOP_ROW}>
         {rows.slice(0, MAX_FACES).map((r, i) => (
-          <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-1.5" : ""}`}>
-            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={26} />
+          <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-2.5" : ""}`}>
+            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={36} />
           </span>
         ))}
+        {more > 0 && <bdi dir="ltr" className="me-1 text-[13px] font-bold tabular-nums">+{more}</bdi>}
       </span>
-      <span><b className="tabular-nums">{n}</b> {label}</span>
-    </span>
+      <CounterLabel icon={tone.icon}>{label}</CounterLabel>
+    </div>
   );
 }
 

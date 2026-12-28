@@ -12,7 +12,7 @@ export default function BoardFilters({ counts, filter, setFilter, category, setC
           <X className="h-3.5 w-3.5" aria-hidden="true" /> ניקוי סינון
         </button>
       )}
-      <div className="ms-auto"><CategorySelect value={category} onChange={setCategory} /></div>
+      <CategorySelect value={category} onChange={setCategory} />
     </div>
   );
 }

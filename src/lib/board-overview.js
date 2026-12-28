@@ -1,7 +1,5 @@
 // ״השבוע״ ו״החודש״ בראש הלוח — חישוב מתוך נתוני הלוח שכבר נטענו. תצוגה בלבד, בלי שדות חדשים.
 import { nowIL } from "@/lib/il-time";
-import { daysUntil, nextActionOf } from "@/lib/next-action";
-import { isFollowupDue, isUrgentCard } from "@/lib/board-cards";
 
 const DAY_MS = 864e5;
 const LETTERS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
@@ -61,16 +59,6 @@ export function monthGridOf(opps, today = todayIL()) {
 const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
 export const monthName = (today = todayIL()) => MONTHS[Number(today.slice(5, 7)) - 1];
 
-// משימות פתוחות: אותו כלל של המסנן ״דורשות טיפול״ והפעולה הבאה של כל פנייה, לפי מה שבוער קודם —
-// שיבוץ בסיכון, הרצאה שצריך לתעד, מעקב שהגיע מועדו, מועד קרוב, ואז כל השאר לפי ותק.
-const rankOf = (o) => (o.assignmentAtRisk ? 0 : o.status === "אושרה" ? 1 : isFollowupDue(o) ? 2 : isUrgentCard(o) ? 3 : 4);
-export function tasksOf(opps) {
-  return opps
-    .filter((o) => o.boardState === "open" && (o.assignmentAtRisk || nextActionOf(o)?.needsNir))
-    .sort((a, b) => rankOf(a) - rankOf(b) || (rankOf(a) === 3 ? daysUntil(a.date) - daysUntil(b.date) : 0) || String(a.createdDate).localeCompare(String(b.createdDate)))
-    .map((o) => ({ o, risk: !!o.assignmentAtRisk, action: o.assignmentAtRisk ? "החלפת מרצה" : nextActionOf(o).action }));
-}
-
 // מוני החודש. assignedIds — פניות ששיבוצן נרשם החודש ביומן הפנייה (month-fns.js), או null עד שנטען.
 // פנייה שנפתחה החודש וכבר יש לה מרצה — שובצה בהכרח החודש, גם אם נרשמה לפני שהיה יומן.
 export function monthOf(opps, assignedIds, today = todayIL()) {
@@ -85,3 +73,6 @@ export function monthOf(opps, assignedIds, today = todayIL()) {
     held: lectures.filter((o) => o.status === "בוצעה").length,
   };
 }
+// ההרצאה המתוכננת הקרובה ביותר, מהיום והלאה.
+export const nextLectureOf = (opps, today = todayIL()) =>
+  opps.filter((o) => o.status === "אושרה" && o.lecturer && !o.assignmentAtRisk && String(o.date || "") >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)) || byTime(a, b))[0] || null;

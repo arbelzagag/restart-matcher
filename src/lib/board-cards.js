@@ -141,6 +141,11 @@ export function missingText(o) {
   const missing = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired));
   return listText(missing.map((f) => f.label));
 }
+// בכרטיס — שני הפרטים הראשונים ו״עוד N״; הרשימה המלאה בריחוף ובחלון ההשלמה.
+export function missingShort(o) {
+  const labels = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired)).map((f) => f.label);
+  return labels.length > 3 ? `${labels.slice(0, 2).join(", ")} ועוד ${labels.length - 2}` : listText(labels);
+}
 
 // חיוויים קומפקטיים באזור ״התאמה ושיבוץ״ — רק מנתוני בקשות הזמינות הקיימים, בלי כללים חדשים.
 // alt = הצעת מועד חלופי שממתינה להחלטה · wait = משך ההמתנה לתשובה (ניטרלי — המתנה אינה שגיאה).

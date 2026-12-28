@@ -1,13 +1,16 @@
+import RestoryWordmark from "@/components/RestoryWordmark";
+import IsraelClock from "./IsraelClock";
 import { Search, Plus } from "lucide-react";
 
 // שורת הכותרת: מימין הכותרת והסיכום; משמאל החיפוש ו״פנייה חדשה״. המסננים — בשורה שמעל העמודות (BoardFilters).
-export default function BoardToolbar({ totals, query, setQuery, onNew }) {
+export default function BoardToolbar({ query, setQuery, onNew }) {
   // במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:pe-11).
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:h-11 lg:flex-nowrap lg:pe-11">
+      <RestoryWordmark className="board-hero-word hidden border-s border-white/25 ps-4 text-[21px] text-white lg:inline-flex" />
       <div className="me-auto min-w-0">
         <h1 className="text-[22px] font-bold leading-tight text-foreground">לוח ראשי</h1>
-        <p className="text-[12.5px] leading-snug text-muted-foreground">{totals.all} פניות פעילות</p>
+        <IsraelClock />
       </div>
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none">
         <div className="relative min-w-0 flex-1 sm:flex-none">

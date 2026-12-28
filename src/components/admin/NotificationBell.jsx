@@ -1,3 +1,4 @@
+import InquiryNumber from "@/components/admin/InquiryNumber";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -207,7 +208,7 @@ export default function NotificationBell() {
                             </span>
                             <span className={cn("mt-0.5 block truncate text-[15px] font-bold", n.read ? "text-muted-foreground" : "text-foreground")}>
                               {n.client}
-                              {n.number && <span className="ms-1.5 text-[12px] font-normal text-muted-foreground tabular-nums">פנייה {n.number}</span>}
+                              <InquiryNumber number={n.number} className="ms-1.5 text-[12px] font-normal text-muted-foreground" />
                             </span>
                           </span>
                         </button>

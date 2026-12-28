@@ -1,3 +1,4 @@
+import InquiryNumber from "@/components/admin/InquiryNumber";
 import { Link } from "@tanstack/react-router";
 import { Ban, CheckCircle2, Clock, MapPin, User, UserX, Users, Video } from "lucide-react";
 import SignalText from "@/components/SignalText";
@@ -49,7 +50,7 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
           <span className="sr-only">{d ? `${dropped ? "מועד מבוקש: " : ""}${formatDateLong(l.day)}` : "ללא מועד"}. </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 truncate text-[15px] font-semibold leading-tight text-board-ink">{l.org || l.contact || "פנייה"}</span>
-            {l.number && <span className="shrink-0 text-[12.5px] font-semibold leading-none tabular-nums text-board-muted">פנייה {l.number}</span>}
+            <InquiryNumber number={l.number} className="shrink-0 text-[12.5px] font-semibold leading-none text-board-muted" />
             <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold leading-none", badge.chip)}>
               <BadgeIcon className="h-3 w-3" aria-hidden="true" />
               {badge.label}

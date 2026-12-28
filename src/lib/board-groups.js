@@ -11,6 +11,7 @@ export const BOARD_GROUPS = [
       head: "bg-board-sales-soft",
       name: "text-board-sales",
       bar: "bg-board-sales",
+      top: "border-t-board-sales",
       // אייקון הקטגוריה ומספרי השלבים.
       fill: "bg-board-sales text-white",
     },
@@ -28,8 +29,9 @@ export const BOARD_GROUPS = [
       head: "bg-board-match-soft",
       name: "text-board-match",
       bar: "bg-board-match",
+      top: "border-t-board-match-fill",
       // אייקון הקטגוריה ומספרי השלבים.
-      fill: "bg-board-match-fill text-[#24324a]",
+      fill: "bg-board-match-fill text-[#3d2a10]",
     },
     lanes: [
       { status: "ממתין לתשובות", label: "ממתינה לתשובות מרצים" },
@@ -45,6 +47,7 @@ export const BOARD_GROUPS = [
       head: "bg-board-ops-soft",
       name: "text-board-ops",
       bar: "bg-board-ops",
+      top: "border-t-board-ops",
       // אייקון הקטגוריה ומספרי השלבים.
       fill: "bg-board-ops text-white",
     },

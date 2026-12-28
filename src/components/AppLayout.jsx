@@ -163,7 +163,7 @@ export function AppLayout({ navItems: baseNavItems, role, userName, area, avatar
   const bell = user?.role === "admin" ? <NotificationBell /> : null;
 
   return (
-    <div className="flex min-h-screen bg-background" dir="rtl">
+    <div className="flex min-h-screen bg-background" dir="rtl" data-nav={collapsed ? "collapsed" : "open"}>
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
         {/* אזור המיתוג — על הרקע הלבן של הסרגל; במצב מכווץ נשאר רק כפתור ההרחבה */}

@@ -20,7 +20,7 @@ export default function QuickComplete({ o, missing, onOpen }) {
             aria-label={`${missing.label}: ${missing.value}`}
             className="block min-h-6 max-w-full truncate rounded-sm text-start font-semibold text-board-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            {missing.label}: {missing.value}
+            {missing.label}: {missing.short || missing.value}
           </button>
         </PopoverTrigger>
         <PopoverContent

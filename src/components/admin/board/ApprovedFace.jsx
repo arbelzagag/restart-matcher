@@ -52,7 +52,7 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
         >
           <LecturerAvatar lecturer={lecturer} size={size} />
           {preferred && (
-            <span aria-hidden="true" className="absolute -bottom-1 -end-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-card text-board-pref">
+            <span aria-hidden="true" className="absolute -bottom-1 -start-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-card text-board-pref">
               <Star className="h-3 w-3 fill-current" />
             </span>
           )}
