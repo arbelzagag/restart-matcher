@@ -177,11 +177,11 @@ function ReasonPick({ group, reason, onChange }) {
     <Select value={value} onValueChange={pick} dir="rtl">
       <SelectTrigger aria-label="למה נפלה" className={cn("h-9 w-full rounded-lg bg-card text-[13.5px] sm:w-[250px]", value !== ALL && "border-primary font-semibold")}>
         <span className="flex min-w-0 items-center gap-1.5 truncate">
-          <span className="text-muted-foreground">למה נפלה:</span>
+          <span className="me-1 text-muted-foreground">למה נפלה:</span>
           <SelectValue />
         </span>
       </SelectTrigger>
-      <SelectContent dir="rtl">
+      <SelectContent dir="rtl" className="max-h-[min(34rem,var(--radix-select-content-available-height))]">
         <SelectItem value={ALL}>כל הסיבות</SelectItem>
         {CLOSE_GROUPS.map((g) => (
           <SelectGroup key={g.key}>
