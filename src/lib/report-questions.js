@@ -2,7 +2,7 @@
 // תמונה אחת, ואפשרות לשנות במקום: "הצג לפי" (זמן, מרצה, סוג לקוח...) וסוג הגרף.
 // החישובים עצמם מגיעים מ-report-metrics (measure / measureSeries); כאן רק מחליטים מה להציג ואיך.
 import { formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
-import { measure, measureSeries, pct } from "@/lib/report-metrics";
+import { reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
 
 export const LOG_SINCE = "19/12/2026";
 // מאז נשמרות הסיבות (למה לא יכלו, מי ביקש לשנות מועד) וסוג התשובה.
@@ -130,6 +130,7 @@ const lecturers = {
     return asked ? `${n(yes)} מתוך ${n(asked)} בקשות קיבלו ״יכול/ה״${share(yes, asked)}` : "לא נשלחו בקשות זמינות בתקופה הזו";
   },
   series: [{ metric: "available", label: "יכלו", color: COLORS.done }, { metric: "unavailable", label: "לא יכלו", color: COLORS.bad }, { metric: "noReply", label: "עוד לא ענו", color: COLORS.wait }],
+  noteMetrics: ["withdrawals"],
   side(ctx, period) {
     const row = (id, label) => { const m = measure(ctx, id, period); return { label, value: n(m.value), ids: m.ids }; };
     return { title: "מה עוד קרה", rows: [row("asked", "בקשות שנשלחו"), row("altProposed", "הציעו מועד אחר"), row("withdrawals", "חזרו בהם")] };
@@ -178,6 +179,7 @@ const dates = {
     return d.value ? `${n(d.value)} שינויי מועד, ${n(after)} מהם אחרי ששובץ מרצה` : "לא היו שינויי מועד בתקופה הזו";
   },
   series: [{ metric: "dateChanges", label: "שינויי מועד", color: COLORS.wait }],
+  noteBys: ["dateReason"],
   side(ctx, period) {
     const d = measure(ctx, "dateChanges", period, { breakdown: "afterAssignment" });
     return { title: "לפני או אחרי שיבוץ", rows: sideFrom(d), empty: "אין שינויים" };
@@ -200,6 +202,7 @@ const declines = {
     return `${n(d.value)} פעמים מרצים לא יכלו${top ? `. הסיבה הנפוצה: ${top.label}` : ""}`;
   },
   series: [{ metric: "declined", label: "לא יכלו", color: COLORS.bad }],
+  noteBys: ["declineReason", "answerKind"],
   side(ctx, period) {
     return { title: "איך ענו המרצים", rows: sideFrom(measure(ctx, "answers", period, { breakdown: "answerKind" })), empty: "אין תשובות" };
   },
@@ -219,6 +222,7 @@ const pay = {
     return due ? `מגיע למרצים ${formatMoney(due)}: שולם ${formatMoney(paid)}, נשאר ${formatMoney(due - paid)}` : "אין תשלומים למרצים בתקופה הזו";
   },
   series: [{ metric: "lecturerPaid", label: "שולם", color: COLORS.done }, { metric: "lecturerOpen", label: "עוד לא שולם", color: COLORS.wait }],
+  noteMetrics: ["closedPaid"],
   side(ctx, period) {
     const rev = measure(ctx, "revenue", period);
     const closed = measure(ctx, "closedPaid", period);
@@ -259,6 +263,7 @@ const joined = {
     return j ? `${n(j)} ${plural(j, "מרצה הצטרף", "מרצים הצטרפו")}, ו־${n(s)} אישרו את מסמכי ההסכמה` : "לא הצטרפו מרצים בתקופה הזו";
   },
   series: [{ metric: "lecturersJoined", label: "הצטרפו", color: COLORS.done }],
+  noteMetrics: ["actions"],
   side(ctx, period) {
     return { title: "מי עושה את העבודה", rows: sideFrom(measure(ctx, "actions", period, { breakdown: "actor" })), empty: "אין פעולות" };
   },
@@ -286,6 +291,7 @@ export function answerOf(ctx, period, { id, by, kind, grain = "auto", yearStart 
     kinds: q.kinds.filter((k) => k !== "funnel" || useBy === "stage").map((k) => ({ id: k, label: KIND_LABELS[k] })),
     visual,
     side: q.side(ctx, period),
+    notes: reportNotes(ctx, [...series.map((x) => x.metric), ...(q.noteMetrics || [])], period, [useBy, ...(q.noteBys || [])]),
   };
 }
 

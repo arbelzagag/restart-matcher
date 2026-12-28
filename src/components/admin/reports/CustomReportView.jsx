@@ -175,6 +175,11 @@ export default function CustomReportView({ ctxFor, period, prev, state, setState
           {r.sideBySide
             ? <SideBySide groups={r.visual.groups} kind={spec.kind} format={(p) => r.formats[p.label](p.value)} onOpen={open} />
             : spec.kind === "rows" ? <Rows groups={r.visual.groups} money={r.money} onOpen={open} /> : <Columns groups={r.visual.groups} money={r.money} onOpen={open} />}
+          {r.notes.length > 0 && (
+            <ul className="mt-4 space-y-1.5 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13.5px] text-amber-900">
+              {r.notes.map((t) => <li key={t} className="flex gap-2"><span aria-hidden>ⓘ</span><span>{t}</span></li>)}
+            </ul>
+          )}
           <p className="mt-4 text-[13px] text-muted-foreground">לחיצה על חלק צבעוני פותחת את הפניות שמאחוריו.</p>
         </div>
         <aside className="flex flex-col gap-4">
