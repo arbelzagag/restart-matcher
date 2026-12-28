@@ -23,6 +23,22 @@ export async function sendAssignedNotice({ record, changed, db, save }) {
   });
 }
 
+// הרצאה שבוטלה ונפתחה מחדש: המרצה המשובץ מקבל הודעה שהיא חזרה (״ההרצאה בוטלה״ יורדת מהמסך).
+export async function sendReopenedNotice({ record, db, save }) {
+  const lecturerId = record.assigned_lecturer_id;
+  if (isEmpty(lecturerId)) return;
+  const account = await db.get("Account", record.account_id);
+  const org = account?.account_name || "";
+  const date = fmtDate(record.confirmed_datetime || record.requested_date);
+  await retireClosureNotices({ db, save, lecturerId, opportunityId: record.id });
+  return notifyLecturer({
+    db, save, lecturerId, opportunityId: record.id, kind: "lecture_assigned",
+    title: "ההרצאה חזרה ללוח",
+    message: `ההרצאה${org ? ` ב${org}` : ""}${date ? ` בתאריך ${date}` : ""} מתקיימת כמתוכנן. כל הפרטים בלוח ההרצאות שלך`,
+    since: Date.now(),
+  });
+}
+
 // שינוי מועד או מקום של הרצאה שכבר שובצה: המרצה המשובץ מקבל הודעה עם הפרטים החדשים.
 // משתמשים בהודעת השיבוץ הקיימת של המרצה (אותו סוג), שמתחדשת ומוצגת שוב כלא נקראה.
 const SCHEDULE_FIELDS = ["requested_date", "requested_time", "confirmed_datetime", "requested_location", "confirmed_location", "lecture_format"];

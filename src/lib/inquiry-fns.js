@@ -1,6 +1,7 @@
 // פונקציות שרת לעמוד הפנייה: שמירת פרטים, מעבר שלב ושליחת בקשות זמינות — הכל דרך שכבת השמירה.
 import { FROZEN_MARK, unfreezeChecks } from "@/lib/schema/pipeline-sync.server";
 import { makeDb } from "@/lib/schema/db.server";
+import { sendReopenedNotice } from "@/lib/schema/assignment-notice.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -329,13 +330,29 @@ export const adminReopenInquiry = createServerFn({ method: "POST" })
     else if (opp.operational_status === "cancelled") patch = { operational_status: opp.assigned_lecturer_id ? "assigned" : "coordinating", loss_reason: null };
     else if (opp.sales_status === "did_not_happen") patch = { sales_status: opp.call_completed_at ? "in_review" : "new", loss_reason: null };
     else return fail("הפנייה לא סגורה — אין מה לפתוח מחדש");
+    // הסגירה סימנה את התשלומים ״לא נדרש״, והם חוזרים ל״ממתין לתשלום״. לא בהתנדבות ולא בהרצאה ללא חיוב. מה ששולם לא משתנה.
+    if (patch.operational_status && opp.is_volunteer !== true) {
+      if (opp.client_payment_status === "not_required" && opp.no_client_charge !== true) patch.client_payment_status = "pending";
+      if (opp.assigned_lecturer_id && opp.lecturer_payment_status === "not_required") patch.lecturer_payment_status = "pending";
+    }
     const res = await save("Opportunity", opp.id, patch);
     if (!res.ok) return res;
     // הרצאה מתוכננת שחזרה: הבקשה של המרצה המשובץ (שנסגרה עם הביטול) חוזרת להיות ״זמין״.
     if (patch.operational_status === "assigned") {
       const db = makeDb(service);
       const sys = (args) => saveRecord({ service, mode: "app", actor: { system: true }, ...args });
-      await unfreezeChecks({ db, save: sys, opp: await service.entities.Opportunity.get(opp.id) }).catch(() => null);
+      const reopened = await service.entities.Opportunity.get(opp.id);
+      await unfreezeChecks({ db, save: sys, opp: reopened }).catch(() => null);
+      const mine = await db.find("AvailabilityCheck", { opportunity_id: opp.id, lecturer_id: opp.assigned_lecturer_id }, 20).catch(() => []);
+      if (mine.some((c) => c.availability_request_status !== "cancelled")) {
+        if (opp.operational_status === "cancelled") await sendReopenedNotice({ record: reopened, db, save: sys }).catch(() => null);
+      } else {
+        // הבקשה לא נפתחה (למשל מרצה שכבר לא פעיל): סימון ההקפאה יורד, כדי שהשיבוץ יופיע ״בסיכון״.
+        for (const c of mine.filter((x) => (x.response_note || "").includes(FROZEN_MARK))) {
+          const note = c.response_note.split(" · ").filter((p) => p !== FROZEN_MARK).join(" · ") || null;
+          await sys({ entity: "AvailabilityCheck", id: c.id, data: { response_note: note } }).catch(() => null);
+        }
+      }
     }
     const after = await service.entities.Opportunity.get(opp.id);
     return { ok: true, stage: stageByStatus(stageOf(after)).num };
