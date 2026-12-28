@@ -19,7 +19,8 @@ export default function BoardFilterChips({ counts, filter, setFilter }) {
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
-                <span className={`text-[12px] tabular-nums ${filter === key ? "opacity-90" : "text-foreground"}`}>{counts[key]}</span>
+                {/* ״דורשות טיפול״ — הדבר הראשון שצריך לראות: המספר שלו מודגש. */}
+                <span className={`tabular-nums ${key === "mine" && counts[key] > 0 && filter !== key ? "rounded-full bg-board-ink px-1.5 text-[12px] leading-[18px] text-card" : filter === key ? "text-[12px]" : "text-[12px] text-foreground"}`}>{counts[key]}</span>
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" dir="rtl" className="max-w-[280px] text-right text-[12.5px] leading-relaxed">

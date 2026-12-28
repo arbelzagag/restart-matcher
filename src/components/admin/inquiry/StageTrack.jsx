@@ -49,8 +49,8 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                               "flex shrink-0 items-center justify-center rounded-full font-bold tabular-nums transition-all",
                               state === "now" ? "h-[30px] w-[30px] text-[13.5px]" : "h-[26px] w-[26px] text-[12.5px]",
                               loading && "bg-primary/15 text-primary",
-                              !loading && state === "now" && cn(fam.dot, "text-primary-foreground shadow-[0_0_0_4px_hsl(var(--accent))]"),
-                              !loading && state === "done" && cn(fam.dot, "text-primary-foreground"),
+                              !loading && state === "now" && cn(fam.fill, "shadow-[0_0_0_4px_hsl(var(--accent))]"),
+                              !loading && state === "done" && fam.fill,
                               !loading && state === "next" && "border-[1.5px] border-border bg-card text-muted-foreground"
                             )}
                           >

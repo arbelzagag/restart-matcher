@@ -10,9 +10,10 @@ import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
-const BTN = "inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+const BTN = "inline-flex min-h-8 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
+const QUIET = "min-h-6 rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -35,7 +36,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
 }
 
 function Row({ children }) {
-  return <div className="mt-2 flex flex-wrap items-center gap-2" {...stopProps}>{children}</div>;
+  return <div className="mt-1.5 flex flex-wrap items-center gap-2 pb-0.5" {...stopProps}>{children}</div>;
 }
 
 // שיבוץ בסיכון: מצב אחד ברור — מי ביטל, וואטסאפ מהיר אליו, והחלפת מרצה בתוך הפנייה.
@@ -170,12 +171,12 @@ function FeedbackActions() {
       <PendingDecision
         title="בקשת משוב מהלקוח"
         open={["איך נשלח הטופס (מייל / וואטסאפ)", "מתי נשלח, ואם אוטומטית", "איך נראה טופס המשוב ללקוח"]}
-        trigger={<button type="button" className={SECONDARY}>בקשת משוב</button>}
+        trigger={<button type="button" className={QUIET}>בקשת משוב</button>}
       />
       <PendingDecision
         title="קריאת המשוב"
         open={["איפה ניר קורא את המשוב", "מתי ההרצאה יוצאת מהלוח אחרי הקריאה"]}
-        trigger={<button type="button" className={SECONDARY}>קריאת המשוב</button>}
+        trigger={<button type="button" className={QUIET}>קריאת המשוב</button>}
       />
     </Row>
   );
@@ -197,7 +198,7 @@ export function PlannedMenu({ o, lecturerOf, onOpen }) {
             type="button"
             aria-label="פעולות נוספות"
             title="פעולות נוספות"
-            className="grid h-8 w-8 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="-me-1.5 grid h-7 w-7 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>

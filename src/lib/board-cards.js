@@ -4,8 +4,6 @@ import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
 
 export const RECENT_DAYS = 30;
-export const RECENT_MAX = 5;
-const NONE = "טרם נקבע";
 
 // אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
 export const URGENT_DAYS = 14;
@@ -70,6 +68,14 @@ export function followupOf(o) {
 }
 export const isFollowupDue = (o) => !!followupOf(o)?.due;
 
+// מתי התקבלה הפנייה, במילים: היום · אתמול · לפני 4 ימים.
+export function ageText(createdDate) {
+  const t = createdDate ? toTime(String(createdDate)) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const d = daysSince(t);
+  return d <= 0 ? "היום" : d === 1 ? "אתמול" : d === 2 ? "לפני יומיים" : `לפני ${d} ימים`;
+}
+
 const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
 
 // מתי נשלחה בקשת זמינות — לשורה הקטנה בחלונית ״ממתינים״. late = ממתינה 3 ימים ומעלה (אותו סף של ״ממתינות 3 ימים ומעלה״).
@@ -131,7 +137,7 @@ export function sectionsOf(status, items) {
 
 // ״תאריך ושעה״ — רשימה טבעית בעברית.
 const listText = (labels) => (labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} ו${labels[labels.length - 1]}`);
-function missingText(o) {
+export function missingText(o) {
   const missing = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired));
   return listText(missing.map((f) => f.label));
 }
@@ -202,9 +208,6 @@ export function cardAlert(o) {
   }
 }
 
-// מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
-const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
-
 // סרגל המונים של אזור ״התאמה ושיבוץ״: סירבו · ממתינים, ובשלב ״ממתינה לשיבוץ״ גם אישרו (בשלב התשובות הוא תמיד 0, לכן מוסתר).
 // הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
 // כללי הכרטיס (24/12): בלי מונה ״מועד חלופי״ — מי שהציע מועד אחר נראה בחלונית של ״סירבו״.
@@ -214,52 +217,5 @@ const SENT_COUNTERS = (a, withApproved = true) => [
   { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
   ...(a.interested ? [{ kind: "counter", label: "מעוניינים", value: String(a.interested), tone: "alt" }] : []),
 ];
-
-// שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
-// received = תאריך קבלה · topic = נושא · date = מועד · counter = מוני זמינות · meta = מידע משני · missing = חסר שחוסם.
-export function cardLines(o, nameOf) {
-  const a = o.answers || {};
-  switch (o.status) {
-    case "חדשה":
-      return [
-        { kind: "received", label: "התקבלה", value: fmtDate(o.createdDate) || NONE },
-        // נושא הבקשה בלבד — בלי תגיות הערכים.
-        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
-        dateLine(o, "מועד מבוקש"),
-      ];
-    case "פרטים אושרו": {
-      const missing = missingText(o);
-      return [
-        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
-        dateLine(o, "מועד מבוקש"),
-        ...(missing ? [{ kind: "missing", label: "נדרש להשלמה", value: missing }] : []),
-      ];
-    }
-    case "ממתין לתשובות":
-      return [
-        dateLine(o, "מועד מבוקש"),
-        // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
-        ...SENT_COUNTERS(a, false),
-      ];
-    case "מרצה נבחר": {
-      return [
-        dateLine(o, "מועד מבוקש"),
-        // אותו סרגל בדיוק כמו בממתינה לתשובות (נשלחו · סירבו · ממתינים), כדי שהלוח ייראה אחיד. מי אישר — בשורת השמות (CardActions).
-        ...SENT_COUNTERS(a),
-      ];
-    }
-    case "אושרה":
-      return [
-        dateLine(o, "מועד ההרצאה"),
-        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
-        { kind: "meta", label: "מיקום", value: o.location || NONE },
-      ];
-    case "בוצעה":
-      return [
-        { kind: "date", label: "מועד ההרצאה", value: fmtDate(o.date) || NONE, time: "" },
-        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
-      ];
-    default:
-      return [];
-  }
-}
+// המונים של כרטיס בהתאמה ושיבוץ. בממתינה לתשובות בלי ״אישרו״: אישור ראשון מעביר לממתינה לשיבוץ, ולכן הוא תמיד 0.
+export const countersOf = (o) => SENT_COUNTERS(o.answers || {}, o.status === "מרצה נבחר");

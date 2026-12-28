@@ -57,15 +57,17 @@
     --font-body: "Assistant", ui-sans-serif, system-ui, sans-serif;
     --font-display: "Assistant", ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --board-sales: 212 48% 42%;
-    --board-sales-soft: 210 62% 96%;
-    --board-sales-lane: 210 60% 98%;
-    --board-match: 30 58% 39%;
-    --board-match-soft: 36 78% 95%;
-    --board-match-lane: 36 70% 97.5%;
-    --board-ops: 170 42% 30%;
-    --board-ops-soft: 168 46% 95%;
-    --board-ops-lane: 156 43% 97%;
+    --board-sales: 223 60% 50%;
+    --board-sales-soft: 222 78% 96%;
+    --board-sales-lane: 222 70% 98%;
+    --board-match: 33 80% 32%;
+    --board-match-soft: 32 100% 95%;
+    --board-match-lane: 32 80% 98%;
+    /* מילוי האייקון ומספרי השלבים של ״התאמה ושיבוץ״ — כתום בהיר עם סמל כהה; לטקסט משתמשים ב-board-match */
+    --board-match-fill: 29 80% 61%;
+    --board-ops: 157 56% 28%;
+    --board-ops-soft: 149 40% 94%;
+    --board-ops-lane: 149 40% 97%;
     --board-ink: 194 26% 16%;
     --board-muted: 192 10% 42%;
     --board-line: 188 13% 88%;
@@ -127,6 +129,7 @@
     --board-match: 36 62% 66%;
     --board-match-soft: 36 26% 19%;
     --board-match-lane: 36 20% 15%;
+    --board-match-fill: 29 80% 61%;
     --board-ops: 168 42% 62%;
     --board-ops-soft: 168 24% 18%;
     --board-ops-lane: 168 18% 15%;
@@ -558,4 +561,35 @@ main:has(.inq-page) { overflow-x: clip; }
   .inq-steps { --step-gap: 26px; }
   .inq-step-label { display: block; max-width: 5.5rem; }
   .inq-step-current { display: none; }
+}
+
+/* הלוח הראשי: הפריסה נקבעת לפי הרוחב הפנוי (גם כשהתפריט הצדדי נפתח), לא לפי רוחב המסך. */
+.board-cq { container-type: inline-size; }
+.board-overview { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.board-week { order: -1; }
+.board-cols { display: grid; align-items: start; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+/* טלפון: השבוע כרשימה, רק ימים שיש בהם משהו (והיום). */
+.board-day { display: flex; gap: 0.75rem; }
+.board-day > :first-child { width: 3.5rem; flex: none; }
+.board-day-empty { display: none; }
+.board-day-empty.bg-accent { display: flex; }
+.board-events { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.375rem; }
+@container (min-width: 640px) {
+  .board-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-week { grid-column: 1 / -1; }
+  .board-days { display: flex; min-height: 104px; }
+  .board-day, .board-day-empty { display: block; flex: 1 1 0; }
+  .board-day-empty { flex-grow: 0.6; }
+  .board-events { margin-top: 0.25rem; }
+  .board-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 1000px) {
+  .board-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); }
+  .board-week { order: 0; grid-column: auto; }
+  .board-cols { align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .board-cols-one { grid-template-columns: minmax(0, 1fr); }
+  .board-col:not(.board-col-wide) .board-lanes { display: block; }
+  .board-cols-aligned { grid-template-rows: auto auto 1fr; row-gap: 0; }
+  .board-cols-aligned > .board-col { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .board-cols-aligned > .board-col > .board-lanes { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
 }

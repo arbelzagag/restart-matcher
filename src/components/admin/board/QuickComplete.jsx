@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import SignalText from "@/components/SignalText";
 import FieldInput from "@/components/admin/inquiry/FieldInput";
 import ClientValuesEditor from "@/components/admin/inquiry/ClientValuesEditor";
 import { formFromView, missingOf, excludedOf, isFilled, formatErrorsOf, inquiryErrorsOf, FIELD_KEYS, VALUES_KEY } from "@/lib/inquiry";
 import { stopProps } from "./BoardPopover";
 import { useBoardActions } from "./useBoardActions";
 
-// ״נדרש להשלמה״ בכרטיס — לחיצה פותחת חלון קטן: תקציר הלקוח ורק הפרטים החסרים, בלי להיכנס לפנייה.
+// ״להשלמה: …״ בכרטיס — לחיצה פותחת חלון קטן: תקציר הלקוח ורק הפרטים החסרים, בלי להיכנס לפנייה.
 export default function QuickComplete({ o, missing, onOpen }) {
   const [open, setOpen] = useState(false);
   return (
@@ -17,14 +16,11 @@ export default function QuickComplete({ o, missing, onOpen }) {
         <PopoverTrigger asChild>
           <button
             type="button"
-            // הפירוט לא מוצג בכרטיס (עומס) — רק בחלון, ובריחוף או לקורא מסך.
             title={missing.value}
             aria-label={`${missing.label}: ${missing.value}`}
-            className="max-w-full rounded-sm text-start underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="block min-h-6 max-w-full truncate rounded-sm text-start font-semibold text-board-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <SignalText tone="blocking" icon={AlertTriangle} className="max-w-full">
-              {missing.label}
-            </SignalText>
+            {missing.label}: {missing.value}
           </button>
         </PopoverTrigger>
         <PopoverContent

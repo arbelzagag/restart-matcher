@@ -4,21 +4,19 @@ import { useOpportunityStore } from "@/lib/opportunityStore";
 import { BOARD_GROUPS } from "@/lib/board-groups";
 import { AssignmentRiskAlert } from "./AssignmentRiskAlert";
 import BoardToolbar from "./board/BoardToolbar";
+import BoardFilters from "./board/BoardFilters";
+import BoardOverview from "./board/BoardOverview";
 import BoardGroup from "./board/BoardGroup";
 import BoardEmptyState from "./board/BoardEmptyState";
 
-import { LANE_SORT, recentDone, RECENT_MAX } from "@/lib/board-cards";
+import { LANE_SORT, recentDone } from "@/lib/board-cards";
 import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
-import { readBoardPrefs, writeBoardPrefs, readLaneScroll } from "@/lib/board-prefs";
+import { readBoardPrefs, writeBoardPrefs } from "@/lib/board-prefs";
 import { inDisplayScope } from "@/lib/display-scope";
 
 export function AdminHome() {
   const navigate = useNavigate();
   const { opportunities, lecturers } = useOpportunityStore();
-  const nameOf = useMemo(() => {
-    const names = new Map(lecturers.map((l) => [l.id, l.name]));
-    return (id) => names.get(id) || "";
-  }, [lecturers]);
   // פרטי המרצה (שם וטלפון) — לחלוניות ולוואטסאפ מתוך הכרטיס.
   const lecturerOf = useMemo(() => {
     const byId = new Map(lecturers.map((l) => [l.id, l]));
@@ -27,32 +25,32 @@ export function AdminHome() {
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState({});
+  const [expanded, setExpanded] = useState({});
   const [range, setRange] = useState(30);
   const [ready, setReady] = useState(false);
   const scrollRestored = useRef(false);
 
-  // שחזור סביבת העבודה — מסנן, קטגוריה, חיפוש ומצב קטגוריות — גם אחרי רענון.
+  // שחזור סביבת העבודה — מסנן, קטגוריה, חיפוש והשלבים שנפתחו — גם אחרי רענון.
   useEffect(() => {
     const prefs = readBoardPrefs();
     setFilter(prefs.filter);
     setCategory(prefs.category);
     setQuery(prefs.query);
-    setCollapsed(prefs.collapsed);
+    setExpanded(prefs.expanded);
     setRange(prefs.range);
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (ready) writeBoardPrefs({ filter, category, query, collapsed, range });
-  }, [ready, filter, category, query, collapsed, range]);
+    if (ready) writeBoardPrefs({ filter, category, query, expanded, range });
+  }, [ready, filter, category, query, expanded, range]);
 
-  // שמירת מיקום הגלילה (עמוד ורשימות) בזמן הגלילה, לחזרה מדויקת ללוח.
+  // שמירת מיקום הגלילה בזמן הגלילה, לחזרה מדויקת ללוח.
   useEffect(() => {
     let timer;
     const save = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() }), 250);
+      timer = setTimeout(() => writeBoardPrefs({ scroll: window.scrollY }), 250);
     };
     window.addEventListener("scroll", save, true);
     return () => {
@@ -66,13 +64,7 @@ export function AdminHome() {
     if (!ready || scrollRestored.current || !opportunities.length) return;
     scrollRestored.current = true;
     const prefs = readBoardPrefs();
-    requestAnimationFrame(() => {
-      window.scrollTo(0, prefs.scroll || 0);
-      document.querySelectorAll("[data-board-lane]").forEach((el) => {
-        const top = prefs.lanes[el.getAttribute("data-board-lane")];
-        if (top) el.scrollTop = top;
-      });
-    });
+    requestAnimationFrame(() => window.scrollTo(0, prefs.scroll || 0));
   }, [ready, opportunities.length]);
 
   // תצוגה בלבד: היקף התצוגה (נתוני הדמו מוסתרים) מוגדר במקום אחד, משותף ללוח ולמסך ״לוח הרצאות״.
@@ -81,7 +73,7 @@ export function AdminHome() {
   // ״התקיימו לאחרונה״ — מחוץ לספירת הפעילות.
   const done = useMemo(() => recentDone(shown.filter((o) => o.boardState === "done"), range), [shown, range]);
   const openOpp = (o) => {
-    writeBoardPrefs({ scroll: window.scrollY, lanes: readLaneScroll() });
+    writeBoardPrefs({ scroll: window.scrollY });
     navigate({ to: "/inquiries/$id", params: { id: o.id } });
   };
 
@@ -94,69 +86,60 @@ export function AdminHome() {
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, scoped.open.filter(f.test).length])), [scoped]);
   // הסיכום בכותרת — תמיד על כל הפניות הפעילות בלוח, בלי קשר לסינון.
-  const totals = useMemo(() => ({ all: opps.length, mine: opps.filter(filterTest("mine")).length }), [opps]);
+  const totals = useMemo(() => ({ all: opps.length }), [opps]);
 
   const byStatus = useMemo(() => {
     const test = filterTest(filter);
     const m = {};
     scoped.open.filter(test).forEach((o) => (m[o.status] ||= []).push(o));
     Object.entries(LANE_SORT).forEach(([status, sort]) => m[status]?.sort(sort));
-    m["בוצעה"] = filter === "all" ? scoped.done.slice(0, RECENT_MAX) : [];
+    m["בוצעה"] = filter === "all" ? scoped.done : [];
     return m;
   }, [scoped, filter]);
 
   const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
   const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
 
-  // חיפוש או סינון פעילים פותחים כל קטגוריה שיש בה תוצאות; ניקויים מחזיר את המצב השמור.
-  const filtering = filter !== "all" || category !== "all" || query.trim() !== "";
+  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה היא הרחבה בלבד — שלושה כרטיסים ו״עוד N״ כרגיל.
+  const narrowed = filter !== "all" || query.trim() !== "";
+  const filtering = narrowed || category !== "all";
   const clearFilters = () => {
     setFilter("all");
     setCategory("all");
     setQuery("");
   };
-  const groupOpen = (g) => (filtering && g.lanes.some((l) => (byStatus[l.status] || []).length) ? true : collapsed[g.key] !== true);
-  const toggleGroup = (g) => setCollapsed((c) => ({ ...c, [g.key]: c[g.key] !== true }));
+  const toggleLane = (status) => setExpanded((e) => ({ ...e, [status]: !e[status] }));
+  // בלי סינון ובלי שלב פתוח — השלבים בשלוש העמודות מיושרים זה מול זה.
+  const aligned = !narrowed && !Object.values(expanded).some(Boolean);
+  const onNew = () => navigate({ to: "/inquiries/new" });
 
   return (
-    <div className="min-h-screen bg-board-page pb-6">
-      <div className="sticky top-14 z-20 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:top-0 lg:px-6">
-        <BoardToolbar
-          counts={counts}
-          totals={totals}
-          filter={filter}
-          setFilter={setFilter}
-          category={category}
-          setCategory={setCategory}
-          query={query}
-          setQuery={setQuery}
-          onClear={filtering ? clearFilters : null}
-          onNew={() => navigate({ to: "/inquiries/new" })}
-        />
+    <div className="board-cq min-h-screen bg-board-page pb-6">
+      <div className="z-20 flex flex-col gap-2 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:sticky lg:top-0 lg:px-6">
+        <BoardToolbar totals={totals} query={query} setQuery={setQuery} onNew={onNew} />
+        <BoardFilters counts={counts} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} onClear={filtering ? clearFilters : null} />
       </div>
-      <div className="px-4 pt-3 lg:px-6">
+      <div className="flex flex-col gap-3 px-4 pt-3 lg:px-6">
         <AssignmentRiskAlert opps={opps} />
+        <BoardOverview opps={shown} lecturerOf={lecturerOf} onAllTasks={() => { clearFilters(); setFilter("mine"); }} />
         {results === 0 ? (
-          <BoardEmptyState
-            {...emptyMessage({ filter, category, query })}
-            onClear={filtering ? clearFilters : null}
-            onNew={() => navigate({ to: "/inquiries/new" })}
-          />
+          <BoardEmptyState {...emptyMessage({ filter, category, query })} onClear={filtering ? clearFilters : null} onNew={onNew} />
         ) : (
-          <div className="mt-3 flex flex-col gap-3">
+          <div className={`board-cols ${groups.length === 1 ? "board-cols-one" : aligned ? "board-cols-aligned" : ""}`}>
             {groups.map((g) => (
               <BoardGroup
                 key={g.key}
                 group={g}
-                open={groupOpen(g)}
-                onToggle={() => toggleGroup(g)}
+                wide={groups.length === 1}
+                onWide={() => setCategory(groups.length === 1 ? "all" : g.key)}
                 byStatus={byStatus}
-                nameOf={nameOf}
+                expanded={expanded}
+                onToggleLane={toggleLane}
                 lecturerOf={lecturerOf}
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}
-                filtering={filtering}
+                filtering={narrowed}
               />
             ))}
           </div>
