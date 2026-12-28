@@ -157,7 +157,8 @@ export const BREAKDOWNS = {
   dateReason: { label: "מי ביקש לשנות", key: (ev) => ev.reason || "", name: (k, ctx) => reasonLabel(ctx.reasons.date_change_reasons, k) },
   returning: { label: "לקוח חדש / חוזר", key: (ev, ctx) => (ev.oppId ? (ctx.returning.has(ev.oppId) ? "returning" : "new") : ""), name: (k) => (k === "returning" ? "לקוח חוזר" : "לקוח חדש") },
   oppStage: { label: "שלב הפנייה", key: (ev, ctx) => { const st = ev.stage || boardOf(oppOf(ctx, ev)).stage; return st ? String(stageByStatus(st).num) : ""; }, name: (k) => stageByNum(Number(k)).label },
-  answeredBy: { label: "מי תיעד את התשובה", key: (ev, ctx) => ctx.checkById.get(ev.key)?.answered_by || "", name: (k) => (k === "admin" ? "ניר בשם המרצה" : "המרצה עצמו") },
+  // תשובה בלי answered_by (מלפני שהשדה נשמר) — כמו בלוח: המרצה עצמו.
+  answeredBy: { label: "מי תיעד את התשובה", key: (ev, ctx) => (ctx.checkById.get(ev.key)?.answered_by === "admin" ? "admin" : "lecturer"), name: (k) => (k === "admin" ? "ניר (בשם המרצה או בשיבוץ ישיר)" : "המרצה עצמו") },
   answerKind: { label: "סוג התשובה", key: (ev) => ev.answerKind || "", name: (k) => labelOf("answer_kind", k) || k },
 };
 

@@ -182,3 +182,17 @@ describe("over time, split inside each period", () => {
     expect(sanitizeSpec({ metrics: ["held"], by: "time", split: "category", grain: "decade" })).toMatchObject({ split: "category", grain: "auto" });
   });
 });
+
+describe("who recorded the answer", () => {
+  it("an answer with no answered_by (older records) is the lecturer's own, like on the board", () => {
+    const checks = [
+      { id: "c1", opportunity_id: "o4", lecturer_id: "L1", availability_request_status: "available", delivery_status: "sent", sent_at: "2026-12-03T08:00:00", responded_at: "2026-12-04T08:00:00", answered_by: "admin" },
+      { id: "c2", opportunity_id: "o4", lecturer_id: "L2", availability_request_status: "available", delivery_status: "sent", sent_at: "2026-12-03T08:00:00", responded_at: "2026-12-04T08:00:00" },
+    ];
+    const r = buildCustom(ctx({ checks }), DEC, { metrics: ["answers"], by: "answeredBy" });
+    expect(r.visual.groups.map((g) => [g.label, g.total]).sort()).toEqual([["המרצה עצמו", 1], ["ניר (בשם המרצה או בשיבוץ ישיר)", 1]].sort());
+  });
+  it("open inquiries by stage opens on 'since ever' so every open inquiry counts", () => {
+    expect(READY_REPORTS.find((x) => x.id === "open_by_stage").preset).toBe("all");
+  });
+});

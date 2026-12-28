@@ -21,7 +21,7 @@ export const CATALOG = [
     { id: "closedOfNew", label: "מהן נסגרו (מהפניות שנכנסו בתקופה)", dims: OPP },
     { id: "closed", label: "פניות שנסגרו בתקופה (לפי יום האישור)", dims: OPP },
     { id: "lost", label: "פניות שלא יצאו לפועל", dims: [...OPP, "lossReason"] },
-    { id: "openNow", label: "פניות שעדיין פתוחות", dims: ["oppStage", ...OPP] },
+    { id: "openNow", label: "פניות שעדיין פתוחות (מאלה שנפתחו בתקופה)", dims: ["oppStage", ...OPP] },
   ] },
   { title: "מרצים", items: [
     { id: "asked", label: "בקשות זמינות שנשלחו", dims: CHECK },
@@ -226,7 +226,7 @@ export const READY_REPORTS = [
   { id: "cancelled_monthly", name: "ביטולים לפי חודש, מול התקופה הקודמת", preset: "this_year", spec: spec({ metrics: ["cancelled"], by: "time" }) },
   { id: "revenue_by_category_q", name: "הכנסות לפי סוג לקוח בכל רבעון", preset: "this_year", spec: spec({ metrics: ["revenue"], by: "time", split: "category", grain: "quarter" }) },
   { id: "inq_vs_held", name: "פניות מול הרצאות לפי חודש", spec: spec({ metrics: ["newInquiries", "held"], by: "time" }) },
-  { id: "open_by_stage", name: "פניות פתוחות לפי שלב", spec: spec({ metrics: ["openNow"], by: "oppStage", kind: "rows", compare: false }) },
+  { id: "open_by_stage", name: "פניות פתוחות לפי שלב", preset: "all", spec: spec({ metrics: ["openNow"], by: "oppStage", kind: "rows", compare: false }) },
   { id: "returning", name: "לקוחות חדשים מול חוזרים", spec: spec({ metrics: ["newInquiries"], by: "returning", kind: "rows" }) },
   { id: "by_category", name: "פניות לפי סוג לקוח", spec: spec({ metrics: ["newInquiries", "closedOfNew"], by: "category", kind: "rows" }) },
   { id: "rating_by_lecturer", name: "דירוג המרצים במשובים", spec: spec({ metrics: ["rating"], by: "lecturer", kind: "rows" }) },
