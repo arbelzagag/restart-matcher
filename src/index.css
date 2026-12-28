@@ -455,3 +455,26 @@
 @media (prefers-reduced-motion: reduce) {
   .match-pop, .match-confetti { animation: none; }
 }
+/* עמוד הפנייה — שלושה טורים לפי הרוחב שבאמת פנוי (container query, לא רוחב החלון):
+   צר — טור אחד: העבודה של השלב, ניהול הטיפול, הפרטים.
+   בינוני — העבודה + ניהול הטיפול זה לצד זה, הפרטים מתחת לעבודה.
+   רחב — כמו ב־Salesforce: הפרטים מימין, העבודה באמצע, ניהול הטיפול משמאל ונשאר מול העיניים בגלילה. */
+.inq-cq { container-type: inline-size; }
+.inq-cols { display: grid; gap: 1.25rem; align-items: start; }
+.inq-work { order: 1; }
+.inq-treat { order: 2; }
+.inq-details { order: 3; }
+@container (min-width: 860px) {
+  .inq-cols { grid-template-columns: minmax(0, 1fr) 290px; }
+  .inq-treat { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
+  .inq-work, .inq-details { grid-column: 1; }
+}
+@container (min-width: 1180px) {
+  .inq-cols { grid-template-columns: 300px minmax(0, 1fr) 290px; }
+  .inq-details { grid-column: 1; grid-row: 1; }
+  .inq-work { grid-column: 2; grid-row: 1; }
+  .inq-treat { grid-column: 3; grid-row: 1; }
+}
+@container (min-width: 1400px) {
+  .inq-cols { grid-template-columns: 330px minmax(0, 1fr) 310px; }
+}
