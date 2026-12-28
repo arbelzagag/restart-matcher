@@ -22,7 +22,7 @@ export default function CalendarCard({ opps, lecturerOf }) {
               role="tab"
               aria-selected={view === v.key}
               onClick={() => setView(v.key)}
-              className={`h-6 rounded-full px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${view === v.key ? "bg-card text-board-ink shadow-sm" : "text-board-muted hover:text-board-ink"}`}
+              className={`h-6 rounded-full px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${view === v.key ? "bg-card text-board-ink shadow-sm" : "text-board-ink/80 hover:text-board-ink"}`}
             >
               {v.label}
             </button>

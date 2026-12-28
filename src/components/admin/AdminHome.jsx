@@ -25,6 +25,7 @@ export function AdminHome() {
   const [filter, setFilter] = useState("all");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState({});
   const [expanded, setExpanded] = useState({});
   const [range, setRange] = useState(30);
   const [ready, setReady] = useState(false);
@@ -36,14 +37,15 @@ export function AdminHome() {
     setFilter(prefs.filter);
     setCategory(prefs.category);
     setQuery(prefs.query);
+    setCollapsed(prefs.collapsed);
     setExpanded(prefs.expanded);
     setRange(prefs.range);
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (ready) writeBoardPrefs({ filter, category, query, expanded, range });
-  }, [ready, filter, category, query, expanded, range]);
+    if (ready) writeBoardPrefs({ filter, category, query, collapsed, expanded, range });
+  }, [ready, filter, category, query, collapsed, expanded, range]);
 
   // שמירת מיקום הגלילה בזמן הגלילה, לחזרה מדויקת ללוח.
   useEffect(() => {
@@ -100,7 +102,7 @@ export function AdminHome() {
   const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
   const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
 
-  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה היא הרחבה בלבד — שלושה כרטיסים ו״עוד N״ כרגיל.
+  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה מציגה אותה לבדה — שלושה כרטיסים ו״עוד N״ כרגיל.
   const narrowed = filter !== "all" || query.trim() !== "";
   const filtering = narrowed || category !== "all";
   const clearFilters = () => {
@@ -109,8 +111,8 @@ export function AdminHome() {
     setQuery("");
   };
   const toggleLane = (status) => setExpanded((e) => ({ ...e, [status]: !e[status] }));
-  // בלי סינון ובלי שלב פתוח — השלבים בשלוש העמודות מיושרים זה מול זה.
-  const aligned = !narrowed && !Object.values(expanded).some(Boolean);
+  // בסינון, קטגוריה שיש בה תוצאות תמיד פתוחה; ניקוי הסינון מחזיר את המצב השמור.
+  const groupOpen = (g) => (filtering && g.lanes.some((l) => byStatus[l.status]?.length) ? true : !collapsed[g.key]);
   const onNew = () => navigate({ to: "/inquiries/new" });
 
   return (
@@ -125,13 +127,13 @@ export function AdminHome() {
         {results === 0 ? (
           <BoardEmptyState {...emptyMessage({ filter, category, query })} onClear={filtering ? clearFilters : null} onNew={onNew} />
         ) : (
-          <div className={`board-cols ${groups.length === 1 ? "board-cols-one" : aligned ? "board-cols-aligned" : ""}`}>
+          <div className="flex flex-col gap-3">
             {groups.map((g) => (
               <BoardGroup
                 key={g.key}
                 group={g}
-                wide={groups.length === 1}
-                onWide={() => setCategory(groups.length === 1 ? "all" : g.key)}
+                open={groupOpen(g)}
+                onToggle={() => setCollapsed((c) => ({ ...c, [g.key]: !c[g.key] }))}
                 byStatus={byStatus}
                 expanded={expanded}
                 onToggleLane={toggleLane}

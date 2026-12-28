@@ -9,10 +9,10 @@ export default function WeekEvent({ e: { o, closed }, lecturerOf }) {
       to="/inquiries/$id"
       params={{ id: o.id }}
       title={[nameOf(o), o.time, who].filter(Boolean).join(" · ")}
-      className={`${ROW} block min-w-0 rounded-sm border-s-2 ps-2 text-[13px] leading-snug ${closed ? "border-solid border-board-ops" : "border-dashed border-board-match-fill"}`}
+      className={`${ROW} block min-w-0 border-s-[3px] ps-2 text-[13px] leading-snug ${closed ? "border-solid border-board-ops" : "border-dashed border-board-match-fill"}`}
     >
       <span className={`block truncate font-bold tabular-nums ${closed ? "text-board-ink" : "text-board-match"}`}>{closed ? o.time || "בלי שעה" : "אין מרצה"}</span>
-      <span className="block truncate text-board-muted">{nameOf(o)}</span>
+      <span className="block truncate text-board-ink">{nameOf(o)}</span>
     </Link>
   );
 }

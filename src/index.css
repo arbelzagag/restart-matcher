@@ -567,7 +567,6 @@ main:has(.inq-page) { overflow-x: clip; }
 .board-cq { container-type: inline-size; }
 .board-overview { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 .board-week { order: -1; }
-.board-cols { display: grid; align-items: start; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 /* טלפון: השבוע כרשימה, רק ימים שיש בהם משהו (והיום). */
 .board-day { display: flex; gap: 0.75rem; }
 .board-day > :first-child { width: 3.5rem; flex: none; }
@@ -581,15 +580,10 @@ main:has(.inq-page) { overflow-x: clip; }
   .board-day, .board-day-empty { display: block; flex: 1 1 0; }
   .board-day-empty { flex-grow: 0.6; }
   .board-events { margin-top: 0.25rem; }
-  .board-lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-lanes:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-lanes > * + * { border-inline-start: 1px solid hsl(var(--board-line)); }
 }
 @container (min-width: 1000px) {
   .board-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); }
   .board-week { order: 0; grid-column: auto; }
-  .board-cols { align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .board-cols-one { grid-template-columns: minmax(0, 1fr); }
-  .board-col:not(.board-col-wide) .board-lanes { display: block; }
-  .board-cols-aligned { grid-template-rows: auto auto 1fr; row-gap: 0; }
-  .board-cols-aligned > .board-col { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
-  .board-cols-aligned > .board-col > .board-lanes { display: grid; grid-row: span 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; }
 }
