@@ -215,6 +215,8 @@ export function applyFilters(data, filters = EMPTY_FILTERS) {
     logs: (data.logs || []).filter((l) => (l.entity === "AvailabilityCheck"
       ? baseIds.has(l.opportunity_id) && (!f.lecturer || l.lecturer_id === f.lecturer)
       : ids.has(l.opportunity_id))),
+    // מאיזה יום יש נתונים במערכת — לפני הסינון, כדי שסינון לא ייראה כמו ״אין נתונים״.
+    firstDay: firstDataDay(data),
   };
 }
 
@@ -423,6 +425,16 @@ export const categoryBreakdown = (fd, cur) => groupBy(cur._fresh, (o) => fd.acco
 
 // ---------- הדוח המלא ----------
 
+// היום הראשון שיש בו נתונים: הפנייה הראשונה שנפתחה (או ״״ אם אין פניות). הפניות לפני הסינון.
+export function firstDataDay(fd) {
+  let first = "";
+  for (const o of fd.opportunities || []) {
+    const d = dayOf(o.created_date);
+    if (d && (!first || d < first)) first = d;
+  }
+  return first;
+}
+
 export function buildReport(data, { period, compare = "previous", filters, grain = "auto", today, yearStart = 1 } = {}) {
   const t = today || todayOf();
   const fd = applyFilters(data, filters);
@@ -431,7 +443,9 @@ export function buildReport(data, { period, compare = "previous", filters, grain
   // תקופה שעוד לא נגמרה — משווים לאותו מספר ימים מתחילת התקופה הקודמת.
   const ongoing = period.start <= t && t < period.end && period.unit !== "all";
   const prevCutoff = prevP && ongoing ? addDays(prevP.start, daysBetween(period.start, t)) : null;
-  const prev = prevP ? computePeriod(fd, prevP, { today: t, cutoff: prevCutoff }) : null;
+  // אין בכלל נתונים בתקופה הקודמת (היא לפני הפנייה הראשונה במערכת) — לא משווים, ואומרים את זה.
+  const noPrevData = !!prevP && prevP.end < (fd.firstDay ?? firstDataDay(fd));
+  const prev = prevP && !noPrevData ? computePeriod(fd, prevP, { today: t, cutoff: prevCutoff }) : null;
 
   const metric = (key) => ({
     ...cur[key],
@@ -444,7 +458,7 @@ export function buildReport(data, { period, compare = "previous", filters, grain
   return {
     period,
     label: periodLabel(period, yearStart),
-    compare: prevP ? { period: prevP, label: periodLabel(prevP, yearStart), partial: !!prevCutoff, mode: compare } : null,
+    compare: prevP ? { period: prevP, label: periodLabel(prevP, yearStart), partial: !!prevCutoff, mode: compare, noData: noPrevData } : null,
     ongoing,
     metrics,
     unconfirmed: cur.unconfirmed,
@@ -454,7 +468,7 @@ export function buildReport(data, { period, compare = "previous", filters, grain
     cancelReasons: cancelBreakdown(cur),
     sources: sourceBreakdown(cur),
     categories: categoryBreakdown(fd, cur),
-    summary: summarize({ period, metrics, compareMode: prevP ? compare : "none", today: t, yearStart, ongoing }),
+    summary: summarize({ period, metrics, compareMode: prevP && !noPrevData ? compare : "none", noPrevData, today: t, yearStart, ongoing }),
     opportunities: fd.opportunities,
     accounts: fd.accounts,
     // הנתונים אחרי הסינון — ללשוניות הנושאים (report-metrics).
@@ -491,7 +505,7 @@ const withBet = (s) => (/^\d/.test(s) ? `ב־${s}` : `ב${s}`);
 
 const comparePhrase = (mode) => (mode === "last_year" ? "מאשר באותה תקופה אשתקד" : "מאשר בתקופה הקודמת");
 
-export function summarize({ period, metrics, compareMode, today, yearStart, ongoing }) {
+export function summarize({ period, metrics, compareMode, noPrevData = false, today, yearStart, ongoing }) {
   const when = periodPhrase(period, today, yearStart);
   const sentences = [];
   const held = metrics.held;
@@ -503,6 +517,7 @@ export function summarize({ period, metrics, compareMode, today, yearStart, ongo
   }
   if (ongoing && metrics.planned.value > 0) first += `, ועוד ${metrics.planned.value === 1 ? "אחת מתוכננת" : `${metrics.planned.value} מתוכננות`} עד סוף התקופה`;
   sentences.push(`${first}.`);
+  if (noPrevData) sentences.push("אין נתונים לתקופה הקודמת להשוואה.");
 
   const n = metrics.newInquiries.value;
   sentences.push(n === 0 ? "לא נכנסו פניות חדשות." : `${n === 1 ? "נכנסה פנייה חדשה אחת" : `נכנסו ${n.toLocaleString("he-IL")} פניות חדשות`}.`);

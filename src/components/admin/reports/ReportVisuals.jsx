@@ -47,6 +47,60 @@ export function Columns({ groups, money, onOpen }) {
   );
 }
 
+// מדדים שונים זה ליד זה (לא אחד על השני): ״פניות שנכנסו״ ו״נסגרו״ לא מתחברים לסכום אחד.
+export function SideBySide({ groups, kind, format, onOpen }) {
+  const max = Math.max(1, ...groups.flatMap((g) => g.parts.map((p) => p.value)));
+  if (!groups.some((g) => g.parts.some((p) => p.value))) return <Empty />;
+  const bar = (g, p, style, cls) => (
+    <button
+      key={p.label}
+      type="button"
+      title={`${g.label} · ${p.label}: ${format(p)}`}
+      aria-label={`${g.label} · ${p.label}: ${format(p)}`}
+      disabled={!onOpen || !p.value}
+      onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids)}
+      className={`transition-opacity hover:opacity-80 ${cls}`}
+      style={{ background: p.color, ...style }}
+    />
+  );
+  if (kind === "rows") {
+    return (
+      <ul className="flex flex-col gap-4">
+        {groups.map((g) => (
+          <li key={g.key} className="grid grid-cols-[minmax(80px,220px)_1fr] items-center gap-3">
+            <span className="truncate text-[15px] font-semibold">{g.label}</span>
+            <div className="flex flex-col gap-1">
+              {g.parts.map((p) => (
+                <div key={p.label} className="flex items-center gap-2">
+                  {bar(g, p, { width: `${Math.max(p.value ? 2 : 0, (p.value / max) * 100)}%` }, "h-3.5 rounded-full")}
+                  <span className="text-[12.5px] font-bold tabular-nums">{format(p)}</span>
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className="flex h-[260px] items-end gap-3 border-b border-border pt-6" role="list">
+      {groups.map((g) => (
+        <div key={g.key} role="listitem" className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+          <div className="flex w-full max-w-[72px] items-end justify-center gap-[3px]">
+            {g.parts.map((p) => (
+              <div key={p.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5">
+                <span className="text-[11px] font-bold tabular-nums">{p.value ? format(p) : ""}</span>
+                {bar(g, p, { height: `${(p.value / max) * 190}px` }, "w-full rounded-t-[6px]")}
+              </div>
+            ))}
+          </div>
+          <span className="w-full truncate pb-1 text-center text-[12px] text-muted-foreground">{g.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // פסים: שורה לכל קבוצה, עם פס מחולק לפי החלקים.
 export function Rows({ groups, money, onOpen }) {
   const max = Math.max(1, ...groups.map((g) => g.total));

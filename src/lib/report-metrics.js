@@ -2,10 +2,12 @@
 // מאותה רשימה אפשר לספור, לחלק לפי מאפיין (חודש, מרצה, סוג לקוח, מי ביטל...) ולפתוח את הרשומות שמאחורי כל מספר.
 // בונה הדוחות העתידי ישתמש באותם METRICS ו-BREAKDOWNS, בלי לכתוב את החישובים מחדש.
 import { labelOf } from "@/lib/enum-labels";
+import { boardOf } from "@/lib/board";
+import { stageByStatus, stageByNum } from "@/lib/stages";
 import { isFreeRecord } from "@/lib/client-paid";
 import { defaultLecturerFee, SPLIT_TIERS } from "@/lib/payment-split";
 import { ERROR_FIX, REASON_LISTS, reasonLabel, sanitizeReasons } from "@/lib/answer-reasons";
-import { dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost, isScheduled } from "@/lib/reports";
+import { firstDataDay, dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost, isScheduled } from "@/lib/reports";
 
 // ---------- יומן הפעילות ----------
 
@@ -100,6 +102,8 @@ export const METRICS = {
   scheduled: { label: "משובצות (עוד לא סומנו)", group: "lectures", events: (fd) => fd.opportunities.filter(isScheduled).map((o) => oppEvent(o, lectureDayOf(o))) },
   dateChanges: { label: "שינויי מועד", group: "lectures", since: "2026-12-19", events: dateChangeEvents },
   newInquiries: { label: "פניות שנכנסו", group: "inquiries", events: (fd) => fd.opportunities.map((o) => oppEvent(o, dayOf(o.created_date))) },
+  // מהפניות שנפתחו בתקופה — אלה שנסגרו (כמו המשפך בכרטיס ״כמה פניות נסגרו, ומתוך כמה״). נספר ביום הפנייה.
+  closedOfNew: { label: "מהן נסגרו", group: "inquiries", events: (fd) => fd.opportunities.filter((o) => o.sales_status === "approved").map((o) => oppEvent(o, dayOf(o.created_date))) },
   closed: { label: "פניות שנסגרו (אושרו)", group: "inquiries", events: (fd) => fd.opportunities.filter((o) => o.sales_status === "approved" && o.approved_at).map((o) => oppEvent(o, dayOf(o.approved_at))) },
   lost: { label: "פניות שלא יצאו לפועל", group: "inquiries", events: (fd) => fd.opportunities.filter(isLost).map((o) => oppEvent(o, dayOf(o.updated_date))) },
   asked: { label: "בקשות זמינות שנשלחו", group: "lecturers", events: (fd) => sentChecks(fd).map(checkEvent) },
@@ -120,6 +124,11 @@ export const METRICS = {
   lecturerOpen: { label: "עוד לא שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => !["paid", "not_required"].includes(e.status)) },
   feedbackSent: { label: "משובים שנשלחו", group: "money", events: (fd) => fd.feedback.filter((f) => f.sent_at || f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.sent_at || f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.sent_at || f.submitted_at) })) },
   feedbackFilled: { label: "משובים שמולאו", group: "money", events: (fd) => fd.feedback.filter((f) => f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.submitted_at), amount: Number(f.attendees_count) || 0, hasAttendees: Number(f.attendees_count) > 0 })) },
+  // דוחות נוספים
+  openNow: { label: "פניות פתוחות (עדיין בטיפול)", group: "inquiries", events: (fd) => fd.opportunities.filter((o) => boardOf(o).boardState === "open").map((o) => ({ ...oppEvent(o, dayOf(o.created_date)), stage: boardOf(o).stage })) },
+  unpaid: { label: "לקוחות שעוד לא שילמו", group: "money", events: (fd) => fd.opportunities.filter((o) => isHeld(o) && !isFreeRecord(o) && !["paid", "not_required"].includes(o.client_payment_status)).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: Number(o.quoted_amount) || 0 })) },
+  rating: { label: "דירוג ממוצע במשוב", group: "money", agg: "avg", events: (fd, ctx) => fd.feedback.filter((f) => f.submitted_at && Number(f.rating) > 0).map((f) => ({ key: `${f.opportunity_id}:${f.submitted_at}`, oppId: f.opportunity_id, lecturerId: ctx.oppById.get(f.opportunity_id)?.assigned_lecturer_id || "", day: dayOf(f.submitted_at), amount: Number(f.rating) })) },
+  responseHours: { label: "זמן תגובה של מרצים (שעות)", group: "lecturers", agg: "avg", events: (fd) => sentChecks(fd).filter((c) => c.responded_at && c.sent_at && c.answered_by !== "admin").map((c) => ({ ...checkEvent(c), day: dayOf(c.responded_at), amount: Math.max(0, (Date.parse(c.responded_at) - Date.parse(c.sent_at)) / 3600e3) })) },
   // תפעול
   lecturersJoined: { label: "מרצים שהצטרפו", group: "ops", events: (fd) => (fd.lecturers || []).map((l) => ({ key: l.id, lecturerId: l.id, day: dayOf(l.created_date), stage: l.lecturer_stage || "" })) },
   consentsSigned: { label: "מרצים שחתמו על המדיניות", group: "ops", events: (fd) => [...new Map((fd.consents || []).filter((c) => c.accepted_at).map((c) => [c.lecturer_id, { key: c.lecturer_id, lecturerId: c.lecturer_id, day: dayOf(c.accepted_at) }])).values()] },
@@ -146,10 +155,23 @@ export const BREAKDOWNS = {
   actor: { label: "מי שינה", key: (ev) => ev.actor || "", name: (k) => ACTOR[k] || k },
   declineReason: { label: "למה לא יכלו", key: (ev) => ev.declineReason || "", name: (k, ctx) => reasonLabel(ctx.reasons.decline_reasons, k) },
   dateReason: { label: "מי ביקש לשנות", key: (ev) => ev.reason || "", name: (k, ctx) => reasonLabel(ctx.reasons.date_change_reasons, k) },
+  returning: { label: "לקוח חדש / חוזר", key: (ev, ctx) => (ev.oppId ? (ctx.returning.has(ev.oppId) ? "returning" : "new") : ""), name: (k) => (k === "returning" ? "לקוח חוזר" : "לקוח חדש") },
+  oppStage: { label: "שלב הפנייה", key: (ev, ctx) => { const st = ev.stage || boardOf(oppOf(ctx, ev)).stage; return st ? String(stageByStatus(st).num) : ""; }, name: (k) => stageByNum(Number(k)).label },
+  // תשובה בלי answered_by (מלפני שהשדה נשמר) — כמו בלוח: המרצה עצמו.
+  answeredBy: { label: "מי תיעד את התשובה", key: (ev, ctx) => (ctx.checkById.get(ev.key)?.answered_by === "admin" ? "admin" : "lecturer"), name: (k) => (k === "admin" ? "ניר (בשם המרצה או בשיבוץ ישיר)" : "המרצה עצמו") },
   answerKind: { label: "סוג התשובה", key: (ev) => ev.answerKind || "", name: (k) => labelOf("answer_kind", k) || k },
 };
 
 // ---------- חישוב ----------
+
+function returningOpps(opps) {
+  const firstByAccount = new Map();
+  for (const o of opps) {
+    const d = o.created_date || "";
+    if (o.account_id && (!firstByAccount.has(o.account_id) || d < firstByAccount.get(o.account_id).d)) firstByAccount.set(o.account_id, { id: o.id, d });
+  }
+  return new Set(opps.filter((o) => o.account_id && firstByAccount.get(o.account_id)?.id !== o.id).map((o) => o.id));
+}
 
 export function metricContext(fd, lecturers = [], { tiers = SPLIT_TIERS, reasons = {} } = {}) {
   return {
@@ -157,11 +179,24 @@ export function metricContext(fd, lecturers = [], { tiers = SPLIT_TIERS, reasons
     reasons: Object.fromEntries(Object.keys(REASON_LISTS).map((k) => [k, reasons[k] || sanitizeReasons(k)])),
     fd,
     oppById: new Map(fd.opportunities.map((o) => [o.id, o])),
+    checkById: new Map(fd.checks.map((c) => [c.id, c])),
+    // פנייה של לקוח שכבר פנה קודם (פנייה מוקדמת יותר של אותו לקוח).
+    returning: returningOpps(fd.opportunities),
     accounts: fd.accounts,
     lecturerName: new Map(lecturers.map((l) => [l.id, l.full_name || ""])),
+    firstDay: fd.firstDay ?? firstDataDay(fd),
     cache: new Map(),
   };
 }
+
+// מאיזה יום יש נתונים למדד: הפנייה הראשונה במערכת, או היום שבו התחלנו לשמור את המדד (since).
+export function dataStart(ctx, id) {
+  const since = METRICS[id]?.since || "";
+  return since > ctx.firstDay ? since : ctx.firstDay;
+}
+
+// לתקופה הזו אין בכלל נתונים למדד (כל התקופה לפני שהתחלנו לאסוף).
+export const noDataIn = (ctx, id, period) => !!period && period.end < dataStart(ctx, id);
 
 const eventsOf = (ctx, id) => {
   if (!ctx.cache.has(id)) ctx.cache.set(id, METRICS[id].events(ctx.fd, ctx).filter((e) => e.day));
