@@ -471,16 +471,16 @@
   .inq-treat { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
   .inq-work, .inq-details { grid-column: 1; }
 }
-@container (min-width: 1180px) {
-  .inq-cols { grid-template-columns: 300px minmax(0, 1fr) 290px; }
+@container (min-width: 1040px) {
+  .inq-cols { grid-template-columns: 272px minmax(0, 1fr) 256px; gap: 1rem; }
   .inq-details { grid-column: 1; grid-row: 1; }
   .inq-work { grid-column: 2; grid-row: 1; }
   .inq-treat { grid-column: 3; grid-row: 1; }
 }
 @container (min-width: 1400px) {
-  .inq-cols { grid-template-columns: 330px minmax(0, 1fr) 310px; }
+  .inq-cols { gap: 1.25rem; grid-template-columns: 330px minmax(0, 1fr) 310px; }
 }
-@container (min-width: 860px) and (max-width: 1179.98px) {
+@container (min-width: 860px) and (max-width: 1039.98px) {
   .inq-details-first .inq-details { grid-row: 1; }
   .inq-details-first .inq-work { grid-row: 2; }
 }

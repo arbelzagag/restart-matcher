@@ -22,6 +22,8 @@ const PREVIEW = {
   "פרטי העסקה": ["fee"],
 };
 
+export const SIDE_CARD = "rounded-2xl border border-border/70 bg-card shadow-[0_4px_18px_rgba(16,24,58,0.05)]";
+
 const display = (field, form) => {
   const v = String(form[field.key] ?? "").trim();
   if (field.type === "date") return v.split("-").reverse().join("/");
@@ -42,7 +44,9 @@ export default function ChecklistGroup({
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
   const [saving, setSaving] = useState(false);
+  // panel — חלק בתוך כרטיס משותף; side — כרטיס לבן ושקט בטור הפרטים, הכותרת בצבע האזור; card — הטופס המלא.
   const panel = variant === "panel";
+  const side = variant === "side";
   const readOnly = editable && !editing;
   const keys = [...group.fields.map((f) => f.key), ...extraKeys];
   // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
@@ -99,10 +103,10 @@ export default function ChecklistGroup({
       id={anchorId}
       className={cn(
         "scroll-mt-6",
-        panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
+        panel ? "border-t border-border/60 first:border-t-0" : side ? SIDE_CARD : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >
-      <div className={cn("flex items-center gap-2", panel ? "py-2" : cn("px-4 py-2.5", tone?.soft))}>
+      <div className={cn("flex items-center gap-2", panel ? "py-2" : side ? "px-4 pb-1.5 pt-3" : cn("px-4 py-2.5", tone?.soft))}>
         <button
           type="button"
           onClick={onToggle}
@@ -116,8 +120,8 @@ export default function ChecklistGroup({
               !open && "-rotate-90"
             )}
           />
-          {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
-          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
+          {Icon && !panel && !side && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+          <h2 className={cn("truncate", side ? cn("text-[15px] font-bold", tone?.text) : "text-foreground", panel && "text-[13px] font-bold", !panel && !side && "text-[16px] font-semibold")}>
             {title}
           </h2>
           {attention && !complete && !completed && openCount > 0 && (
@@ -183,7 +187,7 @@ export default function ChecklistGroup({
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
-            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2"
+            panel ? "pb-2.5" : side ? "px-4 pb-3" : "border-t border-border/50 px-4 py-2"
           )}
         >
           {preview.map((p) => (
@@ -205,7 +209,8 @@ export default function ChecklistGroup({
         <div
           className={cn(
             "grid gap-x-6 gap-y-2",
-            panel ? "pb-2.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
+            (panel || side) && "grid-cols-[repeat(auto-fit,minmax(min(6.75rem,100%),1fr))] gap-x-4",
+            panel ? "pb-3" : side ? "px-4 pb-3.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
           )}
         >
           {fields.map((f) => (

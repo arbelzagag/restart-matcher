@@ -18,7 +18,7 @@ import { stageByStatus } from "@/lib/stages";
 import { FAMILIES, openSectionsOf } from "@/lib/inquiry-stages";
 import { treatmentEventsOf } from "@/lib/treatment-history";
 import InquiryHeader from "./InquiryHeader";
-import ChecklistGroup from "./ChecklistGroup";
+import ChecklistGroup, { SIDE_CARD } from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
@@ -382,7 +382,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // קבוצת תוכן ההרצאה — עם הערכים והבקשות מהלקוח. משמשת גם בטופס הפתיחה וגם בטור הימני.
   const contentGroup = (
         <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.content))}
+          {...groupProps(groupOf(GROUP_TITLES.content), isNew ? "card" : "panel")}
           extraKeys={["valueIds", "clientNotes"]}
           footer={({ readOnly }) => (
             <div className="mt-0.5 space-y-2.5">
@@ -528,13 +528,18 @@ export default function InquiryWorkspace({ opportunity }) {
     <div className="min-w-0 space-y-3">
       {completed && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
       <ChecklistGroup
-        {...groupProps(groupOf(GROUP_TITLES.client))}
+        {...groupProps(groupOf(GROUP_TITLES.client), "side")}
+        label="הלקוח"
         footer={<ContactsList opportunityId={opportunity.id} onChanged={reload} />}
       />
-      {contentGroup}
-      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
-      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
-      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "card", FAMILIES.match)} label="מחיר ותשלום" />
+      {/* כרטיס אחד לפרטי ההרצאה; כל חלק נפתח, נערך ונשמר בנפרד — כמו קודם. */}
+      <section aria-labelledby="lecture-details-heading" className={cn(SIDE_CARD, "px-4 pb-1 pt-3")}>
+        <h2 id="lecture-details-heading" className="pb-1 text-[15px] font-bold text-board-match">פרטי ההרצאה</h2>
+        {contentGroup}
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics), "panel")} />
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience), "panel")} />
+      </section>
+      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "side", FAMILIES.ops)} label="מחיר ותשלום" />
     </div>
   );
   // באמצע: העבודה של השלב. פנייה חדשה — טופס הפתיחה המלא, כמו קודם.
