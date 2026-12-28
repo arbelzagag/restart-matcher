@@ -1,7 +1,7 @@
 // ״דוח משלך״ — בסגנון Mixpanel: בוחרים מה לספור (מדד אחד או כמה), לפי מה לפצל, סינון, סוג גרף והשוואה לתקופה הקודמת.
 // אפשר גם לשנות שם לערך, לאחד כמה ערכים לקבוצה אחת ולהסתיר ערכים. החישובים — אותם מדדים של report-metrics.
 import { EMPTY_FILTERS, formatMoney } from "@/lib/reports";
-import { noDataIn, BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
+import { reportNotes, noDataIn, BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
 
 // ---------- הקטלוג: מה אפשר לספור ----------
 
@@ -213,6 +213,7 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
     },
     values,
     dims: dimsFor(s.metrics).map((d) => ({ id: d, label: DIM_LABEL(d) })),
+    notes: reportNotes(ctx, s.metrics, period, [s.by, s.split].filter(Boolean)),
     splits: splitsFor(s.metrics).map((d) => ({ id: d, label: DIM_LABEL(d) })),
   };
 }

@@ -69,7 +69,7 @@ export function closedPaidEvents(fd) {
   }
   return fd.opportunities
     .filter(isClosedRecord)
-    .map((o) => ({ ...oppEvent(o, byOpp.get(o.id) || dayOf(o.updated_date)), amount: isFreeRecord(o) ? 0 : Number(o.quoted_amount) || 0 }));
+    .map((o) => ({ ...oppEvent(o, byOpp.get(o.id) || dayOf(o.updated_date)), amount: isFreeRecord(o) ? 0 : Number(o.quoted_amount) || 0, dayEstimated: !byOpp.has(o.id) }));
 }
 
 // התגמול למרצה: מה שניר קבע להרצאה, או לפי מפתח התשלומים.
@@ -93,7 +93,7 @@ export function answerKindOfCheck(c) {
 }
 const checkEvent = (c) => ({
   key: c.id, oppId: c.opportunity_id, lecturerId: c.lecturer_id, day: dayOf(c.sent_at || c.created_date),
-  answer: c.availability_request_status, answerKind: answerKindOfCheck(c), declineReason: c.decline_reason || "",
+  answer: c.availability_request_status, answerKind: answerKindOfCheck(c), kindInferred: !c.answer_kind, declineReason: c.decline_reason || "",
 });
 
 export const METRICS = {
@@ -119,7 +119,7 @@ export const METRICS = {
   // כסף ומשוב
   revenue: { label: "הכנסות מהרצאות שהתקיימו", group: "money", events: (fd) => fd.opportunities.filter((o) => isHeld(o) && !isFreeRecord(o) && Number(o.quoted_amount) > 0).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: Number(o.quoted_amount) })) },
   closedPaid: { label: "הושלמו (שולמו / סיום טיפול)", group: "money", events: closedPaidEvents },
-  lecturerDue: { label: "מגיע למרצים", group: "money", events: (fd, ctx) => fd.opportunities.filter((o) => isHeld(o) && o.assigned_lecturer_id).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: lecturerFeeOf(o, ctx.tiers), status: o.lecturer_payment_status || "pending" })).filter((e) => e.amount > 0) },
+  lecturerDue: { label: "מגיע למרצים", group: "money", events: (fd, ctx) => fd.opportunities.filter((o) => isHeld(o) && o.assigned_lecturer_id).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: lecturerFeeOf(o, ctx.tiers), feeEstimated: o.lecturer_fee === null || o.lecturer_fee === undefined || o.lecturer_fee === "", status: o.lecturer_payment_status || "pending" })).filter((e) => e.amount > 0) },
   lecturerPaid: { label: "שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => e.status === "paid") },
   lecturerOpen: { label: "עוד לא שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => !["paid", "not_required"].includes(e.status)) },
   feedbackSent: { label: "משובים שנשלחו", group: "money", events: (fd) => fd.feedback.filter((f) => f.sent_at || f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.sent_at || f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.sent_at || f.submitted_at) })) },
@@ -158,7 +158,8 @@ export const BREAKDOWNS = {
   returning: { label: "לקוח חדש / חוזר", key: (ev, ctx) => (ev.oppId ? (ctx.returning.has(ev.oppId) ? "returning" : "new") : ""), name: (k) => (k === "returning" ? "לקוח חוזר" : "לקוח חדש") },
   oppStage: { label: "שלב הפנייה", key: (ev, ctx) => { const st = ev.stage || boardOf(oppOf(ctx, ev)).stage; return st ? String(stageByStatus(st).num) : ""; }, name: (k) => stageByNum(Number(k)).label },
   // תשובה בלי answered_by (מלפני שהשדה נשמר) — כמו בלוח: המרצה עצמו.
-  answeredBy: { label: "מי תיעד את התשובה", key: (ev, ctx) => (ctx.checkById.get(ev.key)?.answered_by === "admin" ? "admin" : "lecturer"), name: (k) => (k === "admin" ? "ניר (בשם המרצה או בשיבוץ ישיר)" : "המרצה עצמו") },
+  // תשובה בלי answered_by (מלפני שהשדה נשמר) — ״לא ידוע״, לא מנחשים.
+  answeredBy: { label: "מי תיעד את התשובה", empty: "לא ידוע", key: (ev, ctx) => ({ admin: "admin", lecturer: "lecturer" })[ctx.checkById.get(ev.key)?.answered_by] || "", name: (k) => (k === "admin" ? "ניר (בשם המרצה או בשיבוץ ישיר)" : "המרצה עצמו") },
   answerKind: { label: "סוג התשובה", key: (ev) => ev.answerKind || "", name: (k) => labelOf("answer_kind", k) || k },
 };
 
@@ -217,7 +218,7 @@ export function measure(ctx, id, period, { breakdown } = {}) {
       (groups.get(k) || groups.set(k, []).get(k)).push(e);
     }
     res.groups = [...groups.entries()]
-      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : "לא צוין", value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }))
+      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : b.empty || "לא צוין", value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }))
       .sort((a, b2) => (a.key === "") - (b2.key === "") || b2.value - a.value);
   }
   return res;
@@ -258,3 +259,48 @@ export function lecturerAnswerTable(ctx, period) {
 }
 
 export const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : null);
+
+
+// ---------- הערות על הדוח: איפה המספר משוער, ואיפה הנתונים מתחילים מאוחר ----------
+// מוצגות על הדוח עצמו, כדי שאף מספר לא ייראה מדויק יותר ממה שהוא.
+const SINCE_TEXT = { "2026-12-19": "19/12/2026" };
+const REASONS_FROM = "2026-12-28";
+const ddmmyyyy = (d) => d.split("-").reverse().join("/");
+
+export function reportNotes(ctx, metricIds, period, bys = []) {
+  const notes = [];
+  const ids = [...new Set(metricIds.filter((id) => METRICS[id]))];
+  const evs = (id) => eventsOf(ctx, id).filter((e) => inRange(e.day, period));
+  const logBased = ids.filter((id) => METRICS[id].since && period.start < METRICS[id].since);
+  if (logBased.length) {
+    const since = METRICS[logBased[0]].since;
+    notes.push(`${logBased.map((id) => `״${METRICS[id].label}״`).join(", ")}: הנתונים מתחילים ב־${SINCE_TEXT[since] || ddmmyyyy(since)} (מאז שיש יומן פעילות). לפני כן אין נתונים.`);
+  }
+  const fee = ids.find((id) => ["lecturerDue", "lecturerPaid", "lecturerOpen"].includes(id));
+  if (fee) {
+    const all = evs("lecturerDue");
+    const est = all.filter((e) => e.feeEstimated).length;
+    if (est) notes.push(`״מגיע למרצים״: ב־${est} מתוך ${all.length} הרצאות ניר לא קבע סכום למרצה, והסכום מחושב לפי מפתח התשלומים (הערכה).`);
+  }
+  if (ids.includes("lost") && evs("lost").length) notes.push("״לא יצאו לפועל״: פנייה נספרת ביום העדכון האחרון שלה (הערכה), כי המערכת לא שומרת מתי הוחלט שהיא לא יוצאת לפועל.");
+  if (ids.includes("closedPaid")) {
+    const all = evs("closedPaid");
+    const est = all.filter((e) => e.dayEstimated).length;
+    if (est) notes.push(`״הושלמו״: ב־${est} מתוך ${all.length} פניות יום ההשלמה משוער (יום העדכון האחרון), כי לפני 19/12/2026 לא נשמר מתי הלקוח שילם.`);
+  }
+  const kindIds = ids.filter((id) => ["answers", "declined"].includes(id));
+  if (kindIds.length || bys.includes("answerKind")) {
+    const all = evs(kindIds[0] || "answers");
+    const inferred = all.filter((e) => e.kindInferred).length;
+    if (inferred) notes.push(`סוג התשובה נשמר מ־${ddmmyyyy(REASONS_FROM)}. ב־${inferred} מתוך ${all.length} תשובות ישנות הוא נקבע לפי המצב הנוכחי של הבקשה.`);
+  }
+  if (bys.includes("answeredBy")) {
+    const all = evs(ids.find((id) => METRICS[id].group === "lecturers") || "answers");
+    const unknown = all.filter((e) => !BREAKDOWNS.answeredBy.key(e, ctx)).length;
+    if (unknown) notes.push(`${unknown} תשובות הן מלפני שהמערכת שמרה מי ענה, ולכן מסומנות ״לא ידוע״.`);
+  }
+  if ((bys.includes("declineReason") || bys.includes("dateReason")) && period.start < REASONS_FROM) {
+    notes.push(`הסיבות נשמרות מ־${ddmmyyyy(REASONS_FROM)}. לפני כן הן מופיעות כ״לא צוין״.`);
+  }
+  return notes;
+}

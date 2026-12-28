@@ -187,6 +187,11 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, onBack, o
               {a.visual.kind === "rows" ? <Rows groups={a.visual.groups} money={a.money} onOpen={drillable} /> : <Columns groups={a.visual.groups} money={a.money} onOpen={drillable} />}
             </>
           )}
+          {a.notes.length > 0 && (
+            <ul className="mt-4 space-y-1.5 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13.5px] text-amber-900">
+              {a.notes.map((t) => <li key={t} className="flex gap-2"><span aria-hidden>ⓘ</span><span>{t}</span></li>)}
+            </ul>
+          )}
           {!a.noDrill && <p className="mt-4 text-[13px] text-muted-foreground">לחיצה על חלק צבעוני פותחת את הפניות שמאחוריו.</p>}
         </div>
         <aside className={`${card} p-5`}>
