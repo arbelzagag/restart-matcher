@@ -10,7 +10,6 @@ import BoardFilters from "./board/BoardFilters";
 import BoardOverview from "./board/BoardOverview";
 import BoardGroup from "./board/BoardGroup";
 import BoardEmptyState from "./board/BoardEmptyState";
-import { useLastTouches } from "./board/useLastTouches";
 
 import { LANE_SORT, recentDone, isFollowupDue } from "@/lib/board-cards";
 import { stageByStatus } from "@/lib/stages";
@@ -82,7 +81,6 @@ export function AdminHome() {
     writeBoardPrefs({ scroll: window.scrollY });
     navigate({ to: "/inquiries/$id", params: { id: o.id }, search });
   };
-  const touches = useLastTouches(opps);
 
   // הקטגוריה והחיפוש חלים על הכל — גם על מוני המסננים, כך שהמונה על כל מסנן תואם למה שיוצג בלחיצה עליו.
   const scoped = useMemo(() => {
@@ -162,7 +160,6 @@ export function AdminHome() {
                 lecturerOf={lecturerOf}
                 onOpen={(o) => openOpp(o)}
                 onLog={(o) => openOpp(o, { log: true })}
-                touches={touches}
                 range={range}
                 onRangeChange={setRange}
                 filtering={searching}

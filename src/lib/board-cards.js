@@ -244,20 +244,3 @@ export const LANE_COLUMNS = {
   "אושרה": { side: ["מרצה"], end: "מועד ההרצאה" },
   "בוצעה": { side: [], end: "התקיימה" },
 };
-
-// ״N ימים בלי טיפול״: כמה ימים מותר לפנייה לעמוד בכל שלב לפני שהסימון מופיע. בהרצאה מתוכננת המועד קובע, ולכן אין סימון.
-export const STALE_DAYS = { "חדשה": 2, "פרטים אושרו": 5, "ממתין לתשובות": 3, "מרצה נבחר": 2 };
-
-// touch — יום הטיפול האחרון (מהשרת). נספרת גם שליחת בקשה למרצה. מעקב שנקבע להמשך = הפנייה בטיפול, בלי סימון.
-export function staleDaysOf(o, touch) {
-  const limit = STALE_DAYS[o.status];
-  if (!limit) return 0;
-  const followup = followupOf(o);
-  if (followup && !followup.due) return 0;
-  const days = [o.createdDate, ...(o.invited || []).filter((r) => r.sendStatus !== "draft").map((r) => r.sentAt)]
-    .map((v) => (v ? toTime(String(v)) : NaN)).filter(Number.isFinite).map(dayIL);
-  const last = [touch, ...days].filter(Boolean).sort().pop();
-  if (!last) return 0;
-  const n = Math.round((Date.parse(dayIL(Date.now())) - Date.parse(last)) / 864e5);
-  return n >= limit ? n : 0;
-}

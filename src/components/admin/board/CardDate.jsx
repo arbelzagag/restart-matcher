@@ -25,14 +25,14 @@ export default function CardDate({ o, late, urgent }) {
   );
 }
 
-// פנייה חדשה: מתי התקבלה, בעמודה האמצעית. untouched — עוד לא טופלה מאז, ועבר הזמן הסביר: מודגש.
-export function ReceivedAge({ o, untouched }) {
+// פנייה חדשה: מתי התקבלה, בעמודה האמצעית.
+export function ReceivedAge({ o }) {
   const age = ageText(o.createdDate);
   if (!age) return null;
   return (
-    <span className="board-side-text text-[13px] leading-tight" title={`התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}${untouched ? ", ועוד לא טופלה" : ""}`}>
+    <span className="board-side-text text-[13px] leading-tight" title={`התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}`}>
       <span className="board-col-label text-[12px] text-board-muted">התקבלה</span>
-      <span className={untouched ? "font-semibold text-board-ink" : "text-board-muted"}>{age}</span>
+      <span className="text-board-muted">{age}</span>
     </span>
   );
 }

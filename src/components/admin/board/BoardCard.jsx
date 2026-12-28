@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, STALE_DAYS, staleDaysOf, urgencyText } from "@/lib/board-cards";
+import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, urgencyText } from "@/lib/board-cards";
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
@@ -21,7 +21,7 @@ const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 // בפנייה חדשה הפרט הוא מתי התקבלה. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
 // לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
 // הרצאה שהתקיימה: המרצה מוביל, ומתחתיו מספר הפנייה — באותו מקום כמו בכל שלב — ואחריו הארגון.
-export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touches }) {
+export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
   const risk = !history && !!o.assignmentAtRisk;
   // שיבוץ מתוך הכרטיס — אותו חלון אישור של מסך הפנייה (מחיר, אישור הלקוח, הודעות).
   const [assignId, setAssignId] = useState(null);
@@ -41,11 +41,6 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
   const held = history && !!lecturer;
   const tags = matching ? matchTags(o) : [];
   const followup = history || matching ? null : followupOf(o);
-  // ״עומדת N ימים״ — טקסט קטן ואפור, בלי רקע, צבע או הדגשה (צבע שמור לשלבים ולתשובות); ההסבר המלא בריחוף. כהה יותר כשעבר פי שניים מהזמן הסביר.
-  // סימון אחד בשורה: הפרטים האחרים (הצעת מועד, איש קשר לבדיקה, מעקב שהגיע) כבר אומרים מה לעשות.
-  const stale = history || risk || !touches || tags.length || stuck || o.contactReview || followup ? 0 : staleDaysOf(o, touches[o.id]);
-  // פנייה חדשה שלא טופלה מאז שהתקבלה: ״לפני 6 ימים״ כבר אומר את זה, ולכן מדגישים אותו ולא כותבים פעמיים.
-  const untouched = o.status === "חדשה" && stale > 0 && stale === staleDaysOf(o);
   const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
   // כלל קבוע: סימון (פעמון, אזהרה) לעולם לא מזיז את מה שלצידו. כשיש בשורה כפתורים הוא עובר לסוף שם הארגון, והם נשארים במקומם.
   const withButtons = planned && !risk && !!o.date && daysUntil(o.date) <= 0;
@@ -85,18 +80,13 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         <InquiryNumber number={o.number} />
         {held && orgName}
         {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
-        {stale > 0 && !untouched && (
-          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap text-[12px] ${stale >= 2 * STALE_DAYS[o.status] ? "text-board-ink" : ""}`}>
-            עומדת {stale === 2 ? "יומיים" : `${stale} ימים`}
-          </span>
-        )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
         {!withButtons && indicators}
         {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
       </span>
       <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
         {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
-        {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} untouched={untouched} />}
+        {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} />}
         {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
         {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
         {lecturer && !held && (
