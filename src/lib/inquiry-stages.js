@@ -45,7 +45,7 @@ export const familyOf = (num) => FAMILIES[num <= 2 ? "sales" : num <= 4 ? "match
 // client הלקוח · lecture פרטי ההרצאה · contact ניהול הטיפול · deal מחיר ותשלום.
 // כרטיס שחסר בו פרט שנדרש לצעד הבא נפתח מעצמו, ופתיחה או סגירה ידנית גוברת.
 const OPEN_SECTIONS = {
-  new: ["client", "content", "logistics", "audience"],
+  new: ["client", "content", "logistics", "audience", "contact"],
   1: ["client", "lecture", "contact"],
   2: ["lecture", "contact"],
   3: ["contact"],

@@ -20,9 +20,9 @@ export function FoldTitle({ id, tone, open, onToggle, className, children, title
 // מה שנשאר גלוי כשהכרטיס סגור: { key, label, value }. ערך ריק לא מוצג; כשאין כלום — empty.
 export function FoldPreview({ items = [], empty = "עדיין לא מולאו פרטים" }) {
   const shown = items.filter((i) => i && String(i.value ?? "").trim());
-  if (!shown.length) return <p className="px-4 pb-3 text-[12.5px] text-muted-foreground">{empty}</p>;
+  if (!shown.length) return <p className="pb-3 pe-4 ps-10 text-[12.5px] text-muted-foreground">{empty}</p>;
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pb-3 text-[12.5px] leading-snug">
+    <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-3 pe-4 ps-10 text-[12.5px] leading-snug">
       {shown.map((i) => (
         <div key={i.key} className="flex min-w-0 max-w-full items-baseline gap-1">
           <dt className="shrink-0 text-muted-foreground">{i.label}:</dt>
