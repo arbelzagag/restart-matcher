@@ -1,7 +1,7 @@
 // ── ה-webhook מ-Monday: מצב, יצירת מפתח והיומן. למנהל בלבד. ──
 // המפתח נוצר בדפדפן ולא נשמר בשום מקום: שומרים אותו בסוד ב-Base44, ואצל Monday בתוך הכתובת (?key=).
 import { useEffect, useRef, useState } from "react";
-import { Bot, CircleCheck, CircleAlert, Copy, Download, KeyRound, Loader2, Pause, Play, RefreshCw, RotateCcw } from "lucide-react";
+import { Bot, CircleCheck, CircleAlert, Copy, Download, ExternalLink, KeyRound, Loader2, Pause, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MONDAY_WEBHOOK, WEBHOOK_EVENT_LABELS } from "@/lib/monday/webhook/config";
@@ -53,6 +53,24 @@ const prettyJson = (text) => {
   }
 };
 
+// כמה פעולות של הסנכרון נשמרות ברשימה בעמוד (רק בזמן שהעמוד פתוח).
+const ACTIONS_KEEP = 30;
+
+// מה הסנכרון עשה במשיכה אחת, במילים.
+function syncText(s) {
+  if (!s) return null;
+  const parts = [];
+  if (s.synced) parts.push(`סונכרנו ${s.synced}`);
+  if (s.unchanged) parts.push(`בלי שינוי ${s.unchanged}`);
+  if (s.failed) parts.push(`נכשלו ${s.failed}`);
+  if (s.other) parts.push(`לא סונכרנו ${s.other}`);
+  const skipped = Object.values(s.skipped || {}).reduce((a, b) => a + b, 0);
+  if (skipped) parts.push(`דולגו ${skipped}${s.skipped?.own ? ` (מהן ${s.skipped.own} של הסנכרון עצמו)` : ""}`);
+  if (s.toBase44 || s.toMonday) parts.push(`שדות ל-Base44: ${s.toBase44 || 0}, ל-Monday: ${s.toMonday || 0}`);
+  if (s.propagated) parts.push(`עודכנו בבורדים אחרים: ${s.propagated}`);
+  return parts.length ? `סנכרון: ${parts.join(", ")}` : null;
+}
+
 // סיכום משיכה אחת, במילים.
 function pollText(r) {
   const parts = [`התקבלו ${r.received}`, `נשמרו ${r.logged}`];
@@ -73,6 +91,39 @@ function Tag({ children, tone = "muted" }) {
     warn: "bg-amber-100 text-amber-900",
   };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>;
+}
+
+const ACTION_TONE = { synced: "sync", failed: "warn", not_attempted: "warn" };
+const ACTION_LABEL = { synced: "סונכרן", unchanged: "בלי שינוי", failed: "נכשל", not_attempted: "לא הספיק", skipped: "דולג", unlinked: "לא מקושר", other_item: "פריט אחר" };
+
+// פעולה אחת של הסנכרון: ההתראה, מה נעשה, וקישור לרשומה באפליקציה.
+function ActionRow({ a }) {
+  const label = WEBHOOK_EVENT_LABELS[a.type] || a.type || "לא ידוע";
+  const board = MONDAY_WEBHOOK.boardNames[a.boardId] || (a.boardId ? `בורד ${a.boardId}` : null);
+  return (
+    <li className="space-y-1 rounded-lg border p-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Tag tone={ACTION_TONE[a.status] || "muted"}>{ACTION_LABEL[a.status] || a.status}</Tag>
+        <span className="font-medium">{label}</span>
+        {board && <span className="text-muted-foreground">· {board}</span>}
+        {a.itemId && (
+          <span className="text-muted-foreground">
+            · פריט <span dir="ltr">{a.itemId}</span>
+          </span>
+        )}
+        <span className="ms-auto text-xs text-muted-foreground">{timeText(a.at)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>{a.note}</span>
+        {a.route && a.recordId && (
+          <a href={`/${a.route}/${a.recordId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">
+            <ExternalLink className="size-3" aria-hidden />
+            פתיחת הרשומה
+          </a>
+        )}
+      </div>
+    </li>
+  );
 }
 
 function EventRow({ e, keyUserId }) {
@@ -140,6 +191,7 @@ export function MondayWebhookCard() {
   const [polling, setPolling] = useState(false);
   const [pollResult, setPollResult] = useState(null);
   const [pollError, setPollError] = useState(null);
+  const [actions, setActions] = useState([]);
   const inFlight = useRef(false);
 
   const load = async () => {
@@ -174,6 +226,8 @@ export function MondayWebhookCard() {
       setPollError(r.configured ? null : "המשיכה לא מוגדרת: חסרים הסודות של n8n");
       if (r.configured) {
         setPollResult(r);
+        // החדשות למעלה. ההד של הכתיבה של הסנכרון לא מגיע לכאן (רק נספר בסיכום).
+        if (r.actions?.length) setActions((prev) => [...[...r.actions].reverse(), ...prev].slice(0, ACTIONS_KEEP));
         if (r.logged + r.otherBoard + r.challenge > 0) await reloadEvents();
       } else setAuto(false);
     } catch (e) {
@@ -205,8 +259,9 @@ export function MondayWebhookCard() {
       <header className="space-y-1">
         <h2 className="text-lg font-semibold">Webhook מ-Monday</h2>
         <p className="text-sm text-muted-foreground">
-          שלב 1: הכתובת מקבלת התראות מבורדי test_sync ושומרת ביומן את {MONDAY_WEBHOOK.log.keep} האחרונות. היא לא עושה שום פעולה על סמך ההתראה. ערכים
-          בעמודות פרטי הבנק מוחלפים ב"(מולא)". Monday לא שולח כותרות, ולכן המפתח נמצא בתוך הכתובת.
+          התראות מבורדי test_sync נשמרות ביומן ({MONDAY_WEBHOOK.log.keep} האחרונות). התראה שנמשכת מ-n8n מפעילה סנכרון של הפריט שבה, לפי אותם כללים של
+          כפתור הסנכרון: הפריט נקרא מחדש מ-Monday, והערך שבהתראה לא משמש. התראה שמגיעה ישירות לכתובת רק נשמרת ביומן, עד הפרסום. ערכים בעמודות
+          פרטי הבנק מוחלפים ב"(מולא)". Monday לא שולח כותרות, ולכן המפתח נמצא בתוך הכתובת.
         </p>
       </header>
 
@@ -271,7 +326,8 @@ export function MondayWebhookCard() {
             </StatusLine>
           </ul>
           <p className="text-xs text-muted-foreground">
-            n8n מסמן כל התראה שנמשכה כנקראה, ומקבל חזרה אם היא נשמרה, ואם לא — את השגיאה. המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
+            n8n מסמן כל התראה שנמשכה כנקראה, ומקבל חזרה מה נעשה בה: אם נשמרה, ומה הסנכרון עשה (או את השגיאה). שינוי שהסנכרון עצמו כתב ב-Monday מדולג.
+            המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={pollOnce} disabled={polling || !status.poll.host || !status.poll.keySet}>
@@ -292,7 +348,25 @@ export function MondayWebhookCard() {
           {pollResult && (
             <p className="text-sm text-muted-foreground">
               משיכה אחרונה {timeText(pollResult.at)}: {pollText(pollResult)}
+              {syncText(pollResult.sync) && <>. {syncText(pollResult.sync)}</>}
             </p>
+          )}
+          {pollResult?.sync?.problems?.length > 0 && (
+            <ul role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+              {pollResult.sync.problems.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          )}
+          {actions.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold">מה הסנכרון עשה</h4>
+              <ul className="space-y-2">
+                {actions.map((a, i) => (
+                  <ActionRow key={`${a.at}-${a.itemId}-${a.columnId}-${i}`} a={a} />
+                ))}
+              </ul>
+            </div>
           )}
           {pollError && (
             <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-sm text-destructive">

@@ -141,7 +141,7 @@ export const MONDAY_AUTO = {
 //   firstWindowMs — בריצה הראשונה: כמה אחורה. maxWindowMs — לכל היותר (אחרי הפסקה ארוכה — הכפתור משלים).
 //   logLimit — אירועים לבורד בקריאה. יותר מזה, או יותר מ-narrowMax רשומות — קריאת הבורד כולו.
 //   retryAfterMs / retryMax — רשומה עם שגיאה נוסית שוב, לכל היותר פעם בזמן הזה.
-//   ignoreOwnEvents — לדלג על שינויים של בעל מפתח ה-API (ההד של הכתיבה שלנו). רק כשיהיה משתמש ייעודי.
+//   ignoreOwnEvents — לדלג על שינויים של בעל מפתח ה-API (ההד של הכתיבה שלנו). 28.12: למפתח יש משתמש ייעודי, ולכן פועל.
 //   keySecret — אם הסוד מוגדר, הקריאה חייבת לשלוח אותו בכותרת x-api-key.
 export const MONDAY_TICK = {
   enabled: true,
@@ -154,8 +154,33 @@ export const MONDAY_TICK = {
   narrowMax: 80,
   retryAfterMs: 60 * 60 * 1000,
   retryMax: 20,
-  ignoreOwnEvents: false,
+  ignoreOwnEvents: true,
   keySecret: "MondaySyncTickKey",
+};
+
+// התראות מ-Monday (28.12): כל התראה היא "פעמון" — הפריט נקרא מחדש מ-Monday ומסונכרן לפי אותם כללים של הכפתור
+// ושל הריצה המתוזמנת (syncChangedItems). הערך שבהתראה לא משמש, ולכן התראה כפולה או בסדר הפוך לא מזיקה.
+// בינתיים ההתראות נמשכות מ-n8n (עמוד Monday, רק כשהוא פתוח). אחרי הפרסום — אותו טיפול להתראה שמגיעה ישירות.
+//   enabled — false: ההתראות רק נשמרות ביומן, בלי סנכרון.
+//   boards  — הבורדים שבהם התראה מפעילה סנכרון.
+//   types   — אילו אירועים מפעילים סנכרון. "columns": רק בעמודה מסונכרנת (עמודת הקישור, או שדה שאינו create_only / undecided).
+//             ארכוב ומחיקה (false): בלי פעולה בשלב הזה — החלטה 3 תיבנה בשלב הכללים. סוג שלא ברשימה — בלי פעולה.
+//   ignoreOwnEvents — לדלג על שינויים של משתמש מפתח ה-API (ההד של הכתיבה של הסנכרון).
+//   keyUserCacheMs  — כמה זמן זוכרים מי משתמש מפתח ה-API, כדי לא לשאול את Monday בכל משיכה.
+export const MONDAY_EVENTS = {
+  enabled: true,
+  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true },
+  types: {
+    update_column_value: "columns",
+    update_name: "columns",
+    create_pulse: true,
+    restore_pulse: true,
+    move_pulse_into_group: true,
+    archive_pulse: false,
+    delete_pulse: false,
+  },
+  ignoreOwnEvents: true,
+  keyUserCacheMs: 10 * 60 * 1000,
 };
 
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.

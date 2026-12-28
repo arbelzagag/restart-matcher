@@ -45,13 +45,17 @@ export async function tickStatus(service) {
 }
 
 // הרשומות של הפריטים: מהזיכרון, ואם אין — מעמודת הקישור (קריאה של הפריטים האלה בלבד). פריט בלי קישור — נספר.
-async function recordsOfItems(t, store, itemIds) {
+// byItem: הרשומה של כל פריט שנמצאה לו רשומה (לדיווח על כל התראה).
+export async function recordsOfItems(t, store, itemIds) {
   const records = new Set();
+  const byItem = new Map();
   const unknown = [];
   for (const item of itemIds) {
     const r = store.byItem.get(item)?.record_id || store.legacy?.memory?.get(item)?.r;
-    if (r) records.add(String(r));
-    else unknown.push(item);
+    if (r) {
+      records.add(String(r));
+      byItem.set(item, String(r));
+    } else unknown.push(item);
   }
   let unlinked = 0;
   for (let i = 0; i < unknown.length; i += 100) {
@@ -61,13 +65,52 @@ async function recordsOfItems(t, store, itemIds) {
     for (const item of items) {
       found.add(String(item.id));
       const id = recordIdFromLink((item.column_values || []).find((c) => c.id === t.push.linkColumn), t.push.route);
-      if (id) records.add(String(id));
-      else unlinked += 1;
+      if (id) {
+        records.add(String(id));
+        byItem.set(String(item.id), String(id));
+      } else unlinked += 1;
     }
     // פריט שלא חזר (נמחק, או בבורד אחר) — אין מה לסנכרן ממנו.
     unlinked += part.filter((id) => !found.has(id)).length;
   }
-  return { records, unlinked };
+  return { records, unlinked, byItem };
+}
+
+// ── הליבה המשותפת: פריטים שהשתנו ב-Monday בבורד אחד ← הרשומות שלהם ← סנכרון בשני הכיוונים, בלי יצירת פריטים. ──
+// משמשת את הריצה המתוזמנת ואת ההתראות (webhook / משיכה מ-n8n), לפי אותם כללים של הכפתור (syncRecords).
+// full: הבורד כולו (היומן הגיע למגבלה). extra: רשומות נוספות (ניסיון חוזר אחרי שגיאה). יותר מ-narrowMax — הבורד כולו.
+// מחזירה: out — סיכום לבורד; res — התוצאה המלאה (לשרת בלבד: כוללת את הרשומות שנכתבו); writes — מה שנכתב ל-Base44;
+// byItem — הרשומה של כל פריט (ריק כשנקרא הבורד כולו).
+export async function syncChangedItems(service, t, store, itemIds, { full = false, extra = [], started = Date.now(), config = MONDAY_TICK } = {}) {
+  const out = { items: itemIds.length, records: 0, synced: 0, failed: 0, notAttempted: 0, toBase44: 0, toMonday: 0, unlinked: 0, full: false };
+  let res = null;
+  let byItem = new Map();
+  if (full || itemIds.length > config.narrowMax) {
+    // יותר מדי שינויים: הבורד כולו, בשני הכיוונים, בלי יצירת פריטים.
+    out.full = true;
+    res = await syncBoard(service, t.key, { creates: false, started });
+    out.records = (res.results || []).length;
+  } else {
+    const linked = await recordsOfItems(t, store, itemIds);
+    byItem = linked.byItem;
+    out.unlinked = linked.unlinked;
+    const records = new Set(linked.records);
+    for (const id of extra) records.add(String(id));
+    const ids = [...records];
+    out.records = ids.length;
+    if (ids.length > config.narrowMax) {
+      out.full = true;
+      res = await syncBoard(service, t.key, { creates: false, started });
+    } else if (ids.length) {
+      res = await syncRecords(service, t.key, ids, { pull: true, creates: false, started });
+    }
+  }
+  const writes = [];
+  if (res) {
+    boardSummary(out, res);
+    for (const r of res.records || res.results || []) writes.push(...(r.writes || []));
+  }
+  return { out, res, writes, byItem };
 }
 
 // רשומות עם שגיאה פתוחה, שהניסיון האחרון שלהן ישן מ-retryAfterMs.
@@ -130,42 +173,20 @@ export async function runTick(service, { now = Date.now(), config = MONDAY_TICK,
     events = changed.events;
     for (const key of keys) {
       const t = setups.get(key);
-      const out = { items: 0, records: 0, synced: 0, failed: 0, notAttempted: 0, toBase44: 0, toMonday: 0, unlinked: 0, full: false };
-      summary[key] = out;
+      const itemIds = [...(changed.byBoard.get(t.push.boardId) || [])];
+      summary[key] = { items: itemIds.length, records: 0, synced: 0, failed: 0, notAttempted: 0, toBase44: 0, toMonday: 0, unlinked: 0, full: false };
       try {
-        const itemIds = [...(changed.byBoard.get(t.push.boardId) || [])];
-        out.items = itemIds.length;
         const store = await openItemStore(service, key);
         const retry = retryRecords(store, now, config);
-        let res = null;
-        if (changed.truncated.has(t.push.boardId) || itemIds.length > config.narrowMax) {
-          // יותר מדי שינויים: הבורד כולו, בשני הכיוונים, בלי יצירת פריטים.
-          out.full = true;
-          res = await syncBoard(service, key, { creates: false, started: now });
-          out.records = (res.results || []).length;
-        } else {
-          const { records, unlinked } = await recordsOfItems(t, store, itemIds);
-          out.unlinked = unlinked;
-          for (const id of retry) records.add(id);
-          const ids = [...records];
-          out.records = ids.length;
-          if (ids.length > config.narrowMax) {
-            out.full = true;
-            res = await syncBoard(service, key, { creates: false, started: now });
-          } else if (ids.length) {
-            res = await syncRecords(service, key, ids, { pull: true, creates: false, started: now });
-          }
-        }
-        if (res) {
-          boardSummary(out, res);
-          for (const r of res.records || res.results || []) writes.push(...(r.writes || []));
-          if (out.notAttempted) advance = false;
-        }
+        const done = await syncChangedItems(service, t, store, itemIds, { full: changed.truncated.has(t.push.boardId), extra: retry, started: now, config });
+        summary[key] = done.out;
+        writes.push(...done.writes);
+        if (done.out.notAttempted) advance = false;
       } catch (error) {
         // היומן כבר נקרא; הבורד הזה ינוסה שוב בריצה הבאה (הזמן לא מתקדם).
         advance = false;
-        out.error = errText(error);
-        problems.push(`${key}: ${out.error}`);
+        summary[key].error = errText(error);
+        problems.push(`${key}: ${summary[key].error}`);
       }
     }
   } catch (error) {

@@ -1,6 +1,8 @@
 // הטיפול בהתראות שנמשכו מ-n8n. טהור: מקבל את השורות כנתונים, ואת השמירה ביומן מבחוץ.
 // כל שורה מ-n8n: { id, json (ה-JSON שהתקבל מ-Monday, כטקסט), createdAt }. שורה בלי json (תשובה ריקה של n8n) מדולגת.
 // לכל שורה עם מזהה חוזרת תוצאה ל-n8n: { id, success, notes }, כדי שאפשר יהיה לעבור על הכשלים בטבלה.
+// events: ההתראות שנשמרו ביומן (רק המזהים שבהן), לסנכרון הפריטים. result: מקום התוצאה של השורה ב-results, או -1.
+import { eventFacts } from "@/lib/monday/webhook/act";
 import { payloadKey, processPayload } from "@/lib/monday/webhook/handle";
 
 const validIso = (v) => {
@@ -15,13 +17,16 @@ const errText = (error) => String(error?.message || error || "שגיאה לא י
 export async function processPolledRows(rows, config, deps) {
   const summary = { received: 0, logged: 0, duplicate: 0, otherBoard: 0, challenge: 0, empty: 0, invalid: 0, failed: 0 };
   const results = [];
+  const events = [];
   const seen = new Set(deps.seen ?? []);
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || typeof row !== "object" || row.json === undefined || row.json === null) continue;
     summary.received++;
     const done = (kind, success, notes) => {
       summary[kind]++;
-      if (row.id !== undefined && row.id !== null) results.push({ id: row.id, success, notes });
+      if (row.id === undefined || row.id === null) return -1;
+      results.push({ id: row.id, success, notes });
+      return results.length - 1;
     };
     if (typeof row.json !== "string") {
       done("invalid", false, "השדה json אינו טקסט");
@@ -61,8 +66,8 @@ export async function processPolledRows(rows, config, deps) {
     else if (body.challenge !== undefined) done("challenge", true, "אימות כתובת");
     else if (body.reason === "board") done("otherBoard", true, "בורד שאינו ברשימה: נשמרו רק המזהים");
     else if (body.reason === "no_event") done("empty", true, "אין event בהודעה");
-    else done("logged", true, "נשמר ביומן");
+    else events.push({ result: done("logged", true, "נשמר ביומן"), facts: eventFacts(payload) });
     if (key && status === 200) seen.add(key);
   }
-  return { ...summary, results };
+  return { ...summary, results, events };
 }
