@@ -26,13 +26,13 @@ export default function LecturerSection({
   const [record, setRecord] = useState(null);
   // שיבוץ ישיר: עד האישור בחלון השיבוץ לא נשמר כלום — הפרטים מחכים כאן ונשלחים יחד עם השיבוץ.
   const [direct, setDirect] = useState(null);
-  const saveRecord = async ({ outcome, channel, assign, date, time }) => {
+  const saveRecord = async ({ outcome, channel, assign, date, time, declineReason, declineNote }) => {
     if (record.direct || record.assign) {
       setDirect({ channel, ...(date && time ? { date, time } : {}) });
       setPick(record.lecturerId);
       return true;
     }
-    const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel, date, time });
+    const ok = await onRecordAnswer?.({ lecturerId: record.lecturerId, outcome, channel, date, time, declineReason, declineNote });
     // ״שמירה ושיבוץ״ — אחרי השמירה נפתח חלון השיבוץ הרגיל (מחיר, אישור הלקוח, הודעות).
     if (ok && assign) setPick(record.lecturerId);
     return !!ok;

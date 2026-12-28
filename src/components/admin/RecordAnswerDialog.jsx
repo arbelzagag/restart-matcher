@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { OTHER } from "@/lib/answer-reasons";
+import ReasonChips from "@/components/admin/reasons/ReasonChips";
+import useReasonLists from "@/components/admin/reasons/useReasonLists";
 
 // ערוצים שבהם ניר מתעד תשובה בשם המרצה (״אפליקציה״ שמור לתשובה של המרצה עצמו).
 export const RECORD_CHANNEL_OPTIONS = [
@@ -45,6 +48,10 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(null);
   const [slot, setSlot] = useState({ date: "", time: "" });
+  // ״אין זמינות״: למה (לא חובה), לדוחות.
+  const [reason, setReason] = useState("");
+  const [reasonNote, setReasonNote] = useState("");
+  const { decline } = useReasonLists();
   // בלי מועד בפנייה — ממלאים אותו כאן (ניר בדיוק סגר אותו בשיחה). חובה רק לאישור ״זמין״.
   const needSlot = !date || !time;
   // ״זמין״ קבוע — שיבוץ ישיר, עם בקשה או בלי.
@@ -59,6 +66,8 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
     setError("");
     setSaving(null);
     setSlot({ date: "", time: "" });
+    setReason("");
+    setReasonNote("");
   }, [open]);
 
   const save = async (assign) => {
@@ -72,7 +81,8 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
       return;
     }
     setSaving(assign ? "assign" : "save");
-    const ok = await onSave({ outcome: yes ? "available" : outcome, channel, assign, ...(yes && needSlot ? slot : {}) });
+    const why = !yes && reason ? { declineReason: reason, ...(reason === OTHER && reasonNote.trim() ? { declineNote: reasonNote.trim() } : {}) } : {};
+    const ok = await onSave({ outcome: yes ? "available" : outcome, channel, assign, ...(yes && needSlot ? slot : {}), ...why });
     setSaving(null);
     if (ok) onOpenChange(false);
   };
@@ -141,6 +151,16 @@ export default function RecordAnswerDialog({ open, onOpenChange, lecturerName, o
                 <Chip on={outcome === "available"} onClick={() => setOutcome("available")}>יש זמינות במועד</Chip>
                 {allowDecline && <Chip tone="no" on={outcome === "unavailable"} onClick={() => setOutcome("unavailable")}>אין זמינות</Chip>}
               </div>
+            </div>
+          )}
+
+          {!fixed && outcome === "unavailable" && (
+            <div>
+              <p className="mb-1.5 text-[12.5px] font-semibold text-muted-foreground">למה? (לא חובה)</p>
+              <ReasonChips reasons={decline} value={reason} onChange={setReason} size="sm" />
+              {reason === OTHER && (
+                <input value={reasonNote} onChange={(e) => setReasonNote(e.target.value)} maxLength={300} placeholder="מה הסיבה?" aria-label="פירוט הסיבה" className="mt-2 h-9 w-full rounded-lg border border-border bg-card px-3 text-[14px]" />
+              )}
             </div>
           )}
 

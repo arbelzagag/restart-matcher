@@ -69,16 +69,16 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
     record = await db.update(entity, id, patch);
   }
 
-  if (mode === "app" && !dryRun) await logChange({ db, entity, isCreate, before, record, patch, actor });
+  const log = mode === "app" && !dryRun ? await logChange({ db, entity, isCreate, before, record, patch, actor }) : null;
 
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
   if (mode === "app" && AFTER[entity]) {
     const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
     const follow = await AFTER[entity]({ ...ctx, record, save });
     if (follow?.ok === false && follow.rollback) return fail(follow.errors);
-    if (follow?.ok === false) return { ok: true, record, warnings: follow.errors };
+    if (follow?.ok === false) return { ok: true, record, log, warnings: follow.errors };
   }
-  return { ok: true, record };
+  return { ok: true, record, log };
 }
 
 export async function deleteRecord({ service, entity, id, actor = {} }) {

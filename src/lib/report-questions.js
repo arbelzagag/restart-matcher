@@ -5,6 +5,8 @@ import { formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/repor
 import { measure, measureSeries, pct } from "@/lib/report-metrics";
 
 export const LOG_SINCE = "19/12/2026";
+// מאז נשמרות הסיבות (למה לא יכלו, מי ביקש לשנות מועד) וסוג התשובה.
+export const REASONS_SINCE = "28/12/2026";
 
 // צבעים עם משמעות: טורקיז = קרה / טוב, אלמוג = בוטל / לא, ענבר = ממתין, תכלת = נכנס.
 export const COLORS = { done: "#00717a", deep: "#00525a", soft: "#7cc4c9", light: "#a8dade", bad: "#e8836b", badSoft: "#f3b9a8", wait: "#f2b84b", neutral: "#c9d4d6" };
@@ -13,7 +15,7 @@ const n = (v) => Number(v || 0).toLocaleString("he-IL");
 const share = (a, b) => (b ? ` (${pct(a, b)}%)` : "");
 
 // "הצג לפי": time = לאורך זמן; אחרת — מפתח מ-BREAKDOWNS.
-export const BY_LABELS = { time: "זמן", lecturer: "מרצה", category: "סוג לקוח", source: "מקור", format: "פורמט", payType: "תשלום", cancelReason: "מי ביטל", lossReason: "סיבה", afterAssignment: "לפני / אחרי שיבוץ", actor: "מי ביצע", stage: "שלב" };
+export const BY_LABELS = { time: "זמן", lecturer: "מרצה", category: "סוג לקוח", source: "מקור", format: "פורמט", payType: "תשלום", cancelReason: "מי ביטל", lossReason: "סיבה", afterAssignment: "לפני / אחרי שיבוץ", dateReason: "מי ביקש", declineReason: "סיבה", answerKind: "סוג תשובה", actor: "מי ביצע", stage: "שלב" };
 export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: "משפך" };
 
 // ---------- הפיכת מדדים לתמונה ----------
@@ -166,10 +168,10 @@ const cancels = {
 const dates = {
   id: "dates",
   title: "כמה שינו מועד?",
-  bys: ["afterAssignment", "time", "actor"],
-  defaultBy: "afterAssignment",
+  bys: ["dateReason", "afterAssignment", "time", "actor"],
+  defaultBy: "dateReason",
   kinds: ["rows", "columns"],
-  info: `שינוי של תאריך או שעה שכבר נקבעו (הקביעה הראשונה לא נספרת). נספר מ־${LOG_SINCE}, מאז שהמערכת שומרת היסטוריה של שינויים. ״מי ביצע״ = מי עדכן במערכת, לא מי ביקש.`,
+  info: `שינוי של תאריך או שעה שכבר נקבעו (הקביעה הראשונה לא נספרת, וגם לא ״תיקון טעות״). נספר מ־${LOG_SINCE}. ״מי ביקש״ נשמר מ־${REASONS_SINCE}; שינויים מלפני כן או ממאנדי — ״לא צוין״. ״מי ביצע״ = מי עדכן במערכת.`,
   answer(ctx, period) {
     const d = measure(ctx, "dateChanges", period, { breakdown: "afterAssignment" });
     const after = d.groups.find((g) => g.key === "after")?.value || 0;
@@ -177,7 +179,29 @@ const dates = {
   },
   series: [{ metric: "dateChanges", label: "שינויי מועד", color: COLORS.wait }],
   side(ctx, period) {
-    return { title: "מי עדכן", rows: sideFrom(measure(ctx, "dateChanges", period, { breakdown: "actor" })), empty: "אין שינויים" };
+    const d = measure(ctx, "dateChanges", period, { breakdown: "afterAssignment" });
+    return { title: "לפני או אחרי שיבוץ", rows: sideFrom(d), empty: "אין שינויים" };
+  },
+};
+
+const declines = {
+  id: "declines",
+  title: "למה מרצים לא יכלו?",
+  bys: ["declineReason", "lecturer", "time"],
+  defaultBy: "declineReason",
+  kinds: ["rows", "columns"],
+  info: `תשובות ״לא יכול/ה״ או ״חזר/ה בו/ה״ (בלי הצעת מועד אחר) שניתנו בתקופה, גם אם הבקשה בוטלה אחר כך. הסיבה לא חובה, ונשמרת מ־${REASONS_SINCE}; בלי סיבה — ״לא צוין״.`,
+  answer(ctx, period) {
+    const d = measure(ctx, "declined", period, { breakdown: "declineReason" });
+    const named = d.groups.filter((g) => g.key);
+    // ״הנפוצה״ רק כשסיבה אחת באמת בולטת (לא תיקו).
+    const top = named[0] && (!named[1] || named[0].value > named[1].value) ? named[0] : null;
+    if (!d.value) return "אף מרצה לא סימן ״לא יכול/ה״ בתקופה הזו";
+    return `${n(d.value)} פעמים מרצים לא יכלו${top ? `. הסיבה הנפוצה: ${top.label}` : ""}`;
+  },
+  series: [{ metric: "declined", label: "לא יכלו", color: COLORS.bad }],
+  side(ctx, period) {
+    return { title: "איך ענו המרצים", rows: sideFrom(measure(ctx, "answers", period, { breakdown: "answerKind" })), empty: "אין תשובות" };
   },
 };
 
@@ -240,7 +264,7 @@ const joined = {
   },
 };
 
-export const QUESTIONS = [lectures, inquiries, lecturers, cancels, dates, pay, feedback, joined];
+export const QUESTIONS = [lectures, inquiries, lecturers, cancels, dates, declines, pay, feedback, joined];
 export const QUESTION_BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
 
 // התשובה המלאה לשאלה: משפט, תמונה (לפי "הצג לפי" וסוג הגרף), מקרא וצד.

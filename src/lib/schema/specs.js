@@ -158,6 +158,10 @@ export const SPECS = {
     answered_by: en("answered_by"),
     answer_channel: en("answer_channel"),
     alt_datetime: dt,
+    // לדוחות: סוג התשובה (נשמר גם אחרי ביטול), ולמה המרצה לא יכול (לא חובה; מפתח מרשימת הסיבות בהגדרות).
+    answer_kind: en("answer_kind"),
+    decline_reason: s,
+    decline_note: s,
   },
   LecturerContent: {
     monday_item_id: mid,

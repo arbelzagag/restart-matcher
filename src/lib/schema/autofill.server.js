@@ -2,6 +2,7 @@
 // כל השלמה אידמפוטנטית: נקבעת רק כשהערך שונה ממה שכבר יש.
 import { ANSWERED, attendeesRangeFor } from "@/lib/schema/enums";
 import { isEmpty } from "@/lib/schema/fields";
+import { answerKindOf } from "@/lib/answer-reasons";
 import { PAID, isFreeRecord, openPaymentStatus } from "@/lib/client-paid";
 
 const PRE_ASSIGN = ["awaiting_assignment", "coordinating", "availability_received"];
@@ -83,7 +84,7 @@ export const AUTOFILL = {
     }
   },
 
-  AvailabilityCheck({ rec, set, changed, patch }) {
+  AvailabilityCheck({ before, rec, set, changed, patch }) {
     const now = new Date().toISOString();
     if (changed("delivery_status") && !("sent_at" in patch)) {
       if (rec.delivery_status !== "draft" && isEmpty(rec.sent_at)) set("sent_at", now);
@@ -91,6 +92,15 @@ export const AUTOFILL = {
     }
     if (changed("availability_request_status") && !("responded_at" in patch)) {
       set("responded_at", ANSWERED.includes(rec.availability_request_status) ? now : null);
+    }
+    // סוג התשובה — בכל תשובה חדשה (כולל הצעת מועד אחר). ביטול או חזרה ל״ממתינה״ לא מוחקים אותו.
+    const answerChanged = changed("availability_request_status") || (rec.availability_request_status === "unavailable" && changed("alt_datetime"));
+    const kind = answerChanged ? answerKindOf(before, rec) : null;
+    if (kind && !("answer_kind" in patch)) set("answer_kind", kind);
+    // הסיבה שייכת לתשובה ״לא יכול/ה״ בלי מועד חלופי. תשובה אחרת מנקה אותה (ביטול הבקשה — לא).
+    if (answerChanged && ANSWERED.includes(rec.availability_request_status) && kind !== "unavailable" && kind !== "withdrew" && !("decline_reason" in patch)) {
+      if (!isEmpty(rec.decline_reason)) set("decline_reason", null);
+      if (!isEmpty(rec.decline_note)) set("decline_note", null);
     }
   },
 };

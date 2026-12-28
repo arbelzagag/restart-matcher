@@ -8,6 +8,7 @@ import { adminRecordAnswer, adminClearRecordedAnswer } from "@/lib/answer-fns";
 import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS, formFromView } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
+import { isDateChange } from "@/lib/answer-reasons";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
 
 const firstError = (errors) => Object.values(errors || {})[0];
@@ -40,7 +41,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   // verify — מפתחות הקבוצה שנשמרה במפורש: הפרטים המלאים בה מאומתים בשרת.
   // patch — פרטים שהושלמו מחוץ לטופס (חלון השיבוץ), נשמרים באותה שמירה ובאותם אימותים.
-  const saveNow = async (conf = confirmed, verify = [], patch = null) => {
+  // שינוי של תאריך או שעה שכבר נקבעו: לפני השמירה שואלים מי ביקש (חובה, לדוחות). ביטול — לא שומרים.
+  const [dateReasonAsk, setDateReasonAsk] = useState(null);
+  const saveNow = async (conf = confirmed, verify = [], patch = null, dateChangeReason = undefined) => {
     const data = patch ? { ...form, ...patch } : form;
     const format = formatErrorsOf(data, savedSlot);
     if (Object.keys(format).length) {
@@ -48,9 +51,19 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       toast.error("השמירה נכשלה", { description: firstError(format) });
       return false;
     }
+    if (!dateChangeReason && savedSlot && isDateChange(savedSlot, data)) {
+      return new Promise((resolve) => setDateReasonAsk({
+        from: savedSlot, to: data,
+        answer: async (reason) => {
+          setDateReasonAsk(null);
+          resolve(reason ? await saveNow(conf, verify, patch, reason) : false);
+        },
+      }));
+    }
     setErrors({});
-    const res = await adminSaveInquiry({ data: { id, form: { ...data, confirmed: conf, verify } } });
+    const res = await adminSaveInquiry({ data: { id, form: { ...data, confirmed: conf, verify }, ...(dateChangeReason ? { dateChangeReason } : {}) } });
     if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
+    if (res?.warning) toast.warning(res.warning);
     setDirty(false);
     await reload();
     return true;
@@ -66,6 +79,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       setErrors(format);
       return setSaveState("error");
     }
+    // מועד ששונה מחכה ל״מי ביקש״ — נשמר רק בשמירת הקבוצה, לא בשמירה האוטומטית.
+    if (savedSlot && isDateChange(savedSlot, form)) return setSaveState(null);
     const version = editRef.current;
     setSaveState("saving");
     const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed } } }).catch(() => null);
@@ -171,10 +186,12 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   // תיעוד תשובה בשם מרצה (שיחה, וואטסאפ, פגישה) — גם ״שיבוץ ישיר״ למרצה שלא קיבל בקשה.
-  const recordAnswer = ({ lecturerId, outcome, channel, date, time }) => run("record_answer", async () => {
+  const recordAnswer = ({ lecturerId, outcome, channel, date, time, declineReason, declineNote }) => run("record_answer", async () => {
     if (dirty && !(await saveNow())) return false;
-    const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, ...(date && time ? { date, time } : {}) } });
+    const why = declineReason ? { declineReason, ...(declineNote ? { declineNote } : {}) } : {};
+    const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, ...(date && time ? { date, time } : {}), ...why } });
     if (res?.ok === false) return failWith("התשובה לא נשמרה", res.errors);
+    if (res?.warning) toast.warning(res.warning);
     toast.success(outcome === "available" ? "נרשם: יש זמינות במועד" : "נרשם: אין זמינות במועד");
     await reload();
     return true;
@@ -244,5 +261,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { dateReasonAsk, releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

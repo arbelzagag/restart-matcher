@@ -49,6 +49,10 @@
     "lecturer_id": {
       "type": "string",
       "description": "קישור → Lecturer (כשמרצה ביצע או כשהשינוי נוגע למרצה)"
+    },
+    "date_change_reason": {
+      "type": "string",
+      "description": "בשינוי מועד: מי ביקש (מפתח מרשימת הסיבות בהגדרות)"
     }
   },
   "required": ["entity", "record_id", "action", "summary", "actor_kind"],

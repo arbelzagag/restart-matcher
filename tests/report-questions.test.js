@@ -70,3 +70,48 @@ describe("report questions", () => {
     expect([a.by, a.kind]).toEqual(["time", "columns"]);
   });
 });
+
+describe("report questions: reasons", () => {
+  const data = () => ({
+    accounts: [{ id: "a1" }],
+    lecturers: [{ id: "L1", full_name: "דנה" }],
+    opportunities: [opp({ id: "o1", requested_date: "2026-12-20" }), opp({ id: "o2" })],
+    checks: [
+      { id: "c1", opportunity_id: "o1", lecturer_id: "L1", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-02T10:00:00", decline_reason: "too_far", answer_kind: "unavailable" },
+      { id: "c2", opportunity_id: "o2", lecturer_id: "L1", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-03T10:00:00" },
+      // בקשה שבוטלה — סוג התשובה עדיין נספר.
+      { id: "c3", opportunity_id: "o2", lecturer_id: "L1", availability_request_status: "cancelled", delivery_status: "sent", sent_at: "2026-12-03T10:00:00", responded_at: "2026-12-04T10:00:00", answer_kind: "withdrew" },
+    ],
+    feedback: [],
+    logs: [
+      { id: "l1", entity: "Opportunity", opportunity_id: "o1", created_date: "2026-12-21T08:00:00", changes: ["תאריך: \u206820/12/2026\u2069 ← \u206822/12/2026\u2069"], date_change_reason: "client_asked" },
+      { id: "l2", entity: "Opportunity", opportunity_id: "o1", created_date: "2026-12-22T08:00:00", changes: ["שעה: \u206810:00\u2069 ← \u206811:00\u2069"], date_change_reason: "error_fix" },
+      { id: "l3", entity: "Opportunity", opportunity_id: "o2", created_date: "2026-12-22T08:00:00", changes: ["שעה: \u206810:00\u2069 ← \u206812:00\u2069"] },
+    ],
+  });
+  const c = () => { const d = data(); return metricContext(applyFilters(d), d.lecturers); };
+
+  it("why lecturers couldn't: by reason, with ״לא צוין״ last", () => {
+    const a = answerOf(c(), DEC, { id: "declines" });
+    // כולל מרצה שחזר/ה בו/ה בבקשה שבוטלה אחר כך.
+    expect(a.visual.groups.map((g) => [g.label, g.total])).toEqual([["רחוק מדי", 1], ["לא צוין", 2]]);
+    expect(a.answer).toBe("3 פעמים מרצים לא יכלו. הסיבה הנפוצה: רחוק מדי");
+    expect(a.side.rows.map((r) => r.label)).toEqual(expect.arrayContaining(["לא יכול/ה", "חזר/ה בו/ה"]));
+  });
+
+  it("the headline counts the same answers as the side panel", () => {
+    const d = data();
+    d.checks.push({ id: "c4", opportunity_id: "o2", lecturer_id: "L1", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-05T10:00:00", alt_datetime: "2026-12-30T10:00:00" });
+    const a = answerOf(metricContext(applyFilters(d), d.lecturers), DEC, { id: "declines" });
+    const side = Object.fromEntries(a.side.rows.map((r) => [r.label, Number(r.value)]));
+    expect(side["הציע/ה מועד אחר"]).toBe(1);
+    // ״לא יכלו״ = לא יכול/ה + חזר/ה בו/ה; הצעת מועד אחר לא נספרת.
+    expect(a.visual.groups.reduce((t, g) => t + g.total, 0)).toBe(side["לא יכול/ה"] + side["חזר/ה בו/ה"]);
+  });
+
+  it("date changes: by who asked, without error fixes", () => {
+    const a = answerOf(c(), DEC, { id: "dates" });
+    expect(a.by).toBe("dateReason");
+    expect(a.visual.groups.map((g) => [g.label, g.total])).toEqual([["הלקוח ביקש", 1], ["לא צוין", 1]]);
+  });
+});

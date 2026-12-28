@@ -7,6 +7,8 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 import { slotError } from "@/lib/schedule-rules";
 import { pendingOnboardingSteps } from "@/lib/lecturer-onboarding.server";
+import { OTHER, activeReasons, isActiveReason } from "@/lib/answer-reasons";
+import { loadReasons } from "@/lib/reasons.server";
 
 const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
 
@@ -60,6 +62,43 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
       },
       actor: actorFor(context, me),
     });
+  });
+
+// רשימת הסיבות ש״המועד לא מתאים לי״ מציג — רק הסיבות הפעילות.
+export const getDeclineReasons = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = context.user.role === "admin" ? null : await findMyLecturer(context);
+    if (context.user.role !== "admin" && !me) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    return activeReasons(await loadReasons(context.getBase44().asServiceRole, "decline_reasons")).map(({ key, label }) => ({ key, label }));
+  });
+
+// הסיבה שהמרצה בחר אחרי ״המועד לא מתאים לי״ — לא חובה. רק לבקשה שלו, ורק כשהתשובה היא ״לא יכול/ה״.
+export const setMyDeclineReason = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    reason: z.string().min(1).max(32),
+    note: z.string().trim().max(300).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const me = await findMyLecturer(context);
+    const service = context.getBase44().asServiceRole;
+    const row = await service.entities.AvailabilityCheck.get(data.id).catch(() => null);
+    if (!me || !row || row.lecturer_id !== me.id) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    if (row.availability_request_status !== "unavailable" || row.alt_datetime) return { ok: false, errors: { _form: "אפשר לבחור סיבה רק אחרי ״המועד לא מתאים לי״" } };
+    const list = await loadReasons(service, "decline_reasons");
+    if (!isActiveReason(list, data.reason)) return { ok: false, errors: { _form: "הסיבה הזו כבר לא ברשימה" } };
+    const note = data.reason === OTHER ? data.note || null : null;
+    const res = await saveRecord({
+      service, entity: "AvailabilityCheck", id: data.id,
+      data: { decline_reason: data.reason, decline_note: note },
+      actor: actorFor(context, me),
+    });
+    if (!res.ok) return res;
+    // Base44 מתעלם בשקט משדה שעוד לא פורסם — בודקים שהסיבה באמת נשמרה.
+    if (res.record?.decline_reason !== data.reason) return { ok: false, notStored: true, errors: { _form: "הסיבה לא נשמרה" } };
+    return { ok: true };
   });
 
 // שמירת פרטי המרצה ברשומת ה-Lecturer המרכזית.

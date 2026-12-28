@@ -1,9 +1,11 @@
-// מסך ״הגדרות״: מפתח התשלומים ותבניות ההודעות. קריאה ושמירה — מנהלים בלבד.
+// מסך ״הגדרות״: מפתח התשלומים, תבניות ההודעות ורשימות הסיבות לדוחות. קריאה ושמירה — מנהלים בלבד.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { SPLIT_TIERS, MAX_TIERS, tiersError, tiersFromStored, tiersToStored } from "@/lib/payment-split";
 import { TEMPLATE_KEYS, TEMPLATES, templateOf } from "@/lib/message-templates";
+import { REASON_KINDS, sanitizeReasons } from "@/lib/answer-reasons";
+import { loadReasons } from "@/lib/reasons.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -43,7 +45,8 @@ export const getSettings = createServerFn({ method: "GET" })
     const service = adminService(context);
     const tiers = await loadTiers(service);
     const templates = Object.fromEntries(await Promise.all(TEMPLATE_KEYS.map(async (k) => [k, await loadTemplate(service, k)])));
-    return { tiers: forClient(tiers), defaultTiers: forClient(SPLIT_TIERS), templates };
+    const reasons = Object.fromEntries(await Promise.all(REASON_KINDS.map(async (k) => [k, await loadReasons(service, k)])));
+    return { tiers: forClient(tiers), defaultTiers: forClient(SPLIT_TIERS), templates, reasons };
   });
 
 // המפתח בלבד — לחלון השיבוץ.
@@ -92,4 +95,37 @@ export const saveMessageTemplate = createServerFn({ method: "POST" })
       const saved = await loadTemplate(service, data.key);
       return saved.body === payload.body && (!payload.subject || saved.subject === payload.subject);
     });
+  });
+
+// רשימות הסיבות בלבד — לחלונות ״מי ביקש לשנות מועד״ ו״למה המרצה לא יכול״ במסכי הניהול.
+export const getReasonLists = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const service = adminService(context);
+    return Object.fromEntries(await Promise.all(REASON_KINDS.map(async (k) => [k, await loadReasons(service, k)])));
+  });
+
+const reasonSchema = z.object({
+  key: z.string().max(32).optional(),
+  label: z.string().trim().min(1).max(60),
+  hidden: z.boolean().optional(),
+});
+
+export const saveReasonList = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ kind: z.enum(REASON_KINDS), items: z.array(reasonSchema).min(1).max(30) }))
+  .handler(async ({ data, context }) => {
+    const service = adminService(context);
+    const items = sanitizeReasons(data.kind, data.items).map(({ key, label, hidden }) => ({ key, label, ...(hidden ? { hidden: true } : {}) }));
+    const E = service.entities.AppSetting;
+    const res = await writeAndCheck(async () => {
+      const [row] = rowsOf(await E.filter({ key: data.kind }, { limit: 1 }));
+      if (row) await E.update(row.id, { reason_options: items });
+      else await E.create({ key: data.kind, reason_options: items });
+      // קוראים שוב מהמסד: Base44 מתעלם בשקט משדה שעוד לא פורסם — ״נשמר״ רק כשהרשימה באמת שם.
+      const [saved] = rowsOf(await E.filter({ key: data.kind }, { limit: 1 }));
+      const norm = (list) => JSON.stringify((list || []).map((x) => [x.key, x.label, !!x.hidden]));
+      return norm(saved?.reason_options) === norm(items);
+    });
+    return res.ok ? { ok: true, items: sanitizeReasons(data.kind, items) } : res;
   });

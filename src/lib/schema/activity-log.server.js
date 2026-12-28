@@ -34,6 +34,8 @@ export const FIELD_LABELS = {
   invoice_type: "סוג חשבונית", invoice_name: "שם בחשבונית", business_id: "מספר עוסק", summary: "סיכום", activity_type: "סוג פעילות", outcome: "תוצאה",
 };
 
+const DATE_FIELDS = ["requested_date", "requested_time", "confirmed_datetime"];
+
 const WHAT = { Opportunity: "הפנייה", AvailabilityCheck: "בקשת הזמינות", Lecturer: "המרצה", Account: "הלקוח", Contact: "איש הקשר" };
 const ACTIVITY_TYPES = { phone: "שיחת טלפון", whatsapp: "וואטסאפ", email: "אימייל", internal_note: "הערה פנימית" };
 const dmy = (v) => String(v).slice(0, 10).split("-").reverse().join("/");
@@ -118,7 +120,7 @@ async function summaryOf({ db, entity, isCreate, before, record, fields }) {
   return `עודכנו פרטי ${what}: ${names}${fields.length > 4 ? "…" : ""}`;
 }
 
-// נקרא אחרי כתיבה מוצלחת ב-saveRecord. db = אותו מסד של השמירה.
+// נקרא אחרי כתיבה מוצלחת ב-saveRecord. db = אותו מסד של השמירה. מחזיר את רשומת היומן שנוצרה (או כלום).
 export async function logChange({ db, entity, isCreate, before = {}, record, patch = {}, actor = {} }) {
   if (!LOGGED.has(entity) || !record?.id) return;
   try {
@@ -130,9 +132,12 @@ export async function logChange({ db, entity, isCreate, before = {}, record, pat
       : `${FIELD_LABELS[f] || f}: ${await valueText(db, spec, f, before[f])} ← ${await valueText(db, spec, f, record[f])}`)));
     const opportunityId = entity === "Opportunity" ? record.id : record.opportunity_id || null;
     const lecturerId = entity === "Lecturer" ? record.id : record.lecturer_id || (actor.lecturerId && !actor.isAdmin ? actor.lecturerId : null);
-    await db.create("ActivityLog", {
+    // שינוי מועד: מי ביקש (נבחר בחלון השמירה). נרשם רק כשהתאריך או השעה באמת השתנו.
+    const dateReason = entity === "Opportunity" && actor.dateChangeReason && fields.some((f) => DATE_FIELDS.includes(f)) ? actor.dateChangeReason : null;
+    return await db.create("ActivityLog", {
       entity,
       record_id: record.id,
+      ...(dateReason ? { date_change_reason: dateReason } : {}),
       ...(opportunityId ? { opportunity_id: opportunityId } : {}),
       ...(lecturerId ? { lecturer_id: lecturerId } : {}),
       action: isCreate ? "create" : "update",

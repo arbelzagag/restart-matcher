@@ -54,7 +54,7 @@ export function Rows({ groups, money, onOpen }) {
   return (
     <ul className="flex flex-col gap-3">
       {groups.map((g) => (
-        <li key={g.key} className="grid grid-cols-[minmax(80px,140px)_1fr_auto] items-center gap-3">
+        <li key={g.key} className="grid grid-cols-[minmax(80px,220px)_1fr_auto] items-center gap-3">
           <span className="truncate text-[15px] font-semibold">{g.label}</span>
           <div className="flex h-7 overflow-hidden rounded-full bg-muted/60">
             <div className="flex h-full" style={{ width: `${Math.max(4, (g.total / max) * 100)}%` }}>
