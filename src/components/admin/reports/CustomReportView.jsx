@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Plus, X, SlidersHorizontal, Star, Copy, Pencil, EyeOff, Eye } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CATALOG, ITEM_BY_ID, MAX_METRICS, KINDS, buildCustom, sanitizeSpec } from "@/lib/report-builder";
+import { GRAINS, CATALOG, ITEM_BY_ID, MAX_METRICS, KINDS, buildCustom, sanitizeSpec } from "@/lib/report-builder";
 import { EMPTY_FILTERS } from "@/lib/reports";
 import FilterBar from "./FilterBar";
 import { Columns, Rows, Legend, SideBySide } from "./ReportVisuals";
@@ -119,6 +119,19 @@ export default function CustomReportView({ ctxFor, period, prev, state, setState
           <span className={label}>לפי</span>
           {r.dims.map((d) => <button key={d.id || "none"} type="button" onClick={() => set({ by: d.id })} className={chip(spec.by === d.id)}>{d.label}</button>)}
         </div>
+        {spec.by === "time" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={label}>כל</span>
+            {GRAINS.map((g) => <button key={g.id} type="button" onClick={() => set({ grain: g.id })} className={chip(spec.grain === g.id)}>{g.label}</button>)}
+            {r.splits.length > 0 && (
+              <>
+                <span className="ms-2 text-[14px] text-muted-foreground">ובתוך כל תקופה, לפי</span>
+                <button type="button" onClick={() => set({ split: "" })} className={chip(!spec.split)}>בלי</button>
+                {r.splits.map((d) => <button key={d.id} type="button" onClick={() => set({ split: d.id })} className={chip(spec.split === d.id)}>{d.label}</button>)}
+              </>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className={label}>תצוגה</span>
           <Popover>

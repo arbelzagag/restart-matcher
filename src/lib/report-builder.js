@@ -1,7 +1,7 @@
 // ״דוח משלך״ — בסגנון Mixpanel: בוחרים מה לספור (מדד אחד או כמה), לפי מה לפצל, סינון, סוג גרף והשוואה לתקופה הקודמת.
 // אפשר גם לשנות שם לערך, לאחד כמה ערכים לקבוצה אחת ולהסתיר ערכים. החישובים — אותם מדדים של report-metrics.
 import { EMPTY_FILTERS, formatMoney } from "@/lib/reports";
-import { BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
+import { noDataIn, BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
 
 // ---------- הקטלוג: מה אפשר לספור ----------
 
@@ -18,7 +18,8 @@ export const CATALOG = [
   ] },
   { title: "פניות", items: [
     { id: "newInquiries", label: "פניות שנכנסו", dims: [...OPP, "oppStage"] },
-    { id: "closed", label: "פניות שנסגרו", dims: OPP },
+    { id: "closedOfNew", label: "מהן נסגרו (מהפניות שנכנסו בתקופה)", dims: OPP },
+    { id: "closed", label: "פניות שנסגרו בתקופה (לפי יום האישור)", dims: OPP },
     { id: "lost", label: "פניות שלא יצאו לפועל", dims: [...OPP, "lossReason"] },
     { id: "openNow", label: "פניות שעדיין פתוחות", dims: ["oppStage", ...OPP] },
   ] },
@@ -50,6 +51,10 @@ export const ITEM_BY_ID = Object.fromEntries(CATALOG.flatMap((g) => g.items).map
 export const MAX_METRICS = 3;
 export const KINDS = [{ id: "columns", label: "עמודות" }, { id: "rows", label: "פסים" }];
 const PALETTE = ["#00717a", "#e8836b", "#f2b84b"];
+// לחלוקה בתוך כל תקופה: עד 6 ערכים בצבע משלהם, והשאר ב״אחר״.
+const SPLIT_PALETTE = ["#00717a", "#e8836b", "#f2b84b", "#5b8def", "#8e6bbf", "#7fb77e"];
+const OTHER_COLOR = "#b8c4c6";
+const MAX_SPLIT = 6;
 
 export const DIM_LABEL = (dim) => (dim === "time" ? "זמן" : dim === "" ? "בלי פיצול" : BREAKDOWNS[dim]?.label || dim);
 
@@ -62,7 +67,10 @@ export function dimsFor(metrics) {
 
 // ---------- הגדרת הדוח ----------
 
-export const EMPTY_SPEC = { metrics: ["held"], by: "time", filters: EMPTY_FILTERS, kind: "columns", compare: true, labels: {}, hidden: [], merge: {} };
+export const EMPTY_SPEC = { metrics: ["held"], by: "time", split: "", grain: "auto", filters: EMPTY_FILTERS, kind: "columns", compare: true, labels: {}, hidden: [], merge: {} };
+export const GRAINS = [{ id: "auto", label: "אוטומטי" }, { id: "week", label: "שבוע" }, { id: "month", label: "חודש" }, { id: "quarter", label: "רבעון" }];
+// ״לאורך זמן, ובתוך כל תקופה לפי…״ — רק כשסופרים מדד אחד לאורך זמן.
+export const splitsFor = (metrics) => (metrics.length === 1 ? dimsFor(metrics).filter((d) => d !== "time" && d !== "") : []);
 
 const str = (v, n = 60) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
@@ -76,6 +84,8 @@ export function sanitizeSpec(x = {}) {
   return {
     metrics: ms,
     by: dimsFor(ms).includes(x.by) ? x.by : "time",
+    split: (dimsFor(ms).includes(x.by) ? x.by : "time") === "time" && splitsFor(ms).includes(x.split) ? x.split : "",
+    grain: GRAINS.some((g) => g.id === x.grain) ? x.grain : "auto",
     filters,
     kind: KINDS.some((k) => k.id === x.kind) ? x.kind : "columns",
     compare: x.compare !== false,
@@ -95,8 +105,11 @@ export function formatValue(m, v) {
   return Number(v || 0).toLocaleString("he-IL", { maximumFractionDigits: 1 });
 }
 
+const NO_DATA = "no-data";
+
 function deltaText(m, cur, prev) {
   if (prev === null || prev === undefined) return "";
+  if (prev === NO_DATA) return "אין נתונים לתקופה הקודמת";
   const d = Math.round((cur - prev) * 10) / 10;
   if (!d) return "כמו בתקופה הקודמת";
   return `${d > 0 ? "▲" : "▼"} ${formatValue(m, Math.abs(d))} ${d > 0 ? "יותר" : "פחות"} מהתקופה הקודמת`;
@@ -109,14 +122,42 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
   const series = s.metrics.map((m, i) => ({ metric: m, label: ITEM_BY_ID[m].label, color: PALETTE[i % PALETTE.length] }));
   const totals = s.metrics.map((m) => {
     const cur = measure(ctx, m, period);
-    const before = prev ? measure(ctx, m, prev) : null;
-    return { metric: m, value: valueOf(m, cur), prev: before ? valueOf(m, before) : null, ids: cur.ids };
+    const empty = prev && noDataIn(ctx, m, prev);
+    const before = prev && !empty ? measure(ctx, m, prev) : null;
+    return { metric: m, value: valueOf(m, cur), prev: empty ? NO_DATA : before ? valueOf(m, before) : null, ids: cur.ids };
   });
 
   let groups;
   let values = [];
-  if (s.by === "time") {
-    groups = measureSeries(ctx, s.metrics, period, grain, yearStart).map((b) => ({
+  let legend = series.map((x) => ({ label: x.label, color: x.color }));
+  let splitAvg = false;
+  if (s.by === "time" && s.split) {
+    const m = s.metrics[0];
+    const bks = measureSeries(ctx, [m], period, s.grain !== "auto" ? s.grain : grain, yearStart);
+    // ערכי החלוקה על כל התקופה — לשינוי שם / איחוד / הסתרה, ולסדר (מהגדול לקטן).
+    const whole = measure(ctx, m, period, { breakdown: s.split }).groups;
+    values = whole.map((g) => ({ key: g.key, label: g.label, shown: s.labels[g.key] || g.label, group: s.merge[g.key] || "", hidden: s.hidden.includes(g.key) }));
+    const target = (g) => (s.merge[g.key] ? `group:${s.merge[g.key]}` : g.key);
+    const nameOf = (g) => s.merge[g.key] || s.labels[g.key] || g.label;
+    const order = [];
+    for (const g of whole) if (!s.hidden.includes(g.key) && !order.some((o) => o.key === target(g))) order.push({ key: target(g), label: nameOf(g) });
+    const top = order.slice(0, MAX_SPLIT);
+    const hasOther = order.length > MAX_SPLIT;
+    legend = [...top.map((o, i) => ({ label: o.label, color: SPLIT_PALETTE[i] })), ...(hasOther ? [{ label: "אחר", color: OTHER_COLOR }] : [])];
+    const slot = (key) => { const i = top.findIndex((o) => o.key === key); return i >= 0 ? i : hasOther ? top.length : -1; };
+    groups = bks.map((b) => {
+      const acc = legend.map(() => ({ value: 0, sum: 0, ids: [] }));
+      for (const g of measure(ctx, m, b, { breakdown: s.split }).groups) {
+        if (s.hidden.includes(g.key)) continue;
+        const i = slot(target(g));
+        if (i < 0) continue;
+        acc[i].value += g.value; acc[i].sum += g.sum; acc[i].ids.push(...g.ids);
+      }
+      return { key: b.start, label: b.label, parts: legend.map((l, i) => ({ label: l.label, color: l.color, value: valueOf(m, acc[i]), ids: [...new Set(acc[i].ids)] })) };
+    });
+    splitAvg = showOf(m) === "avg";
+  } else if (s.by === "time") {
+    groups = measureSeries(ctx, s.metrics, period, s.grain !== "auto" ? s.grain : grain, yearStart).map((b) => ({
       key: b.start, label: b.label,
       parts: series.map((x) => ({ label: x.label, color: x.color, value: valueOf(x.metric, b.values[x.metric]), ids: b.values[x.metric].ids })),
     }));
@@ -159,17 +200,20 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
     answer,
     answerNote,
     // כמה מדדים — זה ליד זה; מדד אחד — כרגיל. format: איך להציג ערך של חלק (לפי המדד שלו).
-    sideBySide: s.metrics.length > 1,
-    formats: Object.fromEntries(series.map((x) => [x.label, (v) => formatValue(x.metric, v)])),
+    sideBySide: s.metrics.length > 1 || splitAvg,
+    formats: s.split
+      ? Object.fromEntries(legend.map((l) => [l.label, (v) => formatValue(s.metrics[0], v)]))
+      : Object.fromEntries(series.map((x) => [x.label, (v) => formatValue(x.metric, v)])),
     money: s.metrics.every((m) => showOf(m) === "sum"),
     // סכומים וממוצעים בעמודה אחת לא מתחברים — כל מדד מוצג בפני עצמו.
-    visual: { kind: s.kind, groups, legend: series.map((x) => ({ label: x.label, color: x.color })) },
+    visual: { kind: s.kind, groups, legend },
     side: {
       title: s.compare && prev ? "סיכום והשוואה" : "סיכום",
       rows: totals.map((t) => ({ label: ITEM_BY_ID[t.metric].label, value: formatValue(t.metric, t.value), note: s.compare && prev ? deltaText(t.metric, t.value, t.prev) : "", ids: t.ids })),
     },
     values,
     dims: dimsFor(s.metrics).map((d) => ({ id: d, label: DIM_LABEL(d) })),
+    splits: splitsFor(s.metrics).map((d) => ({ id: d, label: DIM_LABEL(d) })),
   };
 }
 
@@ -178,14 +222,13 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
 const spec = (x) => sanitizeSpec({ ...EMPTY_SPEC, ...x });
 // preset — באיזו תקופה הדוח נפתח (אם לא — התקופה שכבר בחורה).
 export const READY_REPORTS = [
-  { id: "closed_by_source", name: "מאיזה מקור מגיעות הפניות שנסגרות", spec: spec({ metrics: ["closed"], by: "source", kind: "rows" }) },
+  { id: "closed_by_source", name: "מאיזה מקור מגיעות הפניות שנסגרות", spec: spec({ metrics: ["newInquiries", "closedOfNew"], by: "source", kind: "rows" }) },
   { id: "cancelled_monthly", name: "ביטולים לפי חודש, מול התקופה הקודמת", preset: "this_year", spec: spec({ metrics: ["cancelled"], by: "time" }) },
-  { id: "revenue_by_category_q", name: "הכנסות לפי סוג לקוח ברבעון", preset: "this_quarter", spec: spec({ metrics: ["revenue"], by: "category", kind: "rows" }) },
+  { id: "revenue_by_category_q", name: "הכנסות לפי סוג לקוח בכל רבעון", preset: "this_year", spec: spec({ metrics: ["revenue"], by: "time", split: "category", grain: "quarter" }) },
   { id: "inq_vs_held", name: "פניות מול הרצאות לפי חודש", spec: spec({ metrics: ["newInquiries", "held"], by: "time" }) },
   { id: "open_by_stage", name: "פניות פתוחות לפי שלב", spec: spec({ metrics: ["openNow"], by: "oppStage", kind: "rows", compare: false }) },
   { id: "returning", name: "לקוחות חדשים מול חוזרים", spec: spec({ metrics: ["newInquiries"], by: "returning", kind: "rows" }) },
-  { id: "by_source", name: "פניות לפי מקור", spec: spec({ metrics: ["newInquiries", "closed"], by: "source", kind: "rows" }) },
-  { id: "by_category", name: "פניות לפי סוג לקוח", spec: spec({ metrics: ["newInquiries", "closed"], by: "category", kind: "rows" }) },
+  { id: "by_category", name: "פניות לפי סוג לקוח", spec: spec({ metrics: ["newInquiries", "closedOfNew"], by: "category", kind: "rows" }) },
   { id: "rating_by_lecturer", name: "דירוג המרצים במשובים", spec: spec({ metrics: ["rating"], by: "lecturer", kind: "rows" }) },
   { id: "response_time", name: "כמה מהר מרצים עונים", spec: spec({ metrics: ["responseHours"], by: "lecturer", kind: "rows" }) },
   { id: "held_by_lecturer", name: "איך ההרצאות מתחלקות בין המרצים", spec: spec({ metrics: ["held"], by: "lecturer", kind: "rows" }) },
