@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 
 // יעד מגע של 36px, עם שוליים שליליים כדי שהשורה תישאר בגובה של שאר הפרטים.
-const ICON = "-my-2 grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary";
+const ICON = "-mb-1.5 grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary";
 
 // קשר עם הלקוח בראש הפנייה — בכל השלבים. ברירת המחדל: איש הקשר הראשי (★).
 // כשיש כמה אנשי קשר — לחיצה על השם פותחת את הרשימה, והכפתורים פועלים מול מי שנבחר.
@@ -45,11 +45,12 @@ export default function HeaderContact({ opportunityId, fallback }) {
   );
 
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 items-end gap-3">
+      <div className="min-w-0">
       <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
         <User className="h-3 w-3" /> איש קשר
       </span>
-      <div className="mt-0.5 flex items-center gap-2">
+      <div className="mt-0.5 flex items-center">
       {usable.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -71,6 +72,9 @@ export default function HeaderContact({ opportunityId, fallback }) {
       ) : (
         name
       )}
+      </div>
+      </div>
+      {/* האייקונים תמיד בקצה השמאלי של הכותרת, מתחת ל־⋮. */}
       <span className="flex shrink-0 items-center">
         {items.map((it) => (
           <a key={it.key} href={it.href} title={it.label} aria-label={it.label} {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn(ICON, it.cls)}>
@@ -78,7 +82,6 @@ export default function HeaderContact({ opportunityId, fallback }) {
           </a>
         ))}
       </span>
-      </div>
     </div>
   );
 }

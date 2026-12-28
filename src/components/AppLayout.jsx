@@ -143,10 +143,17 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
   );
 }
 
+// הסרגל הצדדי סגור כברירת מחדל ונפתח רק בלחיצה. הבחירה נשמרת במעבר בין מסכים, עד רענון הדף.
+let sidebarCollapsed = true;
+
 export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(sidebarCollapsed);
+  const toggleSidebar = () => {
+    sidebarCollapsed = !collapsed;
+    setCollapsed(sidebarCollapsed);
+  };
   // פעמון ההתראות — לצוות הניהול בלבד.
   const { user } = useAuth();
   const bell = user?.role === "admin" ? <NotificationBell /> : null;
@@ -159,7 +166,7 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
         <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "flex-col justify-center gap-2 px-2 py-3" : "justify-between gap-2 px-5 py-4"}`}>
           {!collapsed && <BrandMark />}
           <button
-            onClick={() => setCollapsed((c) => !c)}
+            onClick={toggleSidebar}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             aria-label={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
             title={collapsed ? "הרחב תפריט" : "צמצם תפריט"}

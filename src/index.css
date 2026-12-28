@@ -455,49 +455,64 @@
 @media (prefers-reduced-motion: reduce) {
   .match-pop, .match-confetti { animation: none; }
 }
-/* עמוד הפנייה — שלושה טורים לפי הרוחב שבאמת פנוי (container query, לא רוחב החלון):
-   צר — טור אחד: העבודה של השלב, ניהול הטיפול, הפרטים.
-   בינוני — העבודה + ניהול הטיפול זה לצד זה, הפרטים מתחת לעבודה.
-   רחב — כמו ב־Salesforce: הפרטים מימין, העבודה באמצע, ניהול הטיפול משמאל ונשאר מול העיניים בגלילה. */
+/* עמוד הפנייה — שלושה טורים קבועים: הפרטים מימין, העבודה באמצע, ניהול הטיפול משמאל.
+   המקום והסדר לא משתנים עם הרוחב; רק הטורים מתרחבים ומצטמצמים (לפי הרוחב שבאמת פנוי, לא רוחב החלון). */
 .inq-cq { container-type: inline-size; }
-.inq-cols { display: grid; gap: 1.25rem; align-items: start; }
-.inq-work { order: 1; }
-.inq-treat { order: 2; }
-.inq-details { order: 3; }
-/* בשלבים 1–2 העבודה היא השלמת הפרטים — במסך צר הם קודמים למרצים. */
-.inq-details-first .inq-details { order: 0; }
-@container (min-width: 860px) {
-  .inq-cols { grid-template-columns: minmax(0, 1fr) 290px; }
-  .inq-treat { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
-  .inq-work, .inq-details { grid-column: 1; }
+.inq-cols {
+  display: grid; align-items: start; gap: 1rem; min-width: 960px;
+  grid-template-columns: clamp(236px, 23cqw, 320px) minmax(0, 1fr) clamp(236px, 21cqw, 300px);
 }
-@container (min-width: 1040px) {
-  .inq-cols { grid-template-columns: 272px minmax(0, 1fr) 256px; gap: 1rem; }
-  .inq-details { grid-column: 1; grid-row: 1; }
-  .inq-work { grid-column: 2; grid-row: 1; }
-  .inq-treat { grid-column: 3; grid-row: 1; }
+/* צר מדי לשלושה טורים: גלילה הצידה, בלי להזיז אזורים. */
+@container (max-width: 959.98px) {
+  .inq-scroll { overflow-x: auto; padding-bottom: 0.75rem; }
 }
-@container (min-width: 1400px) {
-  .inq-cols { gap: 1.25rem; grid-template-columns: 330px minmax(0, 1fr) 310px; }
-}
-@container (min-width: 860px) and (max-width: 1039.98px) {
-  .inq-details-first .inq-details { grid-row: 1; }
-  .inq-details-first .inq-work { grid-row: 2; }
+/* טלפון בלבד: טור אחד — העבודה, ניהול הטיפול, הפרטים. */
+@container (max-width: 520px) {
+  .inq-scroll { overflow-x: visible; }
+  .inq-cols { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .inq-work { order: 1; }
+  .inq-treat { order: 2; }
+  .inq-details { order: 3; }
 }
 
-/* כותרת הפנייה: צר — שם ותפריט ⋮ בשורה, התאים בשורה משלהם. רחב — הכול בשורה אחת עם קווים מפרידים. */
-.inq-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.875rem 1.25rem; }
+/* קפוא בגלילה: כותרת הפנייה תמיד, וניהול הטיפול מתחתיה. overflow-x: hidden של main מבטל הקפאה, ולכן clip — רק בעמוד הזה. */
+main:has(.inq-page) { overflow-x: clip; }
+.inq-page { --inq-top: 3.5rem; }
+.inq-frozen { position: sticky; top: var(--inq-top); z-index: 25; }
+.inq-page [id] { scroll-margin-top: calc(var(--inq-top) + 9rem); }
+@media (min-width: 1024px) { .inq-page { --inq-top: 0px; } }
+@container (min-width: 960px) {
+  .inq-treat { position: sticky; top: calc(var(--inq-top) + 8.5rem); }
+}
+
+/* כותרת הפנייה: שתי שורות קבועות בכל רוחב. איש הקשר והאייקונים בקצה השמאלי, מתחת ל־⋮. */
+.inq-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.625rem 1.25rem; }
 .inq-head-title { grid-column: 1; grid-row: 1; }
 .inq-head-menu { grid-column: 2; grid-row: 1; }
-.inq-head-cells { grid-column: 1 / -1; grid-row: 2; }
-@container (min-width: 1080px) {
-  .inq-head { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .inq-head-cells { grid-column: 2; grid-row: 1; flex-wrap: nowrap; column-gap: 1.25rem; }
-  .inq-head-menu { grid-column: 3; }
-  .inq-cell { border-inline-start: 1px solid hsl(var(--border) / 0.7); padding-inline-start: 1.25rem; }
+.inq-head-cells { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid hsl(var(--border) / 0.6); padding-top: 0.625rem; }
+.inq-head-contact { margin-inline-start: auto; }
+@container (max-width: 520px) {
+  .inq-head-cells { flex-wrap: wrap; row-gap: 0.5rem; }
 }
 
-/* סרגל השלבים: רחב — השם ליד העיגול. בינוני — השם מתחת לעיגול, בשתי שורות אם צריך, בלי קיצוץ. טלפון — עיגולים בלבד. */
+/* אזור המרצים: אותן עמודות בכל השורות ובכותרת — מרצה · ערכים · הרצאות · קשר · פעולה · ⋮. */
+.lec-area { container-type: inline-size; }
+.lec-row { display: grid; align-items: center; column-gap: 0.375rem; padding: 0.625rem 0.75rem; }
+.lec-req { grid-template-columns: minmax(0, 1fr) 54px 44px 112px 24px; }
+.lec-pick { grid-template-columns: 20px minmax(0, 1fr) 72px 52px 24px; column-gap: 0.625rem; }
+/* אין מקום לעמודת פעולה: הכפתור מתחת לשם. */
+.lec-act { grid-column: 1 / -1; padding-inline-start: 46px; margin-top: 0.375rem; }
+.lec-act:empty { display: none; }
+.lec-menu { grid-row: 1; grid-column: -2 / -1; }
+@container (min-width: 620px) {
+  .lec-row { column-gap: 0.875rem; padding-inline: 1rem; }
+  .lec-req { grid-template-columns: minmax(0, 1fr) 72px 56px 120px 84px 24px; }
+  .lec-pick { grid-template-columns: 20px minmax(0, 1fr) 90px 70px 24px; }
+  .lec-act, .lec-act:empty { display: block; grid-column: auto; padding: 0; margin: 0; }
+}
+.lec-area .contact-icon { width: 28px; height: 28px; }
+
+/* סרגל השלבים: השם תמיד מתחת לעיגול, בשתי שורות אם צריך, בלי קיצוץ. טלפון — עיגולים בלבד. */
 .inq-step { align-items: flex-start; }
 .inq-step-btn { flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
 .inq-step-label { display: none; }
@@ -505,9 +520,4 @@
 @container (min-width: 560px) {
   .inq-step-label { display: block; max-width: 5.5rem; }
   .inq-step-current { display: none; }
-}
-@container (min-width: 1160px) {
-  .inq-step-btn { flex-direction: row; align-items: center; gap: 0.5rem; text-align: start; }
-  .inq-step-label { max-width: none; white-space: nowrap; }
-  .inq-step-line { margin-inline: 0.5rem; }
 }

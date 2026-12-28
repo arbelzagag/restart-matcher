@@ -456,8 +456,8 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "order", title: "פרטי ההזמנה", tone: "sales", body: fieldsBlock,
     action: completed && <OriginalFormLink answers={opportunity.formAnswers || []} />,
   };
-  // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
-  const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
+  // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת בתוך הכרטיס, לפי השלב.
+  const lecturersArea = lecturersBlock && { key: "lecturers", body: lecturersBlock };
   // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
   const replaceLecturer = () => setSwapping("button");
   // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
@@ -546,7 +546,7 @@ export default function InquiryWorkspace({ opportunity }) {
   const workAreas = isNew ? [orderArea] : [first, ...rest].filter((a) => a && a.key !== "order");
 
   return (
-    <div className="mx-auto max-w-[1640px] px-4 py-5 sm:px-5 md:px-8">
+    <div className="inq-page mx-auto max-w-[1640px] px-4 py-5 sm:px-5 md:px-8">
       <InquiryHeader
         opportunityId={isNew ? undefined : opportunity?.id}
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
@@ -580,11 +580,11 @@ export default function InquiryWorkspace({ opportunity }) {
 
       {/* שלושה טורים קבועים, כמו בעמוד רשומה ב־Salesforce: כרטיסים לבנים על רקע העמוד, כל כרטיס בגובה התוכן שלו.
           מימין הלקוח ופרטי ההרצאה · באמצע העבודה של השלב · משמאל ניהול הטיפול, שנשאר מול העיניים בגלילה.
-          מסך בינוני: העבודה מימין וניהול הטיפול משמאל, והפרטים יורדים מתחת לעבודה. מסך צר: הכול בטור אחד —
-          קודם העבודה של השלב, אחריה ניהול הטיפול, ובסוף הפרטים. */}
-      {/* הפריסה לפי הרוחב שבאמת פנוי לעמוד (גם כשהתפריט הצדדי פתוח) — ראו inq-cols ב־index.css. */}
+          הסדר והמקום קבועים בכל רוחב, גם כשהתפריט הצדדי נפתח ונסגר: רק הרוחב משתנה, ובעיקר של האמצע.
+          צר מדי לשלושה טורים — גוללים הצידה, ושום אזור לא עובר מקום. רק בטלפון הכול בטור אחד. ראו inq-cols ב־index.css. */}
       <div className="inq-cq mt-4">
-      <div className={isNew ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : cn("inq-cols", stageNum <= 2 && "inq-details-first")}>
+      <div className="inq-scroll">
+      <div className={isNew ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : "inq-cols"}>
         {detailsColumn && <div className="inq-details min-w-0">{detailsColumn}</div>}
 
         <div className="inq-work rise-anim min-w-0 space-y-3" style={{ animationDelay: "0.08s" }}>
@@ -634,6 +634,7 @@ export default function InquiryWorkspace({ opportunity }) {
             cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
           />
         </div>
+      </div>
       </div>
       </div>
 

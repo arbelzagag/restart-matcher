@@ -21,8 +21,8 @@ function Cell({ icon: Icon, label, children, className }) {
 }
 
 // כותרת הפנייה: חזרה (אייקון), שם הארגון ומתחתיו מספר הפנייה, המקור וכרטיס הלקוח.
-// אחריהם שורת תאים: איש קשר (עם וואטסאפ / חיוג / מייל) · מועד · מיקום, ובקצה תפריט ⋮.
-// מתחת: סרגל השלבים, ושורת הצעד הבא (nextStep). במסך צר התאים יורדים לשורה משלהם.
+// תמיד שתי שורות, באותו סדר בכל רוחב: למעלה השם ותפריט ⋮; מתחת מועד · מיקום, ובקצה השמאלי איש הקשר עם וואטסאפ / חיוג / מייל.
+// הכותרת קפואה בגלילה (inq-frozen). מתחתיה: סרגל השלבים, ושורת הצעד הבא (nextStep).
 // מיקום: הרצאה וירטואלית — ״הרצאה מקוונת״ בלי כתובת; פיזית בלי מיקום — ״טרם נקבע״.
 export default function InquiryHeader({
   opportunityId, title, number, date, time, format, location, source, formAnswers = [], submittedAt, accountId, contact,
@@ -58,7 +58,7 @@ export default function InquiryHeader({
   return (
     <>
       {/* במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:me-12). */}
-      <header className="inq-cq rise-anim rounded-2xl border border-border bg-card px-5 py-4 shadow-[0_4px_18px_rgba(16,24,58,0.05)]">
+      <header className="inq-cq inq-frozen rise-anim rounded-2xl border border-border bg-card px-5 py-3 shadow-[0_4px_18px_rgba(16,24,58,0.05)]">
         <div className="inq-head lg:me-12">
           <div className="inq-head-title flex min-w-0 items-center gap-3">
             <Link
@@ -70,7 +70,7 @@ export default function InquiryHeader({
               <ArrowRight className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
-              <h1 className="truncate text-[24px] font-bold leading-tight tracking-tight text-foreground">{title}</h1>
+              <h1 title={title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">{title}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
                 {number && <span className="font-semibold tabular-nums">פנייה {number}</span>}
                 {sourceTag}
@@ -88,8 +88,7 @@ export default function InquiryHeader({
             </div>
           </div>
 
-          <div className="inq-head-cells flex min-w-0 flex-wrap items-start gap-x-7 gap-y-3">
-            {contact && <div className="inq-cell min-w-0">{contact}</div>}
+          <div className="inq-head-cells flex min-w-0 items-start gap-x-7">
             <Cell icon={CalendarDays} label={stageNum >= 5 ? "מועד ההרצאה" : "מועד מבוקש"}>
               {date ? (
                 <span className="whitespace-nowrap tabular-nums">
@@ -105,11 +104,12 @@ export default function InquiryHeader({
                 </span>
               )}
             </Cell>
-            <Cell icon={PlaceIcon} label="מיקום" className="max-w-[240px]">
+            <Cell icon={PlaceIcon} label="מיקום" className="max-w-[320px]">
               <span title={place || undefined} className={cn("block truncate", !place && "font-normal text-muted-foreground")}>
                 {place || "טרם נקבע"}
               </span>
             </Cell>
+            {contact && <div className="inq-head-contact min-w-0">{contact}</div>}
           </div>
           {opportunityId && (
             <div className="inq-head-menu">
