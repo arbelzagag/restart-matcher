@@ -1,10 +1,29 @@
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeftRight, Loader2, Pencil, Plus, Send, MessageCircle, X } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Loader2, Pencil, Plus, RotateCcw, Send, MessageCircle, Undo2, X } from "lucide-react";
 import { adminInquiryLog } from "@/lib/inquiry-log-fns";
+import { STAGES } from "@/lib/stages";
 
 const ICON = { created: Plus, stage: ArrowLeftRight, field: Pencil, request: Send, answer: MessageCircle };
+const QUIET = "bg-muted text-muted-foreground";
+const numOf = (label) => STAGES.find((s) => s.label === label)?.num;
+
+// מעבר שלב בולט מיד ביומן: קדימה — ירוק, חזרה לשלב קודם — ענבר, סגירה — אפור כהה, פתיחה מחדש — כחול.
+// הצבע לא לבד: גם האייקון והמילה הראשונה (״עברה״ / ״חזרה״) שונים. שם שלב ישן שלא מוכר — מודגש בלי כיוון.
+function look(e) {
+  const plain = { Icon: ICON[e.kind] || Pencil, tone: QUIET, text: e.text };
+  if (e.kind !== "stage") return plain;
+  if (e.text === "הפנייה נסגרה") return { Icon: X, tone: "bg-foreground/75 text-background", text: e.text, strong: true };
+  if (e.text.startsWith("הפנייה נפתחה מחדש")) return { Icon: RotateCcw, tone: "bg-signal-alt text-background", text: e.text, strong: true };
+  const [, from, to] = e.text.match(/^עברה מ«(.+)» ל«(.+)»$/) || [];
+  if (!to) return plain;
+  const a = numOf(from);
+  const b = numOf(to);
+  if (!a || !b) return { ...plain, strong: true };
+  if (b < a) return { Icon: Undo2, tone: "bg-signal-pending text-background", text: `חזרה מ«${from}» ל«${to}»`, strong: true };
+  return { Icon: ArrowLeft, tone: "bg-signal-ok text-background", text: e.text, strong: true };
+}
 const dayOf = (at) => String(at).slice(0, 10).split("-").reverse().join("/");
 const timeOf = (at) => String(at).slice(11, 16);
 
@@ -49,12 +68,12 @@ export default function ActivityLogPanel({ opportunityId, open, onOpenChange }) 
                 <h3 className="pb-1.5 pt-4 text-[12px] font-semibold text-muted-foreground"><span dir="ltr" className="tabular-nums">{g.day}</span></h3>
                 <ol className="space-y-1">
                   {g.items.map((e) => {
-                    const Icon = ICON[e.kind] || Pencil;
+                    const { Icon, tone, text, strong } = look(e);
                     return (
                       <li key={e.key} className="flex items-start gap-2.5 py-1.5">
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Icon className="h-3 w-3" /></span>
+                        <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="h-3 w-3" aria-hidden="true" /></span>
                         <div className="min-w-0">
-                          <p className="text-[13.5px] text-foreground">{e.text}</p>
+                          <p className={`text-[13.5px] text-foreground ${strong ? "font-semibold" : ""}`}>{text}</p>
                           <p className="text-[12px] text-muted-foreground">{e.who ? `${e.who} · ` : ""}<span dir="ltr" className="tabular-nums">{timeOf(e.at)}</span></p>
                         </div>
                       </li>
