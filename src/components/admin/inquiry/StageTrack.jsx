@@ -1,10 +1,10 @@
-import { Check, ChevronLeft, Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { STAGES, stageByNum } from "@/lib/stages";
 import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
 // סרגל השלבים: למעלה שלוש קבוצות-העל בצבעי הלוח הראשי — קו מקצה לקצה והשם במרכזו, מעל שני השלבים של הקבוצה.
-// מתחתן ששת השלבים הממוספרים, וביניהם קו עם חץ עדין לכיוון השלב הבא.
+// מתחתן ששת השלבים הממוספרים, מחוברים בקו דק.
 // שלב שהושלם — ✓ בצבע הקבוצה · השלב הנוכחי — עיגול מלא · שלב עתידי — עיגול אפור מתאר.
 // onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 // lockBefore — שלבים לתצוגה בלבד (הרצאה שהתקיימה: בלי חזרה חופשית לשלבים 1–4).
@@ -69,10 +69,7 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                           </span>
                         </button>
                         {s.num < STAGES.length && (
-                          <span aria-hidden="true" className={cn("inq-step-line flex items-center", si === 1 && "inq-step-line-far", s.num < current ? fam.text : "text-muted-foreground/40")}>
-                            <span className="h-[2px] min-w-0 flex-1 rounded-full bg-current" />
-                            <ChevronLeft className="-ms-[9px] h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
-                          </span>
+                          <span aria-hidden="true" className={cn("inq-step-line rounded-full", si === 1 && "inq-step-line-far", s.num < current ? fam.dot : "bg-border")} />
                         )}
                       </li>
                     );

@@ -544,7 +544,7 @@ main:has(.inq-page) { overflow-x: clip; }
 .inq-step-label { display: none; }
 /* הקו נמתח ממרכז העיגול למרכז העיגול הבא; far — חוצה גם את הרווח בין הקבוצות. */
 .inq-steps { --step-gap: 19px; --fam-gap: 0.75rem; }
-.inq-step-line { position: absolute; top: 8px; height: 14px; inset-inline-start: calc(50% + var(--step-gap)); width: calc(100% - 2 * var(--step-gap)); pointer-events: none; }
+.inq-step-line { position: absolute; top: 14px; height: 2px; inset-inline-start: calc(50% + var(--step-gap)); width: calc(100% - 2 * var(--step-gap)); pointer-events: none; }
 .inq-step-line-far { width: calc(100% - 2 * var(--step-gap) + var(--fam-gap)); }
 @media (min-width: 640px) { .inq-steps { --fam-gap: 1rem; } }
 /* שם הקבוצה: קו משני צדיו. בטלפון אין מקום לצדדים — קו אחד מלא מתחת לשם. */
