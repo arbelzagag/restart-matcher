@@ -4,6 +4,9 @@ import { ArrowRight, CalendarDays, ChevronLeft, Clock, Globe, MapPin, Phone, Vid
 import StageTrack from "./StageTrack";
 import FormAnswersPanel from "./FormAnswersPanel";
 import { InquiryMenu, PhoneSourceTag } from "./InquiryMenu";
+import ReturnedTag from "@/components/admin/ReturnedTag";
+import { useQuery } from "@tanstack/react-query";
+import { adminReturnedAt } from "@/lib/inquiry-log-fns";
 import { cn } from "@/lib/utils";
 
 const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
@@ -30,6 +33,12 @@ export default function InquiryHeader({
   stageNum, onSelectStage, lockBefore, busy, pendingStage, urgency, closedNotice, nextStep,
 }) {
   const { pathname } = useLocation();
+  // השלב והסגירה במפתח — כדי שהתג יופיע מיד אחרי החזרה, בלי רענון.
+  const { data: returned } = useQuery({
+    queryKey: ["lectures", "returned", opportunityId, stageNum, !!closedNotice],
+    queryFn: () => adminReturnedAt({ data: { opportunityId } }),
+    enabled: !!opportunityId,
+  });
   const fromSite = source === "website";
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
@@ -88,6 +97,7 @@ export default function InquiryHeader({
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
                 <InquiryNumber number={number} className="font-semibold" />
                 {sourceTag}
+                <ReturnedTag at={returned?.at} />
               </div>
             </div>
           </div>

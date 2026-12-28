@@ -5,6 +5,7 @@ import SignalText from "@/components/SignalText";
 import { LECTURE_KINDS } from "@/lib/lectures";
 import { formatDateLong, parseDate } from "@/lib/lecturer-format";
 import { cn } from "@/lib/utils";
+import ReturnedTag from "@/components/admin/ReturnedTag";
 import RestoreLectureButton from "./RestoreLectureButton";
 
 const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
@@ -57,6 +58,7 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
                 {kind.label}
               </span>
             )}
+            <ReturnedTag at={l.returnedAt} />
           </span>
           <span className={cn("mt-0.5 block truncate text-[13.5px]", l.topic ? "text-board-ink" : "text-board-muted")}>
             <span className="sr-only">נושא: </span>

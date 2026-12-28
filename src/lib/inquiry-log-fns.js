@@ -5,12 +5,23 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
+import { returnedMap } from "@/lib/returned.server";
 import { isSystemNote } from "@/lib/system-notes";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const SOURCE = { website: "מטופס האתר", phone: "טלפונית" };
 // UTC (עם או בלי Z) ← שעון ישראל בלי אזור זמן, כמו event_at ביומן.
 const il = (s) => (s ? nowIL(toDate(s)) : "");
+
+// מתי הפנייה הוחזרה לטיפול אחרי שנסגרה (לתג ״הוחזרה״ בראש הפנייה). ריק = לא הוחזרה.
+export const adminReturnedAt = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ opportunityId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    if (context.user.role !== "admin") throw Object.assign(new Error("Forbidden"), { status: 403 });
+    const E = context.getBase44().asServiceRole.entities;
+    return { at: (await returnedMap(E, [data.opportunityId])).get(data.opportunityId) || "" };
+  });
 
 export const adminInquiryLog = createServerFn({ method: "GET" })
   .middleware([requireUser])

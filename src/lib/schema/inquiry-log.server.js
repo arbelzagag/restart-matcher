@@ -35,6 +35,8 @@ const FIELDS = {
   close_note: ["הערת סגירה"],
   not_held_reason: ["סיבה שההרצאה לא התקיימה", (v) => labelOf("not_held_reason", v)],
 };
+// הנוסח משמש גם לזיהוי פנייה שהוחזרה (returned.server.js).
+export const REOPENED_TEXT = "הפנייה נפתחה מחדש";
 const NOTE_ONLY = { internal_notes: "ההערות עודכנו", client_notes: "בקשות הלקוח עודכנו" };
 const SOURCE = { website: "מטופס האתר", phone: "טלפונית" };
 
@@ -58,7 +60,7 @@ export async function logInquiryChange({ db, isCreate, before, rec, patch, chang
     } else {
       const from = stageLabel(before);
       const to = stageLabel(rec);
-      if (from !== to) rows.push({ kind: "stage", text: to === "סגורה" ? "הפנייה נסגרה" : from === "סגורה" ? `הפנייה נפתחה מחדש ב«${to}»` : `עברה מ«${from}» ל«${to}»` });
+      if (from !== to) rows.push({ kind: "stage", text: to === "סגורה" ? "הפנייה נסגרה" : from === "סגורה" ? `${REOPENED_TEXT} ב«${to}»` : `עברה מ«${from}» ל«${to}»` });
       if (changed("call_completed_at") && rec.call_completed_at) rows.push({ kind: "field", text: "סומן «השיחה התקיימה»" });
       if (changed("assigned_lecturer_id")) {
         const [a, b] = await Promise.all([db.get("Lecturer", before.assigned_lecturer_id), db.get("Lecturer", rec.assigned_lecturer_id)]);

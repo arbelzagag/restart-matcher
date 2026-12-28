@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowDownUp, Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination } from "@/components/Pagination";
 import { adminLecturesArchive } from "@/lib/lectures-fns";
 import { CLOSE_GROUPS, lossOptions } from "@/lib/close-reasons";
@@ -12,9 +12,8 @@ import LecturesList from "./LecturesList";
 // גודל עמוד קבוע — 25 הרצאות. כל עמוד נטען מהשרת בנפרד (בלי מגבלת 500 ובלי לטעון את כל המאגר).
 const PAGE_SIZE = 25;
 const ALL = "all";
-const GROUPS = [{ key: ALL, label: "הכול" }, ...CLOSE_GROUPS];
-// מסננים שמאחורי הכפתור ״סינון״.
-const PANEL = ["from", "to", "format", "reason", "sort"];
+// מסננים שמאחורי הכפתור ״עוד סינון״.
+const PANEL = ["from", "to", "format", "sort"];
 const FORMATS = [
   { value: "all", label: "כל אופני ההרצאה" },
   { value: "physical", label: "פיזית" },
@@ -25,8 +24,8 @@ const SORTS = [
   { value: "asc", label: "מהישנה לחדשה" },
 ];
 
-// לשונית ״התקיימו״ או ״לא יצאו לפועל״ (tab: held / fallen). חיפוש גלוי תמיד; ב״לא יצאו לפועל״ גם קבוצות הסיבות.
-// תאריכים, אופן, סיבה ומיון — מאחורי ״סינון״, כדי שהמסך יישאר נקי. המרצים — בסרגל העליון.
+// לשונית ״התקיימו״ או ״לא יצאו לפועל״ (tab: held / fallen). חיפוש גלוי תמיד; ב״לא יצאו לפועל״ גם ״למה נפלה״ — בחירה אחת לכל הסיווגים.
+// תאריכים, אופן ומיון — מאחורי ״עוד סינון״, כדי שהמסך יישאר נקי. המרצים — בסרגל העליון.
 // כל שינוי במסנן מחזיר לעמוד 1. f — המסננים (נשמרים במצב המסך); onChange(patch).
 export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf, today, onOpen }) {
   const fallen = tab === "fallen";
@@ -70,10 +69,9 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
     if (data && f.page > pageCount) set({ page: pageCount });
   }, [data, pageCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtered = active > 0 || !!f.q || f.group !== ALL;
+  const filtered = active > 0 || !!f.q || f.group !== ALL || f.reason !== ALL;
   const noun = fallen ? { one: "פנייה", many: "פניות" } : { one: "הרצאה", many: "הרצאות" };
   const clear = () => onChange(DEFAULT_FILTERS);
-  const shownGroups = CLOSE_GROUPS.filter((g) => f.group === ALL || g.key === f.group);
   const goPage = (page) => {
     onChange({ page });
     topRef.current?.scrollIntoView({ block: "start" });
@@ -95,7 +93,7 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
               className="h-9 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary sm:w-72"
             />
           </div>
-          {fallen && <Chips options={GROUPS} value={f.group} onChange={(group) => set({ group, reason: ALL })} label="למה לא יצאו לפועל" />}
+          {fallen && <ReasonPick group={f.group} reason={f.reason} onChange={set} />}
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -107,7 +105,7 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            סינון{active ? ` (${active})` : ""}
+            עוד סינון{active ? ` (${active})` : ""}
           </button>
         </div>
 
@@ -115,15 +113,6 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
           <DateField label="מתאריך" value={f.from} max={f.to || undefined} onChange={(from) => set({ from })} />
           <DateField label="עד תאריך" value={f.to} min={f.from || undefined} onChange={(to) => set({ to })} />
           <Pick label="אופן ההרצאה" value={f.format} options={FORMATS} onChange={(format) => set({ format })} width="w-[160px]" />
-          {fallen && (
-            <Pick
-              label="סיבה"
-              value={f.reason}
-              options={[{ value: ALL, label: "כל הסיבות" }, ...shownGroups.flatMap(lossOptions)]}
-              onChange={(reason) => set({ reason })}
-              width="w-[210px]"
-            />
-          )}
           <Pick label="מיון" icon={ArrowDownUp} value={f.sort} options={SORTS} onChange={(sort) => set({ sort })} width="w-[170px]" />
           {filtered && (
             <button
@@ -180,24 +169,29 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
   );
 }
 
-function Chips({ options, value, onChange, label }) {
+// ״למה נפלה״: כל הסיווגים בבחירה אחת — קבוצה שלמה (g:client) או סיבה אחת בתוכה.
+function ReasonPick({ group, reason, onChange }) {
+  const value = reason !== ALL ? reason : group !== ALL ? `g:${group}` : ALL;
+  const pick = (v) => onChange(v.startsWith("g:") ? { group: v.slice(2), reason: ALL } : { group: ALL, reason: v });
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-0.5">
-      {options.map(({ key, label: text }) => (
-        <button
-          key={key}
-          type="button"
-          onClick={() => onChange(key)}
-          aria-pressed={value === key}
-          className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            value === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
-          )}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
+    <Select value={value} onValueChange={pick} dir="rtl">
+      <SelectTrigger aria-label="למה נפלה" className={cn("h-9 w-full rounded-lg bg-card text-[13.5px] sm:w-[250px]", value !== ALL && "border-primary font-semibold")}>
+        <span className="flex min-w-0 items-center gap-1.5 truncate">
+          <span className="text-muted-foreground">למה נפלה:</span>
+          <SelectValue />
+        </span>
+      </SelectTrigger>
+      <SelectContent dir="rtl">
+        <SelectItem value={ALL}>כל הסיבות</SelectItem>
+        {CLOSE_GROUPS.map((g) => (
+          <SelectGroup key={g.key}>
+            <SelectLabel className="text-[12px] text-muted-foreground">{g.label}</SelectLabel>
+            {g.reasons.length > 1 && <SelectItem value={`g:${g.key}`}>{g.key === "client" ? "כל הסיבות של הלקוח" : "כל הסיבות אצלנו"}</SelectItem>}
+            {lossOptions(g).map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+          </SelectGroup>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

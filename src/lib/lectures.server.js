@@ -6,6 +6,7 @@
 // (process.server.js: assigned / completed / not_held), ולכן המיון והסינון לפי תאריך נעשים עליו.
 import { labelOf } from "@/lib/enum-labels";
 import { CLOSE_GROUPS, LOSS_REASONS } from "@/lib/close-reasons";
+import { returnedMap } from "@/lib/returned.server";
 import { SCOPE_ENABLED, SHOWN_ORGS, SHOWN_FROM } from "@/lib/display-scope";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -117,7 +118,7 @@ async function searchOr(E, q) {
 
 // kind: planned / held / cancelled (״לא יצאה לפועל״, בכל שלב). statusKey: הסטטוס התפעולי, או did_not_happen.
 // המועד: של הרצאה — המאושר; של מה שנפל — המאושר אם נקבע, ואחרת המבוקש.
-function lectureView(o, orgOf) {
+function lectureView(o, orgOf, returned) {
   const fallen = isFallen(o);
   return {
     id: o.id,
@@ -135,15 +136,17 @@ function lectureView(o, orgOf) {
     actualAttendees: o.actual_attendees ?? null,
     reason: !fallen ? "" : o.operational_status === "not_held" ? labelOf("not_held_reason", o.not_held_reason) : labelOf("loss_reason", o.loss_reason),
     fellAt: fallen ? fellAt(o) : "",
+    returnedAt: returned.get(o.id) || "",
     closeNote: fallen ? o.close_note || "" : "",
   };
 }
 
-async function withOrgs(E, rows) {
+// returned — Map של פניות שהוחזרו (רק ברשימות; היומן לא מציג את הסימון).
+async function withOrgs(E, rows, returned = new Map()) {
   const ids = [...new Set(rows.map((o) => o.account_id).filter(Boolean))];
   const accounts = ids.length ? rowsOf(await E.Account.filter({ id: { $in: ids } }, { limit: ids.length })) : [];
   const orgOf = new Map(accounts.map((a) => [a.id, a.account_name]));
-  return rows.map((o) => lectureView(o, orgOf));
+  return rows.map((o) => lectureView(o, orgOf, returned));
 }
 
 const BATCH = 500;
@@ -191,7 +194,8 @@ async function heldPage(service, { page, pageSize, lecturerIds, from, to, format
     E.Opportunity.count(query),
     E.Opportunity.filter(query, `${sort === "asc" ? "" : "-"}confirmed_datetime`, pageSize, (page - 1) * pageSize, FIELDS),
   ]);
-  return { items: await withOrgs(E, rowsOf(rows)), total };
+  const items = rowsOf(rows);
+  return { items: await withOrgs(E, items, await returnedMap(E, items.map((o) => o.id))), total };
 }
 
 // למה שנפל אין שדה מועד אחד (מאושר בחלק, מבוקש באחר), ולכן המיון, טווח התאריכים והחלוקה לעמודים נעשים כאן,
@@ -212,7 +216,8 @@ async function fallenPage(service, { page, pageSize, lecturerIds, from, to, form
     .map((o) => ({ o, day: dayOf(o) }))
     .filter(({ day }) => (!from || day >= from) && (!to || (day && day <= to)))
     .sort((a, b) => (!a.day || !b.day ? (a.day ? -1 : b.day ? 1 : 0) : dir * a.day.localeCompare(b.day)));
-  return { items: await withOrgs(E, list.slice((page - 1) * pageSize, page * pageSize).map((x) => x.o)), total: list.length };
+  const items = list.slice((page - 1) * pageSize, page * pageSize).map((x) => x.o);
+  return { items: await withOrgs(E, items, await returnedMap(E, items.map((o) => o.id))), total: list.length };
 }
 
 // המונים שעל הלשוניות — בלי מסננים, באותו היקף תצוגה.
