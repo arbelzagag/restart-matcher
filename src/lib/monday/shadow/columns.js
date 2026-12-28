@@ -17,6 +17,7 @@ import {
   readStatus,
   readText,
   sameEmail,
+  sameList,
   sameSet,
   sameText,
   toE164,
@@ -185,7 +186,8 @@ export const relationField = (field, label, col, nameOf, opts = {}) => ({
     const name = nameKey(nameOf(r, ctx));
     return { value: name ? [name] : null, shown: name || null };
   },
-  same: (a, b) => (blank(a) && blank(b)) || sameSet(a, b),
+  // סופרים כפילויות: שני פריטים מקושרים עם אותו שם הם הבדל, והסנכרון משאיר פריט אחד.
+  same: (a, b) => (blank(a) && blank(b)) || sameList(a, b),
   ...opts,
 });
 

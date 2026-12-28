@@ -164,6 +164,13 @@ export const sameText = (a, b) => textKey(a) === textKey(b);
 export const sameEmail = (a, b) => emailKey(a) === emailKey(b);
 export const sameName = (a, b) => nameKey(a) === nameKey(b);
 export const sameValue = (a, b) => (blank(a) && blank(b)) || a === b;
+// כמו sameSet, אבל סופר כפילויות: ["אבי", "אבי"] שונה מ-["אבי"] (שני פריטים מקושרים עם אותו שם).
+export const sameList = (a, b) => {
+  const x = [...(a || [])].sort();
+  const y = [...(b || [])].sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+
 export const sameSet = (a, b) => {
   const x = new Set(a || []);
   const y = new Set(b || []);
