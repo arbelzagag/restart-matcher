@@ -27,7 +27,7 @@ function boardLine(r) {
   if (r.toMonday) parts.push(`${r.toMonday} שדות ל-Monday`);
   if (r.toBase44) parts.push(`${r.toBase44} שדות ל-Base44`);
   if (r.created) parts.push(`${r.created} פריטים חדשים`);
-  if (r.createsWaiting) parts.push(`עוד ${r.createsWaiting} פריטים ייווצרו בלחיצה הבאה`);
+  if (r.createsWaiting) parts.push(`עוד ${r.createsWaiting} פריטים ממתינים ליצירה — ייווצרו בלחיצות הבאות`);
   if (r.notAttempted) parts.push(`${r.notAttempted} לא הספיקו — לחצו שוב`);
   if (r.failed.length) parts.push(`${r.failed.length} נכשלו (${r.failed[0].name || ""}: ${r.failed[0].error})`);
   if (r.createError) parts.push(`יצירת פריטים: ${r.createError}`);
