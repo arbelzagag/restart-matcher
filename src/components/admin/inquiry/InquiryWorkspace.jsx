@@ -618,9 +618,6 @@ export default function InquiryWorkspace({ opportunity }) {
         </div>
 
         <div className={cn("inq-treat min-w-0 space-y-2.5", isNew && "lg:sticky lg:top-4")}>
-          <WorkspaceHeading id="treatment-heading" tone="primary">
-            ניהול הטיפול
-          </WorkspaceHeading>
           <ContextPanel
             openOf={sectionOpen}
             toggle={toggleSection}
