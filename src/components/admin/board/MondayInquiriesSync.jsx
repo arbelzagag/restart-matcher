@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { syncInquiriesWithMonday } from "@/lib/monday-fns";
 import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import { MondayStuckChip, MondayStuckDialog, stuckTitle } from "@/components/admin/board/MondayStuckNotice";
+import { problemLine } from "@/lib/monday/stuck";
 import FeedbackDuplicatesButton from "@/components/admin/board/FeedbackDuplicatesDialog";
 import { markMondaySynced, pollOnce, retryFeedbackOnce, POLL_MS } from "@/lib/monday-catch-up";
 
@@ -24,6 +26,9 @@ function linesOf(r, done) {
 export default function MondayInquiriesSync() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
+  // שורות ממאנדי שלא נכנסו למערכת (מהבדיקה האחרונה) — מוצגות כתווית בסרגל ורשימה מלאה.
+  const [stuck, setStuck] = useState([]);
+  const [stuckOpen, setStuckOpen] = useState(false);
   const { reload } = useOpportunityStore();
 
   // בדיקה כל דקה מה השתנה במאנדי (רק אחרי שכבר הורץ כאן סנכרון ידני). הלוח מתעדכן לבד מהשינויים.
@@ -32,9 +37,16 @@ export default function MondayInquiriesSync() {
     let warned = false;
     const tick = () => pollOnce()
       .then((problems) => {
-        if (problems?.length && !warned) {
+        if (problems === null) return;
+        setStuck(problems);
+        if (problems.length && !warned) {
           warned = true;
-          toast.warning("חלק מהשינויים במאנדי לא נקלטו", { description: `${problems[0].name}: ${problems[0].message}` });
+          toast.warning(stuckTitle(problems.length), {
+            description: problemLine(problems[0]),
+            classNames: { description: "!text-foreground !opacity-100" },
+            action: { label: "פירוט", onClick: () => setStuckOpen(true) },
+            duration: 15000,
+          });
         }
       })
       .catch(() => null)
@@ -63,9 +75,15 @@ export default function MondayInquiriesSync() {
       markMondaySynced("inquiries");
       await reload();
       setPreview(null);
-      const problems = [...r.rejected, ...r.failed];
+      setStuck(r.failed);
       const summary = linesOf(r, true).join(" · ") || "הכול כבר מסונכרן";
-      if (problems.length) toast.warning("הסנכרון הושלם חלקית", { description: `${summary} — ${problems[0].name}: ${problems[0].message}` });
+      if (r.failed.length) {
+        toast.warning("הסנכרון הושלם חלקית", {
+          description: `${summary} — ${problemLine(r.failed[0])}`,
+          classNames: { description: "!text-foreground !opacity-100" },
+          action: { label: "פירוט", onClick: () => setStuckOpen(true) },
+        });
+      } else if (r.rejected.length) toast.warning("הסנכרון הושלם חלקית", { description: `${summary} — ${r.rejected[0].name}: ${r.rejected[0].message}`, classNames: { description: "!text-foreground !opacity-100" } });
       else toast.success("הפניות סונכרנו עם מאנדי", { description: summary });
       if (r.live && !r.live.connected) toast.warning("העדכונים המיידיים ממאנדי לא חוברו", { description: r.live.message });
     } catch (error) {
@@ -83,6 +101,8 @@ export default function MondayInquiriesSync() {
         סנכרון עם מאנדי
       </button>
       <FeedbackDuplicatesButton />
+      <MondayStuckChip count={stuck.length} onOpen={() => setStuckOpen(true)} />
+      <MondayStuckDialog problems={stuck} open={stuckOpen} onOpenChange={setStuckOpen} />
       <Dialog open={!!preview} onOpenChange={(open) => !open && !busy && setPreview(null)}>
         <DialogContent className="max-w-[460px]">
           <DialogHeader>
