@@ -1,7 +1,8 @@
 // העדפות מסך הדוחות — נשמרות בדפדפן (localStorage), כמו העדפות הלוח. בלי שדות חדשים במסד.
-// כוללות: התקופה, המסננים, תחילת השנה, והדוחות ששמרו ("הדוחות שלי": שאלה + "הצג לפי" + סוג גרף).
+// כוללות: התקופה, המסננים, תחילת השנה, והדוחות ששמרו ("הדוחות שלי": שאלה + "הצג לפי" + סוג גרף, או ״דוח משלך״).
 import { PRESET_IDS, EMPTY_FILTERS } from "@/lib/reports";
 import { QUESTION_BY_ID } from "@/lib/report-questions";
+import { sanitizeSpec } from "@/lib/report-builder";
 
 const KEY = "restart:reports:v2";
 const MAX_SAVED = 30;
@@ -14,6 +15,8 @@ const UNITS = ["month", "quarter", "year", "rolling12", "custom"];
 // דוח שמור תקף רק אם השאלה קיימת; "הצג לפי" וסוג הגרף נבדקים מול מה שהשאלה מאפשרת.
 export function sanitizeSaved(x) {
   if (!x || typeof x.id !== "string" || typeof x.name !== "string" || !x.name.trim()) return null;
+  // ״דוח משלך״: ההגדרה המלאה (מדדים, פיצול, סינון, שמות וקבוצות).
+  if (x.custom) return { id: x.id.slice(0, 40), name: x.name.trim().slice(0, 60), custom: sanitizeSpec(x.custom) };
   const q = QUESTION_BY_ID[x.q];
   if (!q) return null;
   return {

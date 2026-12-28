@@ -1,12 +1,14 @@
 // מסך הדוחות: שאלות במילים פשוטות. במסך הראשי — משפט אחד על התקופה וארבע שאלות מרכזיות;
 // לחיצה על שאלה פותחת את התשובה המלאה, שאפשר לשנות במקום ("הצג לפי", סוג הגרף) ולשמור.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Loader2, RefreshCw, Download, Printer, SlidersHorizontal, ArrowRight, Info, Star, X, AlertTriangle, ChevronRight, ChevronLeft } from "lucide-react";
+import { Loader2, RefreshCw, Download, Printer, SlidersHorizontal, ArrowRight, Info, Star, X, AlertTriangle, ChevronRight, ChevronLeft, Plus, LayoutGrid } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { adminLoadReportData } from "@/lib/report-fns";
-import { buildReport, periodFromPreset, customPeriod, shiftPeriod, drillRows, toCsv, todayOf, PRESETS, EMPTY_FILTERS } from "@/lib/reports";
+import { buildReport, periodFromPreset, customPeriod, shiftPeriod, comparePeriod, applyFilters, addDays, daysBetween, drillRows, toCsv, todayOf, PRESETS, EMPTY_FILTERS } from "@/lib/reports";
+import { READY_REPORTS, EMPTY_SPEC } from "@/lib/report-builder";
+import CustomReportView from "./CustomReportView";
 import { metricContext, measureSeries } from "@/lib/report-metrics";
 import { tiersFromStored } from "@/lib/payment-split";
 import { QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
@@ -250,6 +252,29 @@ export default function ReportsScreen() {
     [report, data]
   );
 
+  // ״דוח משלך״: הסינון של הדוח מצטרף לסינון הכללי. נתונים מסוננים נשמרים לפי הסינון, כדי לא לחשב שוב בכל לחיצה.
+  const ctxCache = useRef(new Map());
+  useEffect(() => { ctxCache.current = new Map(); }, [data, prefs.filters]);
+  const ctxFor = (spec) => {
+    const filters = { ...prefs.filters, ...Object.fromEntries(Object.entries(spec.filters || {}).filter(([, v]) => v)) };
+    const key = JSON.stringify(filters);
+    if (!ctxCache.current.has(key)) ctxCache.current.set(key, metricContext(applyFilters(data, filters), data.lecturers, { tiers: tiersFromStored(data.paymentTiers), reasons: data.reasons }));
+    return ctxCache.current.get(key);
+  };
+  // השוואה הוגנת: תקופה שעוד לא נגמרה מושווית לאותו מספר ימים מתחילת התקופה הקודמת.
+  const prevForCustom = (() => {
+    const p = comparePeriod(period, "previous");
+    if (!p || !report?.ongoing) return p;
+    return { ...p, end: addDays(p.start, daysBetween(period.start, today)) };
+  })();
+  const saveCustom = (name, spec, savedId) => {
+    const id = savedId || `c${Date.now()}`;
+    const item = { id, name: name.slice(0, 60), custom: spec };
+    patch({ saved: savedId ? prefs.saved.map((x) => (x.id === savedId ? item : x)) : [...prefs.saved, item] });
+    setView({ custom: spec, name: item.name, savedId: id });
+  };
+  const duplicateCustom = (name, spec) => saveCustom(`עותק של ${name}`.slice(0, 60), spec);
+
   const patch = (p) => setPrefs((x) => ({ ...x, ...p }));
   const open = (title, ids, subtitle) => setDrill({ title, subtitle: subtitle || `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, rows: drillRows(report, ids, data.lecturers) });
   const openQ = (q) => { setView({ q, by: undefined, kind: undefined }); window.scrollTo?.({ top: 0 }); };
@@ -359,6 +384,19 @@ export default function ReportsScreen() {
               {QUESTIONS.filter((q) => !q.home).map((q) => (
                 <button key={q.id} type="button" onClick={() => openQ(q.id)} className={chip(false)}>{q.title}</button>
               ))}
+              <button type="button" onClick={() => setView({ custom: EMPTY_SPEC, name: "" })} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-primary/60 bg-accent/40 px-3.5 text-[14px] font-semibold text-primary hover:bg-accent">
+                <Plus className="h-4 w-4" /> דוח משלך
+              </button>
+            </div>
+          </section>
+
+          <section className="no-print mt-6">
+            <h2 className="flex items-center gap-2 text-[17px] font-bold"><LayoutGrid className="h-4 w-4 text-muted-foreground" /> דוחות מוכנים</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">אפשר לפתוח, לשנות ולשמור עותק משלך.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {READY_REPORTS.map((r) => (
+                <button key={r.id} type="button" onClick={() => setView({ custom: r.spec, name: r.name, readyId: r.id })} className={chip(false)}>{r.name}</button>
+              ))}
             </div>
           </section>
 
@@ -368,7 +406,7 @@ export default function ReportsScreen() {
               <div className="mt-3 flex flex-wrap gap-2">
                 {prefs.saved.map((s) => (
                   <span key={s.id} className="inline-flex h-9 items-center rounded-full border border-primary/30 bg-accent text-[14px] font-semibold text-accent-foreground">
-                    <button type="button" onClick={() => setView({ q: s.q, by: s.by, kind: s.kind })} className="inline-flex h-full items-center gap-1.5 ps-3.5 pe-1"><Star className="h-3.5 w-3.5 fill-current" /> {s.name}</button>
+                    <button type="button" onClick={() => setView(s.custom ? { custom: s.custom, name: s.name, savedId: s.id } : { q: s.q, by: s.by, kind: s.kind })} className="inline-flex h-full items-center gap-1.5 ps-3.5 pe-1"><Star className="h-3.5 w-3.5 fill-current" /> {s.name}</button>
                     <button type="button" aria-label={`מחיקת הדוח ${s.name}`} onClick={() => removeSaved(s.id)} className="me-1 flex h-7 w-7 items-center justify-center rounded-full hover:bg-background/70"><X className="h-3.5 w-3.5" /></button>
                   </span>
                 ))}
@@ -378,7 +416,24 @@ export default function ReportsScreen() {
         </>
       )}
 
-      {view && (
+      {view?.custom && (
+        <CustomReportView
+          key={view.savedId || view.readyId || "new"}
+          ctxFor={ctxFor}
+          period={period}
+          prev={prevForCustom}
+          state={view}
+          setState={setView}
+          yearStart={prefs.yearStart}
+          lecturers={data.lecturers}
+          open={open}
+          onBack={() => setView(null)}
+          onSave={saveCustom}
+          onDuplicate={duplicateCustom}
+        />
+      )}
+
+      {view && !view.custom && (
         <QuestionView ctx={ctx} period={period} state={view} setState={setView} yearStart={prefs.yearStart} open={open} onBack={() => setView(null)} onSave={save} saved={prefs.saved} />
       )}
 
