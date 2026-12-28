@@ -565,6 +565,7 @@ export default function InquiryWorkspace({ opportunity }) {
       {/* כרטיס אחד לפרטי ההרצאה, שנפתח ונסגר כולו. בפנים כל חלק נערך ונשמר בנפרד — כמו קודם. */}
       <FoldCard
         id="lecture-details-heading"
+        keep
         title="פרטי ההרצאה"
         tone="text-board-match"
         open={lectureOpen}
