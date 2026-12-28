@@ -34,7 +34,7 @@ export default function LecturerPickRow({ lecturer, selected, onToggle, rank, on
       <span className="text-center text-[14.5px] font-semibold tabular-nums text-foreground" title={`הרצאות שהתקיימו ב־${MEASUREMENT_MONTHS} החודשים האחרונים`}>{rank?.done ?? 0}</span>
       <div onClick={stop}>
         {onDirect && (
-          <DropdownMenu dir="rtl">
+          <DropdownMenu dir="rtl" modal={false}>
             <DropdownMenuTrigger asChild>
               <button type="button" disabled={!!busy} title="פעולות נוספות" aria-label={`פעולות נוספות ל${lecturer.name}`} className="grid h-8 w-6 place-items-center rounded-lg text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40">
                 <MoreVertical className="h-4 w-4" />

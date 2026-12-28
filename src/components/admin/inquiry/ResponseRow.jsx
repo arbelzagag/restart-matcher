@@ -76,7 +76,7 @@ export default function ResponseRow({ opportunityId, lecturer, invite, group, va
         ) : null}</div>
         <div className="lec-menu">
           {(onCancelInvite || canRecord || canClear) && (
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"

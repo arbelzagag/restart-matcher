@@ -459,11 +459,11 @@
    המקום והסדר לא משתנים עם הרוחב; רק הטורים מתרחבים ומצטמצמים (לפי הרוחב שבאמת פנוי, לא רוחב החלון). */
 .inq-cq { container-type: inline-size; }
 .inq-cols {
-  display: grid; align-items: start; gap: 1rem; min-width: 960px;
-  grid-template-columns: clamp(236px, 23cqw, 320px) minmax(0, 1fr) clamp(236px, 21cqw, 300px);
+  display: grid; align-items: start; gap: 1rem; min-width: 900px;
+  grid-template-columns: clamp(210px, 23cqw, 320px) minmax(0, 1fr) clamp(210px, 21cqw, 300px);
 }
 /* צר מדי לשלושה טורים: גלילה הצידה, בלי להזיז אזורים. */
-@container (max-width: 959.98px) {
+@container (max-width: 899.98px) {
   .inq-scroll { overflow-x: auto; padding-bottom: 0.75rem; }
 }
 /* טלפון בלבד: טור אחד — העבודה, ניהול הטיפול, הפרטים. */
@@ -481,7 +481,7 @@ main:has(.inq-page) { overflow-x: clip; }
 .inq-frozen { position: sticky; top: var(--inq-top); z-index: 25; }
 .inq-page [id] { scroll-margin-top: calc(var(--inq-top) + 9rem); }
 @media (min-width: 1024px) { .inq-page { --inq-top: 0px; } }
-@container (min-width: 960px) {
+@container (min-width: 900px) {
   .inq-treat { position: sticky; top: calc(var(--inq-top) + 9.25rem); }
 }
 

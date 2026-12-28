@@ -13,7 +13,7 @@ export function InquiryMenu({ opportunityId }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <DropdownMenu dir="rtl">
+      <DropdownMenu dir="rtl" modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" aria-label="עוד פעולות" className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
             <MoreVertical className="h-4 w-4" />

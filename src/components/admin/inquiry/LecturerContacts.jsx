@@ -50,7 +50,7 @@ export default function LecturerContacts({ lecturer, pending, details, opportuni
       )}
       <IconLink href={`mailto:${lecturer.email}`} label={`אימייל ל${lecturer.name}`} off={noMail}><Mail className={I} strokeWidth={1.8} /></IconLink>
       <IconLink href={`tel:+${digits}`} label={`חיוג ל${lecturer.name}`} off={noPhone}><Phone className={I} strokeWidth={1.8} /></IconLink>
-      <DropdownMenu dir="rtl">
+      <DropdownMenu dir="rtl" modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" disabled={!pending || busy} title={pending ? `תזכורת ל${lecturer.name}` : "אין בקשה שממתינה לתשובה"} aria-label={pending ? `תזכורת ל${lecturer.name}` : "אין בקשה שממתינה לתשובה"} className="contact-icon">
             {busy ? <Loader2 className={`${I} animate-spin`} /> : sent ? <Check className={`${I} text-signal-ok`} strokeWidth={2.4} /> : <Bell className={I} strokeWidth={1.8} />}

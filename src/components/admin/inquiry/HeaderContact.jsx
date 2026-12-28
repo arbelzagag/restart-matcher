@@ -52,7 +52,7 @@ export default function HeaderContact({ opportunityId, fallback }) {
       </span>
       <div className="mt-0.5 flex items-center">
       {usable.length > 1 ? (
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="בחירת איש קשר" className="inline-flex min-w-0 items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               {name}
