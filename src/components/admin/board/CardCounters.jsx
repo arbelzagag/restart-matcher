@@ -50,7 +50,7 @@ const ROWS = {
 // ממתינה לתשובות: ממתינים · סירבו. ממתינה לשיבוץ: אישרו (תמונות) · ממתינים · סירבו.
 export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen }) {
   return (
-    <div className="flex items-center" {...stopProps}>
+    <div className="flex w-full items-center justify-end" {...stopProps}>
       {counters.map((c) => {
         const tone = TONE[c.tone];
         const n = Number(c.value);
@@ -58,8 +58,8 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
         const body = (
           <>
-            <span className="text-[17px] font-bold leading-none tabular-nums">{n}</span>
-            <span className="text-[12.5px]">{c.label}</span>
+            <span className="text-[15px] font-semibold leading-none tabular-nums">{n}</span>
+            <span className="text-[12px] leading-none">{c.label}</span>
           </>
         );
         const cell = `${CELL} ${c.tone === "positive" ? WIDE : NARROW}`;
@@ -88,7 +88,7 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
 }
 
 // רוחב קבוע לכל מונה — כדי שיישבו באותו מקום בכל השורות.
-const CELL = "flex h-7 shrink-0 items-center justify-center gap-1.5";
+const CELL = "flex h-11 shrink-0 flex-col items-center justify-end gap-1.5 pb-1";
 const NARROW = "board-counter";
 const WIDE = "board-counter-faces";
 const MAX_FACES = 3;
@@ -100,15 +100,15 @@ function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   return (
     <div className={`${CELL} ${WIDE} ${tone.cls}`}>
       <span className="sr-only">{rows.length}</span>
-      <span className="flex items-center">
+      <span className="-mb-0.5 flex items-center">
         {rows.slice(0, MAX_FACES).map((r, i) => (
           <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-2" : ""}`}>
-            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={28} />
+            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={24} />
           </span>
         ))}
-        {more > 0 && <bdi dir="ltr" className="me-1 text-[13px] font-bold tabular-nums">+{more}</bdi>}
+        {more > 0 && <bdi dir="ltr" className="ms-1 text-[12px] font-semibold tabular-nums">+{more}</bdi>}
       </span>
-      <span className="text-[12.5px]">{label}</span>
+      <span className="text-[12px] leading-none">{label}</span>
     </div>
   );
 }

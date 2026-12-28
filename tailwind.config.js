@@ -71,7 +71,6 @@ export default {
   				'sales-soft': 'hsl(var(--board-sales-soft) / <alpha-value>)',
   				'sales-lane': 'hsl(var(--board-sales-lane) / <alpha-value>)',
   				match: 'hsl(var(--board-match) / <alpha-value>)',
-  				today: 'hsl(var(--board-today) / <alpha-value>)',
   				'match-fill': 'hsl(var(--board-match-fill) / <alpha-value>)',
   				'match-soft': 'hsl(var(--board-match-soft) / <alpha-value>)',
   				'match-lane': 'hsl(var(--board-match-lane) / <alpha-value>)',

@@ -1,7 +1,7 @@
 import { WEEK_LETTERS, fmtDay, monthGridOf } from "@/lib/board-overview";
 import DayPopover from "./DayPopover";
 
-// תצוגת החודש: רשת שקטה, נקודה מלאה להרצאה סגורה ועיגול חלול למועד בלי מרצה. לחיצה על יום פותחת את פרטיו.
+// תצוגת החודש: רשת שקטה, נקודה מלאה להרצאה סגורה ובהירה למועד בלי מרצה. לחיצה על יום פותחת את פרטיו.
 export default function MonthGrid({ opps, lecturerOf }) {
   const days = monthGridOf(opps);
   return (
@@ -22,10 +22,10 @@ function MonthDay({ d, lecturerOf }) {
   const label = `יום ${d.name} ${fmtDay(d.day)}${d.events.length ? `: הרצאות סגורות ${closed}, מועדים בלי מרצה ${open}` : ""}`;
   const face = (
     <span className="flex flex-col items-center gap-0.5">
-      <span className={`grid h-6 w-6 place-items-center rounded-full text-[13px] tabular-nums ${d.isToday ? "bg-board-today font-bold text-white" : d.outside ? "text-board-muted" : "text-board-ink"}`}>{d.num}</span>
+      <span className={`grid h-6 w-6 place-items-center rounded-full text-[13px] tabular-nums ${d.isToday ? "bg-primary/10 font-semibold text-primary" : d.outside ? "text-board-muted" : "text-board-ink"}`}>{d.num}</span>
       <span className="flex h-1.5 gap-0.5" aria-hidden="true">
-        {closed > 0 && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-        {open > 0 && <span className="h-1.5 w-1.5 rounded-full border-[1.5px] border-board-muted" />}
+        {closed > 0 && <span className="h-[5px] w-[5px] rounded-full bg-primary" />}
+        {open > 0 && <span className="h-[5px] w-[5px] rounded-full bg-board-ink/20" />}
       </span>
     </span>
   );

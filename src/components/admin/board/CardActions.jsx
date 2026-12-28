@@ -13,7 +13,9 @@ import { useBoardActions } from "./useBoardActions";
 const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
-const QUIET = "min-h-6 whitespace-nowrap rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const QUIET = "min-h-6 whitespace-nowrap rounded-sm text-[12.5px] text-board-muted underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+// כפתורים בתוך שורה בלוח: קטנים ורכים, כדי שלא יבלטו יותר משם הלקוח.
+const SMALL = "inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -36,7 +38,7 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
 }
 
 function Row({ children }) {
-  return <div className="flex flex-wrap items-center gap-2" {...stopProps}>{children}</div>;
+  return <div className="flex items-center gap-1.5" {...stopProps}>{children}</div>;
 }
 
 // שיבוץ בסיכון: מצב אחד ברור — מי ביטל, וואטסאפ מהיר אליו, והחלפת מרצה בתוך הפנייה.
@@ -122,7 +124,7 @@ function HeldActions({ o }) {
         title="ההרצאה התקיימה"
         headClass="bg-signal-ok-soft text-signal-ok"
         width="w-64"
-        trigger={<button type="button" className={PRIMARY}>התקיימה</button>}
+        trigger={<button type="button" className={`${SMALL} bg-primary/10 text-primary hover:bg-primary/20`}>התקיימה</button>}
       >
         <form
           className="space-y-2 px-3 py-2.5"
@@ -151,7 +153,7 @@ function HeldActions({ o }) {
         title="למה לא התקיימה?"
         headClass="bg-secondary text-board-ink"
         width="w-56"
-        trigger={<button type="button" className={SECONDARY}>לא התקיימה</button>}
+        trigger={<button type="button" className={`${SMALL} text-board-muted hover:bg-secondary hover:text-board-ink`}>לא התקיימה</button>}
       >
         {NOT_HELD.map((r) => (
           <PopoverRow key={r.key} name={r.label}>

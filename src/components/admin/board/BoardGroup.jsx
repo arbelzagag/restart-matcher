@@ -16,14 +16,14 @@ export default function BoardGroup({ group, open, onToggle, byStatus, expanded, 
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className={`board-head w-full px-4 py-1 transition-[filter] hover:brightness-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${group.tone.head}`}
+          className={`board-head w-full px-5 py-2 transition-[filter] hover:brightness-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${group.tone.head}`}
         >
-          <span className="text-start text-[13px] font-normal text-board-ink">
-            <b className="text-[15px] tabular-nums">{active}</b> פעילות
+          <span className="text-start text-[12.5px] font-normal text-board-ink">
+            <b className="text-[14px] font-semibold tabular-nums">{active}</b> פעילות
           </span>
           <span className="flex min-w-0 flex-col items-center gap-0.5">
-            <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${group.tone.fill}`}><Icon className="h-[15px] w-[15px]" strokeWidth={2.1} /></span>
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span aria-hidden="true" className={`board-pop grid h-8 w-8 shrink-0 place-items-center rounded-full ${group.tone.fill}`}><Icon className="h-[17px] w-[17px]" strokeWidth={2} /></span>
               <span className="truncate text-[17px] font-bold leading-tight text-board-ink">{group.title}</span>
             </span>
             {!open && (

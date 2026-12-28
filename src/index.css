@@ -565,76 +565,45 @@ main:has(.inq-page) { overflow-x: clip; }
 
 /* הלוח הראשי: הפריסה נקבעת לפי הרוחב הפנוי (גם כשהתפריט הצדדי נפתח), לא לפי רוחב המסך. */
 .board-cq { container-type: inline-size; }
-/* מסגרת ריקה סביב הלוח: עד 60px בכל צד, ומצטמצמת כשהמסך צר. הפעמון יושב על אותו קו, ונגלל עם הכותרת כדי לא לכסות כפתורים בלוח. */
-[data-nav] { --board-frame: 16px; --board-today: 190 42% 26%; }
+/* מסגרת ריקה סביב הלוח: הלוח לא רחב מ־1200px, ועומד במרכז. הפעמון יושב על אותו קו, ונגלל עם הכותרת כדי לא לכסות כפתורים בלוח. */
+[data-nav] { --board-frame: 16px; }
 @media (min-width: 1024px) {
-  [data-nav="collapsed"] { --board-frame: clamp(24px, calc((100vw - 72px - 1250px) / 2), 60px); }
-  [data-nav="open"] { --board-frame: clamp(24px, calc((100vw - 256px - 1250px) / 2), 60px); }
+  [data-nav="collapsed"] { --board-frame: clamp(24px, calc((100vw - 72px - 1200px) / 2), 50vw); }
+  [data-nav="open"] { --board-frame: clamp(24px, calc((100vw - 256px - 1200px) / 2), 50vw); }
   div:has(> main .board-cq) > .app-bell { position: absolute; left: var(--board-frame); top: 22px; }
 }
 .board-frame { padding-inline: var(--board-frame); }
 .board-float { box-shadow: 0 0 0 1px hsl(var(--board-ink) / 0.07), 0 5px 16px hsl(var(--board-ink) / 0.06); }
 /* פתיח הלוח: שלוש בועות לבנות עם מרווח ביניהן, ומאחוריהן שלושת הקווים של הלוגו, עדינים ונמוגים. */
+.board-pop { box-shadow: 0 0 0 3px hsl(var(--card) / 0.85), 0 3px 8px hsl(var(--board-ink) / 0.16); }
 .board-hero { position: relative; isolation: isolate; overflow: hidden; padding-block-end: 0.5rem; }
-.board-hero-mark { position: absolute; z-index: -1; inset-block-start: -34px; inset-inline-start: -18px; height: 300px; fill: hsl(188 34% 34% / 0.05); pointer-events: none; mask-image: linear-gradient(to left, #000 20%, transparent 92%), linear-gradient(#000 35%, transparent 78%); mask-composite: intersect; }
+.board-hero-mark { position: absolute; z-index: -1; inset-block-start: -40px; inset-inline-start: calc(var(--board-frame) - 24px); height: 340px; fill: hsl(188 45% 34% / 0.075); pointer-events: none; mask-image: linear-gradient(to left, transparent, #000 22%, #000 50%, transparent), linear-gradient(#000 45%, transparent 76%); mask-composite: intersect; }
 /* כשהתפריט הצדי פתוח הלוגו כבר מופיע בו. */
 [data-nav="open"] .board-hero-word { display: none; }
 .board-opening { display: grid; gap: 1rem; }
-.board-bubble { padding: 0.375rem 1rem 0.625rem; border-radius: 14px; background: hsl(var(--card)); }
+.board-bubble { padding: 0.75rem 1.25rem 1rem; border-radius: 14px; background: hsl(var(--card)); }
 .board-cq section { scroll-margin-top: 4rem; }
-/* פנייה בלוח. מסך צר: שם מול מועד, ומתחת מספר מול הפרט החשוב. כשיש רוחב: הכול בשורה אחת בגובה קבוע. */
-.board-row { display: grid; align-items: center; column-gap: 0.75rem; row-gap: 0.125rem; padding-block: 0.5rem; grid-template: "name name date" auto "meta side side" minmax(1.75rem, auto) / minmax(0, 1fr) auto auto; }
+/* פנייה בלוח — אותן שלוש עמודות בכל השלבים: שם ומספר · הפרט של השלב · המועד. הרוחב נקבע לפי רוחב השלב, לא הדף. */
+.board-lane { container: lane / inline-size; }
+.board-row { display: grid; align-items: center; column-gap: 0.75rem; row-gap: 0.25rem; padding-block: 0.625rem; grid-template: "name date" auto "meta side" minmax(1.75rem, auto) / minmax(0, 1fr) auto; }
 .board-row-name { grid-area: name; min-width: 0; }
 .board-row-date { grid-area: date; }
 .board-row-meta { grid-area: meta; flex-wrap: wrap; }
-.board-row-side { grid-area: side; }
-.board-counter { width: 74px; }
-.board-counter-faces { width: 132px; }
-.board-window > :nth-child(n + 4) { display: none; }
-@media (min-width: 1024px) {
-  @container (min-width: 760px) {
-    .board-window { max-height: 12.4rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--board-muted) / 0.4) transparent; }
-    .board-window > :nth-child(n + 4) { display: grid; }
-    .board-window > * { flex-shrink: 0; }
-  }
+.board-row-side { grid-area: side; justify-content: flex-end; }
+.board-counter { width: 52px; }
+.board-counter-faces { width: 68px; }
+@container lane (min-width: 470px) {
+  .board-row { min-height: 60px; column-gap: 1rem; row-gap: 0.125rem; padding-block: 0.375rem; grid-template: "name side date" 1fr "meta side date" 1fr / minmax(0, 1fr) 172px 104px; }
+  .board-row-name { align-self: end; }
+  .board-row-meta { align-self: start; flex-wrap: nowrap; white-space: nowrap; min-height: 1.5rem; }
+  .board-row-meta > div { flex-wrap: nowrap; }
+  .board-row-side { justify-content: flex-start; }
+  .board-row-plain .board-row-meta { grid-column: name-start / side-end; }
 }
-@container (max-width: 480px) {
-  .board-counter { width: 62px; }
-  .board-counter-faces { width: 114px; }
+@container lane (max-width: 400px) {
   /* בטלפון הקישור יורד לשורה משלו, כדי ששם השלב לא ייחתך. */
   .board-lane-head > .board-lane-all { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
 }
-@container (min-width: 1180px) {
-  .board-row { height: 36px; padding-block: 0; column-gap: 0.625rem; grid-template: "name meta side date" 100% / fit-content(40%) minmax(0, 1fr) auto 7.5rem; }
-  .board-row-meta { flex-wrap: nowrap; white-space: nowrap; }
-  .board-row-meta > div { flex-wrap: nowrap; }
-  /* שלוש שורות בדיוק; השאר בגלגלת. */
-  .board-window { height: 108px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--board-muted) / 0.4) transparent; scroll-snap-type: y proximity; }
-  .board-window > :nth-child(n + 4) { display: grid; }
-  .board-window > * { flex-shrink: 0; scroll-snap-align: start; }
-}
-@container (min-width: 1180px) and (max-width: 1300px) {
-  .board-counter { width: 66px; }
-  .board-counter-faces { width: 120px; }
-  .board-row { grid-template-columns: fit-content(40%) minmax(0, 1fr) auto 6.75rem; }
-}
-/* מסך מחשב נמוך (נייד עם סרגלי הדפדפן): מהדקים מעט, כדי ששלוש הקטגוריות ייכנסו במבט אחד. */
-@media (min-width: 1024px) and (max-height: 890px) {
-  .board-topbar { padding-block: 0.625rem 0.5rem; }
-  div:has(> main .board-cq) > .app-bell { top: 23px; }
-  .board-hero { padding-block-end: 0.125rem; }
-  .board-bubble { padding-block: 0.125rem 0.375rem; }
-  .board-legend { display: none; }
-  .board-frame { row-gap: 0.625rem; }
-  .board-frame > .flex-col { row-gap: 0.625rem; }
-  .board-lane { padding-block: 0.125rem 0.25rem; }
-  .board-lane .board-lane-head { min-height: 32px; }
-  @container (min-width: 1180px) {
-    .board-row { height: 32px; }
-    .board-window { height: 96px; }
-  }
-}
-.board-window:focus-visible { outline: 2px solid hsl(var(--primary) / 0.4); outline-offset: 2px; }
 /* גלילה פנימית בשלב ארוך — במחשב בלבד; בטלפון גוללים את הדף כרגיל. ההצללה למטה מרמזת שיש עוד. */
 @media (min-width: 1024px) {
   .board-scroll { max-height: max(20rem, 60vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--board-muted) / 0.5) transparent; 
@@ -644,7 +613,7 @@ main:has(.inq-page) { overflow-x: clip; }
 }
 /* הכותרת תמיד במרכז, ומה שלצידה נצמד לקצוות. */
 .board-head, .board-lane-head { display: grid; align-items: center; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
-@container (max-width: 480px) {
+@container (max-width: 400px) {
   .board-lane-head { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 /* שני השלבים זה לצד זה; בטלפון — זה מתחת לזה. */
@@ -652,6 +621,11 @@ main:has(.inq-page) { overflow-x: clip; }
   .board-lanes:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board-lanes > * + * { border-inline-start: 1px solid hsl(var(--board-line)); }
 }
+@container (min-width: 600px) {
+  .board-opening { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .board-opening > nav { grid-column: 1 / -1; }
+}
 @container (min-width: 1000px) {
-  .board-opening { gap: 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.35fr); }
+  .board-opening > nav { grid-column: auto; }
+  .board-opening { gap: 1.25rem; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.75fr) minmax(0, 1fr); }
 }

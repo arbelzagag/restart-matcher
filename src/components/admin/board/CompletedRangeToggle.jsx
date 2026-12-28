@@ -6,7 +6,7 @@ const RANGES = [30, 60, 90];
 export default function CompletedRangeToggle({ value, onChange }) {
   return (
     <Select value={String(value)} onValueChange={(v) => onChange(Number(v))} dir="rtl">
-      <SelectTrigger aria-label="טווח ימים להרצאות שהתקיימו" className="h-7 w-auto shrink-0 gap-1 rounded-md border-0 bg-transparent px-1.5 text-[13px] text-board-muted shadow-none hover:bg-secondary">
+      <SelectTrigger aria-label="טווח ימים להרצאות שהתקיימו" className="h-7 w-auto shrink-0 gap-1 rounded-md border-0 bg-transparent px-1.5 text-[12.5px] text-board-muted shadow-none hover:bg-secondary">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -1,3 +1,4 @@
+import { BellRing, Phone, UserRoundCheck } from "lucide-react";
 import { LogoBars } from "@/components/RestoryWordmark";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -102,7 +103,7 @@ export function AdminHome() {
   const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
   const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
 
-  // חיפוש מציג את כל התוצאות. מסנן או קטגוריה — תמיד שלוש פניות פתוחות בכל שלב, והשאר בגלילה או ב״עוד N״.
+  // חיפוש מציג את כל התוצאות. מסנן או קטגוריה — תמיד שלוש פניות פתוחות בכל שלב, והשאר ב״עוד N״.
   const searching = query.trim() !== "";
   const narrowed = filter !== "all" || searching;
   const filtering = narrowed || category !== "all";
@@ -125,14 +126,14 @@ export function AdminHome() {
   // מעקב שהגיע מועדו דורש פעולה עכשיו — ולכן המספר אדום רק כשיש כזה.
   const due = opps.filter(isFollowupDue).length;
   const tiles = [
-    { key: "call", label: "מחכות לשיחה", value: countOf("חדשה"), onClick: () => goToStage(BOARD_GROUPS[0].key, "חדשה") },
-    { key: "assign", label: "אפשר לשבץ", value: countOf("מרצה נבחר"), onClick: () => goToStage(BOARD_GROUPS[1].key, "מרצה נבחר") },
-    { key: "followup", label: "מעקבים להיום", value: due, alert: due > 0, onClick: () => { clearFilters(); setFilter("followup"); } },
+    { key: "call", label: "מחכות לשיחה", icon: Phone, value: countOf("חדשה"), onClick: () => goToStage(BOARD_GROUPS[0].key, "חדשה") },
+    { key: "assign", label: "אפשר לשבץ", icon: UserRoundCheck, value: countOf("מרצה נבחר"), onClick: () => goToStage(BOARD_GROUPS[1].key, "מרצה נבחר") },
+    { key: "followup", label: "מעקבים להיום", icon: BellRing, value: due, alert: due > 0, onClick: () => { clearFilters(); setFilter("followup"); } },
   ];
   const onNew = () => navigate({ to: "/inquiries/new" });
 
   return (
-    <div className="board-cq min-h-screen bg-board-page pb-6 lg:pb-3">
+    <div className="board-cq min-h-screen bg-board-page pb-10">
       <div className="board-hero board-frame">
         <LogoBars className="board-hero-mark" />
         <div className="board-topbar py-2 lg:pb-3.5 lg:pt-[18px]"><BoardToolbar query={query} setQuery={setQuery} onNew={onNew} /></div>
@@ -141,12 +142,12 @@ export function AdminHome() {
       <div className="board-frame z-20 bg-board-page/95 py-1.5 backdrop-blur lg:sticky lg:top-0">
         <BoardFilters counts={counts} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} onClear={filtering ? clearFilters : null} />
       </div>
-      <div className="board-frame flex flex-col gap-3.5 pt-1">
+      <div className="board-frame flex flex-col gap-5 pt-1">
         <AssignmentRiskAlert opps={opps} />
         {results === 0 ? (
           <BoardEmptyState {...emptyMessage({ filter, category, query })} onClear={filtering ? clearFilters : null} onNew={onNew} />
         ) : (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-5">
             {groups.map((g) => (
               <BoardGroup
                 key={g.key}
