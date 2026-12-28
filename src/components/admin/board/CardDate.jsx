@@ -14,7 +14,7 @@ export default function CardDate({ o, late, urgent }) {
       <span className={`${BASE} text-board-ink`} title={age ? `התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}` : undefined}>
         {urgent && <Urgent text={urgent} />}
         <span className="flex flex-col items-end gap-0.5">
-          {age && <span className="text-[12px] font-normal text-board-muted">התקבלה</span>}
+          {age && <span className="board-col-label text-[12px] font-normal text-board-muted">התקבלה</span>}
           {age || "טרם נקבע"}
         </span>
       </span>

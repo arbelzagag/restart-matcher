@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -14,7 +14,7 @@ const NO_FOLLOWUP = { choice: "none", date: "", time: "09:00" };
 
 // ״כתוב עדכון…״ — שורה אחת סגורה; בלחיצה נפתח לכתיבה, ומתחת: מה המצב עכשיו (המצב הנוכחי מסומן מראש)
 // ותזכורת (פעמון קטן ליד השמירה, לא חובה). העדכון עצמו הוא גם תיאור המעקב. כל שמירה יוצרת רשומה חדשה; המתעד והמועד נשמרים אוטומטית.
-export default function ActivityForm({ opportunityId, activeFollowup, stage = 1, currentOutcome = "" }) {
+export default function ActivityForm({ opportunityId, activeFollowup, stage = 1, currentOutcome = "", autoOpen = false }) {
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState("");
   const [summary, setSummary] = useState("");
@@ -29,6 +29,12 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
   const outcomes = OUTCOMES.filter((o) => !o.retired);
   const startOutcome = outcomes.some((o) => o.key === currentOutcome) && !CLOSING_OUTCOMES.includes(currentOutcome) ? currentOutcome : "";
   const openComposer = () => { setOutcome(startOutcome); setOpen(true); };
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || opened.current) return;
+    opened.current = true;
+    openComposer();
+  }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => {
     setOpen(false); setOutcome(""); setSummary(""); setFollowup(NO_FOLLOWUP); setConflict(null); setError("");
   };

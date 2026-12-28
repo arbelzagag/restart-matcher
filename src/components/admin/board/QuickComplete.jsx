@@ -18,9 +18,9 @@ export default function QuickComplete({ o, missing, onOpen }) {
             type="button"
             title={missing.value}
             aria-label={`${missing.label}: ${missing.value}`}
-            className="group block max-w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="board-side-text group block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <span className="block text-[12px] leading-tight text-board-muted">{missing.label}</span>
+            <span className="board-col-label text-[12px] leading-tight text-board-muted">{missing.label}</span>
             <span className="mt-0.5 line-clamp-2 text-[13px] leading-tight text-board-ink underline-offset-4 group-hover:underline">{missing.short || missing.value}</span>
           </button>
         </PopoverTrigger>

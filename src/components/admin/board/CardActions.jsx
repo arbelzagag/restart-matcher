@@ -13,7 +13,8 @@ import { useBoardActions } from "./useBoardActions";
 const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
-const QUIET = "min-h-6 whitespace-nowrap rounded-sm text-[12.5px] text-board-muted underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const QUIET = "block min-h-9 w-full px-3 text-start text-[13.5px] text-board-ink transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40";
+const MORE = "-me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 // כפתורים בתוך שורה בלוח: קטנים ורכים, כדי שלא יבלטו יותר משם הלקוח.
 const SMALL = "inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
@@ -33,7 +34,6 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
   }
   if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
-  if (o.status === "בוצעה") return <FeedbackActions />;
   return null;
 }
 
@@ -166,10 +166,17 @@ function HeldActions({ o }) {
   );
 }
 
-// הרצאות שהתקיימו — כפתורים שמורים למעקב המשוב, עד שיוחלט איך הוא עובד.
-function FeedbackActions() {
+// ⋯ בהרצאות שהתקיימו — כפתורים שמורים למעקב המשוב, עד שיוחלט איך הוא עובד.
+export function HeldMenu() {
   return (
-    <Row>
+    <span {...stopProps}>
+    <BoardPopover
+      title="משוב"
+      headClass="bg-secondary text-board-ink"
+      width="w-48"
+      align="end"
+      trigger={<button type="button" aria-label="פעולות נוספות" title="פעולות נוספות" className={MORE}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></button>}
+    >
       <PendingDecision
         title="בקשת משוב מהלקוח"
         open={["איך נשלח הטופס (מייל / וואטסאפ)", "מתי נשלח, ואם אוטומטית", "איך נראה טופס המשוב ללקוח"]}
@@ -180,7 +187,8 @@ function FeedbackActions() {
         open={["איפה ניר קורא את המשוב", "מתי ההרצאה יוצאת מהלוח אחרי הקריאה"]}
         trigger={<button type="button" className={QUIET}>קריאת המשוב</button>}
       />
-    </Row>
+    </BoardPopover>
+    </span>
   );
 }
 
@@ -200,7 +208,7 @@ export function PlannedMenu({ o, lecturerOf, onOpen }) {
             type="button"
             aria-label="פעולות נוספות"
             title="פעולות נוספות"
-            className="-me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className={MORE}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>

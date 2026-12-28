@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listInquiryActivities } from "@/lib/activity-fns";
@@ -41,6 +42,8 @@ const activityEvent = (a) => {
 // קשר עם הלקוח: מצב הטיפול, המעקב הפעיל, היסטוריית הטיפול עם תיעוד חדש, וסיכום השיחה הקיים.
 export default function CustomerTreatment({ opportunityId, stage = 1, events = [], children }) {
   const [editingKey, setEditingKey] = useState(null);
+  // הגעה מ״תיעוד״ בלוח הראשי — העדכון נפתח מיד לכתיבה.
+  const wantsLog = !!useSearch({ strict: false })?.log;
   const removeReminder = useRemoveReminder(opportunityId);
   const listFn = useServerFn(listInquiryActivities);
   const { data, isLoading } = useQuery({
@@ -60,7 +63,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
       <div>
         <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">היסטוריית טיפול</p>
         <div className="mb-2.5">
-          <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} stage={stage} currentOutcome={currentStateOf(activities)?.outcome || ""} />
+          <ActivityForm opportunityId={opportunityId} activeFollowup={data?.followup} stage={stage} autoOpen={wantsLog && !isLoading} currentOutcome={currentStateOf(activities)?.outcome || ""} />
         </div>
         <TreatmentTimeline
           events={timeline}

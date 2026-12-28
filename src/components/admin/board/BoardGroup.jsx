@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import BoardLane from "./BoardLane";
 
 // רצועה ברוחב מלא לכל קטגוריה: כותרת בגוון רך, ומתחתיה שני השלבים זה לצד זה.
-// לחיצה על הכותרת מקפלת את הרצועה לשורה אחת, עם הכמות בכל שלב.
+// הכותרת: אייקון, שם וחץ, ומתחת הכמות. לחיצה מקפלת את הרצועה, ואז רואים בכותרת את הכמות בכל שלב.
 export default function BoardGroup({ group, open, onToggle, byStatus, expanded, onToggleLane, ...lane }) {
   const Icon = group.icon;
   const count = (l) => byStatus[l.status]?.length || 0;
@@ -10,29 +10,22 @@ export default function BoardGroup({ group, open, onToggle, byStatus, expanded, 
   const bodyId = `board-group-${group.key}`;
   return (
     <section className="min-w-0 overflow-hidden board-float rounded-[14px] bg-card">
-      <h2 className={`border-t-[3px] ${group.tone.top}`}>
+      <h2>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className={`board-head w-full px-5 py-2 transition-[filter] hover:brightness-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${group.tone.head}`}
+          className={`flex min-h-[64px] w-full flex-col items-center justify-center gap-0.5 px-5 py-2.5 transition-[filter] hover:brightness-[.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${group.tone.head}`}
         >
-          <span className="text-start text-[12.5px] font-normal text-board-ink">
-            <b className="text-[14px] font-semibold tabular-nums">{active}</b> פעילות
+          <span className="flex min-w-0 max-w-full items-center gap-2.5">
+            <span aria-hidden="true" className={`board-pop grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full ${group.tone.fill}`}><Icon className="h-4 w-4" strokeWidth={2} /></span>
+            <span className="truncate text-[18px] font-bold leading-tight text-board-ink">{group.title}</span>
+            <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-board-ink transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
           </span>
-          <span className="flex min-w-0 flex-col items-center gap-0.5">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span aria-hidden="true" className={`board-pop grid h-8 w-8 shrink-0 place-items-center rounded-full ${group.tone.fill}`}><Icon className="h-[17px] w-[17px]" strokeWidth={2} /></span>
-              <span className="truncate text-[17px] font-bold leading-tight text-board-ink">{group.title}</span>
-            </span>
-            {!open && (
-              <span className="hidden gap-4 text-[13px] font-normal text-board-ink md:flex">
-                {group.lanes.map((l) => <span key={l.status}>{l.label} <b className="tabular-nums">{count(l)}</b></span>)}
-              </span>
-            )}
+          <span className="flex flex-wrap justify-center gap-x-4 text-[13px] font-normal text-board-ink/80">
+            {open ? <span><span className="tabular-nums">{active}</span> פעילות</span> : group.lanes.map((l) => <span key={l.status}>{l.label} <b className="font-semibold tabular-nums">{count(l)}</b></span>)}
           </span>
-          <ChevronDown aria-hidden="true" className={`h-4 w-4 justify-self-end text-board-ink transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
         </button>
       </h2>
       <div id={bodyId} hidden={!open} className="board-lanes">

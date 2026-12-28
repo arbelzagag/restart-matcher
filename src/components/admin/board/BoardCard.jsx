@@ -1,17 +1,18 @@
 import InquiryNumber from "@/components/admin/InquiryNumber";
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, missingShort, missingText, urgencyText } from "@/lib/board-cards";
+import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, staleDaysOf, urgencyText } from "@/lib/board-cards";
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
-import CardCounters from "./CardCounters";
+import CardCounters, { CounterTag } from "./CardCounters";
 import CardDate from "./CardDate";
 import CardIndicators from "./CardIndicators";
-import CardActions, { PlannedMenu } from "./CardActions";
+import CardActions, { HeldMenu, PlannedMenu } from "./CardActions";
 import LecturerAvatar from "./LecturerAvatar";
+import OrgQuick from "./OrgQuick";
 import QuickComplete from "./QuickComplete";
 
 const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
@@ -19,7 +20,8 @@ const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 // פנייה בלוח — שלוש עמודות קבועות, זהות בכל השלבים: שם הלקוח ומתחתיו המספר והחיוויים · הפרט החשוב באותו שלב (מה להשלים · מוני התשובות · המרצה) · המועד.
 // בפנייה חדשה אין פרט נוסף: שם ומספר בלבד. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
 // לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
-export default function BoardCard({ o, history, lecturerOf, onOpen }) {
+// הרצאה שהתקיימה: המרצה מוביל, והארגון קטן מתחתיו.
+export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touches }) {
   const risk = !history && !!o.assignmentAtRisk;
   // שיבוץ מתוך הכרטיס — אותו חלון אישור של מסך הפנייה (מחיר, אישור הלקוח, הודעות).
   const [assignId, setAssignId] = useState(null);
@@ -34,8 +36,14 @@ export default function BoardCard({ o, history, lecturerOf, onOpen }) {
   const urgent = !history && !late && isUrgentCard(o) ? urgencyText(o) : null;
   const lecturer = (history || planned) && !risk && o.lecturer ? lecturerOf(o.lecturer) : null;
   // בלי פרט בעמודה האמצעית (פנייה חדשה, שיבוץ בסיכון) — החיוויים נמשכים אליה.
-  const plain = risk || (o.status === "חדשה" && !history);
+  const plain = risk || history || (o.status === "חדשה" && !history);
   const name = o.org || o.contact || "פנייה";
+  const held = history && !!lecturer;
+  const tags = matching ? matchTags(o) : [];
+  const followup = history || matching ? null : followupOf(o);
+  // סימון אחד בשורה: הפרטים האחרים (הצעת מועד, איש קשר לבדיקה, מעקב שהגיע) כבר אומרים מה לעשות.
+  const stale = history || risk || !touches || tags.length || stuck || o.contactReview || followup ? 0 : staleDaysOf(o, touches[o.id]);
+  const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     if (e.type === "keydown") e.preventDefault();
@@ -49,21 +57,32 @@ export default function BoardCard({ o, history, lecturerOf, onOpen }) {
       aria-label={`פתיחת הפנייה — ${name}`}
       onClick={open}
       onKeyDown={open}
-      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
+      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${held ? "board-row-held" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
     >
-      <span className="board-row-name truncate text-[14.5px] font-semibold leading-snug text-board-ink" title={o.contact && o.contact !== name ? `${name} · איש קשר: ${o.contact}` : name}>{name}</span>
+      {held && <LecturerAvatar lecturer={lecturer} size={36} className="board-row-face" />}
+      <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
+        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="block truncate">{lecturer.name || "מרצה"}</LecturerLink> : orgName}
+      </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
         <CardDate o={o} late={late} urgent={urgent} />
         {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+        {history && <HeldMenu />}
       </span>
       <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
+        {held && orgName}
         <InquiryNumber number={o.number} />
+        {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+        {stale > 0 && (
+          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className="inline-flex min-h-[22px] items-center gap-1 whitespace-nowrap rounded-full bg-signal-pending/10 px-2 text-[12px] font-semibold text-signal-pending">
+            <Clock className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />{stale} ימים בלי טיפול
+          </span>
+        )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
         <CardIndicators
           contactReview={o.contactReview}
           alert={planned || (o.status === "פרטים אושרו" && missing) ? alert : null}
           signals={matching ? [] : matchSignals(o)}
-          followup={history || matching ? null : followupOf(o)}
+          followup={followup}
           compact={planned && !!o.date && daysUntil(o.date) <= 0}
         />
         {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
@@ -71,8 +90,8 @@ export default function BoardCard({ o, history, lecturerOf, onOpen }) {
       <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
         {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
         {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
-        {o.status === "פרטים אושרו" && !missing && <span className="truncate text-board-ink">מוכן לבקשות זמינות</span>}
-        {lecturer && (
+        {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
+        {lecturer && !held && (
           <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="inline-flex min-w-0 items-center gap-2">
             <LecturerAvatar lecturer={lecturer} size={26} />
             <span className="truncate text-board-ink">{lecturer.name || "מרצה"}</span>

@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { MessagesSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ContextSection from "./ContextSection";
@@ -8,6 +9,8 @@ const CARD = "rounded-2xl border border-border bg-card px-4 shadow-[0_4px_18px_r
 // ניהול הטיפול: קשר עם הלקוח (מצב נוכחי, פעילות אחרונה, היסטוריה וסיכום שיחה), ואחריו מחיר ותנאי ההזמנה.
 // הכותרת בתוך הכרטיס, כמו בשאר הטורים, כך ששלושת הטורים מתחילים באותו קו. בהרצאה שהתקיימה הקבוצות מכווצות כברירת מחדל.
 export default function ContextPanel({ className, openOf, toggle, contact, deal, saveState, cancel, completed }) {
+  // הגעה מ״תיעוד״ בלוח — האזור נפתח גם בהרצאה שהסתיימה.
+  const wantsLog = !!useSearch({ strict: false })?.log;
   // deal — כרטיס ״מחיר ותשלום״, קבוע מתחת לניהול הטיפול בכל השלבים.
   return (
     <aside aria-labelledby="treatment-heading" className={cn("rise-anim min-w-0 space-y-3", className)} style={{ animationDelay: "0.12s" }}>
@@ -16,8 +19,8 @@ export default function ContextPanel({ className, openOf, toggle, contact, deal,
         <ContextSection
           title="קשר עם הלקוח"
           icon={MessagesSquare}
-          open={openOf("contact", !completed)}
-          onToggle={() => toggle("contact", !completed)}
+          open={openOf("contact", !completed || wantsLog)}
+          onToggle={() => toggle("contact", !completed || wantsLog)}
           status={<SaveStatus state={saveState} />}
         >
           {contact}

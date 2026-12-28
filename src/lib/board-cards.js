@@ -215,12 +215,49 @@ export function cardAlert(o) {
 
 // סרגל המונים של אזור ״התאמה ושיבוץ״: סירבו · ממתינים, ובשלב ״ממתינה לשיבוץ״ גם אישרו (בשלב התשובות הוא תמיד 0, לכן מוסתר).
 // הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
-// כללי הכרטיס (24/12): בלי מונה ״מועד חלופי״ — מי שהציע מועד אחר נראה בחלונית של ״סירבו״.
-const SENT_COUNTERS = (a, withApproved = true) => [
+// שלושה מונים בכל שלב, תמיד באותו מקום (28/12): מי שהציע מועד אחר נספר בעמודה משלו בשלב התשובות,
+// ובשלב השיבוץ — בתגית קטנה ליד מספר הפנייה (matchTags).
+const SENT_COUNTERS = (a, withApproved) => [
   ...(withApproved ? [{ kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" }] : []),
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+  ...(withApproved ? [] : [{ kind: "counter", label: "מועד אחר", value: String(a.alt || 0), tone: "alt" }]),
   { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
-  ...(a.interested ? [{ kind: "counter", label: "מעוניינים", value: String(a.interested), tone: "alt" }] : []),
 ];
 // המונים של כרטיס בהתאמה ושיבוץ. בממתינה לתשובות בלי ״אישרו״: אישור ראשון מעביר לממתינה לשיבוץ, ולכן הוא תמיד 0.
 export const countersOf = (o) => SENT_COUNTERS(o.answers || {}, o.status === "מרצה נבחר");
+
+// מה שאין לו עמודה קבועה — תגית קטנה: הצעת מועד אחר בשלב השיבוץ, ומי שמעוניין כשהמועד עוד פתוח.
+export function matchTags(o) {
+  const a = o.answers || {};
+  return [
+    ...(o.status === "מרצה נבחר" && a.alt ? [{ tone: "alt", label: "מועד אחר", value: a.alt }] : []),
+    ...(a.interested ? [{ tone: "interested", label: "מעוניינים", value: a.interested }] : []),
+  ];
+}
+
+// כותרות העמודות של כל שלב — כתובות פעם אחת, מעל הרשימה.
+export const LANE_COLUMNS = {
+  "חדשה": { side: [], end: "התקבלה" },
+  "פרטים אושרו": { side: ["להשלמה"], end: "מועד" },
+  "ממתין לתשובות": { side: ["ממתינים", "מועד אחר", "סירבו"], end: "מועד" },
+  "מרצה נבחר": { side: ["אישרו", "ממתינים", "סירבו"], end: "מועד" },
+  "אושרה": { side: ["מרצה"], end: "מועד" },
+  "בוצעה": { side: [], end: "התקיימה" },
+};
+
+// ״N ימים בלי טיפול״: כמה ימים מותר לפנייה לעמוד בכל שלב לפני שהסימון מופיע. בהרצאה מתוכננת המועד קובע, ולכן אין סימון.
+export const STALE_DAYS = { "חדשה": 2, "פרטים אושרו": 5, "ממתין לתשובות": 3, "מרצה נבחר": 2 };
+
+// touch — יום הטיפול האחרון (מהשרת). נספרת גם שליחת בקשה למרצה. מעקב שנקבע להמשך = הפנייה בטיפול, בלי סימון.
+export function staleDaysOf(o, touch) {
+  const limit = STALE_DAYS[o.status];
+  if (!limit) return 0;
+  const followup = followupOf(o);
+  if (followup && !followup.due) return 0;
+  const days = [o.createdDate, ...(o.invited || []).filter((r) => r.sendStatus !== "draft").map((r) => r.sentAt)]
+    .map((v) => (v ? toTime(String(v)) : NaN)).filter(Number.isFinite).map(dayIL);
+  const last = [touch, ...days].filter(Boolean).sort().pop();
+  if (!last) return 0;
+  const n = Math.round((Date.parse(dayIL(Date.now())) - Date.parse(last)) / 864e5);
+  return n >= limit ? n : 0;
+}
