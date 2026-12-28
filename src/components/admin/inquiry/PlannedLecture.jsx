@@ -5,7 +5,7 @@ import AssignmentRiskBanner from "./AssignmentRiskBanner";
 
 // ההרצאה המתוכננת (שלב 5): המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, במשפחת הצבע של תפעול וביצוע.
 // העריכה נעשית בקבוצות פרטי ההזמנה הקיימות (onEdit). מחיר ללקוח — מסך המנהל בלבד.
-export default function PlannedLecture({ opportunity: o, form, lecturer, onEdit, onReplace, scheduleDirty }) {
+export default function PlannedLecture({ opportunity: o, form, lecturer, lecturerRemoved = false, onEdit, onReplace, scheduleDirty }) {
   // הבקשה של המרצה המשובץ — לתגית ״שובץ ישירות״ / ״אושר בטלפון״ כשניר תיעד את הזמינות בעצמו.
   const invite = (o.invited || []).find((r) => r.lecturerId === o.lecturer && r.status !== "cancelled");
   return (
@@ -14,6 +14,7 @@ export default function PlannedLecture({ opportunity: o, form, lecturer, onEdit,
       <PlannedLecturerRow
         lecturerId={o.lecturer}
         lecturer={lecturer}
+        removed={lecturerRemoved}
         preferred={(o.preferred || []).includes(o.lecturer)}
         invite={invite}
         onReplace={onReplace}
