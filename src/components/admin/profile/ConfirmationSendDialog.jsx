@@ -40,7 +40,7 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
       .catch(() => ({ ok: false, errors: { _form: "השיבוץ נכשל — בדקו את החיבור ונסו שוב" } }));
     setBusy(false);
     if (res?.ok) {
-      showAssignmentOutcome({ channels: res.channels, opportunityId: String(opportunity.id), direct: !!direct });
+      showAssignmentOutcome({ channels: res.channels, opportunityId: String(opportunity.id), direct: !!direct, othersClosed: (opportunity.invited || []).some((r) => r.lecturerId !== lecturerId && r.sendStatus !== "draft" && r.status !== "cancelled") });
       setError("");
       onClose?.();
       onConfirm?.(res.channels);

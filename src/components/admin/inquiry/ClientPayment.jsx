@@ -6,7 +6,7 @@ const shekel = (n) => `₪${Number(n).toLocaleString("he-IL")}`;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
 
 // תשלום הלקוח אחרי ההרצאה: ״ממתין לתשלום״ עם כפתור אחד, או ״התשלום התקבל״ עם תאריך, סכום והערה.
-// ללא חיוב או בהתנדבות — שורה שקטה בלי כפתור. onPayment(payload) → { ok, errors }.
+// המחיר עצמו מוצג מעל, בכרטיס ״מחיר ותשלום״. ללא חיוב או בהתנדבות — שורה שקטה בלי כפתור. onPayment(payload) → { ok, errors }.
 export default function ClientPayment({ opportunity: o, onPayment, busy }) {
   const [draft, setDraft] = useState(null);
   const [errors, setErrors] = useState({});
@@ -73,7 +73,6 @@ export default function ClientPayment({ opportunity: o, onPayment, busy }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <p className="flex flex-wrap items-center gap-2.5">
-        <span className="text-[17px] font-bold tabular-nums">{o.fee ? shekel(o.fee) : "המחיר לא צוין"}</span>
         <span className="rounded-full bg-[#fdf0d8] px-2.5 py-0.5 text-[13px] font-bold text-[#7a4c0a]">{o.paymentKey === "invoiced" ? "נשלחה חשבונית" : "ממתין לתשלום"}</span>
       </p>
       <button type="button" onClick={open} className="btn-primary h-10 px-5 text-[14px]">התשלום התקבל</button>

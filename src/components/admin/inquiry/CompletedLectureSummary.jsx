@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import { dayDate } from "@/lib/lecture-countdown";
 import { SIDE_CARD } from "./ChecklistGroup";
-import ClientPayment from "./ClientPayment";
 import HeldConfetti from "./HeldConfetti";
 import LectureSummaryRow from "./LectureSummaryRow";
 import MatchBanner from "./MatchBanner";
@@ -10,9 +9,9 @@ import PlannedLecturerRow from "./PlannedLecturerRow";
 const dmy = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 const PART = "border-t border-border pt-3.5";
 
-// שלב 6: אותו כרטיס של שלב 5 ממשיך — מי העביר, מתי, כמה השתתפו בפועל ותשלום הלקוח.
+// שלב 6: אותו כרטיס של שלב 5 ממשיך — מי העביר, מתי, וכמה השתתפו בפועל. תשלום הלקוח — בכרטיס ״מחיר ותשלום״ משמאל.
 // celebrate — מיד אחרי לחיצה על «התקיימה»: קונפטי ושורה שמחה, עד היציאה מהפנייה.
-export default function CompletedLectureSummary({ opportunity: o, form, lecturer, onReplace, onPayment, busy, celebrate }) {
+export default function CompletedLectureSummary({ opportunity: o, form, lecturer, onReplace, celebrate }) {
   const virtual = form.format === "virtual";
   const place = [virtual ? "הרצאה מקוונת" : form.location, form.format === "physical" && "הרצאה פיזית"].filter(Boolean).join(" · ");
   const invite = (o.invited || []).find((r) => r.lecturerId === o.lecturer && r.status !== "cancelled");
@@ -39,7 +38,6 @@ export default function CompletedLectureSummary({ opportunity: o, form, lecturer
         {place && <p className="mt-1 text-[14.5px] text-muted-foreground">{place}</p>}
       </div>
       <div className={PART}><LectureSummaryRow opportunity={o} expected={form.participants} /></div>
-      <div className={PART}><ClientPayment opportunity={o} onPayment={onPayment} busy={busy} /></div>
       {celebrate && <HeldConfetti />}
     </section>
   );

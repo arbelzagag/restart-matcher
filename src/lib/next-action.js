@@ -31,13 +31,13 @@ export function nextActionOf(o) {
     case "פרטים אושרו":
       return { action: "שליחת בקשות זמינות", desc: "להשלים פרטים ולבחור מרצים", waiting: NIR, needsNir: true, icon: Send };
     case "ממתין לתשובות":
-      if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved} אישרו זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
+      if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved === 1 ? "מרצה אחד אישר" : `${approved} מרצים אישרו`} זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
       if (interested > 0) return { action: "קביעת מועד", desc: `${interested} מעוניינים במועד פתוח`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (alt > 0) return { action: "החלטה על מועד חלופי", desc: `${alt} הציעו מועד אחר`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (noneAvailable) return more;
-      return { action: "מעקב תשובות", desc: `${answered} השיבו · ${pending} ממתינים`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
+      return { action: "מעקב תשובות", desc: `${answered ? `${answered} השיבו · ` : ""}${pending === 1 ? "ממתינים לתשובה אחת" : `ממתינים ל־${pending} תשובות`}`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
     case "מרצה נבחר":
-      if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved} אישרו זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
+      if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved === 1 ? "מרצה אחד אישר" : `${approved} מרצים אישרו`} זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
       if (alt > 0) return { action: "החלטה על מועד חלופי", desc: `${alt} הציעו מועד אחר`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (pending > 0) return { action: "מעקב תשובות", desc: `${pending} מרצים טרם השיבו`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
       return more;

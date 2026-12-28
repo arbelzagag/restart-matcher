@@ -9,7 +9,7 @@ let current = null;
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
 
-// payload: { channels, opportunityId, direct }
+// payload: { channels, opportunityId, direct, othersClosed }
 export function showAssignmentOutcome(payload) {
   current = payload;
   emit();
@@ -37,7 +37,7 @@ export default function AssignmentOutcomeHost() {
           <DialogHeader className="pe-8 text-right sm:text-right">
             <DialogTitle className="text-[19px] font-bold text-foreground">השיבוץ הושלם</DialogTitle>
           </DialogHeader>
-          <AssignmentOutcome channels={outcome.channels} opportunityId={outcome.opportunityId} direct={!!outcome.direct} />
+          <AssignmentOutcome channels={outcome.channels} opportunityId={outcome.opportunityId} direct={!!outcome.direct} othersClosed={!!outcome.othersClosed} />
           <button type="button" onClick={close} className="btn-primary w-full">סיום</button>
         </DialogContent>
       )}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, CheckCircle2, Loader2 } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
 import { FIELDS, ASSIGN_ONLY_KEYS, isFilled, hasValues, requiredKeys } from "@/lib/inquiry";
 import { FAMILIES } from "@/lib/inquiry-stages";
 import { daysUntil } from "@/lib/next-action";
@@ -10,6 +10,8 @@ import FieldInput from "./FieldInput";
 import CallMissed from "./CallMissed";
 
 const VALUES = "valueIds";
+const CLOSED_KEY = "inquiry-call-closed";
+const wasClosed = () => { try { return localStorage.getItem(CLOSED_KEY) === "1"; } catch { return false; } };
 const PLACEHOLDER = { fee: "₪", participants: "כמה בערך", audience: "מי יהיה בקהל" };
 const dmy = (v) => String(v).split("-").reverse().join("/");
 const show = (f, form) => {
@@ -23,6 +25,7 @@ const show = (f, form) => {
 
 // שלב 1: ״מה לברר בשיחה״ — רק מה שחסר, וממלאים במקום תוך כדי השיחה. אותו טופס ואותה שמירה כמו בפרטי ההזמנה.
 // פרט שמולא כאן נשאר מוצג עד היציאה מהפנייה, כדי שלא ייעלם תוך כדי הקלדה.
+// הכותרת מכווצת את הכרטיס לשורה אחת, כדי שהמרצים יהיו מול העיניים; הבחירה נזכרת במחשב הזה.
 // onCommit(delay) — שמירה אוטומטית. savedDate — המועד השמור, לזיהוי מועד שעבר.
 export default function CallPrep({ opportunityId, form, confirmed, excluded, skip, errors, set, onCommit, onVerify, dirty, busy, savedDate }) {
   const pastDate = !!savedDate && form.date === savedDate && daysUntil(savedDate) < 0;
@@ -31,6 +34,11 @@ export default function CallPrep({ opportunityId, form, confirmed, excluded, ski
   const later = FIELDS.filter((f) => ASSIGN_ONLY_KEYS.includes(f.key));
   const isOpen = (key) => (key === VALUES ? !hasValues(form) : !isFilled(form, key) || (key === "date" && pastDate));
   const [asked, setAsked] = useState(() => [...before, ...later].map((f) => f.key).concat(VALUES).filter(isOpen));
+  const [open, setOpen] = useState(() => !wasClosed());
+  const toggle = () => {
+    try { localStorage.setItem(CLOSED_KEY, open ? "1" : "0"); } catch { /* בלי זיכרון — רק לביקור הזה */ }
+    setOpen(!open);
+  };
   const visible = (key) => asked.includes(key) || isOpen(key);
   const keep = (key) => setAsked((a) => (a.includes(key) ? a : [...a, key]));
 
@@ -78,10 +86,16 @@ export default function CallPrep({ opportunityId, form, confirmed, excluded, ski
   );
 
   return (
-    <section aria-labelledby="call-heading" className={cn(SIDE_CARD, "space-y-4 px-5 py-4")}>
+    <section aria-labelledby="call-heading" className={cn(SIDE_CARD, "px-5 py-3", open && "space-y-4 pb-4")}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="call-heading" className={cn("text-[17px] font-bold", FAMILIES.sales.text)}>מה לברר בשיחה</h2>
-        {left > 0 && <span className="text-[13px] tabular-nums text-muted-foreground">{left === 1 ? "נשאר פרט אחד" : `נשארו ${left}`}</span>}
+        <h2 id="call-heading" className={cn("text-[17px] font-bold", FAMILIES.sales.text)}>
+          <button type="button" onClick={toggle} aria-expanded={open} aria-controls="call-body" className="flex min-h-9 items-center gap-2 text-right">
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} aria-hidden="true" /> מה לברר בשיחה
+          </button>
+        </h2>
+        {left > 0
+          ? <span className="text-[13px] tabular-nums text-muted-foreground">{left === 1 ? "נשאר פרט אחד" : `נשארו ${left}`}</span>
+          : <span className="flex items-center gap-1.5 text-[13px] font-semibold text-signal-ok"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> כל הפרטים מלאים</span>}
       </div>
 
       {pastDate && (
@@ -90,12 +104,7 @@ export default function CallPrep({ opportunityId, form, confirmed, excluded, ski
         </p>
       )}
 
-      {left === 0 && !toVerify.length && (
-        <p className="flex items-center gap-2 text-[14.5px] font-semibold text-foreground">
-          <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-signal-ok" aria-hidden="true" /> כל הפרטים מלאים
-        </p>
-      )}
-
+      {open && <div id="call-body" className="space-y-4">
       {part("צריך לפני הפנייה למרצים", beforeShown, valuesShown && (
         <div className="space-y-1.5" onFocus={() => keep(VALUES)}>
           <span className="block text-[14px] font-semibold">ערכים חשובים ללקוח</span>
@@ -120,6 +129,7 @@ export default function CallPrep({ opportunityId, form, confirmed, excluded, ski
       )}
 
       <CallMissed opportunityId={opportunityId} />
+      </div>}
     </section>
   );
 }

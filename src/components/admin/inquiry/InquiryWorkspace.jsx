@@ -29,6 +29,7 @@ import HeaderContact from "./HeaderContact";
 import ContactsList from "./ContactsList";
 import WorkspaceHeading from "./WorkspaceHeading";
 import MissingFieldsHint from "./MissingFieldsHint";
+import ClientPayment from "./ClientPayment";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
@@ -484,7 +485,7 @@ export default function InquiryWorkspace({ opportunity }) {
       });
   const heldArea = completed && !closed && {
     key: "held",
-    body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} onPayment={actions.setPayment} busy={actions.busy} celebrate={justHeld === opportunity.id} />,
+    body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} celebrate={justHeld === opportunity.id} />,
   };
   // שלב 1: מה לברר בשיחה עם הלקוח — מעל המרצים המתאימים.
   const callArea = !isNew && !closed && stageNum === 1 && {
@@ -544,7 +545,7 @@ export default function InquiryWorkspace({ opportunity }) {
     />
   );
 
-  // צד ימין: הלקוח, פרטי ההרצאה, ומחיר ותשלום — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
+  // צד ימין: הלקוח ופרטי ההרצאה — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
   const detailsColumn = !isNew && (
     <div className="min-w-0 space-y-3">
       {completed && opportunity.formAnswers?.length > 0 && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
@@ -560,8 +561,19 @@ export default function InquiryWorkspace({ opportunity }) {
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics), "panel")} />
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience), "panel")} />
       </section>
-      <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "side", FAMILIES.ops)} label="מחיר ותשלום" />
     </div>
+  );
+  // צד שמאל, מתחת לניהול הטיפול ובכל שלב: מחיר ותשלום. אחרי ההרצאה הקבוצה פתוחה, עם רישום התשלום מהלקוח.
+  const dealProps = !isNew && groupProps(groupOf(GROUP_TITLES.deal), "side", FAMILIES.ops);
+  const dealCard = dealProps && (
+    <ChecklistGroup
+      {...dealProps}
+      label="מחיר ותשלום"
+      open={sectionOpen("deal", dealProps.attention || completed)}
+      onToggle={() => toggleSection("deal", dealProps.attention || completed)}
+      hidePreview={false}
+      footer={completed && !closed ? <div className="mt-1 border-t border-border/60 pt-3"><ClientPayment opportunity={opportunity} onPayment={actions.setPayment} busy={actions.busy} /></div> : null}
+    />
   );
   // באמצע: העבודה של השלב. פנייה חדשה — טופס הפתיחה המלא, כמו קודם.
   const workAreas = isNew ? [orderArea] : [first, ...rest].filter((a) => a && a.key !== "order");
@@ -650,6 +662,7 @@ export default function InquiryWorkspace({ opportunity }) {
               </CustomerTreatment>
             }
             saveState={isNew ? null : actions.saveState}
+            deal={dealCard}
             cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
           />
         </div>

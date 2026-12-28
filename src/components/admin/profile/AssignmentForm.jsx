@@ -94,7 +94,7 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
 
       {!blocks.length && (
         <p className="border-t border-border pt-3 text-[13px] leading-relaxed text-muted-foreground">
-          המרצה יקבל הודעה במערכת{others && ", ושאר הבקשות ייסגרו"}. ללקוח לא נשלחת הודעה.
+          למרצה תישלח הודעה במערכת{others && ", ושאר הבקשות ייסגרו"}. ללקוח לא נשלחת הודעה.
         </p>
       )}
 

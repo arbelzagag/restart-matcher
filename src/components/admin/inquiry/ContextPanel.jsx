@@ -8,7 +8,7 @@ const CARD = "rounded-2xl border border-border bg-card px-4 shadow-[0_4px_18px_r
 // ניהול הטיפול: קשר עם הלקוח (מצב נוכחי, פעילות אחרונה, היסטוריה וסיכום שיחה), ואחריו מחיר ותנאי ההזמנה.
 // הכותרת בתוך הכרטיס, כמו בשאר הטורים, כך ששלושת הטורים מתחילים באותו קו. בהרצאה שהתקיימה הקבוצות מכווצות כברירת מחדל.
 export default function ContextPanel({ className, openOf, toggle, contact, deal, saveState, cancel, completed }) {
-  // deal — מחיר ותנאי ההזמנה: עבר לטור הימני (מחיר ותשלום); נשאר כאן כאפשרות בלבד.
+  // deal — כרטיס ״מחיר ותשלום״, קבוע מתחת לניהול הטיפול בכל השלבים.
   return (
     <aside aria-labelledby="treatment-heading" className={cn("rise-anim min-w-0 space-y-3", className)} style={{ animationDelay: "0.12s" }}>
       <div className={cn(CARD, "pt-3")}>
@@ -24,7 +24,7 @@ export default function ContextPanel({ className, openOf, toggle, contact, deal,
         </ContextSection>
       </div>
 
-      {deal && <div className={CARD}>{deal}</div>}
+      {deal}
 
       {cancel && <div className="px-1 pt-1">{cancel}</div>}
     </aside>

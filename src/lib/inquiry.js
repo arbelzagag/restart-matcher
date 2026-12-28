@@ -287,7 +287,7 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
     return {
       key: "send",
       title: "פנייה למרצים",
-      desc: selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
+      desc: selectedCount === 1 ? "נבחר מרצה אחד. הבקשה תישלח באפליקציה והפנייה תעבור להמתנה לתשובה" : selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
       label: selectedCount ? `שליחת בקשות זמינות (${selectedCount})` : "בחירת מרצים",
     };
   }
