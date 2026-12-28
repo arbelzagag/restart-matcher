@@ -42,7 +42,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
   const held = history && !!lecturer;
   const tags = matching ? matchTags(o) : [];
   const followup = history || matching ? null : followupOf(o);
-  // ״N ימים בלי טיפול״ — טקסט אפור, בלי רקע ובלי צבע (צבע שמור לשלבים ולתשובות); מודגש כשעבר פי שניים מהזמן הסביר.
+  // ״עומדת N ימים״ — טקסט קטן ואפור, בלי רקע, צבע או הדגשה (צבע שמור לשלבים ולתשובות); ההסבר המלא בריחוף. כהה יותר כשעבר פי שניים מהזמן הסביר.
   // סימון אחד בשורה: הפרטים האחרים (הצעת מועד, איש קשר לבדיקה, מעקב שהגיע) כבר אומרים מה לעשות.
   const stale = history || risk || !touches || tags.length || stuck || o.contactReview || followup ? 0 : staleDaysOf(o, touches[o.id]);
   // פנייה חדשה שלא טופלה מאז שהתקבלה: ״לפני 6 ימים״ כבר אומר את זה, ולכן מדגישים אותו ולא כותבים פעמיים.
@@ -78,8 +78,8 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         {urgent && o.status === "חדשה" && <span title={`דחוף · ${urgent}`} className="whitespace-nowrap">הרצאה ב־<bdi dir="ltr" className="tabular-nums">{fmtDay(o.date)}</bdi></span>}
         {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
         {stale > 0 && !untouched && (
-          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap ${stale >= 2 * STALE_DAYS[o.status] ? "font-semibold text-board-ink" : ""}`}>
-            {stale} ימים בלי טיפול
+          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap text-[12px] ${stale >= 2 * STALE_DAYS[o.status] ? "text-board-ink" : ""}`}>
+            עומדת {stale} ימים
           </span>
         )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
