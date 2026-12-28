@@ -45,7 +45,7 @@ export function emptyMessage({ filter, category, query }) {
   const q = query.trim();
   if (q) {
     const more = filter !== "all" || group ? " במסננים שנבחרו" : "";
-    return { title: "לא נמצאו פניות התואמות לחיפוש", hint: `אין פנייה שבה שם הלקוח, הארגון או הנושא כוללים ״${q}״${more}` };
+    return { title: "לא נמצאו פניות התואמות לחיפוש", hint: `אין פנייה שבה שם הלקוח, איש הקשר או מספר הפנייה כוללים ״${q}״${more}` };
   }
   const f = FILTERS.find((x) => x.key === filter);
   if (f?.empty) return { title: f.empty + where, hint: f.tip };

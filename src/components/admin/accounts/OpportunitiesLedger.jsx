@@ -1,5 +1,4 @@
 // טבלת היסטוריית הזדמנויות — מסנני סטטוס ושורות צפופות.
-import { topicLine } from "@/lib/topic-label";
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { Phone, ChevronLeft } from "lucide-react";
@@ -36,10 +35,9 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
     const date = o.confirmed_datetime ? String(o.confirmed_datetime).slice(0, 10) : o.requested_date || "";
     return {
       id: o.id,
-      // הכותרת הראשית — תמיד שם הארגון; הנושא מוצג מתחתיו כדי להבדיל בין הפניות של אותו לקוח.
+      // הכותרת הראשית — תמיד שם הארגון; מספר הפנייה מתחתיו, כדי להבדיל בין הפניות של אותו לקוח.
       title: accountName || o.opportunity_title,
       number: o.inquiry_number || null,
-      topic: o.requested_topic || "",
       location: o.confirmed_location || o.requested_location || "",
       contactName: contact?.full_name || o.requester_name || "",
       contactPhone: contact?.phone || o.requester_phone || "",
@@ -109,7 +107,7 @@ export function OpportunitiesLedger({ opportunities, contacts, lecturers, accoun
                   <td className="px-7 py-5">
                     <Link to="/opportunities/$id" params={{ id: r.id }} className="block">
                       <b className="block text-lg font-bold text-[#1c2c31] hover:underline">{r.title}</b>
-                      <small className="block text-sm text-[#4d646b]">{[r.number && `פנייה ${r.number}`, topicLine(r.topic)].filter(Boolean).join(" · ")}</small>
+                      <small className="block text-sm text-[#4d646b]">{r.number ? `פנייה ${r.number}` : ""}</small>
                       {r.location && <small className="block text-sm font-light text-[#4d646b]">{r.location}</small>}
                     </Link>
                   </td>

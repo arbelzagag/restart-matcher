@@ -22,7 +22,7 @@ export function StageDetails({ opportunity, onClose, onUpdate }) {
 
   // שמירה אוטומטית — דבאונס 800ms אחרי הפסקת עריכה.
   const [saveStatus, setSaveStatus] = useState("idle"); // idle | saving | saved
-  const EDITABLE_KEYS = ["org", "contact", "topic", "audience", "date", "time", "participants", "fee"];
+  const EDITABLE_KEYS = ["org", "contact", "audience", "date", "time", "participants", "fee"];
   const pickEditable = (o) => EDITABLE_KEYS.reduce((acc, k) => { acc[k] = o[k]; return acc; }, {});
   const savedRef = useRef(pickEditable(opportunity));
   const savedNotesRef = useRef(opportunity.callNotes || "");

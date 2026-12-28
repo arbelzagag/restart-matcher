@@ -1,5 +1,4 @@
 // חלונית הצגת ההרצאות שהמרצה העביר — כותרות ההזדמנויות שהושלמו.
-import { topicLine } from "@/lib/topic-label";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2, ExternalLink } from "lucide-react";
@@ -80,7 +79,7 @@ export function LecturesDialog({ lecturerId, lecturerName, open, onOpenChange })
                     />
                   </div>
                   <p className="mt-1 text-[13px]" style={{ color: "#4b6468" }}>
-                    {[topicLine(r.topic), r.date].filter(Boolean).join(" · ")}
+                    {[r.topic, r.date].filter(Boolean).join(" · ")}
                   </p>
                 </button>
               </li>

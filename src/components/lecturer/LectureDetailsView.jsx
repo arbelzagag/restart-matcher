@@ -5,7 +5,6 @@ import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarB
 import LocationLinks from "@/components/LocationLinks";
 import { formatDateLong } from "@/lib/lecturer-format";
 import { formatIlPhone } from "@/lib/phone-format";
-import { topicText } from "@/lib/topic-label";
 import OpenDateBadge from "@/components/OpenDateBadge";
 
 // תוכן חלון ״פרטי ההרצאה״ — אותה שפה עיצובית כמו כרטיסי ההרצאה (LectureCardHead + שורות FactRow),
@@ -64,18 +63,14 @@ function Body({ d, onShowCalendar }) {
   const physical = d.format !== "virtual" && (d.location || d.locationLat != null);
   return (
     <>
-      <section className="mt-4 rounded-xl bg-[#f4f9f9] px-4 py-3">
-        <p className="m-0 text-xs text-[#7b8f93]">נושא ההרצאה</p>
-        <p className="m-0 mt-0.5 text-[16px] font-semibold leading-snug text-[#3d5458]">{topicText(d.topic)}</p>
-        {values.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
-            {values.map((v) => (
-              <span key={v} className="rounded-md bg-[#e0f4f7] px-2 py-0.5 text-[12.5px] font-semibold text-[#00808f]">{v}</span>
-            ))}
-          </div>
-        )}
-      </section>
+      {values.length > 0 && (
+        <section className="mt-4 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#f4f9f9] px-4 py-3">
+          <span className="text-xs text-[#7b8f93]">ערכים שהלקוח ביקש:</span>
+          {values.map((v) => (
+            <span key={v} className="rounded-md bg-[#e0f4f7] px-2 py-0.5 text-[12.5px] font-semibold text-[#00808f]">{v}</span>
+          ))}
+        </section>
+      )}
 
       <dl className="m-0 mt-4 grid grid-cols-1 gap-y-3.5">
         <FactRow icon={Activity} label="מצב ותיאום">

@@ -93,7 +93,6 @@ export async function lectureDetailsFor(service, lecturerId, opportunityId) {
     opportunityId: o.id,
     org: account?.account_name || "",
     customerType: account?.customer_type || "",
-    topic: o.requested_topic || "",
     values: values.map((v) => v.value_name).filter(Boolean),
     date,
     time,

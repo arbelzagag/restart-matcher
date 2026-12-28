@@ -31,7 +31,6 @@ export const listComeBack = createServerFn({ method: "GET" })
     return opps.map((o) => ({
       id: o.id,
       name: org.get(o.account_id) || o.requester_name || o.opportunity_title || "פנייה",
-      topic: o.opportunity_title || "",
       why: why.get(o.id) || "",
       returnAt: o.next_followup_at || "",
     }));
@@ -71,7 +70,6 @@ export const listTreatmentRows = createServerFn({ method: "GET" })
       return {
         id: v.id,
         name: v.org || v.title || "פנייה",
-        topic: v.requestedTopic || "",
         status: v.status,
         state: state?.outcome || "",
         lastAt: last?.created_date || "",

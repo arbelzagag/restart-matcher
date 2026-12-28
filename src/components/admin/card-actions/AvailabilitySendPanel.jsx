@@ -246,7 +246,6 @@ function buildDefaultMessage(o) {
     "ניר מ-RESTART, יש לי בקשת זמינות להרצאה:",
     "",
     `ארגון: ${o.org || "—"}`,
-    ...(o.topic ? [`נושא: ${o.topic}`] : []),
     `תאריך: ${formatDate(o.date)}`,
     `שעה: ${o.time || "—"}`,
     `משתתפים: ${o.participants || "—"}`,

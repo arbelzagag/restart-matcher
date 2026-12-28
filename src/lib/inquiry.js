@@ -30,8 +30,8 @@ export const GROUPS = [
   },
   {
     title: "תוכן ההרצאה",
-    // נושא ההרצאה — רשות בכל מקום (טופס, פתיחה ידנית ושליחה למרצים). הערכים הם שמכוונים את ההתאמה.
-    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה", optional: true }],
+    // הערכים והבקשות מהלקוח מוצגים בתוך הקבוצה. נושא ההרצאה הוסר מהמערכת; ערך ישן נשמר ברשומה (topic) ולא מוצג.
+    fields: [],
   },
   {
     title: "מועד ומיקום",
@@ -87,7 +87,7 @@ export const KEY_BY_TARGET = {
 };
 
 // פתיחה ידנית — אותם שדות חובה כמו בטופס הלקוח: סוג לקוח, שם מלא, טלפון, אימייל, שם ארגון (בלקוח ארגוני),
-// ערכים (1–3), אופן ההרצאה ומיקום (לא בהרצאה וירטואלית). נושא, מרצה, מועד, קהל ומשתתפים — רשות.
+// ערכים (1–3), אופן ההרצאה ומיקום (לא בהרצאה וירטואלית). מרצה, מועד, קהל ומשתתפים — רשות.
 // נשמר בפנייה בפתיחתה (intake_required_fields), כך שפניות קיימות נשארות עם הדרישות שלהן.
 export const PHONE_OR_EMAIL = "phoneOrEmail";
 export const VALUES_KEY = "valueIds";
@@ -148,7 +148,7 @@ export function intakeErrorsOf(form, intakeRequired = []) {
   if (req.includes(PHONE_OR_EMAIL) && !isFilled(form, "phone") && !isFilled(form, "email")) errors.phone = "טלפון או אימייל נדרשים";
   if (req.includes("phone") && !isFilled(form, "phone")) errors.phone = "טלפון נדרש";
   if (req.includes("email") && !isFilled(form, "email")) errors.email = "אימייל נדרש";
-  // נושא ההרצאה אינו חובה (גם בפניות ישנות שנשמרו כשהיה חובה). מיקום — לא בהרצאה וירטואלית.
+  // מיקום — לא בהרצאה וירטואלית.
   if (req.includes("format") && !isFilled(form, "format")) errors.format = "יש לבחור אופן הרצאה";
   if (req.includes("location") && form.format !== "virtual" && !isFilled(form, "location")) errors.location = "מיקום ההרצאה נדרש";
   if (req.includes(VALUES_KEY) && Array.isArray(form.valueIds) && !hasValues(form)) errors[VALUES_KEY] = "יש לבחור לפחות ערך אחד";

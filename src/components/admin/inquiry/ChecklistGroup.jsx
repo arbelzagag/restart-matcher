@@ -4,6 +4,7 @@ import { isFilled } from "@/lib/inquiry";
 import { cn } from "@/lib/utils";
 import ChecklistRow from "./ChecklistRow";
 import FieldInput from "./FieldInput";
+import { FOLD_HEAD, FoldPreview, FoldTitle, SIDE_CARD } from "./FoldCard";
 
 const ICONS = {
   "פרטי הלקוח": User,
@@ -16,13 +17,10 @@ const ICONS = {
 // תצוגה מקדימה בקבוצה מכווצת — הערכים הרלוונטיים ביותר של אותה קבוצה.
 const PREVIEW = {
   "פרטי הלקוח": ["orgName", "contactName"],
-  "תוכן ההרצאה": ["topic"],
   "מועד ומיקום": ["date", "time", "location"],
   "קהל ומשתתפים": ["participants"],
   "פרטי העסקה": ["fee"],
 };
-
-export const SIDE_CARD = "rounded-2xl border border-border/70 bg-card shadow-[0_4px_18px_rgba(16,24,58,0.05)]";
 
 const display = (field, form) => {
   const v = String(form[field.key] ?? "").trim();
@@ -35,18 +33,20 @@ const display = (field, form) => {
 // קבוצת מידע: תצוגה קריאה כברירת מחדל, ומעבר לעריכה בלחיצה על ״עריכה״.
 // אותה שמירה ואותם אימותים — רק המצב החזותי משתנה.
 // actions — פעולות קבועות בכותרת, נגישות גם כשהקבוצה מכווצת. extraKeys — ערכים נוספים שחוזרים לקדמותם בביטול עריכה.
+// extraPreview — שורות נוספות לתצוגה המקדימה בכרטיס צד סגור ({ key, label, value }).
 // completed — הרצאה שהתקיימה: בלי חיווי חובה ואישור. hidePreview — בלי תצוגה מקדימה כשהמידע מוצג בסיכום.
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
-  open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
+  open: openProp, onToggle, attention, extraPreview = [], emptyPreview, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
   actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null, neededKeys = null,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
   const [saving, setSaving] = useState(false);
-  // panel — חלק בתוך כרטיס משותף; side — כרטיס לבן ושקט בטור הפרטים, הכותרת בצבע האזור; card — הטופס המלא.
+  // panel — חלק בתוך כרטיס משותף, תמיד פתוח (הכרטיס כולו הוא שמתקפל); side — כרטיס לבן ושקט בטור הפרטים, הכותרת בצבע האזור; card — הטופס המלא.
   const panel = variant === "panel";
   const side = variant === "side";
+  const open = panel || openProp;
   const readOnly = editable && !editing;
   const keys = [...group.fields.map((f) => f.key), ...extraKeys];
   // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
@@ -125,26 +125,26 @@ export default function ChecklistGroup({
         panel ? "border-t border-border/60 first:border-t-0" : side ? SIDE_CARD : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >
-      <div className={cn("flex items-center gap-2", narrow && "flex-wrap gap-y-1.5", panel ? "py-2" : side ? "px-4 pb-1.5 pt-3" : cn("px-4 py-2.5", tone?.soft))}>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className={cn("flex min-w-0 items-center gap-2 text-right", narrow && editing ? "flex-auto" : "flex-1", narrow && "flex-wrap gap-y-1")}
-        >
-          <ChevronDown
-            className={cn(
-              "shrink-0 text-muted-foreground transition-transform duration-200",
-              panel ? "h-3.5 w-3.5" : "h-4 w-4",
-              !open && "-rotate-90"
-            )}
-          />
-          {Icon && !panel && !side && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
-          <h2 className={cn("truncate", side ? cn("text-[15px] font-bold", tone?.text) : "text-foreground", panel && "text-[13px] font-bold", !panel && !side && "text-[16px] font-semibold")}>
-            {title}
-          </h2>
-          {!verifyLine && openBadge}
-        </button>
+      <div className={cn("flex items-center gap-2", narrow && "flex-wrap gap-y-1.5", panel ? "py-2" : side ? FOLD_HEAD : cn("px-4 py-2.5", tone?.soft))}>
+        {panel && (
+          <h3 className={cn("flex min-w-0 flex-wrap items-center gap-2", editing ? "flex-auto" : "flex-1")}>
+            <span className="truncate text-[13px] font-bold text-foreground">{title}</span>
+            {!verifyLine && openBadge}
+          </h3>
+        )}
+        {side && (
+          <FoldTitle tone={tone?.text} open={open} onToggle={onToggle} title={title} className={editing && "flex-auto"}>
+            {!verifyLine && openBadge}
+          </FoldTitle>
+        )}
+        {!narrow && (
+          <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 text-right">
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
+            {Icon && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+            <h2 className="truncate text-[16px] font-semibold text-foreground">{title}</h2>
+            {openBadge}
+          </button>
+        )}
 
         {actions}
 
@@ -190,11 +190,13 @@ export default function ChecklistGroup({
         {verifyLine && <div className="flex basis-full flex-wrap items-center gap-2">{verifyButton}{openBadge}</div>}
       </div>
 
-      {!open && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
+      {!open && side && !hidePreview && <FoldPreview items={[...preview, ...extraPreview]} empty={emptyPreview} />}
+
+      {!open && !side && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
-            panel ? "pb-2.5" : side ? "px-4 pb-3" : "border-t border-border/50 px-4 py-2"
+            "border-t border-border/50 px-4 py-2"
           )}
         >
           {preview.map((p) => (

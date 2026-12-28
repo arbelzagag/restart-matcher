@@ -57,7 +57,7 @@ const isFallen = (o) => o.sales_status === "did_not_happen" || ["cancelled", "no
 // רק השדות שהמסך מציג — בלי תשובות הטופס, הערות וכו׳, כדי שכל עמוד יהיה קל.
 const FIELDS = [
   "id", "inquiry_number", "account_id", "sales_status", "operational_status", "confirmed_datetime", "completed_at", "requested_date", "requested_time",
-  "requested_topic", "assigned_lecturer_id", "confirmed_location", "requested_location", "lecture_format",
+  "assigned_lecturer_id", "confirmed_location", "requested_location", "lecture_format",
   "actual_attendees", "loss_reason", "not_held_reason", "close_note", "call_completed_at", "requester_name",
 ];
 
@@ -103,13 +103,13 @@ async function scopeOr(E) {
   return branches;
 }
 
-// חיפוש חופשי: שם הלקוח (דרך טבלת הלקוחות), נושא ההרצאה או מספר הפנייה (״1042״ / ״פנייה 1042״). ללא תלות באותיות גדולות/קטנות.
+// חיפוש חופשי: שם הלקוח (דרך טבלת הלקוחות), שם הפונה או מספר הפנייה (״1042״ / ״פנייה 1042״). ללא תלות באותיות גדולות/קטנות.
 async function searchOr(E, q) {
   const text = String(q || "").trim();
   if (!text) return null;
   const rx = { $regex: escapeRegex(text), $options: "i" };
   const accounts = rowsOf(await E.Account.filter({ account_name: rx }, { limit: 300 }));
-  const branches = [{ requested_topic: rx }];
+  const branches = [{ requester_name: rx }];
   const number = text.match(/^(?:פנייה\s*)?(\d{1,9})$/)?.[1];
   if (number) branches.push({ inquiry_number: Number(number) });
   if (accounts.length) branches.push({ account_id: { $in: accounts.map((a) => a.id) } });
@@ -129,7 +129,6 @@ function lectureView(o, orgOf, returned) {
     day: dayOf(o),
     time: o.confirmed_datetime ? timePart(o.confirmed_datetime) : o.requested_time || "",
     org: orgOf.get(o.account_id) || o.requester_name || "",
-    topic: o.requested_topic || "",
     lecturer: o.assigned_lecturer_id || "",
     location: o.confirmed_location || o.requested_location || "",
     format: o.lecture_format || "",

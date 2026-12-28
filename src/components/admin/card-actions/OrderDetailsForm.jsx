@@ -4,7 +4,6 @@ import AutoTextarea from "@/components/AutoTextarea";
 
 // ארגון ואיש קשר נשלפים מהלקוח — לא נערכים כאן.
 const FIELDS = [
-  { key: "topic", label: "נושא", type: "text" },
   { key: "audience", label: "קהל יעד", type: "longtext" },
   { key: "date", label: "תאריך", type: "date" },
   { key: "time", label: "שעה", type: "time" },

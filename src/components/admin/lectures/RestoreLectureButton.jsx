@@ -158,7 +158,7 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
             <AlertDialogTitle className="text-[21px] font-bold">להחזיר את {noun}?</AlertDialogTitle>
           </div>
           <AlertDialogDescription className="text-[14.5px] leading-relaxed">
-            {data ? [data.org, data.topic].filter(Boolean).join(" · ") || `${noun} שבוטלה` : canRestore ? "למה היא חוזרת?" : "ההרצאה תחזור לשלב ״מתוכננת״, עם אותו מרצה ואותו מועד."}
+            {data ? data.org || `${noun} שבוטלה` : canRestore ? "למה היא חוזרת?" : "ההרצאה תחזור לשלב ״מתוכננת״, עם אותו מרצה ואותו מועד."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

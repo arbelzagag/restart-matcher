@@ -24,7 +24,6 @@ export const adminLoadBoard = createServerFn({ method: "GET" })
 // שדות התצוגה → שדות הישות. שם לקוח ואיש קשר נשלפים, ולכן לא נשמרים מכאן.
 const FIELD = {
   callNotes: "internal_notes",
-  topic: "requested_topic",
   audience: "audience_description",
   date: "requested_date",
   time: "requested_time",

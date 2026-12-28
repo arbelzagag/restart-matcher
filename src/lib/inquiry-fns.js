@@ -5,6 +5,7 @@ import { makeDb } from "@/lib/schema/db.server";
 import { sendReopenedNotice } from "@/lib/schema/assignment-notice.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { MAX_VALUES } from "@/lib/contact-form-defaults";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
@@ -43,14 +44,16 @@ async function loadInquiry(service, id) {
 
 const text = (n) => z.string().max(n);
 const ids = z.array(z.string().min(1).max(64)).max(3);
+// אישורים ישנים של פרטים שהוסרו (כמו נושא ההרצאה) מסוננים ולא חוסמים שמירה.
+const fieldKeys = z.array(z.string().max(40)).max(40).transform((a) => a.filter((k) => FIELD_KEYS.includes(k)));
 const formSchema = z.object({
-  customerType: z.enum(["", "individual", "organization"]), valueIds: ids, preferredIds: ids,
+  customerType: z.enum(["", "individual", "organization"]), valueIds: z.array(z.string().min(1).max(64)).max(MAX_VALUES), preferredIds: ids,
   orgName: text(200), contactName: text(120), phone: text(40), email: text(160), topic: text(300),
   format: z.enum(["", "physical", "virtual"]), date: text(10), time: text(5), location: text(300),
   participants: text(60), audience: text(2000), fee: text(12), clientNotes: text(4000), notes: text(8000),
-  confirmed: z.array(z.enum(FIELD_KEYS)).max(FIELD_KEYS.length),
+  confirmed: fieldKeys,
   // שמירת קבוצה מפורשת: הפרטים המלאים בקבוצה מאומתים גם בלי שינוי (למשל פרטים שהגיעו מהטופס).
-  verify: z.array(z.enum(FIELD_KEYS)).max(FIELD_KEYS.length).optional(),
+  verify: fieldKeys.optional(),
 });
 
 export const adminSaveInquiry = createServerFn({ method: "POST" })
