@@ -4,6 +4,7 @@ import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 import { isDirectCheck } from "@/lib/answer-tag";
+import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 
 // מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
@@ -181,7 +182,9 @@ export async function listOpportunityViews(service, query = {}) {
     const awaitingReconfirm = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
       assignedAnswer === "pending" && assignedCheck?.previousAnswer === "available";
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
-      !!assignedAnswer && assignedAnswer !== "approved" && !awaitingReconfirm;
+      !!assignedAnswer && assignedAnswer !== "approved" && !awaitingReconfirm &&
+      // פתיחה מחדש אחרי ביטול: הבקשה עוד מוקפאת לרגע, זה לא ביטול של המרצה.
+      !(assignedCheck.note || "").includes(FROZEN_MARK);
     const contact = con.get(o.requester_contact_id);
     return {
       id: o.id,

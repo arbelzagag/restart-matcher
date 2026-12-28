@@ -48,7 +48,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     }
     setErrors({});
     const res = await adminSaveInquiry({ data: { id, form: { ...data, confirmed: conf, verify } } });
-    if (res?.ok === false) return failWith("השמירה נכשלה", res.errors);
+    if (!res?.ok) return failWith("השמירה נכשלה", res?.errors);
     setDirty(false);
     await reload();
     return true;
@@ -67,7 +67,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     const version = editRef.current;
     setSaveState("saving");
     const res = await adminSaveInquiry({ data: { id, form: { ...form, confirmed } } }).catch(() => null);
-    if (!res || res.ok === false) return setSaveState("error");
+    if (!res?.ok) return setSaveState("error");
     if (editRef.current !== version) return;
     setDirty(false);
     await reload();
@@ -117,7 +117,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       // הפרטים נשמרים תמיד לפני מעבר שלב — ערך שהמנהל הזין מאושר בשמירה הזו.
       if (!(await saveNow(conf))) return false;
       const res = await adminInquiryStage({ data: { id, action, stage: n } });
-      if (res?.ok === false) return failWith("השלב לא עודכן", res.errors);
+      if (!res?.ok) return failWith("השלב לא עודכן", res?.errors);
       toast.success(`הפנייה עברה ל״${stageByNum(res.stage).label}״`);
       await reload();
     } finally {
@@ -131,8 +131,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     try {
       if (!(await saveNow())) return { ok: false };
       const res = await adminInquiryStage({ data: { id, action: "set", stage: 6, actual_attendees: attendees } });
-      if (res?.ok === false) {
-        const error = firstError(res.errors);
+      if (!res?.ok) {
+        const error = firstError(res?.errors);
         toast.error("ההרצאה לא סומנה כהתקיימה", { description: error });
         return { ok: false, error };
       }
@@ -148,8 +148,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const markNotHeld = (reason) => run("not_held", async () => {
     if (dirty && !(await saveNow())) return { ok: false };
     const res = await adminMarkNotHeld({ data: { id, reason } });
-    if (res?.ok === false) {
-      const error = firstError(res.errors);
+    if (!res?.ok) {
+      const error = firstError(res?.errors);
       toast.error("הסימון לא נשמר", { description: error });
       return { ok: false, error };
     }
@@ -161,8 +161,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // התשלום התקבל (או ביטול סימון שגוי). מחזיר { ok, errors } לתצוגה ליד השדות.
   const setPayment = (payload) => run("payment", async () => {
     const res = await adminSetClientPayment({ data: { id, ...payload } });
-    if (res?.ok === false) {
-      toast.error("התשלום לא נשמר", { description: firstError(res.errors) });
+    if (!res?.ok) {
+      toast.error("התשלום לא נשמר", { description: firstError(res?.errors) });
       return res;
     }
     toast.success(payload.received ? "התשלום נשמר" : "סימון התשלום בוטל");
@@ -173,7 +173,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const send = (lecturerIds, waTemplate, override = false) => run("send", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminSendInquiryRequests({ data: { id, lecturerIds, override } });
-    if (res?.ok === false) return failWith("הבקשות לא נשלחו", res.errors);
+    if (!res?.ok) return failWith("הבקשות לא נשלחו", res?.errors);
     res.failed.forEach((f) => toast.error(`${f.name}: ${f.message}`));
     if (res.sent.length) {
       const noApp = res.sent.filter((s) => !s.inApp).map((s) => s.name);
@@ -188,7 +188,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
 
   const cancelInvite = (checkId) => run("cancel_invite", async () => {
     const res = await adminCancelInvite({ data: { checkId } });
-    if (res?.ok === false) return failWith("הבקשה לא בוטלה", res.errors);
+    if (!res?.ok) return failWith("הבקשה לא בוטלה", res?.errors);
     toast.success("הבקשה בוטלה והוסרה אצל המרצה");
     await reload();
     return true;
@@ -198,7 +198,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const recordAnswer = ({ lecturerId, outcome, channel, date, time }) => run("record_answer", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminRecordAnswer({ data: { opportunityId: id, lecturerId, outcome, channel, confirmed: true, ...(date && time ? { date, time } : {}) } });
-    if (res?.ok === false) return failWith("התשובה לא נשמרה", res.errors);
+    if (!res?.ok) return failWith("התשובה לא נשמרה", res?.errors);
     toast.success(outcome === "available" ? "נרשם: יש זמינות במועד" : "נרשם: אין זמינות במועד");
     await reload();
     return true;
@@ -207,7 +207,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // ביטול סימון שניר תיעד בטעות — לפני שיבוץ.
   const clearRecordedAnswer = (checkId) => run("record_answer", async () => {
     const res = await adminClearRecordedAnswer({ data: { checkId } });
-    if (res?.ok === false) return failWith("הסימון לא בוטל", res.errors);
+    if (!res?.ok) return failWith("הסימון לא בוטל", res?.errors);
     toast.success("הסימון בוטל");
     await reload();
     return true;
@@ -216,7 +216,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // מועד חלופי שהמרצה הציע: אישור (המועד מתעדכן והמרצה זמין) או מועד נגדי (בקשה חוזרת למרצה).
   const answerAltDate = (checkId, decision, date, time) => run("alt_date", async () => {
     const res = await adminAnswerAltDate({ data: { checkId, decision, date, time } });
-    if (res?.ok === false) return failWith("המועד לא עודכן", res.errors);
+    if (!res?.ok) return failWith("המועד לא עודכן", res?.errors);
     toast.success(decision === "accept" ? "המועד אושר ועודכן בפנייה, אפשר לשבץ את המרצה" : "המועד הנגדי נשלח למרצה");
     await reload();
     return true;
@@ -226,7 +226,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const resendDate = () => run("resend_date", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminResendDate({ data: { id } });
-    if (res?.ok === false) return failWith("המועד לא נשלח", res.errors);
+    if (!res?.ok) return failWith("המועד לא נשלח", res?.errors);
     res.failed.forEach((f) => toast.error(f.message));
     toast.success(res.sent === 1 ? "המועד נשלח לאישור המרצה" : `המועד נשלח לאישור ${res.sent} מרצים`, {
       description: "הבקשה מופיעה אצלם כבקשת זמינות רגילה עם המועד",
@@ -238,7 +238,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // לשאול שוב את מי שאמר ״זמין״ לפני שיבוץ שבוטל — הבקשה שלהם נפתחת מחדש עם המועד הנוכחי.
   const reask = () => run("reask", async () => {
     const res = await adminReaskLecturers({ data: { id } });
-    if (res?.ok === false) return failWith("הבקשה לא נשלחה", res.errors);
+    if (!res?.ok) return failWith("הבקשה לא נשלחה", res?.errors);
     res.failed.forEach((f) => toast.error(f.message));
     toast.success(res.sent === 1 ? "נשאל מרצה אחד אם עדיין זמין" : `נשאלו ${res.sent} מרצים אם עדיין זמינים`, {
       description: "הבקשה חוזרת אצלם לראש הרשימה עם התווית ״חיפוש מחדש״",
@@ -250,8 +250,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // ביטול שיבוץ / החלפת מרצה — עם סיבה והודעה למרצה. מחזיר { ok, closed } לחלון.
   const releaseAssignment = (payload) => run("release", async () => {
     const res = await adminReleaseAssignment({ data: { id, ...payload } });
-    if (res?.ok === false) {
-      toast.error("השיבוץ לא בוטל", { description: firstError(res.errors) });
+    if (!res?.ok) {
+      toast.error("השיבוץ לא בוטל", { description: firstError(res?.errors) });
       return { ok: false };
     }
     toast.success(`השיבוץ בוטל, הפנייה ב״${stageByNum(res.stage).label}״`, { description: "המרצה קיבל הודעה במערכת" });
@@ -264,7 +264,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const resolveContactReview = (action) => run("contact_review", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminResolveContactReview({ data: { id, action } });
-    if (res?.ok === false) return failWith("איש הקשר לא עודכן", res.errors);
+    if (!res?.ok) return failWith("איש הקשר לא עודכן", res?.errors);
     toast.success(action === "move" ? "איש הקשר הועבר לארגון הזה וקושר לפנייה" : "השיוך הקיים נשאר, פרטי הפונה שמורים בפנייה");
     await reload();
     return true;

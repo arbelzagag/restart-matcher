@@ -10,7 +10,7 @@ export function useBoardActions() {
   const { reload } = useOpportunityStore();
   const run = async (call, ok, failTitle, toastOptions) => {
     const res = await call().catch(() => ({ ok: false, errors: { _form: "בדקו את החיבור ונסו שוב" } }));
-    if (res?.ok === false) {
+    if (!res?.ok) {
       const error = firstError(res.errors);
       toast.error(failTitle, { description: error });
       return { ok: false, error, errors: res.errors };

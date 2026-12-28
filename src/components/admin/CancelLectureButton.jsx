@@ -22,8 +22,8 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
     try {
       if (!reason) return;
       const res = await adminCancelLecture({ data: { id: opportunityId, loss_reason: reason } });
-      if (res?.ok === false) return toast.error("הביטול נכשל", { description: Object.values(res.errors || {})[0] });
-      toast.success(`${noun} בוטלה`, { description: invitedCount ? "המרצים שקיבלו בקשה קיבלו הודעה באפליקציה" : undefined });
+      if (!res?.ok) return toast.error("הביטול נכשל", { description: Object.values(res?.errors || {})[0] });
+      toast.success(`${noun} בוטלה`, { description: invitedCount ? invitedCount === 1 ? "נשלחה למרצה הודעה באפליקציה" : "נשלחה למרצים הודעה באפליקציה" : undefined });
       await reload();
       navigate({ to: "/" });
     } catch (e) {
@@ -52,7 +52,9 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
           <AlertDialogDescription className="text-[15px] leading-relaxed">
             {noun} תסומן כמבוטלת ותצא מהלוח הראשי. היא תישמר עם סיבת הביטול ותהיה זמינה בכרטיס הלקוח.
             {invitedCount
-              ? ` בקשות הזמינות הפתוחות ייסגרו, ו־${invitedCount} המרצים שקיבלו בקשה יקבלו הודעה באפליקציה על הביטול.`
+              ? invitedCount === 1
+                ? " בקשת הזמינות תיסגר, ותישלח למרצה הודעה באפליקציה על הביטול."
+                : ` בקשות הזמינות הפתוחות ייסגרו, ותישלח הודעה באפליקציה ל־${invitedCount} מרצים.`
               : " עדיין לא נשלחו בקשות זמינות למרצים."}
           </AlertDialogDescription>
         </AlertDialogHeader>
