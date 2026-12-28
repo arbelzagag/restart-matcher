@@ -551,6 +551,14 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         location={form.location}
       />
 
+      {/* המרצה שהלקוח ביקש נמחק מהמערכת — הפנייה נשמרת ומתעדכנת כרגיל, הקישור הישן לא נמחק בשקט. */}
+      {!isNew && lecturers.length > 0 && preferredIds.some((id) => !lecturerOf(id)) && (
+        <p role="status" className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[13px] text-amber-900">
+          <Info className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          המרצה שהלקוח ביקש נמחק מהמערכת. שאר הפרטים בפנייה נשמרים ומתעדכנים כרגיל.
+        </p>
+      )}
+
       {notice && (
         <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-medium text-destructive">
           <Info className="h-3.5 w-3.5 shrink-0" /> {notice}

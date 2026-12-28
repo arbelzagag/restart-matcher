@@ -80,6 +80,7 @@ export default function LecturerSection({
         preferred={preferred}
         live={live}
         nameOf={(id) => byId.get(id)?.name || "מרצה"}
+        isRemoved={(id) => lecturers.length > 0 && !byId.has(id)}
         allowAlternatives={allowAlternatives}
       />
 

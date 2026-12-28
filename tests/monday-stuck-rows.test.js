@@ -54,6 +54,15 @@ describe("שורות תקועות — הפרטים", () => {
     expect(problemText(res.pulled.failed[0])).toBe("המשתמש של המרצה שמקושר לרשומה נמחק מהמערכת");
   });
 
+  it("מרצה מבוקש שנמחק לא תוקע את השורה — הפנייה מתחברת לשורה במאנדי", async () => {
+    installFakeMonday({ boards: { [SALES_BOARD_ID]: [salesItem] }, meta: META });
+    const fake = inquiryScenario({ opportunity: { requested_lecturer_id: "lec_b" } });
+    await fake.service.entities.Lecturer.delete("lec_b");
+    const res = await syncInquiriesWithMonday({ data: {}, context: fake.contextFor(ADMIN) });
+    expect(res.failed).toEqual([]);
+    expect(fake.row("Opportunity", "opp_1")).toMatchObject({ monday_item_id: "802", requested_lecturer_id: "lec_b" });
+  });
+
   it("שגיאה שאינה קישור שבור מוצגת כמו שהיא", () => {
     expect(problemText(stuckEntry({ board: "sales", item: { id: "1", name: "א" }, errors: { phone: "טלפון לא תקין" } }))).toBe("טלפון לא תקין");
     expect(problemText(stuckEntry({ board: "sales", item: { id: "1", name: "א" }, errors: { account_id: "הרשומה המקושרת לא קיימת" } })))

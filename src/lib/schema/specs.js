@@ -9,6 +9,8 @@ const url = { t: "string", url: true };
 const digitsOf = (key) => ({ t: "string", digits: DIGIT_LIMITS[key] });
 const mid = { t: "string" }; // monday_item_id
 const ref = (entity, required) => ({ t: "string", ref: entity, required });
+// קישור «רך»: נבדק רק כשהשדה עצמו משתנה. קישור ישן לרשומה שנמחקה לא חוסם שמירה של שאר השדות.
+const softRef = (entity) => ({ ...ref(entity), soft: true });
 const en = (name, required) => ({ t: "string", enumOf: name, required });
 const dt = { t: "datetime" };
 const money = { t: "number", money: true, min: 0 };
@@ -55,7 +57,9 @@ export const SPECS = {
     opportunity_title: { t: "string", required: true },
     inquiry_source: en("inquiry_source"),
     requested_topic: s,
-    requested_lecturer_id: ref("Lecturer"),
+    // המרצה שהלקוח ביקש — מידע היסטורי. מרצה שנמחק (למשל בלוח הבקרה של Base44) לא חוסם עדכונים לפנייה.
+    // המרצה המשובץ (assigned_lecturer_id) נשאר בבדיקה המלאה.
+    requested_lecturer_id: softRef("Lecturer"),
     preferred_lecturer_ids: { t: "strings" },
     allow_alternatives: bool,
     requested_date: { t: "date" },
