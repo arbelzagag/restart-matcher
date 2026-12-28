@@ -2,6 +2,7 @@
 // בשם, מייל, טלפון ושלב — הערך בבורד גובר; כל מרצה שנוסף במערכת נכתב גם לבורד. שאר פרטי המרצה נשארים במערכת בלבד.
 // הקישור בין הרשומות הוא monday_item_id; אין כפילויות לפריט שכבר מקושר.
 // כל הכתיבות במערכת עוברות ב-saveRecord במצב ייבוא, ולכן אינן מפעילות דחיפה חוזרת (אין לולאה).
+import { stuckEntry } from "@/lib/monday/stuck";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { isEmpty } from "@/lib/schema/fields";
 import { LECTURERS_BOARD_ID } from "@/lib/monday/boards";
@@ -78,7 +79,7 @@ async function pullLecturers(service, only = null) {
           mode: "import",
           data: { ...patch, monday_item_id: String(item.id) },
         });
-        if (!res.ok) stats.failed.push({ name: patch.full_name, message: failText(res.errors) });
+        if (!res.ok) stats.failed.push(stuckEntry({ board: "lecturers", item: { ...item, name: patch.full_name }, errors: res.errors }));
         else stats.created += 1;
         continue;
       }
@@ -88,11 +89,11 @@ async function pullLecturers(service, only = null) {
       if (!linked) changes.monday_item_id = String(item.id);
       if (!Object.keys(changes).length) continue;
       const res = await saveRecord({ service, entity: "Lecturer", id: existing.id, mode: "import", data: changes });
-      if (!res.ok) stats.failed.push({ name: patch.full_name, message: failText(res.errors) });
+      if (!res.ok) stats.failed.push(stuckEntry({ board: "lecturers", item: { ...item, name: patch.full_name }, record: existing, errors: res.errors }));
       else if (linked) stats.updated += 1;
       else stats.linked += 1;
     } catch (error) {
-      stats.failed.push({ name: patch.full_name, message: error?.message || "הסנכרון נכשל" });
+      stats.failed.push(stuckEntry({ board: "lecturers", item: { ...item, name: patch.full_name }, record: existing, message: error?.message || "הסנכרון נכשל" }));
     }
   }
   return stats;

@@ -58,7 +58,7 @@ export default function FeedbackDuplicatesButton() {
       </button>
       <Dialog open={!!groups} onOpenChange={(o) => !o && !busy && setGroups(null)}>
         <DialogContent className="max-w-[520px]">
-          <DialogHeader>
+          <DialogHeader className="pr-8">
             <DialogTitle className="flex items-center gap-2"><Copy className="h-5 w-5 text-primary" /> כפילויות בבורד המשובים</DialogTitle>
             <DialogDescription>
               רק שורות שהמערכת יצרה מוצעות למחיקה. שורות מהטופס של מאנדי, או שורות שמישהו כתב עליהן עדכון, לא נמחקות. לכל משוב נשארת השורה המלאה ביותר.

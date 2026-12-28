@@ -5,6 +5,7 @@
 // הקישור בין פנייה לפריט הוא monday_item_id. שמירה שמקורה במאנדי (actor.monday) לא נדחפת חזרה — אין לולאה.
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findOrgAccount } from "@/lib/client-match.server";
+import { stuckEntry } from "@/lib/monday/stuck";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
 import {
   getBoardMeta, listBoardItemsFull, getBoardItem, createBoardItem, updateBoardItem, moveItemToGroup, postItemUpdate, latestItemUpdate,
@@ -130,7 +131,7 @@ async function applyItem(service, opp, item, meta, { prefer = "status", dryRun =
   const res = await saveRecord({ service, entity: "Opportunity", id: opp.id, data: patch, actor: MONDAY_ACTOR });
   if (!res.ok) {
     await noteRejected(item, failText(res.errors), notify);
-    return { status: "rejected", message: failText(res.errors) };
+    return { status: "rejected", message: failText(res.errors), errors: res.errors };
   }
   // שלב שהשתנה ממאנדי: «סטטוס ליד» והקבוצה מיושרים זה לזה (למשל אחרי גרירה לקבוצה).
   if (stage?.patch) await pushOpportunity(service, opp.id).catch(() => null);
@@ -145,7 +146,7 @@ async function createFromItem(service, item, meta, prefer) {
   let account = await findOrgAccount(service, fresh.name);
   if (!account) {
     const acc = await saveRecord({ service, entity: "Account", data: { account_name: fresh.name, customer_type: "organization" }, actor: MONDAY_ACTOR });
-    if (!acc.ok) return { ok: false, message: failText(acc.errors) };
+    if (!acc.ok) return { ok: false, message: failText(acc.errors), errors: acc.errors };
     account = acc.record;
   }
   const startAt = start.patch;
@@ -160,9 +161,9 @@ async function createFromItem(service, item, meta, prefer) {
   };
   if (startAt.sales_status === "did_not_happen") data.loss_reason = lossReasonFromItem(item, meta);
   const res = await saveRecord({ service, entity: "Opportunity", data, actor: MONDAY_ACTOR });
-  if (!res.ok) return { ok: false, message: failText(res.errors) };
+  if (!res.ok) return { ok: false, message: failText(res.errors), errors: res.errors };
   const linked = await saveRecord({ service, entity: "Opportunity", id: res.record.id, mode: "import", data: { monday_item_id: String(item.id) } });
-  if (!linked.ok) return { ok: false, message: failText(linked.errors) };
+  if (!linked.ok) return { ok: false, message: failText(linked.errors), errors: linked.errors, record: res.record };
   return { ok: true, record: res.record };
 }
 
@@ -202,7 +203,7 @@ export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = t
           stats.linked += 1;
           if (dryRun) continue;
           const res = await saveRecord({ service, entity: "Opportunity", id: match.id, mode: "import", data: { monday_item_id: String(item.id) } });
-          if (!res.ok) { stats.failed.push({ name: item.name, message: failText(res.errors) }); continue; }
+          if (!res.ok) { stats.failed.push(stuckEntry({ board: "sales", item, record: match, errors: res.errors })); continue; }
           // פנייה קיימת שקושרה — המערכת קובעת; הפריט מתעדכן לפיה.
           await pushOpportunity(service, match.id, { item, lookup, opp: { ...match, monday_item_id: String(item.id) } });
           continue;
@@ -212,14 +213,16 @@ export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = t
         if (dryRun) continue;
         await pause();
         const res = await createFromItem(service, item, meta, "status");
-        if (!res.ok) { stats.created -= 1; stats.failed.push({ name: item.name, message: res.message }); }
+        if (!res.ok) { stats.created -= 1; stats.failed.push(stuckEntry({ board: "sales", item, record: res.record, errors: res.errors, message: res.message })); }
         continue;
       }
       const res = await applyItem(service, opp, item, meta, { dryRun, notify });
       if (res.status === "updated") stats.updated += 1;
-      if (res.status === "rejected") stats.rejected.push({ name: item.name, message: res.message });
+      // שמירה שנכשלה (לא כלל של שלבים) — השורה תקועה עד שמתקנים אותה.
+      if (res.status === "rejected" && res.errors) stats.failed.push(stuckEntry({ board: "sales", item, record: opp, errors: res.errors }));
+      else if (res.status === "rejected") stats.rejected.push({ name: item.name, message: res.message });
     } catch (error) {
-      stats.failed.push({ name: item.name, message: error?.message || "הסנכרון נכשל" });
+      stats.failed.push(stuckEntry({ board: "sales", item, record: byItem.get(String(item.id)) || null, message: error?.message || "הסנכרון נכשל" }));
     }
   }
 
@@ -230,10 +233,10 @@ export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = t
     await pause();
     try {
       const res = await pushOpportunity(service, opp.id, { opp, lookup });
-      if (!res.ok) { stats.pushed -= 1; stats.failed.push({ name: opp.opportunity_title, message: res.message }); }
+      if (!res.ok) { stats.pushed -= 1; stats.failed.push(stuckEntry({ board: "sales", record: opp, message: res.message })); }
     } catch (error) {
       stats.pushed -= 1;
-      stats.failed.push({ name: opp.opportunity_title, message: error?.message || "הכתיבה למאנדי נכשלה" });
+      stats.failed.push(stuckEntry({ board: "sales", record: opp, message: error?.message || "הכתיבה למאנדי נכשלה" }));
     }
   }
   return stats;
