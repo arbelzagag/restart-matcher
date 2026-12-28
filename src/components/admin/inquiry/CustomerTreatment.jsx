@@ -53,9 +53,9 @@ const timelineOf = (activities, events) => [...activities.map(activityEvent), ..
 export function TreatmentPreview({ opportunityId, events = [] }) {
   const { data } = useActivities(opportunityId);
   const last = timelineOf(data?.activities || [], events)[0];
-  if (!last) return <p className="px-4 pb-3 text-[12.5px] text-muted-foreground">עדיין אין עדכונים</p>;
+  if (!last) return <p className="pb-3 pe-4 ps-10 text-[12.5px] text-muted-foreground">עדיין אין עדכונים</p>;
   return (
-    <div className="px-4 pb-3 text-[12.5px] leading-snug">
+    <div className="pb-3 pe-4 ps-10 text-[12.5px] leading-snug">
       <p className="flex flex-wrap items-baseline gap-x-1.5">
         <span className="font-semibold text-foreground">{last.title}</span>
         <span className="tabular-nums text-muted-foreground">{last.when}</span>
