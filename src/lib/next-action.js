@@ -35,6 +35,8 @@ export function nextActionOf(o) {
       if (interested > 0) return { action: "קביעת מועד", desc: `${interested} מעוניינים במועד פתוח`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (alt > 0) return { action: "החלטה על מועד חלופי", desc: alt === 1 ? "יש הצעה למועד אחר" : `${alt} הציעו מועד אחר`, waiting: NIR, needsNir: true, icon: CalendarClock };
       if (noneAvailable) return more;
+      // נשלחו בקשות ונסגרו (למשל השיבוץ בוטל) — אין למי לחכות. הניסוח בלבד: סימון ״דורשת טיפול״ בלוח לא משתנה כאן.
+      if (pending === 0) return { action: "בחירת מרצים", desc: "אין בקשות פתוחות. יש לבחור מרצים ולשלוח בקשה", waiting: "אין בקשות פתוחות", needsNir: false, icon: Send };
       return { action: "מעקב תשובות", desc: `${answered ? `${answered} השיבו · ` : ""}${pending === 1 ? "ממתינים לתשובה אחת" : `ממתינים ל־${pending} תשובות`}`, waiting: "ממתין לתשובות מרצים", needsNir: false, icon: Clock };
     case "מרצה נבחר":
       if (approved > 0) return { action: "שיבוץ מרצה", desc: `${approved === 1 ? "מרצה אחד אישר" : `${approved} מרצים אישרו`} זמינות`, waiting: NIR, needsNir: true, icon: UserCheck };
