@@ -30,3 +30,13 @@ export function bankText(lecturer, format = BANK_TEXT) {
     .filter(Boolean);
   return parts.length ? parts.join(format.separator) : null;
 }
+
+// טביעה של השורה (לא התוכן), כדי שהסנכרון יזהה שהפרטים השתנו ב-Base44 בלי להעביר אותם (28.12).
+// בשרת בלבד: לא נכנסת לדוח ולא לתוצאות. null כשאין שורה.
+export function bankSig(lecturer, format = BANK_TEXT) {
+  const text = bankText(lecturer, format);
+  if (text === null) return null;
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+  return `b${h.toString(16).padStart(8, "0")}`;
+}

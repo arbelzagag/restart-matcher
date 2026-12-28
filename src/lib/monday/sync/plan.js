@@ -7,6 +7,8 @@
 //   התרוקן בצד אחד           — מוחזק (מחיקה לא עוברת בשלב הזה).
 //   חריג: שדה Base44 קובע עם clearMonday (המרצה בבורד ההרצאות) — כשהתרוקן ב-Base44, נמחק גם ב-Monday, אבל רק כשהערך
 //   ב-Monday הוא עדיין מה שהסנכרון ראה בפעם האחרונה (לפי הזיכרון). ערך ש-Monday שינה, או בלי זיכרון — מוחזק כמו קודם.
+//   חריג: שדה Base44 קובע עם pushOnChange (פרטי הבנק) — התוכן לא נקרא מ-Monday, ולכן "זהה" = מולא בשני הצדדים.
+//   נכתב כשהערך ב-Base44 השתנה מאז הכתיבה האחרונה (טביעה בזיכרון). בלי טביעה (פעם ראשונה) — נרשם המצב, בלי כתיבה.
 // העברת קבוצה (groups, לבורד עם moveByStatus): פריט מקושר שהקבוצה שלו לא תואמת את הסטטוס עובר לקבוצה של הסטטוס.
 //   נרשם כ"דחיפה" של השדה GROUP_FIELD. רק בין הקבוצות שבהגדרות; פריט בקבוצה אחרת לא זז.
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
@@ -106,9 +108,14 @@ export function memoryFromRows(rows) {
 }
 
 export const bothFields = (spec) => spec.fields.filter((f) => f.direction === "both").map((f) => f.field);
-// השדות שנשמרים בזיכרון: שני הצדדים עורכים, ושדות Base44 עם clearMonday (כדי לדעת שהערך ב-Monday הוא מה שהסנכרון ראה).
+// השדות שנשמרים בזיכרון: שני הצדדים עורכים, ושדות Base44 עם clearMonday (כדי לדעת שהערך ב-Monday הוא מה שהסנכרון ראה)
+// או pushOnChange (כדי לדעת מה נכתב ל-Monday בפעם האחרונה).
 // הזיכרון נשמר לפי שם שדה, ולכן שדה שנוסף כאן לא משבש זיכרון קיים — פשוט אין לו עדיין טביעה.
-export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === "both" || f.clearMonday).map((f) => f.field);
+export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === "both" || f.clearMonday || f.pushOnChange).map((f) => f.field);
+
+// pushOnChange: הערך ב-Base44 (מלא) שונה ממה שנכתב ל-Monday בפעם האחרונה (הטביעה בזיכרון). בלי טביעה — לא.
+const changedSinceWrite = (f, s, known) =>
+  Boolean(f.pushOnChange && !blank(s.base44.value) && known?.[f.field] && fingerprint(s.base44.value) !== known[f.field][1]);
 
 // העברת קבוצה נרשמת בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
 export const GROUP_FIELD = "_group";
@@ -204,8 +211,8 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
     const pull = [];
     const hold = [];
     for (const s of list) {
-      if (s.same) continue;
       const f = s.f;
+      if (s.same && !changedSinceWrite(f, s, known)) continue;
       const mBlank = blank(s.monday.value);
       const bBlank = blank(s.base44.value);
       const out = { field: f.field, label: f.label, monday: shownOf(s.monday), base44: shownOf(s.base44) };
@@ -341,11 +348,37 @@ export function nextMemory({ spec, states, previous }) {
     const keep = old && old.r === recordId ? old.f : {};
     const f = {};
     for (const s of list) {
-      if (!fields.has(s.f.field)) continue;
-      if (s.same) f[s.f.field] = [fingerprint(s.monday.value), fingerprint(s.base44.value)];
-      else if (keep[s.f.field]) f[s.f.field] = keep[s.f.field];
+      const field = s.f.field;
+      if (!fields.has(field)) continue;
+      // pushOnChange: הטביעה היא של מה שנכתב ל-Monday, ומתעדכנת רק אחרי כתיבה (advancePushed). בפעם הראשונה נרשם המצב
+      // הנוכחי (גם ריק), בלי כתיבה: שינוי מלפני כן לא נכתב, ופרטים שימולאו או ישתנו מעכשיו ב-Base44 — נכתבים.
+      if (s.f.pushOnChange) f[field] = keep[field] || [fingerprint(s.monday.value), fingerprint(s.base44.value)];
+      else if (s.same) f[field] = [fingerprint(s.monday.value), fingerprint(s.base44.value)];
+      else if (keep[field]) f[field] = keep[field];
     }
     out.set(itemId, { r: recordId, f });
+  }
+  return out;
+}
+
+// אחרי כתיבה: שדה pushOnChange שנכתב בהצלחה ← הטביעה שלו בזיכרון היא הערך מהקריאה שלפני הכתיבה (מה שנכתב, או ישן ממנו).
+// כך האימות והשמירה שאחריה לא רואים אותו כ"השתנה", ושינוי שלא נכתב (כשל, לא הגיע תורו) נשאר לסנכרון הבא.
+// states: המצבים מהקריאה שלפני הכתיבה. written: Map(פריט ← Set(שדות שנכתבו)). מחזיר עותק (או את הזיכרון כמו שהוא).
+export function advancePushed({ spec, memory, states, written }) {
+  const onChange = spec.fields.filter((f) => f.pushOnChange).map((f) => f.field);
+  if (!memory || !onChange.length || !written?.size || !states) return memory;
+  const out = new Map(memory);
+  for (const [itemId, fields] of written) {
+    const st = states.get(String(itemId));
+    if (!st) continue;
+    for (const s of st.list) {
+      const field = s.f.field;
+      if (!onChange.includes(field) || !fields.has(field) || blank(s.base44.value)) continue;
+      const old = out.get(String(itemId));
+      const f = old && old.r === st.recordId ? { ...old.f } : {};
+      f[field] = [fingerprint(s.monday.value), fingerprint(s.base44.value)];
+      out.set(String(itemId), { r: st.recordId, f });
+    }
   }
   return out;
 }

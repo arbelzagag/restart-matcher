@@ -16,7 +16,7 @@ import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
 import { blank, labelSets } from "@/lib/monday/shadow/values";
 import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
-import { bankText } from "@/lib/monday/sync/bank-text";
+import { bankSig, bankText } from "@/lib/monday/sync/bank-text";
 import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -53,6 +53,12 @@ const DERIVED = {
   Lecturer: { bank_filled: (r) => bankText(r) !== null },
 };
 
+// ערכים לשימוש השרת בלבד, מהרשומה המלאה: לא נכנסים לרשומות שבדוח (שחוזרות לדפדפן) — רק ל-__server של הדוח.
+// טביעת פרטי הבנק של מרצה: הסנכרון מזהה שינוי בפרטים בלי לקרוא או להעביר את התוכן (28.12).
+const SERVER_ONLY = {
+  Lecturer: { bankSigs: (r) => bankSig(r) },
+};
+
 // קריאת ישויות מ-Base44, עם סימון אם הקריאה נעצרה במגבלה.
 // cache (לא חובה): Map משותף לכמה דוחות באותה הרצה, כדי שכל ישות תיקרא פעם אחת.
 async function readEntities(service, names, cache = null) {
@@ -66,13 +72,15 @@ async function readEntities(service, names, cache = null) {
   );
   const data = {};
   const truncated = [];
+  const server = {};
   names.forEach((n, i) => {
     const rows = rowsOf(lists[i]);
     const derived = Object.entries(DERIVED[n] || {});
     data[n] = rows.map((r) => ({ ...pick(r, FIELDS[n]), ...Object.fromEntries(derived.map(([k, fn]) => [k, fn(r)])) }));
+    for (const [k, fn] of Object.entries(SERVER_ONLY[n] || {})) server[k] = new Map(rows.map((r) => [String(r.id), fn(r)]));
     if (rows.length >= LIMITS[n]) truncated.push(n);
   });
-  return { data, truncated };
+  return { data, truncated, server };
 }
 
 // מבנה הבורד ← תוויות לכל עמודה (פעילות, מושבתות, ושמות לפי מזהה). ttlMs: מבנה שנקרא לאחרונה (סנכרון אוטומטי).
@@ -118,6 +126,8 @@ async function lecturersReport(service, board, opts = {}) {
     ...report,
     source: { mondayItems: redact(monday.items, [LECTURER_COLUMNS.bank]), base44Records: lecturers },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
+    // לסנכרון בלבד (מוצא מהדוח לפני שהוא חוזר לדפדפן): טביעת פרטי הבנק לכל מרצה.
+    __server: { extra: { bankSigs: base44.server.bankSigs } },
   };
 }
 
