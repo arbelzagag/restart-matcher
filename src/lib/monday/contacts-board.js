@@ -22,8 +22,9 @@ export const CONTACTS_BOARD = {
 };
 
 // בבורד הלקוחות: "איש קשר מועדף" (Connect boards ← אנשי קשר test_sync). רק מ-Base44 ל-Monday.
-// 27.12: נוספה בבורד הלקוחות (מחוברת ל-18445214495, לפי דוח המבנה).
-export const CUSTOMERS_PREFERRED_COLUMN = "board_relation_mmaemnv8";
+// 28.12: נוצרה מחדש בחיבור חד-כיווני (allowCreateReflectionColumn: false). הקודמת (board_relation_mmaemnv8) הייתה מחוברת
+// דו-כיוונית ל"לקוח" בבורד אנשי הקשר, ולכן Monday הוסיף אליה כל איש קשר של הלקוח ומחק את "לקוח" כשנכתב המועדף.
+export const CUSTOMERS_PREFERRED_COLUMN = "board_relation_mmafmn3q";
 
 export const CONTACTS_BOARD_KNOWN = Boolean(CONTACTS_BOARD.id);
 export const CONTACTS_ON = CONTACTS_BOARD_KNOWN && Object.values(CONTACTS_BOARD.columns).every(Boolean);
