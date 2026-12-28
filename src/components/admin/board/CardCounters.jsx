@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Hourglass, Send, Star, X } from "lucide-react";
+import { Star } from "lucide-react";
 import { SIGNAL } from "@/lib/signal-tones";
 import { sentNote } from "@/lib/board-cards";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
@@ -9,14 +9,14 @@ import ApprovedFace from "./ApprovedFace";
 
 // מוני תשובות הזמינות — צבע רק למה שמשמעותי להחלטה: אישרו ירוק, סירבו אדום מעודן.
 // נשלחו (סך הכול) בצבע הטקסט, ממתינים באפור שקט — המתנה אינה בעיה. מועד חלופי כחול. אפס — אפור בהיר.
-// הצבע חל על המספר, התווית והאייקון בלבד; רקע הסרגל נשאר אחיד.
+// הצבע חל על המספר והתווית בלבד; רקע הסרגל נשאר אחיד.
 // מונה שאינו אפס נפתח בלחיצה לחלונית בצבע שלו, עם שמות המרצים — בלי להיכנס לפנייה.
 const TONE = {
-  sent: { cls: "text-board-ink", icon: Send, head: "bg-secondary text-board-ink", title: "נשלחה בקשה" },
-  positive: { cls: SIGNAL.ok, icon: Check, head: "bg-signal-ok-soft text-signal-ok", title: "אישרו זמינות" },
-  negative: { cls: SIGNAL.declined, icon: X, head: "bg-signal-declined/10 text-signal-declined", title: "סירבו" },
-  waiting: { cls: SIGNAL.wait, icon: Hourglass, head: "bg-signal-wait-soft text-signal-wait", title: "ממתינים לתשובה" },
-  alt: { cls: SIGNAL.alt, icon: CalendarClock, head: "bg-signal-alt-soft text-signal-alt", title: "הציעו מועד חלופי" },
+  sent: { cls: "text-board-ink", head: "bg-secondary text-board-ink", title: "נשלחה בקשה" },
+  positive: { cls: SIGNAL.ok, head: "bg-signal-ok-soft text-signal-ok", title: "אישרו זמינות" },
+  negative: { cls: SIGNAL.declined, head: "bg-signal-declined/10 text-signal-declined", title: "סירבו" },
+  waiting: { cls: SIGNAL.wait, head: "bg-signal-wait-soft text-signal-wait", title: "ממתינים לתשובה" },
+  alt: { cls: SIGNAL.alt, head: "bg-signal-alt-soft text-signal-alt", title: "הציעו מועד חלופי" },
 };
 
 // חיווי מצב שקט בשורה אחת עם השם: נקודה קטנה + מילה קצרה בצבע הסיווג.
@@ -50,7 +50,7 @@ const ROWS = {
 // ממתינה לתשובות: ממתינים · סירבו. ממתינה לשיבוץ: אישרו (תמונות) · ממתינים · סירבו.
 export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen }) {
   return (
-    <div className="flex items-start" {...stopProps}>
+    <div className="flex items-center" {...stopProps}>
       {counters.map((c) => {
         const tone = TONE[c.tone];
         const n = Number(c.value);
@@ -58,8 +58,8 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
         const body = (
           <>
-            <span className={`${TOP_ROW} text-[19px] font-bold leading-none tabular-nums`}>{n}</span>
-            <CounterLabel icon={tone.icon}>{c.label}</CounterLabel>
+            <span className="text-[17px] font-bold leading-none tabular-nums">{n}</span>
+            <span className="text-[12.5px]">{c.label}</span>
           </>
         );
         const cell = `${CELL} ${c.tone === "positive" ? WIDE : NARROW}`;
@@ -87,21 +87,11 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
   );
 }
 
-const CELL = "flex shrink-0 flex-col items-center gap-0.5 py-0.5";
-const NARROW = "w-[68px]";
-const WIDE = "w-[112px]";
-// שורה עליונה בגובה קבוע — מספר או תמונות — כדי שכל התוויות יישבו על אותו קו.
-const TOP_ROW = "flex h-9 items-center justify-center";
+// רוחב קבוע לכל מונה — כדי שיישבו באותו מקום בכל השורות.
+const CELL = "flex h-7 shrink-0 items-center justify-center gap-1.5";
+const NARROW = "board-counter";
+const WIDE = "board-counter-faces";
 const MAX_FACES = 3;
-
-function CounterLabel({ icon: Icon, children }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold leading-tight">
-      <Icon className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-      {children}
-    </span>
-  );
-}
 
 function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   const preferred = new Set(o.preferred || []);
@@ -110,15 +100,15 @@ function ApprovedFaces({ o, label, tone, lecturerOf, onAssign, onOpen }) {
   return (
     <div className={`${CELL} ${WIDE} ${tone.cls}`}>
       <span className="sr-only">{rows.length}</span>
-      <span className={TOP_ROW}>
+      <span className="flex items-center">
         {rows.slice(0, MAX_FACES).map((r, i) => (
-          <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-2.5" : ""}`}>
-            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={36} />
+          <span key={r.id} className={`flex rounded-full ring-2 ring-card ${i ? "-ms-2" : ""}`}>
+            <ApprovedFace o={o} invite={r} lecturer={lecturerOf(r.lecturerId)} preferred={preferred.has(r.lecturerId)} onAssign={onAssign} onOpen={onOpen} size={28} />
           </span>
         ))}
         {more > 0 && <bdi dir="ltr" className="me-1 text-[13px] font-bold tabular-nums">+{more}</bdi>}
       </span>
-      <CounterLabel icon={tone.icon}>{label}</CounterLabel>
+      <span className="text-[12.5px]">{label}</span>
     </div>
   );
 }

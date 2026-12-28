@@ -10,10 +10,10 @@ import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
-const BTN = "inline-flex min-h-7 items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
-const QUIET = "min-h-6 rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const QUIET = "min-h-6 whitespace-nowrap rounded-sm text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -44,9 +44,9 @@ function RiskActions({ o, lecturerOf, onOpen }) {
   const lecturer = lecturerOf(o.lecturer);
   return (
     <>
-      <div className="flex items-center gap-1 text-[13px] font-bold text-signal-risk">
+      <div className="flex min-w-0 items-center gap-1 text-[13px] font-bold text-signal-risk">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-        מרצה ביטל{lecturer?.name ? ` · ${lecturer.name}` : ""}
+        <span className="truncate" title={lecturer?.name}>מרצה ביטל{lecturer?.name ? ` · ${lecturer.name}` : ""}</span>
       </div>
       <Row>
         <button type="button" onClick={onOpen} className={DANGER}>החלפת מרצה ←</button>
@@ -198,7 +198,7 @@ export function PlannedMenu({ o, lecturerOf, onOpen }) {
             type="button"
             aria-label="פעולות נוספות"
             title="פעולות נוספות"
-            className="-me-1.5 grid h-7 w-7 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="-me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -221,7 +221,7 @@ export function AppLayout({ navItems: baseNavItems, role, userName, area, avatar
 
         {/* פעמון ההתראות במחשב — צף בפינה השמאלית העליונה, כמו בטלפון */}
         {bell && (
-          <div className="fixed left-4 top-3 z-40 hidden rounded-[10px] border border-border bg-card shadow-sm lg:block">{bell}</div>
+          <div className="app-bell fixed left-4 top-3 z-40 hidden rounded-[10px] border border-border bg-card shadow-sm lg:block">{bell}</div>
         )}
 
         <main className="flex-1 overflow-x-hidden">{children}</main>

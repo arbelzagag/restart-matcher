@@ -22,10 +22,10 @@ function MonthDay({ d, lecturerOf }) {
   const label = `יום ${d.name} ${fmtDay(d.day)}${d.events.length ? `: הרצאות סגורות ${closed}, מועדים בלי מרצה ${open}` : ""}`;
   const face = (
     <span className="flex flex-col items-center gap-0.5">
-      <span className={`grid h-6 w-6 place-items-center rounded-full text-[13px] tabular-nums ${d.isToday ? "bg-board-ink font-bold text-board-today" : d.outside ? "text-board-muted" : "text-board-ink"}`}>{d.num}</span>
+      <span className={`grid h-6 w-6 place-items-center rounded-full text-[13px] tabular-nums ${d.isToday ? "bg-board-today font-bold text-white" : d.outside ? "text-board-muted" : "text-board-ink"}`}>{d.num}</span>
       <span className="flex h-1.5 gap-0.5" aria-hidden="true">
-        {closed > 0 && <span className="h-1.5 w-1.5 rounded-full bg-hero-mint" />}
-        {open > 0 && <span className="h-1.5 w-1.5 rounded-full border-[1.5px] border-hero-honey" />}
+        {closed > 0 && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+        {open > 0 && <span className="h-1.5 w-1.5 rounded-full border-[1.5px] border-board-muted" />}
       </span>
     </span>
   );

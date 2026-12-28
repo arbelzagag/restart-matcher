@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import BoardFilterChips from "./BoardFilterChips";
 import CategorySelect from "./CategorySelect";
 
-// שורת הסינון, ישר מעל העמודות: מסנני המיקוד עם המונים, הקטגוריה, וניקוי כשיש סינון פעיל.
+// שורת הסינון, ישר מעל העמודות: מסנני המיקוד עם המונים, ניקוי כשיש סינון פעיל, ובקצה השמאלי — הקטגוריה.
 export default function BoardFilters({ counts, filter, setFilter, category, setCategory, onClear }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -12,7 +12,7 @@ export default function BoardFilters({ counts, filter, setFilter, category, setC
           <X className="h-3.5 w-3.5" aria-hidden="true" /> ניקוי סינון
         </button>
       )}
-      <CategorySelect value={category} onChange={setCategory} />
+      <div className="ms-auto"><CategorySelect value={category} onChange={setCategory} /></div>
     </div>
   );
 }

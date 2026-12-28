@@ -10,7 +10,6 @@ import BoardOverview from "./board/BoardOverview";
 import BoardGroup from "./board/BoardGroup";
 import BoardEmptyState from "./board/BoardEmptyState";
 
-import { BellRing, Phone, UserRoundCheck } from "lucide-react";
 import { LANE_SORT, recentDone, isFollowupDue } from "@/lib/board-cards";
 import { stageByStatus } from "@/lib/stages";
 import { FILTERS, filterTest, inCategory, emptyMessage } from "@/lib/board-filters";
@@ -103,7 +102,7 @@ export function AdminHome() {
   const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
   const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
 
-  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה מציגה אותה לבדה — שלושה כרטיסים ו״עוד N״ כרגיל.
+  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה מציגה אותה לבדה — שלוש פניות ו״עוד N״ כרגיל.
   const narrowed = filter !== "all" || query.trim() !== "";
   const filtering = narrowed || category !== "all";
   const clearFilters = () => {
@@ -114,7 +113,7 @@ export function AdminHome() {
   const toggleLane = (status) => setExpanded((e) => ({ ...e, [status]: !e[status] }));
   // בסינון, קטגוריה שיש בה תוצאות תמיד פתוחה; ניקוי הסינון מחזיר את המצב השמור.
   const groupOpen = (g) => (filtering && g.lanes.some((l) => byStatus[l.status]?.length) ? true : !collapsed[g.key]);
-  // ריבוע בפתיח: פותח את השלב במקומו וגולל אליו.
+  // מספר בפתיח: פותח את השלב במקומו וגולל אליו.
   const goToStage = (g, status) => {
     clearFilters();
     setCollapsed((c) => ({ ...c, [g]: false }));
@@ -122,31 +121,31 @@ export function AdminHome() {
     setTimeout(() => document.getElementById(`board-lane-${stageByStatus(status).num}`)?.closest("section")?.scrollIntoView({ block: "start" }), 60);
   };
   const countOf = (status) => opps.filter((o) => o.status === status).length;
-  // מעקב שהגיע מועדו דורש פעולה עכשיו — ולכן הפעמון אדום; כשאין, הוא רגוע.
+  // מעקב שהגיע מועדו דורש פעולה עכשיו — ולכן המספר אדום רק כשיש כזה.
   const due = opps.filter(isFollowupDue).length;
   const tiles = [
-    { key: "call", label: "מחכות לשיחה", icon: Phone, chip: "bg-hero-sky text-hero-on", value: countOf("חדשה"), onClick: () => goToStage(BOARD_GROUPS[0].key, "חדשה") },
-    { key: "assign", label: "אפשר לשבץ", icon: UserRoundCheck, chip: "bg-hero-honey text-hero-on", value: countOf("מרצה נבחר"), onClick: () => goToStage(BOARD_GROUPS[1].key, "מרצה נבחר") },
-    { key: "followup", label: "מעקבים להיום", icon: BellRing, chip: due ? "bg-hero-alert text-hero-alert-on" : "bg-hero-mint text-hero-on", value: due, onClick: () => { clearFilters(); setFilter("followup"); } },
+    { key: "call", label: "מחכות לשיחה", value: countOf("חדשה"), onClick: () => goToStage(BOARD_GROUPS[0].key, "חדשה") },
+    { key: "assign", label: "אפשר לשבץ", value: countOf("מרצה נבחר"), onClick: () => goToStage(BOARD_GROUPS[1].key, "מרצה נבחר") },
+    { key: "followup", label: "מעקבים להיום", value: due, alert: due > 0, onClick: () => { clearFilters(); setFilter("followup"); } },
   ];
   const onNew = () => navigate({ to: "/inquiries/new" });
 
   return (
-    <div className="board-cq min-h-screen bg-board-page pb-6">
-      <div className="board-hero">
+    <div className="board-cq min-h-screen bg-board-page pb-6 lg:pb-3">
+      <div className="board-hero board-frame">
         <LogoBars className="board-hero-mark" />
-        <div className="px-4 py-2 lg:px-6"><BoardToolbar query={query} setQuery={setQuery} onNew={onNew} /></div>
+        <div className="board-topbar py-2 lg:pb-3.5 lg:pt-[18px]"><BoardToolbar query={query} setQuery={setQuery} onNew={onNew} /></div>
         <BoardOverview tiles={tiles} opps={shown} lecturerOf={lecturerOf} />
       </div>
-      <div className="z-20 border-b border-board-line bg-board-page/95 px-4 py-2 backdrop-blur lg:sticky lg:top-0 lg:px-6">
+      <div className="board-frame z-20 bg-board-page/95 py-1.5 backdrop-blur lg:sticky lg:top-0">
         <BoardFilters counts={counts} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} onClear={filtering ? clearFilters : null} />
       </div>
-      <div className="flex flex-col gap-3 px-4 pt-3 lg:px-6">
+      <div className="board-frame flex flex-col gap-3.5 pt-1">
         <AssignmentRiskAlert opps={opps} />
         {results === 0 ? (
           <BoardEmptyState {...emptyMessage({ filter, category, query })} onClear={filtering ? clearFilters : null} onNew={onNew} />
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3.5">
             {groups.map((g) => (
               <BoardGroup
                 key={g.key}

@@ -4,10 +4,10 @@ import { Search, Plus } from "lucide-react";
 
 // שורת הכותרת: מימין הכותרת והסיכום; משמאל החיפוש ו״פנייה חדשה״. המסננים — בשורה שמעל העמודות (BoardFilters).
 export default function BoardToolbar({ query, setQuery, onNew }) {
-  // במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:pe-11).
+  // במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:pe-[46px]).
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:h-11 lg:flex-nowrap lg:pe-11">
-      <RestoryWordmark className="board-hero-word hidden border-s border-white/25 ps-4 text-[21px] text-white lg:inline-flex" />
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:h-11 lg:flex-nowrap lg:pe-[46px]">
+      <RestoryWordmark className="board-hero-word hidden border-s border-board-ink/20 ps-4 text-[21px] lg:inline-flex" />
       <div className="me-auto min-w-0">
         <h1 className="text-[22px] font-bold leading-tight text-foreground">לוח ראשי</h1>
         <IsraelClock />

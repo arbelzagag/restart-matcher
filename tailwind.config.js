@@ -48,7 +48,6 @@ export default {
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
   			logo: 'hsl(var(--logo))',
-  			hero: { sky: 'hsl(var(--hero-sky))', honey: 'hsl(var(--hero-honey))', mint: 'hsl(var(--hero-mint))', on: 'hsl(var(--hero-on))', alert: 'hsl(var(--hero-alert))', 'alert-on': 'hsl(var(--hero-alert-on))' },
   			'brand-navy': {
   				DEFAULT: 'hsl(var(--brand-navy) / <alpha-value>)',
   				foreground: 'hsl(var(--brand-navy-foreground) / <alpha-value>)'
