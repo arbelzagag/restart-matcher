@@ -19,6 +19,8 @@ const QUICK = [
   { key: "past", label: "המועד עבר", test: isPast },
   { key: "mine", label: "דורשות טיפול", test: (o) => !!needsYou(o) },
 ];
+// כותרת העמודה בצבע המספרים שמתחתיה; ״ממתינים״ נשאר אפור, כי המתנה אינה בעיה.
+const COLUMN_TONE = { "אישרו": "text-signal-ok", "מועד אחר": "text-signal-alt", "סירבו": "text-signal-declined" };
 const LINK = "inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 // שלב אחד בתוך הקטגוריה: שם וכמות, כותרות העמודות פעם אחת, ושלוש פניות. ״כל N הפניות״ בסוף פותח את כולן באותו מקום,
@@ -68,8 +70,8 @@ export default function BoardLane({ lane, items, tone, expanded, onToggle, lectu
       <div id={listId} {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": `${lane.label}, רשימה נגללת` } : {})} className={`flex flex-col divide-y divide-board-line/60 ${scrolls ? "board-scroll" : ""}`}>
         {items.length > 0 && (
           <div aria-hidden="true" className="board-cols px-2 text-[12px] text-board-muted">
-            {cols.side.length > 0 && <span className="board-row-side board-counters" style={{ "--cols": cols.side.length }}>{cols.side.map((c) => <span key={c}>{c}</span>)}</span>}
-            <span className="board-cols-end">{cols.end}</span>
+            {cols.side.length > 0 && <span className="board-row-side board-counters" style={{ "--cols": cols.side.length }}>{cols.side.map((c) => <span key={c} className={COLUMN_TONE[c]}>{c}</span>)}</span>}
+            <span className={`board-cols-end ${num >= 5 ? "pe-5" : ""}`}>{cols.end}</span>
           </div>
         )}
         {!items.length && <p className="py-5 text-center text-[13px] text-board-muted">אין פניות בשלב זה</p>}

@@ -1,9 +1,10 @@
 import InquiryNumber from "@/components/admin/InquiryNumber";
 import { useState } from "react";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, staleDaysOf, urgencyText } from "@/lib/board-cards";
+import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, STALE_DAYS, staleDaysOf, urgencyText } from "@/lib/board-cards";
+import { fmtDay } from "@/lib/board-overview";
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
@@ -41,8 +42,11 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
   const held = history && !!lecturer;
   const tags = matching ? matchTags(o) : [];
   const followup = history || matching ? null : followupOf(o);
+  // ״N ימים בלי טיפול״ — טקסט אפור, בלי רקע ובלי צבע (צבע שמור לשלבים ולתשובות); מודגש כשעבר פי שניים מהזמן הסביר.
   // סימון אחד בשורה: הפרטים האחרים (הצעת מועד, איש קשר לבדיקה, מעקב שהגיע) כבר אומרים מה לעשות.
   const stale = history || risk || !touches || tags.length || stuck || o.contactReview || followup ? 0 : staleDaysOf(o, touches[o.id]);
+  // פנייה חדשה שלא טופלה מאז שהתקבלה: ״לפני 6 ימים״ כבר אומר את זה, ולכן מדגישים אותו ולא כותבים פעמיים.
+  const untouched = o.status === "חדשה" && stale > 0 && stale === staleDaysOf(o);
   const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
   const open = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
@@ -64,17 +68,18 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="block truncate">{lecturer.name || "מרצה"}</LecturerLink> : orgName}
       </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
-        <CardDate o={o} late={late} urgent={urgent} />
+        <CardDate o={o} late={late} urgent={urgent} untouched={untouched} />
         {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
         {history && <HeldMenu />}
       </span>
       <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
         {held && orgName}
         <InquiryNumber number={o.number} />
+        {urgent && o.status === "חדשה" && <span title={`דחוף · ${urgent}`} className="whitespace-nowrap">הרצאה ב־<bdi dir="ltr" className="tabular-nums">{fmtDay(o.date)}</bdi></span>}
         {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
-        {stale > 0 && (
-          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className="inline-flex min-h-[22px] items-center gap-1 whitespace-nowrap rounded-full bg-signal-pending/10 px-2 text-[12px] font-semibold text-signal-pending">
-            <Clock className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />{stale} ימים בלי טיפול
+        {stale > 0 && !untouched && (
+          <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap ${stale >= 2 * STALE_DAYS[o.status] ? "font-semibold text-board-ink" : ""}`}>
+            {stale} ימים בלי טיפול
           </span>
         )}
         {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}

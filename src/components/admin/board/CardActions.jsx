@@ -14,7 +14,7 @@ const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
 const QUIET = "block min-h-9 w-full px-3 text-start text-[13.5px] text-board-ink transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40";
-const MORE = "-me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const MORE = "board-more -me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 // כפתורים בתוך שורה בלוח: קטנים ורכים, כדי שלא יבלטו יותר משם הלקוח.
 const SMALL = "inline-flex min-h-6 items-center whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;

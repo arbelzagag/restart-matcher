@@ -5,14 +5,14 @@ import { createdDayIL, fmtDay } from "@/lib/board-overview";
 
 const BASE = "inline-flex shrink-0 items-center gap-1 text-[13px] font-medium leading-tight tabular-nums";
 
-// המועד בצד הכרטיס, בשורה אחת. פנייה חדשה — מתי התקבלה; הרצאה מתוכננת — היום / מחר והשעה; השאר — התאריך.
+// המועד בצד הכרטיס, בשורה אחת. שני סוגי זמן שנראים אחרת: מתי הפנייה התקבלה — ״לפני 4 ימים״ באפור; מועד ההרצאה — תאריך מלא, כהה.
+// פנייה חדשה — מתי התקבלה; הרצאה מתוכננת — היום / מחר והשעה; השאר — התאריך.
 // late — המועד עבר: אדום עם משולש. urgent — המועד קרוב ועוד אין מרצה: שעון קטן, והסיבה בריחוף ולקורא מסך.
-export default function CardDate({ o, late, urgent }) {
+export default function CardDate({ o, late, urgent, untouched }) {
   if (o.status === "חדשה") {
     const age = ageText(o.createdDate);
     return (
-      <span className={`${BASE} text-board-ink`} title={age ? `התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}` : undefined}>
-        {urgent && <Urgent text={urgent} />}
+      <span className={`${BASE} ${untouched ? "font-semibold text-board-ink" : "font-normal text-board-muted"}`} title={age ? `התקבלה ב־${fmtDay(createdDayIL(o.createdDate))}${untouched ? ", ועוד לא טופלה" : ""}` : undefined}>
         <span className="flex flex-col items-end gap-0.5">
           {age && <span className="board-col-label text-[12px] font-normal text-board-muted">התקבלה</span>}
           {age || "טרם נקבע"}

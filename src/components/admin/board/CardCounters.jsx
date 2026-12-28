@@ -48,7 +48,7 @@ const ROWS = {
   interested: (o) => live(o).filter((r) => r.status === "approved" && r.openDate),
 };
 
-// המונים קבועים בכל שלב ותמיד באותו סדר ובאותו מקום, ממורכזים מתחת לכותרת העמודה (LANE_COLUMNS). אפס — קו אפור.
+// המונים קבועים בכל שלב ותמיד באותו סדר ובאותו מקום, ממורכזים מתחת לכותרת העמודה (LANE_COLUMNS). אפס — מקום ריק: עין שמחפשת מספרים רואה רק את מה שקיים.
 // במסך צר אין שורת כותרות, ולכן השם כתוב מתחת לכל מספר.
 export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen }) {
   return (
@@ -60,11 +60,11 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
         const body = (
           <>
-            <span className={`text-[15px] leading-none tabular-nums ${n ? "font-semibold" : ""} ${n && c.tone === "alt" ? "rounded-full bg-signal-alt-soft px-2.5 py-1" : ""}`}>{n || <><span aria-hidden="true">–</span><span className="sr-only">0</span></>}</span>
+            <span className={`text-[15px] leading-none tabular-nums font-semibold ${c.tone === "alt" ? "rounded-full bg-signal-alt-soft px-2.5 py-1" : ""}`}>{n}</span>
             <span className="board-col-label text-[12px] leading-none">{c.label}</span>
           </>
         );
-        if (!n) return <div key={c.label} className={`${CELL} text-board-muted`}>{body}</div>;
+        if (!n) return <div key={c.label} className={CELL}><span className="sr-only">{c.label}: 0</span></div>;
         return (
           <BoardPopover
             key={c.label}

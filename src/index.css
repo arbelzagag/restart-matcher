@@ -604,6 +604,11 @@ main:has(.inq-page) { overflow-x: clip; }
 @media (hover: hover) and (pointer: fine) {
   .board-org-more:not(:focus-visible):not([aria-expanded="true"]:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* ⋯ בשורה: במחשב מופיע רק כשעומדים על השורה, מגיעים אליו במקלדת או כשהתפריט פתוח. במגע תמיד — אין שם ריחוף. */
+@media (hover: hover) and (pointer: fine) {
+  .board-more { opacity: 0; transition: opacity 120ms; }
+  .board-row:hover .board-more, .board-row:focus-visible .board-more, .board-more:focus-visible, .board-more[aria-expanded="true"] { opacity: 1; }
+}
 @container lane (min-width: 505px) {
   .board-col-label { display: none; }
   .board-cols { display: grid; align-items: center; column-gap: 1rem; min-height: 1.75rem; grid-template: "name side date" / minmax(0, 1fr) 174px 104px; background: hsl(var(--card)); }
