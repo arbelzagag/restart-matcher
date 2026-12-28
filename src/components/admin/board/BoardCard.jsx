@@ -20,7 +20,7 @@ const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 // פנייה בלוח — שלוש עמודות קבועות, זהות בכל השלבים: שם הלקוח ומתחתיו המספר והחיוויים · הפרט החשוב באותו שלב (מה להשלים · מוני התשובות · המרצה) · המועד.
 // בפנייה חדשה הפרט הוא מתי התקבלה. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
 // לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
-// הרצאה שהתקיימה: המרצה מוביל, והארגון קטן מתחתיו.
+// הרצאה שהתקיימה: המרצה מוביל, ומתחתיו מספר הפנייה — באותו מקום כמו בכל שלב — ואחריו הארגון.
 export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touches }) {
   const risk = !history && !!o.assignmentAtRisk;
   // שיבוץ מתוך הכרטיס — אותו חלון אישור של מסך הפנייה (מחיר, אישור הלקוח, הודעות).
@@ -60,11 +60,10 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
       aria-label={`פתיחת הפנייה — ${name}`}
       onClick={open}
       onKeyDown={open}
-      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${held ? "board-row-held" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
+      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
     >
-      {held && <LecturerAvatar lecturer={lecturer} size={36} className="board-row-face" />}
       <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
-        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="block truncate">{lecturer.name || "מרצה"}</LecturerLink> : orgName}
+        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><LecturerAvatar lecturer={lecturer} size={28} className="-my-1" /><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : orgName}
       </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
         <CardDate o={o} late={late} urgent={urgent} />
@@ -72,8 +71,8 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog, touch
         {history && <HeldMenu />}
       </span>
       <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
-        {held && orgName}
         <InquiryNumber number={o.number} />
+        {held && orgName}
         {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
         {stale > 0 && !untouched && (
           <span title={`${stale} ימים בלי טיפול: לא תועד קשר עם הלקוח ולא השתנה דבר בפנייה`} className={`whitespace-nowrap text-[12px] ${stale >= 2 * STALE_DAYS[o.status] ? "text-board-ink" : ""}`}>

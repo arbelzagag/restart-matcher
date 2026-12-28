@@ -595,10 +595,6 @@ main:has(.inq-page) { overflow-x: clip; }
 .board-row-side:has(> .board-counters) { width: 174px; }
 .board-col-label { display: block; }
 .board-cols { display: none; }
-/* הרצאה שהתקיימה — תמונת המרצה לצד שתי השורות. */
-.board-row-held { grid-template: "face name date" auto "face meta date" auto / auto minmax(0, 1fr) auto; }
-.board-row-face { grid-area: face; }
-.board-row-held .board-row-side { display: none; }
 /* ⋮ של איש הקשר: במגע תמיד; במחשב רק כשמגיעים אליו עם המקלדת (בעכבר החלונית נפתחת בריחוף על השם). */
 .board-org-more { display: grid; }
 @media (hover: hover) and (pointer: fine) {
@@ -621,8 +617,6 @@ main:has(.inq-page) { overflow-x: clip; }
   .board-row-side { justify-content: center; }
   .board-side-text { text-align: center; }
   .board-row-plain .board-row-meta, .board-row-plain .board-row-name { grid-column: name-start / side-end; }
-  .board-row-held { column-gap: 0.75rem; grid-template: "face name date" 1fr "face meta date" 1fr / auto minmax(0, 1fr) auto; }
-  .board-row-held .board-row-meta, .board-row-held .board-row-name { grid-column: name; }
 }
 /* גלילה פנימית בשלב ארוך — במחשב בלבד; בטלפון גוללים את הדף כרגיל. ההצללה למטה מרמזת שיש עוד. */
 @media (min-width: 1024px) {
