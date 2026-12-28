@@ -20,6 +20,7 @@ import { treatmentEventsOf } from "@/lib/treatment-history";
 import InquiryHeader from "./InquiryHeader";
 import ChecklistGroup, { SIDE_CARD } from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
+import CallPrep from "./CallPrep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ContextPanel from "./ContextPanel";
@@ -116,10 +117,13 @@ export default function InquiryWorkspace({ opportunity }) {
   });
   // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
   const editRef = useRef(0);
+  // השמירה המושהית שולחת תמיד את הטופס העדכני — גם אם הוקלד עוד משהו בזמן ההשהיה.
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
   const [autoTick, setAutoTick] = useState(null);
   useEffect(() => {
     if (!autoTick || isNew) return;
-    const t = setTimeout(() => actions.autoSave(editRef), autoTick.delay);
+    const t = setTimeout(() => actionsRef.current.autoSave(editRef), autoTick.delay);
     return () => clearTimeout(t);
   }, [autoTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const queueAutoSave = (delay) => setAutoTick({ delay, at: editRef.current });
@@ -259,7 +263,7 @@ export default function InquiryWorkspace({ opportunity }) {
 
   const onStep = () => {
     if (step.key === "create") return actions.create();
-    if (step.key === "call_done") return actions.callDone();
+    if (step.key === "call_done") { setAutoTick(null); return actions.callDone(); }
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "continue") {
       // לא מתקדמים: עוברים לפרט הפתוח הראשון ומסמנים את הפתוחים, בלי חלון קופץ.
@@ -482,13 +486,34 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "held",
     body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} onPayment={actions.setPayment} busy={actions.busy} celebrate={justHeld === opportunity.id} />,
   };
+  // שלב 1: מה לברר בשיחה עם הלקוח — מעל המרצים המתאימים.
+  const callArea = !isNew && !closed && stageNum === 1 && {
+    key: "call",
+    body: (
+      <CallPrep
+        key={opportunity.id}
+        opportunityId={opportunity.id}
+        form={form}
+        confirmed={confirmed}
+        excluded={excluded}
+        skip={skip}
+        errors={errors}
+        set={set}
+        dirty={dirty}
+        busy={actions.busy}
+        savedDate={savedView.date}
+        onCommit={queueAutoSave}
+        onVerify={(keys) => { setAutoTick(null); return actions.save(keys); }}
+      />
+    ),
+  };
   const historyArea = completed && (opportunity.invited || []).some((r) => r.sendStatus !== "draft") && {
     key: "assign-history",
     body: <AssignmentHistory invited={opportunity.invited} assignedId={opportunity.lecturer} lecturerOf={lecturerOf} />,
   };
   const [first, ...rest] = (
     isNew || stageNum <= 2
-      ? [orderArea, lecturersArea]
+      ? [orderArea, callArea, lecturersArea]
       : completed
       ? [heldArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]

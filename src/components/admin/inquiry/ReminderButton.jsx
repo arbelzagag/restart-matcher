@@ -7,7 +7,7 @@ import { nowIL } from "@/lib/il-time";
 import { cn } from "@/lib/utils";
 
 // תאריך בשעון ישראל: היום + n ימים (YYYY-MM-DD).
-const inDays = (n) => {
+export const inDays = (n) => {
   const d = new Date(`${nowIL().slice(0, 10)}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
