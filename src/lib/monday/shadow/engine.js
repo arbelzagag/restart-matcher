@@ -6,7 +6,8 @@
 // • שדה ששני הצדדים עורכים (both), ריק ב-Base44 ומלא ב-Monday ← "יושלם ב-Base44".
 // • שדה ש-Base44 קובע (to_monday), ריק ב-Base44 ומלא ב-Monday: בקישור הראשון (link / relink) ← "יושלם ב-Base44 פעם אחת";
 //   אחרי שהפריט כבר מקושר ← "יימחק ב-Monday" (Base44 קובע, והסנכרון כותב ערך מפורש).
-// • שדה עם keepMonday (פרטי בנק) — ריק ב-Base44 לא נוגע ב-Monday: לא נמחק ולא מושלם.
+// • שדה עם keepMonday — ריק ב-Base44 לא נוגע ב-Monday: לא נמחק ולא מושלם.
+// • שדה עם enforce (פרטי בנק, 28.12) — Base44 גובר תמיד: ריק ב-Base44 ← "יימחק ב-Monday", גם בקישור הראשון.
 // • שדה שעוד לא הוחלט איך מסנכרנים (direction: "undecided") ← רק מוצג.
 // • שדה שנכתב רק ביצירת פריט ב-Monday (direction: "create_only", למשל שם הפריט) ← בפריט קיים לא מסונכרן.
 // • התאמה חלשה (strong: false, או פונקציה) היא הצעה לקישור, שמישהו צריך לאשר.
@@ -87,7 +88,8 @@ function compareField(f, m, rec, ctx, firstLink = false) {
   else if (f.direction === "create_only") action = "none";
   else if (!blank(bv.value)) action = "update_monday";
   else if (f.keepMonday) action = "none";
-  else if (!blank(mv.value)) action = f.direction === "both" ? "fill_base44" : firstLink ? "fill_once" : "clear_monday";
+  // enforce (פרטי הבנק): Base44 גובר תמיד — ריק ב-Base44 נמחק ב-Monday, גם בקישור הראשון.
+  else if (!blank(mv.value)) action = f.direction === "both" ? "fill_base44" : firstLink && !f.enforce ? "fill_once" : "clear_monday";
   else if (!blank(mv.shown)) action = "clear_monday";
   const row = { field: f.field, label: f.label, monday: mv.shown ?? null, base44: bv.shown ?? null, action };
   if (mv.defaulted) row.mondayDefault = true;

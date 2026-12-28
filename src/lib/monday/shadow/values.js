@@ -4,7 +4,8 @@ import { emailError, isE164 } from "@/lib/schema/fields";
 export const nameKey = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 export const emailKey = (v) => String(v ?? "").trim().toLowerCase();
 export const blank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && v.length === 0);
-const textKey = (v) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").trim();
+// נרמול טקסט מ-Monday: שורות אחידות, רווחים כפולים לאחד, בלי רווח בקצוות. משמש גם את טביעת פרטי הבנק.
+export const textKey = (v) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").trim();
 
 export function parseJson(text) {
   if (text === null || text === undefined || text === "") return null;

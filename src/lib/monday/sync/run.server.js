@@ -20,7 +20,7 @@ import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 import { MONDAY_AUTO, MONDAY_SYNC, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
-import { GROUP_FIELD, advancePushed, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { GROUP_FIELD, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 
@@ -235,9 +235,6 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   return { results, waiting, excluded };
 }
 
-// השדות שנכתבו ל-Monday בהצלחה, לפי פריט (לעדכון הזיכרון של שדות pushOnChange).
-const writtenOf = (list, ok) => new Map(list.filter((r) => r.status === ok && r.itemId && r.pushed?.length).map((r) => [String(r.itemId), new Set(r.pushed)]));
-
 // הזיכרון לזוגות שנקראו, לשמירה בשורות: [{ itemId, recordId, f }].
 function memoryEntries(spec, states, previous, onlyItems = null) {
   const next = nextMemory({ spec, states, previous });
@@ -274,15 +271,13 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
   const writeMs = Date.now() - started - planMs;
 
   // אימות ושמירת הזיכרון: מדוח חדש אחרי הכתיבה. בלי כתיבה — מהקריאה שכבר נעשתה.
-  // pushOnChange (פרטי בנק): הטביעה של מה שנכתב נכנסת לזיכרון לפני האימות — אחרת היה נראה כאילו לא נכתב.
-  const memAfter = advancePushed({ spec: t.spec, memory, states: plan.states, written: writtenOf(results, "written") });
   const wrote = results.some((r) => r.status === "written") || created?.results?.some((r) => r.status === "created");
   let verify = null;
   let after = { plan, truncated };
   if (wrote) {
     if (Date.now() - started < MONDAY_SYNC.verifyBeforeMs) {
       try {
-        after = await planSync(service, t, memAfter, { ttlMs });
+        after = await planSync(service, t, memory, { ttlMs });
         const still = new Map(after.plan.rows.map((r) => [r.itemId, new Set([...r.push, ...r.pull].map((f) => f.field))]));
         const done = results.filter((r) => r.status === "written");
         const missing = done.filter((r) => [...r.pushed, ...r.pulled].some((f) => still.get(r.itemId)?.has(f)));
@@ -301,9 +296,9 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
   let saved = { saved: false, reason: "no_fresh_read" };
   if (after && store.ready) {
     // זוג שסונכרן בשמירה בזמן ההרצה הזו: הזיכרון שלו עדכני יותר, ולא נדרס.
-    saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memAfter), { skipSince: new Date(started).toISOString() });
+    saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memory), { skipSince: new Date(started).toISOString() });
   } else if (after && store.legacyOnly) {
-    saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memAfter }), memoryFields(t.spec));
+    saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
   // השדות שלא עברו לאף צד: שם הפריט, השדה והסיבה בלבד (בלי הערכים).
@@ -418,12 +413,10 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   // זיכרון: אחרי כתיבה — מקריאה חוזרת של הפריטים שנגעו בהם. בלי כתיבה — ממה שכבר נקרא.
   const wrote = [...outcome.values()].some((o) => ["synced", "created"].includes(o.status));
   let states = new Map(parts.flatMap((p) => [...p.plan.states].filter(([, s]) => p.ids.has(s.recordId))));
-  // pushOnChange (פרטי בנק): הטביעה של מה שנכתב, מהקריאה שלפני הכתיבה.
-  const memAfter = advancePushed({ spec: t.spec, memory, states, written: writtenOf([...outcome.values()], "synced") });
   let saved = { saved: false, reason: "nothing" };
   if (wrote && touched.size) {
     try {
-      const again = await planSync(service, t, memAfter, { itemIds: [...touched], ttlMs, pull: false });
+      const again = await planSync(service, t, memory, { itemIds: [...touched], ttlMs, pull: false });
       states = new Map([...again.plan.states].filter(([, s]) => outcome.has(s.recordId)));
     } catch (error) {
       states = null;
@@ -432,7 +425,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   }
   if (states && store.ready) {
     const okIds = new Set([...outcome.values()].filter((o) => !["failed", "not_attempted"].includes(o.status)).map((o) => o.recordId));
-    const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memAfter);
+    const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memory);
     if (entries.length) saved = await saveItemMemory(service, store, entries);
   }
   for (const o of outcome.values()) if (o.status === "failed") await saveItemError(service, store, { recordId: o.recordId, itemId: o.itemId, error: o.error });

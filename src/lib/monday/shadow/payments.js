@@ -131,13 +131,12 @@ export const PAYMENTS_SPEC = {
       same: sameList,
     },
     {
-      // פרטי בנק: רק אם מולא, כי התוכן לא נקרא לדוח. החלטה 7: נכתבים מ-Base44 ל-Monday רק כשהמרצה מילא או שינה,
-      // ולא נמחקים ב-Monday כש-Base44 ריק.
+      // פרטי בנק: רק אם מולא, כי התוכן לא נקרא לדוח. החלטה 7 (עודכנה 28.12): Base44 גובר תמיד — המקור בבורד
+      // המרצים זהה ל-Base44, וריק כש-Base44 ריק, ולכן גם המראה כאן.
       field: "bank_details",
       label: "פרטי חשבון בנק (מראה, רק אם מולא)",
       kind: "mirror",
       mirror: P.bank,
-      keepMonday: true,
       read: (m, ctx) => {
         const any = source(m, ctx, (c) => !!readText(c[LECTURER_COLUMNS.bank]).value).some(Boolean);
         return { value: filled(any), shown: filled(any) };

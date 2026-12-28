@@ -14,9 +14,9 @@ import { LECTURER_COLUMNS, LECTURER_COLUMN_IDS, lecturersShadow } from "@/lib/mo
 import { pairInfo, structureChecks } from "@/lib/monday/shadow/linked";
 import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib/monday/shadow/payments";
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
-import { blank, labelSets } from "@/lib/monday/shadow/values";
+import { blank, columnsOf, labelSets, readText } from "@/lib/monday/shadow/values";
 import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
-import { bankSig, bankText } from "@/lib/monday/sync/bank-text";
+import { bankSig, bankText, textSig } from "@/lib/monday/sync/bank-text";
 import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -126,8 +126,14 @@ async function lecturersReport(service, board, opts = {}) {
     ...report,
     source: { mondayItems: redact(monday.items, [LECTURER_COLUMNS.bank]), base44Records: lecturers },
     truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
-    // לסנכרון בלבד (מוצא מהדוח לפני שהוא חוזר לדפדפן): טביעת פרטי הבנק לכל מרצה.
-    __server: { extra: { bankSigs: base44.server.bankSigs } },
+    // לסנכרון בלבד (מוצא מהדוח לפני שהוא חוזר לדפדפן): טביעת פרטי הבנק בכל צד — של הרשומה ב-Base44, ושל הטקסט
+    // בעמודה ב-Monday (מהקריאה, לפני ההסתרה). כך הסנכרון משווה את התוכן בלי להעביר אותו.
+    __server: {
+      extra: {
+        bankSigs: base44.server.bankSigs,
+        mondayBankSigs: new Map(monday.items.map((i) => [String(i.id), textSig(readText(columnsOf(i)[LECTURER_COLUMNS.bank]).value)])),
+      },
+    },
   };
 }
 

@@ -3,7 +3,7 @@
 // Base44 קובע כשיש סתירה, ותווית מושבתת נקראת כריקה.
 import { emailField, nameField, phoneField, statusField } from "@/lib/monday/shadow/columns";
 import { runShadow } from "@/lib/monday/shadow/engine";
-import { blank, emailKey, labelSets, nameKey, readText, toE164 } from "@/lib/monday/shadow/values";
+import { emailKey, labelSets, nameKey, readText, toE164 } from "@/lib/monday/shadow/values";
 import { bankText } from "@/lib/monday/sync/bank-text";
 
 export const LECTURER_COLUMNS = {
@@ -42,25 +42,22 @@ export const LECTURERS_SPEC = {
       known: KNOWN,
       shownOf: (r) => STAGE_HE[r.lecturer_stage] || r.lecturer_stage || null,
     }),
-    // החלטה 7: פרטי הבנק נדחפים מ-Base44 ל-Monday, ורק המרצה משנה אותם. נכתבים רק כשהמרצה מילא או שינה ב-Base44,
-    // ולא נמחקים ב-Monday כש-Base44 ריק (keepMonday). מוצג רק אם מולא בכל צד: התוכן לא נקרא לדוח
-    // (ב-Base44 השרת מחזיר רק bank_filled). לכן שינוי בפרטים שמולאו בשני הצדדים לא נראה בדוח.
-    // בסנכרון (28.12): "זהה" = מולא בשני הצדדים, ושינוי ב-Base44 מזוהה לפי טביעה (bankSigs, מהשרת בלבד) מול הזיכרון
-    // של מה שנכתב (pushOnChange, sync/plan). ערך שונה ב-Monday שלא נכתב מכאן לא נדרס, עד שהמרצה משנה את הפרטים.
+    // החלטה 7 (עודכנה 28.12): פרטי הבנק נקבעים ב-Base44 בלבד, ורק המרצה משנה אותם. Base44 גובר תמיד (enforce):
+    // העמודה ב-Monday זהה לשורה מ-Base44 — עריכה ידנית שם מוחזרת בסנכרון הבא, וכש-Base44 ריק היא מתרוקנת.
+    // ההשוואה היא של התוכן, לפי טביעות שמחושבות בשרת בלבד (bankSigs, mondayBankSigs — ראו reports.server).
+    // בדוח הצל (שחוזר לדפדפן) אין טביעות: מוצג רק אם מולא, ולכן תוכן שונה בשני צדדים מלאים לא נראה שם.
     {
       field: "bank_details",
       label: "פרטי חשבון בנק (רק אם מולא)",
       col: LECTURER_COLUMNS.bank,
       type: "text",
       direction: "to_monday",
-      keepMonday: true,
-      pushOnChange: true,
+      enforce: true,
       // בדחיפה: השורה עצמה, מהרשומה המלאה שנקראת בשרת בלבד (הדוח רואה רק "מולא").
       pushValue: (r) => bankText(r),
-      read: (m) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: "מולא", shown: "מולא" } : { value: null, shown: null }),
       // הערך להשוואה: הטביעה כשהיא זמינה (בסנכרון, בשרת), אחרת "מולא". המוצג תמיד "מולא".
+      read: (m, ctx) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: ctx?.mondayBankSigs?.get(m.id) || "מולא", shown: "מולא" } : { value: null, shown: null }),
       base44: (r, ctx) => (r.bank_filled ? { value: ctx?.bankSigs?.get(String(r.id)) || "מולא", shown: "מולא" } : { value: null, shown: null }),
-      same: (m, b) => blank(m) === blank(b),
     },
   ],
   // סדר ההתאמה אחרי עמודת base44 ומזהה Monday: מייל, טלפון, שם ייחודי.
