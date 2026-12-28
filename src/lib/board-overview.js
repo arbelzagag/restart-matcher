@@ -21,23 +21,45 @@ export const createdDayIL = (s) => {
 const isLecture = (o) => CLOSED.includes(o.status) && !!o.lecturer;
 const byTime = (a, b) => (a.time || "99").localeCompare(b.time || "99");
 
+export const WEEK_LETTERS = LETTERS;
+
+// יום אחד בלוח: הרצאות סגורות ומועדים מבוקשים בלי מרצה, לפי שעה.
+function dayOf(opps, day, today) {
+  const i = new Date(`${day}T00:00:00Z`).getUTCDay();
+  const onDay = opps.filter((o) => String(o.date || "").slice(0, 10) === day).sort(byTime);
+  return {
+    day,
+    letter: LETTERS[i],
+    name: NAMES[i],
+    num: Number(day.slice(8)),
+    isToday: day === today,
+    events: onDay.filter((o) => isLecture(o) || (o.boardState === "open" && !o.lecturer)).map((o) => ({ o, closed: isLecture(o) })),
+  };
+}
+
 // שבעת ימי השבוע הנוכחי, מראשון עד שבת.
 export function weekOf(opps, today = todayIL()) {
   const base = Date.parse(`${today}T00:00:00Z`);
   const start = base - new Date(base).getUTCDay() * DAY_MS;
-  return LETTERS.map((letter, i) => {
-    const day = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
-    const onDay = opps.filter((o) => String(o.date || "").slice(0, 10) === day).sort(byTime);
-    return {
-      day,
-      letter,
-      name: NAMES[i],
-      num: Number(day.slice(8)),
-      isToday: day === today,
-      events: onDay.filter((o) => isLecture(o) || (o.boardState === "open" && !o.lecturer)).map((o) => ({ o, closed: isLecture(o) })),
-    };
-  });
+  return LETTERS.map((_, i) => dayOf(opps, new Date(start + i * DAY_MS).toISOString().slice(0, 10), today));
 }
+
+// כל ימי החודש הנוכחי בשבועות מלאים (ראשון עד שבת); ימים מחוץ לחודש מסומנים outside.
+export function monthGridOf(opps, today = todayIL()) {
+  const month = today.slice(0, 7);
+  const first = Date.parse(`${month}-01T00:00:00Z`);
+  const start = first - new Date(first).getUTCDay() * DAY_MS;
+  const days = [];
+  for (let t = start; ; t += DAY_MS) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (day.slice(0, 7) > month && days.length % 7 === 0) break;
+    days.push({ ...dayOf(opps, day, today), outside: day.slice(0, 7) !== month });
+  }
+  return days;
+}
+
+const MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+export const monthName = (today = todayIL()) => MONTHS[Number(today.slice(5, 7)) - 1];
 
 // משימות פתוחות: אותו כלל של המסנן ״דורשות טיפול״ והפעולה הבאה של כל פנייה, לפי מה שבוער קודם —
 // שיבוץ בסיכון, הרצאה שצריך לתעד, מעקב שהגיע מועדו, מועד קרוב, ואז כל השאר לפי ותק.
