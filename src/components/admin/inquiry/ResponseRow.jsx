@@ -43,7 +43,7 @@ export default function ResponseRow({ opportunityId, lecturer, invite, group, va
               <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="min-w-0 break-words text-[15px] font-semibold leading-snug text-foreground">
                 {lecturer.name}
               </LecturerLink>
-              {preferred && <span role="img" aria-label="הלקוח ביקש" title="הלקוח ביקש" className="text-[13px] leading-none text-[#a0752a]">★</span>}
+              {preferred && <span role="img" aria-label="הלקוח ביקש" title="הלקוח ביקש" className="text-[13px] leading-none text-[#8a5a12]">★</span>}
               {invite.openDate && group !== "interested" && <OpenDateBadge />}
               {tag && (
                 <span title={tag.title} className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-px text-[11.5px] font-semibold text-primary">
@@ -69,8 +69,8 @@ export default function ResponseRow({ opportunityId, lecturer, invite, group, va
           </div>
         </div>
         <ValueDots rank={rank} />
-        <span className="text-center text-[14.5px] font-semibold tabular-nums text-foreground" title={`הרצאות שהתקיימו ב־${MEASUREMENT_MONTHS} החודשים האחרונים`}>{rank?.done ?? 0}</span>
-        <LecturerContacts lecturer={lecturer} pending={group === "pending"} details={waDetails} opportunityId={opportunityId} />
+        <span className="lec-count text-center text-[14.5px] font-semibold tabular-nums text-foreground" title={`הרצאות שהתקיימו ב־${MEASUREMENT_MONTHS} החודשים האחרונים`}>{rank?.done ?? 0}</span>
+        <div className="lec-contact"><LecturerContacts lecturer={lecturer} pending={group === "pending"} details={waDetails} opportunityId={opportunityId} /></div>
         <div className="lec-act">{assignable && valid ? (
           <button type="button" onClick={() => onAssign(lecturer.id)} disabled={busy} className="btn-primary h-8 px-4 text-[13px]">שיבוץ</button>
         ) : null}</div>

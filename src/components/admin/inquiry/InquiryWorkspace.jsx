@@ -440,6 +440,7 @@ export default function InquiryWorkspace({ opportunity }) {
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
+      assignMissing={[...missing, ...assignMissing].map((m) => m.label)}
       view={lecturerView}
       onView={setLecturerView}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
@@ -526,7 +527,7 @@ export default function InquiryWorkspace({ opportunity }) {
   // צד ימין: הלקוח, פרטי ההרצאה, ומחיר ותשלום — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
   const detailsColumn = !isNew && (
     <div className="min-w-0 space-y-3">
-      {completed && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
+      {completed && opportunity.formAnswers?.length > 0 && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
       <ChecklistGroup
         {...groupProps(groupOf(GROUP_TITLES.client), "side")}
         label="הלקוח"

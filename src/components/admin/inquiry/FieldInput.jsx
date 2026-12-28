@@ -8,11 +8,12 @@ const LINE =
 export default function FieldInput({ field, value, onChange, invalid }) {
   if (field.type === "choice") {
     return (
-      <div className="flex gap-1.5 pt-0.5">
+      <div role="group" aria-label={field.label} className="flex gap-1.5 pt-0.5">
         {(field.options || FORMATS).map((o) => (
           <button
             key={o.value}
             type="button"
+            aria-pressed={value === o.value}
             onClick={() => onChange(value === o.value ? "" : o.value)}
             className={cn(
               "h-8 rounded-lg border px-3 text-[13px] font-semibold transition-colors",
@@ -31,6 +32,8 @@ export default function FieldInput({ field, value, onChange, invalid }) {
     return (
       <textarea
         rows={2}
+        aria-label={field.label}
+        aria-invalid={invalid || undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={field.placeholder}
@@ -41,6 +44,8 @@ export default function FieldInput({ field, value, onChange, invalid }) {
   return (
     <input
       type={field.type || "text"}
+      aria-label={field.label}
+      aria-invalid={invalid || undefined}
       min={field.type === "number" ? 0 : undefined}
       value={value}
       onChange={(e) => onChange(e.target.value)}

@@ -479,6 +479,8 @@
 main:has(.inq-page) { overflow-x: clip; }
 .inq-page { --inq-top: 3.5rem; }
 .inq-frozen { position: sticky; top: var(--inq-top); z-index: 25; }
+/* בטלפון הכותרת גבוהה מדי ביחס למסך, ולכן לא קפואה. */
+@media (max-width: 639.98px) { .inq-frozen { position: static; } }
 .inq-page [id] { scroll-margin-top: calc(var(--inq-top) + 9rem); }
 @media (min-width: 1024px) { .inq-page { --inq-top: 0px; } }
 @container (min-width: 900px) {
@@ -514,6 +516,16 @@ main:has(.inq-page) { overflow-x: clip; }
   .lec-pick { grid-template-columns: 20px minmax(0, 1fr) 90px 70px 24px; }
 }
 .lec-area .contact-icon { width: 28px; height: 28px; }
+/* טלפון: השם בשורה משלו, ומתחתיו ערכים, הרצאות, קשר וכפתור. שורת הכותרות מוסתרת, ולמספר ההרצאות יש מילה. */
+@container (max-width: 429.98px) {
+  .lec-req { grid-template-columns: auto auto minmax(0, 1fr) auto 24px; row-gap: 0.5rem; column-gap: 0.75rem; }
+  .lec-req > :first-child { grid-column: 1 / -2; }
+  .lec-req.lec-head { display: none; }
+  .lec-req > .lec-contact { justify-self: end; }
+  .lec-act { grid-column: 4 / -1; padding: 0; margin: 0; }
+  .lec-count { font-size: 13px; }
+  .lec-count::after { content: " הרצאות"; font-weight: 400; }
+}
 
 /* סרגל השלבים: השם תמיד מתחת לעיגול, בשתי שורות אם צריך, בלי קיצוץ. טלפון — עיגולים בלבד. */
 .inq-step { align-items: flex-start; }
