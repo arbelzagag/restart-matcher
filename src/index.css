@@ -565,11 +565,11 @@ main:has(.inq-page) { overflow-x: clip; }
 
 /* הלוח הראשי: הפריסה נקבעת לפי הרוחב הפנוי (גם כשהתפריט הצדדי נפתח), לא לפי רוחב המסך. */
 .board-cq { container-type: inline-size; }
-/* מסגרת ריקה סביב הלוח: הלוח לא רחב מ־1200px, ועומד במרכז. הפעמון יושב על אותו קו, ונגלל עם הכותרת כדי לא לכסות כפתורים בלוח. */
-[data-nav] { --board-frame: 16px; }
+/* מסגרת קבועה: לפחות 40px בכל צד, והלוח לא רחב מ־1120px (--board-max) — כך השם, הפרט והמועד קרובים זה לזה. במסך גדול הוא נשאר באותו גודל, במרכז. הפעמון יושב על אותו קו, ונגלל עם הכותרת כדי לא לכסות כפתורים בלוח. */
+[data-nav] { --board-frame: 16px; --board-max: 1120px; }
 @media (min-width: 1024px) {
-  [data-nav="collapsed"] { --board-frame: clamp(24px, calc((100vw - 72px - 1200px) / 2), 50vw); }
-  [data-nav="open"] { --board-frame: clamp(24px, calc((100vw - 256px - 1200px) / 2), 50vw); }
+  [data-nav="collapsed"] { --board-frame: max(40px, calc((100vw - 72px - var(--board-max)) / 2)); }
+  [data-nav="open"] { --board-frame: max(40px, calc((100vw - 256px - var(--board-max)) / 2)); }
   div:has(> main .board-cq) > .app-bell { position: absolute; left: var(--board-frame); top: 22px; }
 }
 .board-frame { padding-inline: var(--board-frame); }
@@ -592,7 +592,7 @@ main:has(.inq-page) { overflow-x: clip; }
 .board-row-side { grid-area: side; justify-content: flex-end; }
 .board-counter { width: 52px; }
 .board-counter-faces { width: 68px; }
-@container lane (min-width: 470px) {
+@container lane (min-width: 505px) {
   .board-row { min-height: 60px; column-gap: 1rem; row-gap: 0.125rem; padding-block: 0.375rem; grid-template: "name side date" 1fr "meta side date" 1fr / minmax(0, 1fr) 172px 104px; }
   .board-row-name { align-self: end; }
   .board-row-meta { align-self: start; flex-wrap: nowrap; white-space: nowrap; min-height: 1.5rem; }
