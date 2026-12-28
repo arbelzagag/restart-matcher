@@ -211,17 +211,21 @@ export function applyFilters(data, filters = EMPTY_FILTERS) {
     opportunities,
     checks: (data.checks || []).filter((c) => baseIds.has(c.opportunity_id) && (!f.lecturer || c.lecturer_id === f.lecturer)),
     feedback: (data.feedback || []).filter((x) => ids.has(x.opportunity_id)),
+    // יומן הפעילות: שינויים בבקשות זמינות לפי המרצה, ושינויים בפנייה לפי הפניות שאחרי הסינון.
+    logs: (data.logs || []).filter((l) => (l.entity === "AvailabilityCheck"
+      ? baseIds.has(l.opportunity_id) && (!f.lecturer || l.lecturer_id === f.lecturer)
+      : ids.has(l.opportunity_id))),
   };
 }
 
 // ---------- סיווג ----------
 
-const inRange = (day, p) => !!day && day >= p.start && day <= p.end;
-const isHeld = (o) => o.operational_status === "completed";
-const isCancelled = (o) => ["cancelled", "not_held"].includes(o.operational_status);
-const isLost = (o) => o.sales_status === "did_not_happen";
+export const inRange = (day, p) => !!day && day >= p.start && day <= p.end;
+export const isHeld = (o) => o.operational_status === "completed";
+export const isCancelled = (o) => ["cancelled", "not_held"].includes(o.operational_status);
+export const isLost = (o) => o.sales_status === "did_not_happen";
 // הרצאה שנקבעה ועדיין לא התקיימה ולא בוטלה.
-const isScheduled = (o) =>
+export const isScheduled = (o) =>
   o.sales_status === "approved" && ["assigned", "availability_received", "coordinating", "awaiting_assignment", "not_started"].includes(o.operational_status) && !!o.assigned_lecturer_id;
 
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -453,6 +457,8 @@ export function buildReport(data, { period, compare = "previous", filters, grain
     summary: summarize({ period, metrics, compareMode: prevP ? compare : "none", today: t, yearStart, ongoing }),
     opportunities: fd.opportunities,
     accounts: fd.accounts,
+    // הנתונים אחרי הסינון — ללשוניות הנושאים (report-metrics).
+    fd,
   };
 }
 

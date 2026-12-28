@@ -1,0 +1,267 @@
+// שאלות הדוחות — כל דוח במסך הוא שאלה במילים פשוטות ("כמה הרצאות היו?"), עם תשובה במשפט,
+// תמונה אחת, ואפשרות לשנות במקום: "הצג לפי" (זמן, מרצה, סוג לקוח...) וסוג הגרף.
+// החישובים עצמם מגיעים מ-report-metrics (measure / measureSeries); כאן רק מחליטים מה להציג ואיך.
+import { formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
+import { measure, measureSeries, pct } from "@/lib/report-metrics";
+
+export const LOG_SINCE = "19/12/2026";
+
+// צבעים עם משמעות: טורקיז = קרה / טוב, אלמוג = בוטל / לא, ענבר = ממתין, תכלת = נכנס.
+export const COLORS = { done: "#00717a", deep: "#00525a", soft: "#7cc4c9", light: "#a8dade", bad: "#e8836b", badSoft: "#f3b9a8", wait: "#f2b84b", neutral: "#c9d4d6" };
+
+const n = (v) => Number(v || 0).toLocaleString("he-IL");
+const share = (a, b) => (b ? ` (${pct(a, b)}%)` : "");
+
+// "הצג לפי": time = לאורך זמן; אחרת — מפתח מ-BREAKDOWNS.
+export const BY_LABELS = { time: "זמן", lecturer: "מרצה", category: "סוג לקוח", source: "מקור", format: "פורמט", payType: "תשלום", cancelReason: "מי ביטל", lossReason: "סיבה", afterAssignment: "לפני / אחרי שיבוץ", actor: "מי ביצע", stage: "שלב" };
+export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: "משפך" };
+
+// ---------- הפיכת מדדים לתמונה ----------
+
+// עמודות / פסים: כל קבוצה (חודש, מרצה...) עם חלקים צבעוניים, ולכל חלק הרשומות שמאחוריו.
+function grouped(ctx, period, series, by, { grain, yearStart, money } = {}) {
+  const val = (x) => (money ? x.sum : x.value);
+  if (by === "time") {
+    return measureSeries(ctx, series.map((s) => s.metric), period, grain, yearStart).map((b) => ({
+      key: b.start,
+      label: b.label,
+      parts: series.map((s) => ({ label: s.label, color: s.color, value: val(b.values[s.metric]), ids: b.values[s.metric].ids })),
+    }));
+  }
+  const groups = new Map();
+  series.forEach((s, i) => {
+    for (const g of measure(ctx, s.metric, period, { breakdown: by }).groups) {
+      const row = groups.get(g.key) || groups.set(g.key, { key: g.key, label: g.label, parts: series.map((x) => ({ label: x.label, color: x.color, value: 0, ids: [] })) }).get(g.key);
+      row.parts[i] = { label: s.label, color: s.color, value: val(g), ids: g.ids };
+    }
+  });
+  return [...groups.values()]
+    .map((r) => ({ ...r, total: r.parts.reduce((t, p) => t + p.value, 0) }))
+    .sort((a, b) => (a.key === "") - (b.key === "") || b.total - a.total || a.label.localeCompare(b.label, "he"))
+    .slice(0, 12);
+}
+
+const withTotals = (groups) => groups.map((g) => ({ ...g, total: g.parts.reduce((t, p) => t + p.value, 0), ids: [...new Set(g.parts.flatMap((p) => p.ids))] }));
+
+const sideFrom = (m, { money } = {}) => m.groups.slice(0, 6).map((g) => ({ label: g.label, value: money ? formatMoney(g.sum) : n(g.value), ids: g.ids }));
+
+// ---------- השאלות ----------
+
+const lectures = {
+  id: "lectures",
+  title: "כמה הרצאות היו?",
+  home: true,
+  bys: ["time", "lecturer", "category", "format"],
+  kinds: ["columns", "rows"],
+  info: "הרצאות נספרות לפי תאריך ההרצאה. הרצאה שמועדה עבר ועוד לא סומנה ״התקיימה״ או ״בוטלה״ לא נספרת.",
+  summary(ctx, period) {
+    const held = measure(ctx, "held", period);
+    const scheduled = measure(ctx, "scheduled", period);
+    return { value: n(held.value), unit: "התקיימו", ids: held.ids, scheduled: scheduled.value };
+  },
+  answer(ctx, period) {
+    const held = measure(ctx, "held", period).value;
+    const cancelled = measure(ctx, "cancelled", period).value;
+    return `${held === 1 ? "התקיימה הרצאה אחת" : `התקיימו ${n(held)} הרצאות`}${cancelled ? `, ו־${n(cancelled)} בוטלו או לא התקיימו` : ""}`;
+  },
+  series: [{ metric: "held", label: "התקיימו", color: COLORS.done }, { metric: "cancelled", label: "בוטלו או לא התקיימו", color: COLORS.bad }],
+  side(ctx, period) {
+    return { title: "מי ביטל", rows: sideFrom(measure(ctx, "cancelled", period, { breakdown: "cancelReason" })), empty: "אף הרצאה לא בוטלה" };
+  },
+};
+
+// משפך: מהפניות שנכנסו בתקופה — כמה נסגרו, כמה התקיימו, כמה לא יצאו לפועל.
+function inquiryFunnel(ctx, period) {
+  const fresh = ctx.fd.opportunities.filter((o) => inRange(dayOf(o.created_date), period));
+  const closed = fresh.filter((o) => o.sales_status === "approved");
+  const held = closed.filter(isHeld);
+  const lost = fresh.filter(isLost);
+  const ids = (list) => list.map((o) => o.id);
+  return [
+    { key: "in", label: "נכנסו", value: fresh.length, ids: ids(fresh), color: COLORS.light },
+    { key: "closed", label: "נסגרו", value: closed.length, ids: ids(closed), color: COLORS.done },
+    { key: "held", label: "התקיימו", value: held.length, ids: ids(held), color: COLORS.deep },
+    { key: "lost", label: "לא יצאו לפועל", value: lost.length, ids: ids(lost), color: COLORS.bad, aside: true },
+  ];
+}
+
+const inquiries = {
+  id: "inquiries",
+  title: "כמה פניות נסגרו, ומתוך כמה?",
+  home: true,
+  bys: ["stage", "time", "category", "source"],
+  defaultBy: "stage",
+  kinds: ["funnel", "columns", "rows"],
+  info: "המשפך עוקב אחרי הפניות שנכנסו בתקופה: כמה מהן נסגרו (הלקוח אישר) וכמה כבר התקיימו. בחלוקה לאורך זמן, כל מספר נספר ביום שבו קרה.",
+  funnel: inquiryFunnel,
+  summary(ctx, period) {
+    const f = inquiryFunnel(ctx, period);
+    return { value: n(f[1].value), unit: `מתוך ${n(f[0].value)} פניות`, ids: f[1].ids, funnel: f.slice(0, 3) };
+  },
+  answer(ctx, period) {
+    const f = inquiryFunnel(ctx, period);
+    return f[0].value ? `${n(f[1].value)} פניות נסגרו מתוך ${n(f[0].value)} שנכנסו${share(f[1].value, f[0].value)}` : "לא נכנסו פניות בתקופה הזו";
+  },
+  series: [{ metric: "newInquiries", label: "נכנסו", color: COLORS.light }, { metric: "closed", label: "נסגרו", color: COLORS.done }, { metric: "lost", label: "לא יצאו לפועל", color: COLORS.bad }],
+  side(ctx, period) {
+    return { title: "למה פניות לא יצאו לפועל", rows: sideFrom(measure(ctx, "lost", period, { breakdown: "lossReason" })), empty: "אין פניות שלא יצאו לפועל" };
+  },
+};
+
+const lecturers = {
+  id: "lecturers",
+  title: "מה ענו המרצים?",
+  home: true,
+  bys: ["lecturer", "time"],
+  defaultBy: "lecturer",
+  kinds: ["rows", "columns"],
+  info: "בקשות זמינות שנשלחו בתקופה, בלי טיוטות. ״חזרו בהם״ = אמרו שיכולים ואחר כך ביטלו, נספר מ־" + LOG_SINCE + ".",
+  summary(ctx, period) {
+    const asked = measure(ctx, "asked", period).value;
+    const parts = [["available", "יכלו", COLORS.done], ["unavailable", "לא יכלו", COLORS.bad], ["noReply", "לא ענו", COLORS.wait]]
+      .map(([id, label, color]) => { const m = measure(ctx, id, period); return { label, color, value: m.value, ids: m.ids }; });
+    return { value: asked ? `${pct(parts[0].value, asked)}%` : "—", unit: asked ? `אמרו שיכולים, מתוך ${n(asked)} בקשות` : "לא נשלחו בקשות", ids: measure(ctx, "asked", period).ids, parts };
+  },
+  answer(ctx, period) {
+    const asked = measure(ctx, "asked", period).value;
+    const yes = measure(ctx, "available", period).value;
+    return asked ? `${n(yes)} מתוך ${n(asked)} בקשות קיבלו ״יכול/ה״${share(yes, asked)}` : "לא נשלחו בקשות זמינות בתקופה הזו";
+  },
+  series: [{ metric: "available", label: "יכלו", color: COLORS.done }, { metric: "unavailable", label: "לא יכלו", color: COLORS.bad }, { metric: "noReply", label: "עוד לא ענו", color: COLORS.wait }],
+  side(ctx, period) {
+    const row = (id, label) => { const m = measure(ctx, id, period); return { label, value: n(m.value), ids: m.ids }; };
+    return { title: "מה עוד קרה", rows: [row("asked", "בקשות שנשלחו"), row("altProposed", "הציעו מועד אחר"), row("withdrawals", "חזרו בהם")] };
+  },
+};
+
+const cancels = {
+  id: "cancels",
+  title: "כמה בוטלו, ולמה?",
+  home: true,
+  bys: ["cancelReason", "time", "lecturer", "category"],
+  defaultBy: "cancelReason",
+  kinds: ["rows", "columns"],
+  info: "הרצאות שבוטלו או לא התקיימו, מתוך כל ההרצאות שמועדן בתקופה. ״מי ביטל״ נשמר מ־16/12/2026; לפני כן — ״לא צוין״.",
+  planned(ctx, period) {
+    return ["held", "cancelled", "scheduled"].reduce((t, id) => t + measure(ctx, id, period).value, 0);
+  },
+  summary(ctx, period) {
+    const c = measure(ctx, "cancelled", period, { breakdown: "cancelReason" });
+    const planned = cancels.planned(ctx, period);
+    const top = c.groups.find((g) => g.key);
+    return { value: n(c.value), count: c.value, unit: `מתוך ${n(planned)} הרצאות שתוכננו`, ids: c.ids, planned, groups: c.groups, note: top ? `הכי הרבה: ${top.label}` : "" };
+  },
+  answer(ctx, period) {
+    const c = measure(ctx, "cancelled", period).value;
+    const planned = cancels.planned(ctx, period);
+    return c ? `${n(c)} ${plural(c, "הרצאה בוטלה", "הרצאות בוטלו")} מתוך ${n(planned)} שתוכננו${share(c, planned)}` : "אף הרצאה לא בוטלה בתקופה הזו";
+  },
+  // בחלוקה לפי מי ביטל — רק הביטולים; בשאר — התקיימו מול בוטלו.
+  seriesFor: (by) => (by === "cancelReason" ? [{ metric: "cancelled", label: "בוטלו", color: COLORS.bad }] : lectures.series),
+  side(ctx, period) {
+    return { title: "מי ביטל", rows: sideFrom(measure(ctx, "cancelled", period, { breakdown: "cancelReason" })), empty: "אף הרצאה לא בוטלה" };
+  },
+};
+
+const dates = {
+  id: "dates",
+  title: "כמה שינו מועד?",
+  bys: ["afterAssignment", "time", "actor"],
+  defaultBy: "afterAssignment",
+  kinds: ["rows", "columns"],
+  info: `שינוי של תאריך או שעה שכבר נקבעו (הקביעה הראשונה לא נספרת). נספר מ־${LOG_SINCE}, מאז שהמערכת שומרת היסטוריה של שינויים. ״מי ביצע״ = מי עדכן במערכת, לא מי ביקש.`,
+  answer(ctx, period) {
+    const d = measure(ctx, "dateChanges", period, { breakdown: "afterAssignment" });
+    const after = d.groups.find((g) => g.key === "after")?.value || 0;
+    return d.value ? `${n(d.value)} שינויי מועד, ${n(after)} מהם אחרי ששובץ מרצה` : "לא היו שינויי מועד בתקופה הזו";
+  },
+  series: [{ metric: "dateChanges", label: "שינויי מועד", color: COLORS.wait }],
+  side(ctx, period) {
+    return { title: "מי עדכן", rows: sideFrom(measure(ctx, "dateChanges", period, { breakdown: "actor" })), empty: "אין שינויים" };
+  },
+};
+
+const pay = {
+  id: "pay",
+  title: "כמה מגיע למרצים?",
+  bys: ["lecturer", "time"],
+  defaultBy: "lecturer",
+  kinds: ["rows", "columns"],
+  money: true,
+  info: "לכל הרצאה שהתקיימה: מה שניר קבע למרצה, ואם לא נקבע — לפי מפתח התשלומים שבהגדרות.",
+  answer(ctx, period) {
+    const due = measure(ctx, "lecturerDue", period).sum;
+    const paid = measure(ctx, "lecturerPaid", period).sum;
+    return due ? `מגיע למרצים ${formatMoney(due)}: שולם ${formatMoney(paid)}, נשאר ${formatMoney(due - paid)}` : "אין תשלומים למרצים בתקופה הזו";
+  },
+  series: [{ metric: "lecturerPaid", label: "שולם", color: COLORS.done }, { metric: "lecturerOpen", label: "עוד לא שולם", color: COLORS.wait }],
+  side(ctx, period) {
+    const rev = measure(ctx, "revenue", period);
+    const closed = measure(ctx, "closedPaid", period);
+    return { title: "הכנסות", rows: [{ label: "מהרצאות שהתקיימו", value: formatMoney(rev.sum), ids: rev.ids }, { label: "פניות שהושלמו", value: n(closed.value), ids: closed.ids }] };
+  },
+};
+
+const feedback = {
+  id: "feedback",
+  title: "כמה משובים מולאו?",
+  bys: ["time", "lecturer", "category"],
+  kinds: ["columns", "rows"],
+  info: "משובים שנשלחו ללקוחות אחרי ההרצאה, וכמה מהם מולאו. מספר המשתתפים נשמר מ־27/12/2026.",
+  answer(ctx, period) {
+    const sent = measure(ctx, "feedbackSent", period).value;
+    const filled = measure(ctx, "feedbackFilled", period).value;
+    return sent ? `${n(filled)} משובים מולאו מתוך ${n(sent)} שנשלחו${share(filled, sent)}` : "לא נשלחו משובים בתקופה הזו";
+  },
+  series: [{ metric: "feedbackFilled", label: "מולאו", color: COLORS.done }, { metric: "feedbackSent", label: "נשלחו", color: COLORS.light }],
+  side(ctx, period) {
+    const f = measure(ctx, "feedbackFilled", period);
+    const withA = f.events.filter((e) => e.hasAttendees).length;
+    return { title: "משתתפים", rows: [{ label: "סה״כ משתתפים", value: n(f.sum), ids: f.ids }, { label: "ממוצע בהרצאה", value: withA ? n(Math.round(f.sum / withA)) : "—", ids: f.ids }] };
+  },
+};
+
+const joined = {
+  id: "joined",
+  title: "כמה מרצים הצטרפו?",
+  bys: ["stage", "time"],
+  defaultBy: "stage",
+  kinds: ["rows", "columns"],
+  noDrill: true,
+  info: "מרצים שנוספו למאגר בתקופה, לפי השלב שבו הם נמצאים היום.",
+  answer(ctx, period) {
+    const j = measure(ctx, "lecturersJoined", period).value;
+    const s = measure(ctx, "consentsSigned", period).value;
+    return j ? `${n(j)} ${plural(j, "מרצה הצטרף", "מרצים הצטרפו")}, ו־${n(s)} אישרו את מסמכי ההסכמה` : "לא הצטרפו מרצים בתקופה הזו";
+  },
+  series: [{ metric: "lecturersJoined", label: "הצטרפו", color: COLORS.done }],
+  side(ctx, period) {
+    return { title: "מי עושה את העבודה", rows: sideFrom(measure(ctx, "actions", period, { breakdown: "actor" })), empty: "אין פעולות" };
+  },
+};
+
+export const QUESTIONS = [lectures, inquiries, lecturers, cancels, dates, pay, feedback, joined];
+export const QUESTION_BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
+
+// התשובה המלאה לשאלה: משפט, תמונה (לפי "הצג לפי" וסוג הגרף), מקרא וצד.
+export function answerOf(ctx, period, { id, by, kind, grain = "auto", yearStart = 1 }) {
+  const q = QUESTION_BY_ID[id];
+  const useBy = q.bys.includes(by) ? by : q.defaultBy || q.bys[0];
+  let useKind = q.kinds.includes(kind) ? kind : q.kinds[0];
+  if (useKind === "funnel" && useBy !== "stage") useKind = "columns";
+  if (useBy === "stage" && q.funnel) useKind = "funnel";
+  const series = q.seriesFor ? q.seriesFor(useBy) : q.series;
+  const visual = useKind === "funnel"
+    ? { kind: "funnel", steps: q.funnel(ctx, period) }
+    : { kind: useKind, groups: withTotals(grouped(ctx, period, series, useBy, { grain, yearStart, money: q.money })), legend: series.map((s) => ({ label: s.label, color: s.color })) };
+  return {
+    id, title: q.title, info: q.info, money: !!q.money, noDrill: !!q.noDrill,
+    answer: q.answer(ctx, period),
+    by: useBy, kind: useKind,
+    bys: q.bys.map((b) => ({ id: b, label: BY_LABELS[b] })),
+    kinds: q.kinds.filter((k) => k !== "funnel" || useBy === "stage").map((k) => ({ id: k, label: KIND_LABELS[k] })),
+    visual,
+    side: q.side(ctx, period),
+  };
+}
+
