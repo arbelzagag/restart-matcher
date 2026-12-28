@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate, adminReaskLecturers } from "@/lib/inquiry-fns";
+import { adminSaveInquiry, adminInquiryStage, adminSendInquiryRequests, adminCancelInvite, adminAnswerAltDate, adminResolveContactReview, adminResendDate, adminReaskLecturers, adminMarkNotHeld, adminSetClientPayment } from "@/lib/inquiry-fns";
 import { adminReleaseAssignment } from "@/lib/release-fns";
 import { adminRecordAnswer, adminClearRecordedAnswer } from "@/lib/answer-fns";
 import { createInquiry } from "@/lib/create-inquiry";
@@ -144,6 +144,32 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     }
   });
 
+  // ההרצאה לא התקיימה — הסיבה נשמרת והפנייה נסגרת (אפשר לפתוח מחדש). אותה פעולה כמו בלוח.
+  const markNotHeld = (reason) => run("not_held", async () => {
+    if (dirty && !(await saveNow())) return { ok: false };
+    const res = await adminMarkNotHeld({ data: { id, reason } });
+    if (res?.ok === false) {
+      const error = firstError(res.errors);
+      toast.error("הסימון לא נשמר", { description: error });
+      return { ok: false, error };
+    }
+    toast.success("ההרצאה סומנה כלא התקיימה, והפנייה נסגרה");
+    await reload();
+    return { ok: true };
+  });
+
+  // התשלום התקבל (או ביטול סימון שגוי). מחזיר { ok, errors } לתצוגה ליד השדות.
+  const setPayment = (payload) => run("payment", async () => {
+    const res = await adminSetClientPayment({ data: { id, ...payload } });
+    if (res?.ok === false) {
+      toast.error("התשלום לא נשמר", { description: firstError(res.errors) });
+      return res;
+    }
+    toast.success(payload.received ? "התשלום נשמר" : "סימון התשלום בוטל");
+    await reload();
+    return res;
+  });
+
   const send = (lecturerIds, waTemplate, override = false) => run("send", async () => {
     if (dirty && !(await saveNow())) return false;
     const res = await adminSendInquiryRequests({ data: { id, lecturerIds, override } });
@@ -253,5 +279,5 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   // שמירת פרטים מחלון השיבוץ — מחזירה האם נשמרו, כדי שהשיבוץ יתבצע רק אחרי שמירה מוצלחת.
   const saveDetails = (patch) => run("save", () => saveNow(confirmed, Object.keys(patch), patch));
 
-  return { reask, releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
+  return { reask, releaseAssignment, saveDetails, saveState, beginEdit, autoSave, busy, pendingStage, waQueue, closeWaQueue: () => setWaQueue(null), openWhatsApp, cancelInvite, recordAnswer, clearRecordedAnswer, answerAltDate, resendDate, resolveContactReview, save, proceed, create, markHeld, markNotHeld, setPayment, callDone: () => stage("call_done"), setStage: (n, conf) => stage("set", n, conf), send };
 }

@@ -95,6 +95,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const [lecturerView, setLecturerView] = useState(null);
   // בקשת עריכה לקבוצת פרטים מסוימת (מכרטיס ההרצאה המתוכננת) — n עולה בכל בקשה.
   const [editRequest, setEditRequest] = useState(null);
+  // ״התקיימה״ סומנה עכשיו — הרגע החגיגי בכרטיס, עד היציאה מהפנייה.
+  const [justHeld, setJustHeld] = useState(null);
   const { lecturers, reload } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
@@ -456,6 +458,11 @@ export default function InquiryWorkspace({ opportunity }) {
   const lecturersArea = lecturersBlock && { key: "lecturers", body: lecturersBlock };
   // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
   const replaceLecturer = () => setSwapping("button");
+  const markHeld = async (n) => {
+    const res = await actions.markHeld(n);
+    if (res?.ok) setJustHeld(opportunity.id);
+    return res;
+  };
   // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
   const pickAgain = (ids) => {
     setSelected((s) => [...new Set([...s, ...ids])]);
@@ -472,8 +479,8 @@ export default function InquiryWorkspace({ opportunity }) {
         body: <AssignmentSection opportunity={opportunity} stageNum={stageNum} onReplace={replaceLecturer} />,
       });
   const heldArea = completed && !closed && {
-    key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
-    body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} />,
+    key: "held",
+    body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} onPayment={actions.setPayment} busy={actions.busy} celebrate={justHeld === opportunity.id} />,
   };
   const historyArea = completed && (opportunity.invited || []).some((r) => r.sendStatus !== "draft") && {
     key: "assign-history",
@@ -592,8 +599,8 @@ export default function InquiryWorkspace({ opportunity }) {
 
           {/* לפני המועד אין מה לסמן, והמצב כתוב בשורת הצעד הבא. */}
           {step.key === "held" && !completed && (!opportunity.lecturer || !form.date || daysUntil(form.date) <= 0) && (
-            <div className="rounded-xl border border-border bg-card px-4 py-3">
-              <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
+            <div className={cn(SIDE_CARD, "px-5 py-4")}>
+              <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={markHeld} onNotHeld={actions.markNotHeld} />
             </div>
           )}
 

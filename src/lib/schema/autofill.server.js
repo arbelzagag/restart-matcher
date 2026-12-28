@@ -66,6 +66,11 @@ export const AUTOFILL = {
       if (rec.operational_status !== "completed" && !isEmpty(rec.completed_at)) set("completed_at", null);
     }
 
+    // תאריך, סכום והערה שייכים לתשלום שהתקבל — ביטול הסימון ״שולם״ מנקה אותם.
+    if (changed("client_payment_status") && rec.client_payment_status !== "paid") {
+      for (const f of ["client_payment_date", "client_payment_amount", "client_payment_note"]) if (!isEmpty(rec[f])) set(f, null);
+    }
+
     // ביטול / לא התקיימה: התשלומים לא נדרשים, אלא אם כבר שולמו.
     if (changed("operational_status") && CLOSED.includes(rec.operational_status)) {
       if (rec.sales_status === "approved" && rec.client_payment_status !== "paid") put("client_payment_status", "not_required");

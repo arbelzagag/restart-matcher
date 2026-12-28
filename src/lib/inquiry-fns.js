@@ -264,6 +264,36 @@ export const adminMarkNotHeld = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
+// התשלום התקבל מהלקוח — רק אחרי שההרצאה התקיימה ורק כשיש חיוב. נשמרים תאריך, סכום והערה.
+// received: false — סומן בטעות: חוזר ל״ממתין לתשלום״ והפרטים מתנקים (autofill). שום הודעה לא נשלחת.
+export const adminSetClientPayment = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    received: z.boolean(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    amount: z.number().positive().max(10000000).optional(),
+    note: z.string().max(500).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { service, save } = adminCtx(context);
+    const opp = await service.entities.Opportunity.get(data.id);
+    if (opp.operational_status !== "completed") return fail("אפשר לסמן תשלום רק אחרי שההרצאה התקיימה");
+    if (opp.is_volunteer === true || opp.no_client_charge === true) return fail("ההרצאה ללא חיוב ללקוח");
+    if (!data.received) {
+      const res = await save("Opportunity", opp.id, { client_payment_status: "pending" });
+      return res.ok ? { ok: true } : res;
+    }
+    if (!data.date) return { ok: false, errors: { client_payment_date: "יש להזין תאריך" } };
+    if (data.date > todayIL()) return { ok: false, errors: { client_payment_date: "תאריך התשלום לא יכול להיות בעתיד" } };
+    if (!data.amount) return { ok: false, errors: { client_payment_amount: "יש להזין סכום" } };
+    const res = await save("Opportunity", opp.id, {
+      client_payment_status: "paid", client_payment_date: data.date, client_payment_amount: data.amount,
+      client_payment_note: data.note?.trim() || null, ...(opp.currency ? {} : { currency: "ILS" }),
+    });
+    return res.ok ? { ok: true } : res;
+  });
+
 // מהלוח: המרצה המשובץ הודיע לניר (בטלפון, בוואטסאפ) שהוא מבטל. נרשם כאילו המרצה עדכן באפליקציה —
 // תשובת הזמינות שלו הופכת ל״לא זמין״, והשיבוץ מסומן ״בסיכון״ עד שניר מחליף מרצה. המרצה לא מוסר מההרצאה.
 export const adminMarkLecturerCancelled = createServerFn({ method: "POST" })

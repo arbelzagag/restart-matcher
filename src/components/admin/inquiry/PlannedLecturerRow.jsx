@@ -8,9 +8,10 @@ import { PreferredMark } from "./LecturerMarks";
 
 const ITEM = "gap-2.5 text-[14px]";
 
+// גם בהרצאה שהתקיימה: label — הכיתוב מתחת לשם; בתפריט מוצגות רק פעולות שהועברו.
 // המרצה המשובץ בהרצאה מתוכננת: תמונה, שם, ״מרצה משובץ״, אייקוני הקשר, ותפריט ⋮ לפעולות הנדירות.
 // invite — הבקשה של המרצה המשובץ: כשניר תיעד את הזמינות בעצמו מוצגת תגית (״שובץ ישירות · בטלפון״ / ״אושר בטלפון · ניר״).
-export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, invite, atRisk, onReplace, onRelease, onEdit }) {
+export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, invite, atRisk, label = "מרצה משובץ", onReplace, onRelease, onEdit }) {
   const name = lecturer?.name || "מרצה";
   const tag = answerTagOf(invite);
   const tagText = tag && (isDirectEntry(invite) ? tag.text.replace(/^אושר/, "שובץ ישירות").replace(/ · ניר$/, "") : tag.text);
@@ -26,7 +27,7 @@ export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, in
         </div>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px] font-semibold">
           {!atRisk && (
-            <span className="inline-flex items-center gap-1 text-signal-ok"><UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> מרצה משובץ</span>
+            <span className="inline-flex items-center gap-1 text-signal-ok"><UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> {label}</span>
           )}
           {tag && (
             <span title={tag.title} className="inline-flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" /> {tagText}</span>
@@ -41,9 +42,9 @@ export default function PlannedLecturerRow({ lecturerId, lecturer, preferred, in
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[190px]">
             <DropdownMenuItem onSelect={onReplace} className={ITEM}><Repeat className="h-4 w-4" /> החלפת מרצה</DropdownMenuItem>
-            <DropdownMenuItem onSelect={onEdit} className={ITEM}><Pencil className="h-4 w-4" /> עריכת פרטי ההרצאה</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onRelease} className={ITEM}><UserMinus className="h-4 w-4" /> שחרור השיבוץ</DropdownMenuItem>
+            {onEdit && <DropdownMenuItem onSelect={onEdit} className={ITEM}><Pencil className="h-4 w-4" /> עריכת פרטי ההרצאה</DropdownMenuItem>}
+            {onRelease && <DropdownMenuSeparator />}
+            {onRelease && <DropdownMenuItem onSelect={onRelease} className={ITEM}><UserMinus className="h-4 w-4" /> שחרור השיבוץ</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

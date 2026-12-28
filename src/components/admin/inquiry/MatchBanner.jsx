@@ -14,8 +14,8 @@ const MARKS = [
 const TEXT = { teal: "text-board-ops/60", tan: "text-board-match/60" };
 const DOT = { teal: "bg-board-ops/60", tan: "bg-board-match/60" };
 
-// הרגע השמח בראש חלון «השיבוץ הושלם»: פס קטן עם V, ״יש לנו מאץ׳!״ ושורה אחת — מי ומתי.
-export default function MatchBanner({ children }) {
+// הרגע השמח: פס קטן עם V, כותרת ושורה אחת. בראש חלון «השיבוץ הושלם», ובכרטיס ההרצאה מיד אחרי «התקיימה».
+export default function MatchBanner({ title = "יש לנו מאץ׳!", children }) {
   return (
     <div className="relative overflow-hidden rounded-xl bg-signal-ok-soft px-4 py-4">
       {MARKS.map((m, i) => (
@@ -30,7 +30,7 @@ export default function MatchBanner({ children }) {
           <Check className="h-6 w-6 text-board-ops" strokeWidth={3} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="text-[20px] font-bold leading-tight text-board-ops">יש לנו מאץ׳!</p>
+          <p className="text-[20px] font-bold leading-tight text-board-ops">{title}</p>
           {children && <p className="mt-0.5 text-[14px] font-semibold tabular-nums text-foreground">{children}</p>}
         </div>
       </div>
