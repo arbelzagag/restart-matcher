@@ -161,7 +161,7 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
         </div>
       ) : data?.items?.length ? (
         <div className={cn("transition-opacity", isFetching && "opacity-60")}>
-          <LecturesList items={data.items} nameOf={nameOf} today={today} onOpen={onOpen} noun={noun} />
+          <LecturesList items={data.items} nameOf={nameOf} today={today} onOpen={onOpen} noun={noun} reason={f.reason} onReason={(reason) => set({ group: ALL, reason: reason === f.reason ? ALL : reason })} />
           <Pagination page={f.page} pageCount={pageCount} pageSize={PAGE_SIZE} total={total} onPageChange={goPage} />
         </div>
       ) : null}

@@ -12,12 +12,12 @@ const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const NONE = "טרם נקבע";
 
 // שורה ברשימות ״התקיימו״ ו״לא יצאו לפועל״. תוכן השורה הוא קישור אחד לעמוד הפנייה.
-// לא יצאה לפועל: התג הוא הסיבה, ומתחת — באיזה שלב נפלה. לצד הקישור (לא בתוכו: כפתור בתוך קישור אינו תקין)
+// לא יצאה לפועל: הסיבה בעמודה קבועה, ולחיצה עליה מסננת לפיה; בשורת הפרטים — באיזה שלב נפלה. לצד הקישור (לא בתוכו: כפתור בתוך קישור אינו תקין)
 // כפתור ״החזרה״ (RestoreLectureButton).
 // from=lectures: כפתור החזרה בעמוד הפנייה מחזיר למסך ״הרצאות״, ולא ללוח הראשי.
 // המצב מוצג תמיד באייקון ובטקסט, לא בצבע בלבד; תוויות האייקונים קיימות לקורא מסך.
 // l — מבנה ההרצאה מהשרת (lectureView ב-lectures.server.js).
-export default function LectureRow({ l, lecturerName, today, onOpen }) {
+export default function LectureRow({ l, lecturerName, today, onOpen, reason, onReason }) {
   const fallen = l.kind === "cancelled";
   const kind = LECTURE_KINDS[l.kind];
   const BadgeIcon = kind.icon;
@@ -48,11 +48,7 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 truncate text-[15px] font-semibold leading-tight text-board-ink">{l.org || l.contact || "פנייה"}</span>
             <InquiryNumber number={l.number} className="shrink-0 text-[12.5px] font-semibold leading-none text-board-muted" />
-            {fallen ? (
-              <span className={cn("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11.5px] font-semibold leading-none", LECTURE_KINDS.held.chip)}>
-                <span className="sr-only">סיבה: </span>{l.reason || "לא נרשמה סיבה"}
-              </span>
-            ) : (
+            {!fallen && (
               <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold leading-none", kind.chip)}>
                 <BadgeIcon className="h-3 w-3" aria-hidden="true" />
                 {kind.label}
@@ -84,11 +80,33 @@ export default function LectureRow({ l, lecturerName, today, onOpen }) {
         </span>
       </Link>
       {fallen && (
+        <div className="flex w-[104px] shrink-0 items-center justify-center px-1.5 sm:w-[210px]">
+          <ReasonTag l={l} on={reason === l.reasonKey} onReason={onReason} />
+        </div>
+      )}
+      {fallen && (
         <div className="flex shrink-0 items-center border-s border-board-line px-2.5 md:px-3">
           <RestoreLectureButton opportunityId={l.id} org={l.org || l.contact || ""} kind={l.lecturer ? "lecture" : "inquiry"} canRestore={l.statusKey !== "not_held"} variant="row" navigateAfter />
         </div>
       )}
     </div>
+  );
+}
+
+// הסיבה — כמו סטטוס בטבלה: אותו מקום בכל שורה. לחיצה מציגה רק את מי שנפל מאותה סיבה, ולחיצה נוספת מבטלת.
+const REASON_TAG = "max-w-full rounded-lg border px-2.5 py-1.5 text-center text-[12.5px] font-semibold leading-tight";
+function ReasonTag({ l, on, onReason }) {
+  if (!l.reasonKey) return <span className="text-[12.5px] text-board-muted">{l.reason || "לא נרשמה סיבה"}</span>;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={on ? "ביטול הסינון" : `להציג רק: ${l.reason}`}
+      onClick={() => onReason(l.reasonKey)}
+      className={cn(REASON_TAG, "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", on ? "border-primary bg-primary text-primary-foreground" : cn(LECTURE_KINDS.held.chip, "hover:border-primary/50 hover:text-primary"))}
+    >
+      <span className="sr-only">סיבה: </span>{l.reason}
+    </button>
   );
 }
 

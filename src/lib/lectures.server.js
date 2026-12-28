@@ -135,6 +135,8 @@ function lectureView(o, orgOf, returned) {
     format: o.lecture_format || "",
     actualAttendees: o.actual_attendees ?? null,
     reason: !fallen ? "" : o.operational_status === "not_held" ? labelOf("not_held_reason", o.not_held_reason) : labelOf("loss_reason", o.loss_reason),
+    // המפתח של הסיבה — לסינון בלחיצה. ״אחר״ ובלי סיבה: אין לפי מה לסנן.
+    reasonKey: fallen ? [o.operational_status === "not_held" ? o.not_held_reason : o.loss_reason].find((r) => LOSS_REASONS.includes(r)) || "" : "",
     fellAt: fallen ? fellAt(o) : "",
     returnedAt: returned.get(o.id) || "",
     closeNote: fallen ? o.close_note || "" : "",
