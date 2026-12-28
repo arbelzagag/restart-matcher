@@ -45,6 +45,8 @@ export async function recordAnswerCore({ service, save }, data) {
     answer_channel: data.channel,
     alt_datetime: null,
     response_note: null,
+    ...(data.outcome === "unavailable" && data.declineReason
+      ? { decline_reason: data.declineReason, decline_note: data.declineReason === "other" ? data.declineNote || null : null } : {}),
     // ״זמין״ = זמין למועד הנוכחי של הפנייה (גם אם הבקשה נשלחה במועד פתוח או למועד קודם).
     ...(data.outcome === "available" ? { proposed_datetime: proposed } : {}),
   };

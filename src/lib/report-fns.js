@@ -2,6 +2,7 @@
 // רק עם השדות שהדוח צריך. כל החישובים נעשים ב-reports.js.
 import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "@/lib/auth-middleware";
+import { REASON_KINDS, sanitizeReasons } from "@/lib/answer-reasons";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const LIMIT = 5000;
@@ -14,9 +15,9 @@ const OPP_FIELDS = [
   "assigned_lecturer_id", "quoted_amount", "is_volunteer", "no_client_charge", "client_payment_status",
   "loss_reason", "not_held_reason", "lead_source", "lecturer_fee", "lecturer_payment_status", "lecture_format", "client_rating",
 ];
-const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date", "alt_datetime", "answered_by"];
+const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date", "alt_datetime", "answered_by", "proposed_datetime", "answer_kind", "decline_reason"];
 // יומן הפעילות (מ-19/12/2026): רק שינויים בפניות ובבקשות זמינות, ורק השדות שהדוחות צריכים.
-const LOG_FIELDS = ["id", "entity", "record_id", "opportunity_id", "lecturer_id", "actor_kind", "fields", "changes", "after_assignment", "created_date"];
+const LOG_FIELDS = ["id", "entity", "record_id", "opportunity_id", "lecturer_id", "actor_kind", "fields", "changes", "after_assignment", "date_change_reason", "created_date"];
 
 export const adminLoadReportData = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -30,7 +31,7 @@ export const adminLoadReportData = createServerFn({ method: "GET" })
       all(E.LectureFeedback),
       all(E.Lecturer),
       all(E.LecturerConsent).catch(() => []),
-      all(E.AppSetting, { key: "payment_split" }).catch(() => []),
+      all(E.AppSetting, { key: { $in: ["payment_split", ...REASON_KINDS] } }).catch(() => []),
       all(E.ActivityLog, { entity: { $in: ["Opportunity", "AvailabilityCheck"] }, action: "update" }, "-created_date").catch(() => []),
     ]);
     return {
@@ -42,7 +43,9 @@ export const adminLoadReportData = createServerFn({ method: "GET" })
       lecturers: lecturers.map((l) => pick(l, ["id", "full_name", "lecturer_stage", "created_date"])),
       consents: consents.map((c) => pick(c, ["lecturer_id", "accepted_at", "document_type"])),
       // מפתח התשלומים כפי שנשמר (המדרגה האחרונה בלי גבול) — המסך ממיר אותו עם tiersFromStored.
-      paymentTiers: settings[0]?.payment_tiers || null,
+      paymentTiers: settings.find((x) => x.key === "payment_split")?.payment_tiers || null,
+      // רשימות הסיבות (כולל סיבות שהוסרו) — לשמות בדוחות.
+      reasons: Object.fromEntries(REASON_KINDS.map((k) => [k, sanitizeReasons(k, settings.find((x) => x.key === k)?.reason_options)])),
       logs: logs.map((l) => pick(l, LOG_FIELDS)),
       // אם הגענו לתקרה — המסך מציין שהנתונים חלקיים.
       truncated: [opportunities, checks, logs].some((r) => r.length >= LIMIT),

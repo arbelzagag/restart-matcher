@@ -4,6 +4,7 @@
 import { labelOf } from "@/lib/enum-labels";
 import { isFreeRecord } from "@/lib/client-paid";
 import { defaultLecturerFee, SPLIT_TIERS } from "@/lib/payment-split";
+import { ERROR_FIX, REASON_LISTS, reasonLabel, sanitizeReasons } from "@/lib/answer-reasons";
 import { dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost, isScheduled } from "@/lib/reports";
 
 // ---------- יומן הפעילות ----------
@@ -49,7 +50,9 @@ export function dateChangeEvents(fd) {
   return fd.logs
     .filter((l) => l.entity === "Opportunity")
     .filter((l) => changesOf(l).some((c) => DATE_LABELS.has(c.label) && c.before !== EMPTY && c.before !== c.after))
-    .map((l) => ({ key: l.id, oppId: l.opportunity_id, day: dayOf(l.created_date), afterAssignment: l.after_assignment === true, actor: l.actor_kind || "" }));
+    // ״תיקון טעות״ אינו שינוי מועד.
+    .filter((l) => l.date_change_reason !== ERROR_FIX)
+    .map((l) => ({ key: l.id, oppId: l.opportunity_id, day: dayOf(l.created_date), afterAssignment: l.after_assignment === true, actor: l.actor_kind || "", reason: l.date_change_reason || "" }));
 }
 
 // הפנייה הושלמה: ״הלקוח שילם״ או ״סיום טיפול״. היום — מהיומן (מ-19/12); בלי שורה ביומן — יום העדכון האחרון.
@@ -79,7 +82,17 @@ export const lecturerFeeOf = (o, tiers = SPLIT_TIERS) => {
 const isClosedRecord = (o) => o.sales_status === "approved" && o.operational_status === "completed" && o.client_payment_status === "paid";
 const oppEvent = (o, day) => ({ key: o.id, oppId: o.id, lecturerId: o.assigned_lecturer_id || "", day });
 const sentChecks = (fd) => fd.checks.filter((c) => c.delivery_status && c.delivery_status !== "draft");
-const checkEvent = (c) => ({ key: c.id, oppId: c.opportunity_id, lecturerId: c.lecturer_id, day: dayOf(c.sent_at || c.created_date), answer: c.availability_request_status });
+// סוג התשובה: השמור (מ-28/12/2026), ובבקשות ישנות — לפי מצב הבקשה עכשיו.
+export function answerKindOfCheck(c) {
+  if (c.answer_kind) return c.answer_kind;
+  if (c.availability_request_status === "available") return c.proposed_datetime ? "available" : "interested";
+  if (c.availability_request_status === "unavailable") return c.alt_datetime ? "alt_proposed" : "unavailable";
+  return "";
+}
+const checkEvent = (c) => ({
+  key: c.id, oppId: c.opportunity_id, lecturerId: c.lecturer_id, day: dayOf(c.sent_at || c.created_date),
+  answer: c.availability_request_status, answerKind: answerKindOfCheck(c), declineReason: c.decline_reason || "",
+});
 
 export const METRICS = {
   held: { label: "הרצאות שהתקיימו", group: "lectures", events: (fd) => fd.opportunities.filter(isHeld).map((o) => oppEvent(o, lectureDayOf(o))) },
@@ -92,6 +105,9 @@ export const METRICS = {
   asked: { label: "בקשות זמינות שנשלחו", group: "lecturers", events: (fd) => sentChecks(fd).map(checkEvent) },
   available: { label: "סימנו שיכולים", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "available").map(checkEvent) },
   unavailable: { label: "סימנו שלא יכולים", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "unavailable").map(checkEvent) },
+  declined: { label: "לא יכלו (בלי מועד אחר)", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "unavailable" && !c.alt_datetime).map(checkEvent) },
+  // כל תשובה שהמרצה נתן — גם בבקשה שבוטלה אחר כך או בשיבוץ ישיר. היום = יום התשובה.
+  answers: { label: "תשובות של מרצים", group: "lecturers", events: (fd) => fd.checks.filter((c) => answerKindOfCheck(c)).map((c) => ({ ...checkEvent(c), day: dayOf(c.responded_at || c.sent_at || c.created_date) })) },
   noReply: { label: "עוד לא ענו", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "pending").map(checkEvent) },
   altProposed: { label: "הציעו מועד אחר", group: "lecturers", events: altProposalEvents },
   withdrawals: { label: "חזרו בהם", group: "lecturers", since: "2026-12-19", events: withdrawalEvents },
@@ -127,13 +143,17 @@ export const BREAKDOWNS = {
   afterAssignment: { label: "לפני / אחרי שיבוץ", key: (ev) => (ev.afterAssignment ? "after" : "before"), name: (k) => (k === "after" ? "אחרי ששובץ מרצה" : "לפני השיבוץ") },
   stage: { label: "שלב במאגר", key: (ev) => ev.stage || "", name: (k) => labelOf("lecturer_stage", k) || k },
   actor: { label: "מי שינה", key: (ev) => ev.actor || "", name: (k) => ACTOR[k] || k },
+  declineReason: { label: "למה לא יכלו", key: (ev) => ev.declineReason || "", name: (k, ctx) => reasonLabel(ctx.reasons.decline_reasons, k) },
+  dateReason: { label: "מי ביקש לשנות", key: (ev) => ev.reason || "", name: (k, ctx) => reasonLabel(ctx.reasons.date_change_reasons, k) },
+  answerKind: { label: "סוג התשובה", key: (ev) => ev.answerKind || "", name: (k) => labelOf("answer_kind", k) || k },
 };
 
 // ---------- חישוב ----------
 
-export function metricContext(fd, lecturers = [], { tiers = SPLIT_TIERS } = {}) {
+export function metricContext(fd, lecturers = [], { tiers = SPLIT_TIERS, reasons = {} } = {}) {
   return {
     tiers,
+    reasons: Object.fromEntries(Object.keys(REASON_LISTS).map((k) => [k, reasons[k] || sanitizeReasons(k)])),
     fd,
     oppById: new Map(fd.opportunities.map((o) => [o.id, o])),
     accounts: fd.accounts,

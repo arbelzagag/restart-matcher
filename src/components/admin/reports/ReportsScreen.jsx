@@ -246,7 +246,7 @@ export default function ReportsScreen() {
     [data, period, prefs.filters, today, prefs.yearStart]
   );
   const ctx = useMemo(
-    () => (report ? metricContext(report.fd, data.lecturers, { tiers: tiersFromStored(data.paymentTiers) }) : null),
+    () => (report ? metricContext(report.fd, data.lecturers, { tiers: tiersFromStored(data.paymentTiers), reasons: data.reasons }) : null),
     [report, data]
   );
 

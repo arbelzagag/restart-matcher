@@ -1,6 +1,8 @@
 import PaymentKeyEditor from "./PaymentKeyEditor";
 import TemplateEditor from "./TemplateEditor";
+import ReasonListEditor from "./ReasonListEditor";
 import { TEMPLATE_KEYS } from "@/lib/message-templates";
+import { REASON_KINDS } from "@/lib/answer-reasons";
 
 // מסך ״הגדרות״: המפתח הקבוע לחלוקת התשלום, ונוסח ההודעות שיוצאות אחרי שיבוץ.
 // כל מה שנקבע כאן הוא ברירת המחדל. בחלון השיבוץ ובמסך השליחה אפשר לשנות להזדמנות אחת בלבד.
@@ -23,6 +25,15 @@ export default function SettingsPage({ settings }) {
         </div>
         {TEMPLATE_KEYS.map((k) => <TemplateEditor key={k} templateKey={k} initial={settings.templates[k]} />)}
       </div>
+      {settings.reasons && (
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-[18px] font-bold text-foreground">סיבות לדוחות</h2>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">הרשימות שמהן בוחרים סיבה. הדוחות מראים כמה פעמים נבחרה כל סיבה.</p>
+          </div>
+          {REASON_KINDS.map((k) => <ReasonListEditor key={k} kind={k} initial={settings.reasons[k]} />)}
+        </div>
+      )}
     </div>
   );
 }

@@ -5,7 +5,9 @@
     "key": {
       "type": "string",
       "enum": [
-        "payment_split"
+        "payment_split",
+        "decline_reasons",
+        "date_change_reasons"
       ],
       "description": "איזו הגדרה הרשומה מחזיקה"
     },
@@ -21,6 +23,18 @@
           "lecturer_pct": {
             "type": "number"
           }
+        }
+      }
+    },
+    "reason_options": {
+      "type": "array",
+      "description": "רשימת סיבות שניר עורך (סיבות שמרצה לא יכול / מי ביקש לשנות מועד). hidden = הוסרה, נשמרת בשביל דוחות ישנים",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "hidden": { "type": "boolean" }
         }
       }
     }

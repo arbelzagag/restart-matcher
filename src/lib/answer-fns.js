@@ -7,6 +7,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { adminCtx, recordAnswerCore } from "@/lib/schema/record-answer.server";
 import { isDirectCheck } from "@/lib/answer-tag";
+import { isActiveReason } from "@/lib/answer-reasons";
+import { loadReasons } from "@/lib/reasons.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (msg) => ({ ok: false, errors: { _form: msg } });
@@ -27,8 +29,22 @@ export const adminRecordAnswer = createServerFn({ method: "POST" })
     // מועד שנקבע בשיחה, כשבפנייה עוד אין תאריך ושעה — נשמר בפנייה לפני התיעוד.
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+    // ״לא זמין״: למה (לא חובה) — מפתח מרשימת הסיבות בהגדרות.
+    declineReason: z.string().min(1).max(32).optional(),
+    declineNote: z.string().trim().max(300).optional(),
   }))
-  .handler(async ({ data, context }) => recordAnswerCore(adminCtx(context), data));
+  .handler(async ({ data, context }) => {
+    const ctx = adminCtx(context);
+    if (data.declineReason) {
+      if (data.outcome !== "unavailable") return fail("סיבה רק לתשובה ״לא זמין״");
+      if (!isActiveReason(await loadReasons(ctx.service, "decline_reasons"), data.declineReason)) return fail("הסיבה הזו כבר לא ברשימה");
+    }
+    const res = await recordAnswerCore(ctx, data);
+    if (!res.ok || !data.declineReason) return res;
+    // Base44 מתעלם בשקט משדה שעוד לא פורסם — בודקים שהסיבה באמת נשמרה.
+    const saved = await ctx.service.entities.AvailabilityCheck.get(res.checkId).catch(() => null);
+    return saved?.decline_reason === data.declineReason ? res : { ...res, warning: "התשובה נשמרה, אבל הסיבה לא נשמרה. צריך לפרסם מחדש את האפליקציה ב-Base44" };
+  });
 
 // ביטול סימון שניר תיעד (טעות) — רק לפני שיבוץ. בקשה שנשלחה למרצה חוזרת ל״ממתינה לתשובה״;
 // ״שיבוץ ישיר״ (שלא נשלחה בו בקשה) מבוטל, כי אין בקשה אמיתית שהמרצה יכול לענות עליה.

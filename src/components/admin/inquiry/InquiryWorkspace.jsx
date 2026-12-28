@@ -62,6 +62,7 @@ function writePick(id, value) {
   }
 }
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
+import DateReasonDialog from "@/components/admin/reasons/DateReasonDialog";
 
 const GROUP_KEY = {
   "פרטי הלקוח": "client",
@@ -637,6 +638,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         onConfirm={confirmSend}
         onCancel={() => setPendingSend(null)}
       />
+      <DateReasonDialog ask={actions.dateReasonAsk} />
       <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
       {!isNew && (
         <ReleaseAssignmentDialog

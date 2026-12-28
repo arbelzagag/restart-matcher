@@ -10,6 +10,8 @@ import { sendBlockersOf } from "@/lib/availability-rule";
 import { resendTargets } from "@/lib/date-resend";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
 import { slotError, pastDateError } from "@/lib/schedule-rules";
+import { isDateChange, isActiveReason } from "@/lib/answer-reasons";
+import { loadReasons } from "@/lib/reasons.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const canon = (v) => JSON.stringify(v ?? null);
@@ -50,7 +52,12 @@ const formSchema = z.object({
 
 export const adminSaveInquiry = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1).max(64), form: formSchema }))
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    form: formSchema,
+    // שינוי של תאריך או שעה שכבר נקבעו: מי ביקש (חובה) — מפתח מרשימת הסיבות בהגדרות.
+    dateChangeReason: z.string().min(1).max(32).optional(),
+  }))
   .handler(async ({ data, context }) => {
     const f = data.form;
     const { service, save } = adminCtx(context);
@@ -61,6 +68,12 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     // מועד חדש: לא תאריך שעבר, ושעה בין 08:00 ל-23:00. מועד שלא השתנה נשמר כרגיל.
     const format = formatErrorsOf(f, before);
     if (Object.keys(format).length) return { ok: false, errors: format };
+    const dateChanged = isDateChange(before, f);
+    if (dateChanged) {
+      if (!data.dateChangeReason) return { ok: false, errors: { dateChangeReason: "יש לבחור מי ביקש לשנות את המועד" } };
+      if (!isActiveReason(await loadReasons(service, "date_change_reasons"), data.dateChangeReason))
+        return { ok: false, errors: { dateChangeReason: "הסיבה הזו כבר לא ברשימה" } };
+    }
     const links = rowsOf(await service.entities.OpportunityValue.filter({ opportunity_id: opp.id }, { limit: 50 }));
     const required = Object.fromEntries(Object.entries(intakeErrorsOf(f, intakeRequiredOf(opp)))
       .filter(([k]) => isFilled(before, k) || (k === "phone" && isFilled(before, "email")) || (k === "valueIds" && links.length > 0)));
@@ -137,8 +150,12 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     }
     const changes = Object.fromEntries(Object.entries(next).filter(([k, v]) => canon(opp[k]) !== canon(v)));
     if (!Object.keys(changes).length) return { ok: true };
-    const res = await save("Opportunity", opp.id, changes);
-    return res.ok ? { ok: true } : res;
+    const res = await save("Opportunity", opp.id, changes, dateChanged ? { dateChangeReason: data.dateChangeReason } : {});
+    if (!res.ok) return res;
+    // Base44 מתעלם בשקט משדה שעוד לא פורסם — בודקים שהסיבה באמת נשמרה ביומן.
+    if (dateChanged && res.log?.date_change_reason !== data.dateChangeReason)
+      return { ok: true, warning: "המועד נשמר, אבל ״מי ביקש״ לא נשמר. צריך לפרסם מחדש את האפליקציה ב-Base44" };
+    return { ok: true };
   });
 
 // שלבי הפנייה: 1 ממתינה לשיחה · 2 בירור וסגירת פרטים · 3 ממתינה לתשובות · 4 ממתינה לשיבוץ · 5 מתוכננת · 6 התקיימה.
@@ -294,7 +311,8 @@ export const adminAnswerAltDate = createServerFn({ method: "POST" })
     if (data.decision === "accept") {
       const alt = check.alt_datetime.slice(0, 16);
       if (pastDateError(alt.slice(0, 10))) return fail("המועד שהמרצה הציע כבר עבר. אפשר להציע למרצה מועד נגדי");
-      const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) });
+      // מועד שהמרצה הציע במקום מועד שכבר נקבע — שינוי מועד שהמרצה ביקש.
+      const o = await save("Opportunity", opp.id, { requested_date: alt.slice(0, 10), requested_time: alt.slice(11, 16) }, { dateChangeReason: "lecturer_asked" });
       if (!o.ok) return o;
       const res = await save("AvailabilityCheck", check.id, {
         availability_request_status: "available", proposed_datetime: `${alt}:00`, alt_datetime: null,
