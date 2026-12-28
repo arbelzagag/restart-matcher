@@ -1,37 +1,34 @@
 import { describe, it, expect } from "vitest";
-import { sanitizePrefs, sanitizeView, moveCard, DEFAULT_VIEW, BUILT_IN_VIEWS } from "@/lib/report-prefs";
+import { sanitizePrefs, sanitizeSaved, DEFAULT_PREFS } from "@/lib/report-prefs";
 
 describe("report prefs", () => {
   it("falls back to defaults for broken saved values", () => {
-    const p = sanitizePrefs({ view: { preset: "nope", compare: "x", grain: 5, order: ["bad"], filters: { lecturer: 7 } }, yearStart: 4, savedViews: "x" });
-    expect(p.view).toEqual(DEFAULT_VIEW);
-    expect(p.yearStart).toBe(1);
-    expect(p.savedViews).toEqual([]);
+    const p = sanitizePrefs({ preset: "nope", filters: { lecturer: 7 }, yearStart: 4, saved: "x" });
+    expect(p).toEqual(DEFAULT_PREFS);
   });
 
   it("keeps valid choices", () => {
-    const v = sanitizeView({ preset: "custom", custom: { unit: "custom", start: "2026-09-01", end: "2026-12-19" }, compare: "last_year", grain: "week", order: ["held", "trend", "held"], filters: { lecturer: "L1" } });
-    expect(v).toMatchObject({ preset: "custom", compare: "last_year", grain: "week", order: ["held", "trend"] });
-    expect(v.filters.lecturer).toBe("L1");
-    expect(v.custom.start).toBe("2026-09-01");
+    const p = sanitizePrefs({ preset: "this_quarter", filters: { lecturer: "L1" }, yearStart: 9 });
+    expect(p).toMatchObject({ preset: "this_quarter", yearStart: 9 });
+    expect(p.filters.lecturer).toBe("L1");
   });
 
-  it("keeps saved views and a September year", () => {
-    const p = sanitizePrefs({ yearStart: 9, activeViewId: "v1", savedViews: [{ id: "v1", name: " ישיבת צוות ", state: { preset: "this_year" } }, { id: "v2", name: "" }] });
-    expect(p.yearStart).toBe(9);
-    expect(p.savedViews).toHaveLength(1);
-    expect(p.savedViews[0]).toMatchObject({ name: "ישיבת צוות", state: { preset: "this_year" } });
-    expect(p.activeViewId).toBe("v1");
+  it("keeps a custom range only when it is valid", () => {
+    expect(sanitizePrefs({ preset: "custom", custom: { unit: "custom", start: "2026-09-01", end: "2026-12-19" } })).toMatchObject({ preset: "custom", custom: { start: "2026-09-01", end: "2026-12-19" } });
+    expect(sanitizePrefs({ preset: "custom", custom: { start: "2026-12-19", end: "2026-09-01" } })).toMatchObject({ preset: "this_month", custom: null });
   });
 
-  it("every built-in view is valid", () => {
-    for (const v of BUILT_IN_VIEWS) expect(sanitizeView(v.state)).toEqual(v.state);
-  });
-
-  it("moves a card among cards of the same kind only", () => {
-    const order = ["held", "trend", "newInquiries", "loss"];
-    expect(moveCard(order, "newInquiries", -1)).toEqual(["newInquiries", "trend", "held", "loss"]);
-    expect(moveCard(order, "held", -1)).toEqual(order);
-    expect(moveCard(order, "loss", -1)).toEqual(["held", "loss", "newInquiries", "trend"]);
+  it("keeps saved reports, fixing a 'show by' the question does not allow", () => {
+    const p = sanitizePrefs({ saved: [
+      { id: "s1", name: " מרצים לפי חודש ", q: "lecturers", by: "time", kind: "columns" },
+      { id: "s2", name: "שבור", q: "lecturers", by: "source", kind: "pie" },
+      { id: "s3", name: "שאלה שלא קיימת", q: "nope" },
+      { id: "s4", name: "" },
+    ] });
+    expect(p.saved).toEqual([
+      { id: "s1", name: "מרצים לפי חודש", q: "lecturers", by: "time", kind: "columns" },
+      { id: "s2", name: "שבור", q: "lecturers", by: "lecturer", kind: "rows" },
+    ]);
+    expect(sanitizeSaved(null)).toBeNull();
   });
 });

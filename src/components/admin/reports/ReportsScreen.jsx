@@ -1,68 +1,215 @@
+// מסך הדוחות: שאלות במילים פשוטות. במסך הראשי — משפט אחד על התקופה וארבע שאלות מרכזיות;
+// לחיצה על שאלה פותחת את התשובה המלאה, שאפשר לשנות במקום ("הצג לפי", סוג הגרף) ולשמור.
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Loader2, RefreshCw, Download, Printer, Pencil, Check, Plus, AlertTriangle, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw, Download, Printer, SlidersHorizontal, ArrowRight, Info, Star, X, AlertTriangle, ChevronRight, ChevronLeft } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { adminLoadReportData } from "@/lib/report-fns";
-import {
-  buildReport, periodFromPreset, customPeriod, shiftPeriod, drillRows, toCsv, todayOf,
-  formatDays, formatHours, formatMoney,
-} from "@/lib/reports";
-import { CARDS, BUILT_IN_VIEWS, DEFAULT_PREFS, readReportPrefs, writeReportPrefs, sanitizeView, moveCard } from "@/lib/report-prefs";
-import PeriodPicker from "./PeriodPicker";
+import { buildReport, periodFromPreset, customPeriod, shiftPeriod, drillRows, toCsv, todayOf, PRESETS, EMPTY_FILTERS } from "@/lib/reports";
+import { metricContext, measureSeries } from "@/lib/report-metrics";
+import { tiersFromStored } from "@/lib/payment-split";
+import { QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
+import { DEFAULT_PREFS, readReportPrefs, writeReportPrefs } from "@/lib/report-prefs";
 import FilterBar from "./FilterBar";
 import DrillSheet from "./DrillSheet";
-import { KpiCard, Section, TrendChart, BarList, LecturersTable } from "./ReportCards";
-import TopicTab, { TABS } from "./TopicTabs";
+import { Columns, Rows, Funnel, Legend, Sparkline, SplitBar, MiniFunnel } from "./ReportVisuals";
 
 // הנתונים נטענים מחדש בכל כניסה למסך, בחזרה ללשונית ובכל 5 דקות — כך המספרים תמיד לפי המצב בפועל.
 const REFRESH_MS = 5 * 60_000;
-
-const KPI_HELP = {
-  held: "הרצאות שסומנו ״התקיימה״, לפי תאריך ההרצאה.",
-  newInquiries: "פניות שנפתחו בתקופה, מכל המקורות.",
-  closeRate: "מתוך הפניות שהוכרעו בתקופה: כמה אושרו, לעומת כמה לא יצאו לפועל.",
-  timeToAssign: "הזמן הממוצע מפתיחת הפנייה ועד שהיא אושרה, לפניות שאושרו בתקופה.",
-  planned: "הרצאות משובצות שמועדן בתקופה ועוד לא הגיע.",
-  revenue: "סכום המחיר שסוכם, להרצאות בתשלום שהתקיימו.",
-  rating: "ממוצע הדירוג במשובים שהלקוחות מילאו על הרצאות שהתקיימו.",
-  cancelled: "הרצאות שבוטלו או לא התקיימו, לפי תאריך ההרצאה.",
-  openPayments: "הרצאות שהתקיימו והלקוח עוד לא שילם עליהן.",
-};
-
-function kpiValue(id, m) {
-  const v = m[id].value;
-  if (v === null || v === undefined) return "—";
-  if (id === "closeRate") return `${v}%`;
-  if (id === "timeToAssign") return formatDays(v);
-  if (id === "revenue") return formatMoney(v);
-  return v.toLocaleString("he-IL");
-}
-
-function deltaText(id, m, compare) {
-  const d = m[id].delta;
-  if (!d || !compare) return "";
-  const vs = compare.mode === "last_year" ? "מאשתקד" : "מהתקופה הקודמת";
-  if (d.diff === 0) return `כמו ${compare.mode === "last_year" ? "אשתקד" : "בתקופה הקודמת"}`;
-  const up = d.diff > 0;
-  if (id === "timeToAssign") return `${up ? "▲" : "▼"} ${formatHours(Math.abs(d.diff) * 24)} ${up ? "לאט יותר" : "מהר יותר"}`;
-  if (id === "closeRate") return `${up ? "▲" : "▼"} ${Math.abs(d.diff)} נקודות ${vs}`;
-  if (id === "revenue") return `${up ? "▲" : "▼"} ${formatMoney(Math.abs(d.diff))} ${up ? "יותר" : "פחות"} ${vs}`;
-  if (id === "rating") return `${up ? "▲" : "▼"} ${Math.abs(d.diff)} ${vs}`;
-  return `${up ? "▲" : "▼"} ${Math.abs(d.diff).toLocaleString("he-IL")} ${up ? "יותר" : "פחות"} ${vs}`;
-}
-
-function kpiNote(id, m) {
-  if (id === "closeRate" && m.closeRate.value !== null) return `${m.closeRate.approved} אושרו, ${m.closeRate.lost} לא יצאו לפועל`;
-  if (id === "rating" && m.rating.count) return `מתוך ${m.rating.count} הרצאות שדורגו`;
-  if (id === "openPayments" && m.openPayments.value) return `סה״כ ${formatMoney(m.openPayments.sum)}`;
-  return "";
-}
+const MAIN_PRESETS = [["this_month", "החודש"], ["this_quarter", "הרבעון"], ["this_year", "השנה"]];
 
 const timeAgo = (iso, now) => {
   const min = Math.max(0, Math.round((now - new Date(iso)) / 60_000));
   return min < 1 ? "עכשיו" : min === 1 ? "לפני דקה" : `לפני ${min} דקות`;
 };
+
+const card = "rounded-[22px] border border-border/70 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
+const chip = (on) =>
+  `inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`;
+const iconBtn = "flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary/50";
+
+function PeriodControl({ prefs, period, label, onPreset, onCustom, onShift }) {
+  const [from, setFrom] = useState(period.start);
+  const [to, setTo] = useState(period.end);
+  const isMain = MAIN_PRESETS.some(([id]) => id === prefs.preset);
+  const other = !isMain ? (PRESETS.find((p) => p.id === prefs.preset)?.label || label.range) : "";
+  return (
+    <div className="flex items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+      {MAIN_PRESETS.map(([id, text]) => (
+        <button key={id} type="button" onClick={() => onPreset(id)} className={`h-9 rounded-full px-4 text-[15px] font-semibold transition-colors ${prefs.preset === id ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+          {text}
+        </button>
+      ))}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button type="button" className={`h-9 max-w-[180px] truncate rounded-full px-4 text-[15px] font-semibold ${!isMain ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+            {other || "עוד…"}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent dir="rtl" align="end" className="w-[290px] p-3">
+          <div className="grid grid-cols-2 gap-1.5">
+            {PRESETS.filter((p) => !MAIN_PRESETS.some(([id]) => id === p.id)).map((p) => (
+              <button key={p.id} type="button" onClick={() => onPreset(p.id)} className={chip(prefs.preset === p.id)}>{p.label}</button>
+            ))}
+          </div>
+          {period.unit !== "all" && (
+            <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-[14px]">
+              <button type="button" onClick={() => onShift(-1)} className="inline-flex items-center gap-1 font-semibold text-primary"><ChevronRight className="h-4 w-4" /> הקודם</button>
+              <span className="text-muted-foreground">{label.range}</span>
+              <button type="button" onClick={() => onShift(1)} className="inline-flex items-center gap-1 font-semibold text-primary">הבא <ChevronLeft className="h-4 w-4" /></button>
+            </div>
+          )}
+          <form
+            className="mt-3 flex flex-col gap-2 border-t border-border pt-3"
+            onSubmit={(e) => { e.preventDefault(); if (from && to && from <= to) onCustom(from, to); }}
+          >
+            <span className="text-[13px] text-muted-foreground">טווח תאריכים משלך</span>
+            <div className="flex items-center gap-1.5">
+              <input type="date" aria-label="מתאריך" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-[14px]" />
+              <span>–</span>
+              <input type="date" aria-label="עד תאריך" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-[14px]" />
+            </div>
+            <button type="submit" disabled={!from || !to || from > to} className="h-9 rounded-lg bg-primary text-[14px] font-semibold text-primary-foreground disabled:opacity-40">הצגה</button>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function InfoTip({ text }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label="איך זה נספר" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Info className="h-4 w-4" /></button>
+      </PopoverTrigger>
+      <PopoverContent dir="rtl" className="w-[300px] text-[14px] leading-relaxed">{text}</PopoverContent>
+    </Popover>
+  );
+}
+
+// ---------- כרטיסי השאלות במסך הראשי ----------
+
+function QuestionCard({ q, onOpen, children, value, unit, note }) {
+  return (
+    <button type="button" onClick={onOpen} className={`${card} group flex min-h-[210px] flex-col gap-3 p-5 text-right transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md`}>
+      <span className="flex w-full items-center justify-between text-[16px] font-bold">
+        {q.title}
+        <ArrowRight className="h-4 w-4 rotate-180 text-muted-foreground transition-transform group-hover:-translate-x-1" />
+      </span>
+      <span className="flex items-baseline gap-2">
+        <span className="text-[40px] font-extrabold leading-none text-foreground">{value}</span>
+        <span className="text-[14px] text-muted-foreground">{unit}</span>
+      </span>
+      <span className="mt-auto w-full">{children}</span>
+      {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+    </button>
+  );
+}
+
+function HomeCards({ ctx, period, yearStart, openQ }) {
+  const s = Object.fromEntries(["lectures", "inquiries", "lecturers", "cancels"].map((id) => [id, QUESTION_BY_ID[id].summary(ctx, period)]));
+  const spark = measureSeries(ctx, ["held"], period, "auto", yearStart).map((b) => b.values.held.value);
+  const cancelParts = [{ label: "בוטלו", value: s.cancels.count, color: COLORS.bad }, { label: "שאר", value: Math.max(0, s.cancels.planned - s.cancels.count), color: "#cfe9eb" }];
+  return (
+    <section aria-label="שאלות מרכזיות" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <QuestionCard q={QUESTION_BY_ID.lectures} onOpen={() => openQ("lectures")} value={s.lectures.value} unit={s.lectures.unit} note={s.lectures.scheduled ? `ועוד ${s.lectures.scheduled.toLocaleString("he-IL")} משובצות` : ""}>
+        <Sparkline values={spark} />
+      </QuestionCard>
+      <QuestionCard q={QUESTION_BY_ID.inquiries} onOpen={() => openQ("inquiries")} value={s.inquiries.value} unit={s.inquiries.unit}>
+        <MiniFunnel steps={s.inquiries.funnel} />
+      </QuestionCard>
+      <QuestionCard q={QUESTION_BY_ID.lecturers} onOpen={() => openQ("lecturers")} value={s.lecturers.value} unit={s.lecturers.unit}>
+        <SplitBar parts={s.lecturers.parts} />
+        <span className="mt-2 block"><Legend items={s.lecturers.parts.map((p) => ({ label: `${p.label} ${p.value}`, color: p.color }))} /></span>
+      </QuestionCard>
+      <QuestionCard q={QUESTION_BY_ID.cancels} onOpen={() => openQ("cancels")} value={s.cancels.value} unit={s.cancels.unit} note={s.cancels.note}>
+        <SplitBar parts={cancelParts} />
+      </QuestionCard>
+    </section>
+  );
+}
+
+// ---------- מסך התשובה ----------
+
+function QuestionView({ ctx, period, state, setState, yearStart, open, onBack, onSave, saved }) {
+  const a = answerOf(ctx, period, { id: state.q, by: state.by, kind: state.kind, yearStart });
+  const [name, setName] = useState("");
+  const drillable = a.noDrill ? undefined : open;
+  const isSaved = saved.some((x) => x.q === a.id && x.by === a.by && x.kind === a.kind);
+  return (
+    <section className="mt-6">
+      <button type="button" onClick={onBack} className="no-print inline-flex items-center gap-1.5 text-[15px] font-semibold text-primary">
+        <ArrowRight className="h-4 w-4" /> כל השאלות
+      </button>
+      <h2 className="mt-3 text-[18px] font-semibold text-muted-foreground">{a.title}</h2>
+      <p className="mt-1 flex items-start gap-1 text-[26px] font-bold leading-snug md:text-[30px]">
+        <span>{a.answer}</span>
+        <InfoTip text={a.info} />
+      </p>
+
+      <div className="no-print mt-5 flex flex-wrap items-center gap-2">
+        <span className="text-[14px] text-muted-foreground">הצג לפי</span>
+        {a.bys.map((b) => (
+          <button key={b.id} type="button" onClick={() => setState({ ...state, by: b.id })} className={chip(a.by === b.id)}>{b.label}</button>
+        ))}
+        {a.kinds.length > 1 && (
+          <span className="ms-auto flex items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+            {a.kinds.map((k) => (
+              <button key={k.id} type="button" onClick={() => setState({ ...state, kind: k.id })} className={`h-8 rounded-full px-3 text-[13px] font-semibold ${a.kind === k.id ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}>{k.label}</button>
+            ))}
+          </span>
+        )}
+        <Popover>
+          <PopoverTrigger asChild>
+            <button type="button" className={chip(isSaved)} disabled={isSaved}><Star className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} /> {isSaved ? "שמור" : "שמירה"}</button>
+          </PopoverTrigger>
+          <PopoverContent dir="rtl" align="end" className="w-[280px] p-3">
+            <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onSave(name, a); setName(""); } }} className="flex flex-col gap-2">
+              <label htmlFor="saved-report-name" className="text-[13px] text-muted-foreground">שם לדוח (יופיע ב״הדוחות שלי״)</label>
+              <input id="saved-report-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="למשל: מרצים לישיבת צוות" className="h-9 rounded-lg border border-border bg-background px-2 text-[14px]" />
+              <button type="submit" disabled={!name.trim()} className="h-9 rounded-lg bg-primary text-[14px] font-semibold text-primary-foreground disabled:opacity-40">שמירה</button>
+            </form>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_300px]">
+        <div className={`${card} p-5 md:p-6`}>
+          {a.visual.kind === "funnel" ? (
+            <Funnel steps={a.visual.steps} onOpen={drillable} />
+          ) : (
+            <>
+              {a.visual.legend.length > 1 && <div className="mb-3"><Legend items={a.visual.legend} /></div>}
+              {a.visual.kind === "rows" ? <Rows groups={a.visual.groups} money={a.money} onOpen={drillable} /> : <Columns groups={a.visual.groups} money={a.money} onOpen={drillable} />}
+            </>
+          )}
+          {!a.noDrill && <p className="mt-4 text-[13px] text-muted-foreground">לחיצה על חלק צבעוני פותחת את הפניות שמאחוריו.</p>}
+        </div>
+        <aside className={`${card} p-5`}>
+          <h3 className="text-[16px] font-bold">{a.side.title}</h3>
+          {a.side.rows.length ? (
+            <ul className="mt-3 flex flex-col divide-y divide-border">
+              {a.side.rows.map((r) => (
+                <li key={r.label}>
+                  <button type="button" disabled={!r.ids?.length || a.noDrill} onClick={() => open(r.label, r.ids)} className="flex w-full items-center justify-between gap-3 py-2.5 text-right text-[15px] enabled:hover:text-primary">
+                    <span>{r.label}</span>
+                    <span className="font-bold tabular-nums">{r.value}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-[14px] text-muted-foreground">{a.side.empty}</p>
+          )}
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+// ---------- המסך ----------
 
 export default function ReportsScreen() {
   const query = useQuery({
@@ -76,9 +223,8 @@ export default function ReportsScreen() {
 
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [ready, setReady] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [drill, setDrill] = useState(null);
-  const [tab, setTab] = useState("overview");
+  const [view, setView] = useState(null); // null = המסך הראשי; אחרת { q, by, kind }
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -89,38 +235,26 @@ export default function ReportsScreen() {
   }, []);
   useEffect(() => { if (ready) writeReportPrefs(prefs); }, [ready, prefs]);
 
-  const view = prefs.view;
   const today = todayOf(new Date(now));
   const period = useMemo(
-    () => (view.preset === "custom" && view.custom ? view.custom : periodFromPreset(view.preset, { today, yearStart: prefs.yearStart })),
-    [view.preset, view.custom, today, prefs.yearStart]
+    () => (prefs.preset === "custom" && prefs.custom ? prefs.custom : periodFromPreset(prefs.preset, { today, yearStart: prefs.yearStart })),
+    [prefs.preset, prefs.custom, today, prefs.yearStart]
   );
-
   const data = query.data;
   const report = useMemo(
-    () => (data ? buildReport(data, { period, compare: view.compare, filters: view.filters, grain: view.grain, today, yearStart: prefs.yearStart }) : null),
-    [data, period, view.compare, view.filters, view.grain, today, prefs.yearStart]
+    () => (data ? buildReport(data, { period, compare: "previous", filters: prefs.filters, today, yearStart: prefs.yearStart }) : null),
+    [data, period, prefs.filters, today, prefs.yearStart]
+  );
+  const ctx = useMemo(
+    () => (report ? metricContext(report.fd, data.lecturers, { tiers: tiersFromStored(data.paymentTiers) }) : null),
+    [report, data]
   );
 
-  // כל שינוי בתצוגה מנתק אותה מהתצוגה השמורה שנבחרה (עד ששומרים שוב).
-  const setView = (patch) => setPrefs((p) => ({ ...p, view: { ...p.view, ...patch }, activeViewId: null }));
-  const allViews = [...BUILT_IN_VIEWS, ...prefs.savedViews];
-  const applyView = (id) => {
-    const v = allViews.find((x) => x.id === id);
-    if (v) setPrefs((p) => ({ ...p, view: sanitizeView(v.state), activeViewId: id }));
-  };
-  const [viewName, setViewName] = useState("");
-  const saveView = (e) => {
-    e.preventDefault();
-    const name = viewName.trim().slice(0, 60);
-    if (!name) return;
-    const id = `v${Date.now()}`;
-    setPrefs((p) => ({ ...p, savedViews: [...p.savedViews, { id, name, state: p.view }], activeViewId: id }));
-    setViewName("");
-  };
-  const deleteView = (id) => setPrefs((p) => ({ ...p, savedViews: p.savedViews.filter((x) => x.id !== id), activeViewId: p.activeViewId === id ? null : p.activeViewId }));
-
+  const patch = (p) => setPrefs((x) => ({ ...x, ...p }));
   const open = (title, ids, subtitle) => setDrill({ title, subtitle: subtitle || `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, rows: drillRows(report, ids, data.lecturers) });
+  const openQ = (q) => { setView({ q, by: undefined, kind: undefined }); window.scrollTo?.({ top: 0 }); };
+  const save = (name, a) => patch({ saved: [...prefs.saved, { id: `s${Date.now()}`, name: name.trim().slice(0, 60), q: a.id, by: a.by, kind: a.kind }] });
+  const removeSaved = (id) => patch({ saved: prefs.saved.filter((x) => x.id !== id) });
 
   const exportCsv = () => {
     const blob = new Blob([toCsv(report, data.lecturers)], { type: "text/csv;charset=utf-8" });
@@ -148,127 +282,44 @@ export default function ReportsScreen() {
     );
   }
 
-  const m = report.metrics;
-  const order = view.order;
-  const hidden = CARDS.filter((c) => !order.includes(c.id));
-  const kpis = order.filter((id) => CARDS.find((c) => c.id === id)?.kind === "kpi");
-  const sections = order.filter((id) => CARDS.find((c) => c.id === id)?.kind === "section");
-  const editProps = (id, list) => ({
-    first: list.indexOf(id) === 0,
-    last: list.indexOf(id) === list.length - 1,
-    onMove: (dir) => setView({ order: moveCard(order, id, dir) }),
-    onHide: () => setView({ order: order.filter((x) => x !== id) }),
-  });
-  const label = (id) => CARDS.find((c) => c.id === id).label;
-
-  const renderSection = (id) => {
-    const common = { editing, edit: editProps(id, sections) };
-    switch (id) {
-      case "trend":
-        return (
-          <Section key={id} {...common} wide title="הרצאות לאורך זמן" subtitle="לחיצה על עמודה פותחת את ההרצאות שבה.">
-            <div className="flex justify-end">
-              <select aria-label="חלוקה בגרף" value={view.grain} onChange={(e) => setView({ grain: e.target.value })} className="h-9 rounded-lg border border-border bg-card px-2 text-[14px]">
-                <option value="auto">חלוקה אוטומטית</option>
-                <option value="week">לפי שבוע</option>
-                <option value="month">לפי חודש</option>
-                <option value="quarter">לפי רבעון</option>
-              </select>
-            </div>
-            <TrendChart series={report.series} onOpen={(b) => open(`הרצאות · ${b.label}`, b.ids, `${b.held} התקיימו${b.planned ? `, ${b.planned} מתוכננות` : ""}`)} />
-          </Section>
-        );
-      case "loss":
-        return (
-          <Section key={id} {...common} title="למה פניות לא יצאו לפועל" subtitle={m.closeRate.lost === 1 ? "פנייה אחת בתקופה" : `${m.closeRate.lost} פניות בתקופה`}>
-            <BarList rows={report.loss} color="bg-orange-600" empty="אין פניות שלא יצאו לפועל בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
-          </Section>
-        );
-      case "cancels":
-        return (
-          <Section key={id} {...common} title="מי ביטל הרצאות" subtitle={m.cancelled.value === 0 ? "אף הרצאה לא בוטלה בתקופה" : m.cancelled.value === 1 ? "הרצאה אחת בוטלה או לא התקיימה" : `${m.cancelled.value} הרצאות בוטלו או לא התקיימו`}>
-            <BarList rows={report.cancelReasons} color="bg-rose-600" empty="אין הרצאות שבוטלו בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
-          </Section>
-        );
-      case "lecturers":
-        return (
-          <Section key={id} {...common} full title="מרצים" subtitle="בקשות הזמינות שנשלחו בתקופה, וההרצאות שהתקיימו.">
-            <LecturersTable rows={report.lecturers} onOpen={(r) => open(`ההרצאות של ${r.name}`, r.heldIds)} />
-          </Section>
-        );
-      case "categories":
-        return (
-          <Section key={id} {...common} title="פניות לפי סוג לקוח">
-            <BarList rows={report.categories} empty="אין פניות חדשות בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
-          </Section>
-        );
-      case "sources":
-        return (
-          <Section key={id} {...common} title="פניות לפי מקור">
-            <BarList rows={report.sources} empty="אין פניות חדשות בתקופה הזו" onOpen={(r) => open(r.label, r.ids)} />
-          </Section>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const btn = "inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[15px] font-semibold hover:border-primary/50";
+  const [headline, ...rest] = report.summary.split(/(?<=\.)\s+/);
+  const activeFilters = Object.keys(EMPTY_FILTERS).filter((k) => prefs.filters[k]).length;
 
   return (
     <div className="reports-print mx-auto w-full max-w-[1240px] px-5 py-7 md:px-8 md:py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight">דוחות</h1>
-          <p className="mt-1 flex items-center gap-2 text-[14px] text-muted-foreground">
-            מתעדכן לפי המצב בפועל · עודכן {timeAgo(data.loadedAt, now)}
-            <button type="button" onClick={() => query.refetch()} className="no-print inline-flex items-center gap-1 font-semibold text-primary" aria-label="רענון הנתונים">
-              <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} /> רענון
-            </button>
-          </p>
-        </div>
+        <h1 className="text-[28px] font-bold leading-tight">דוחות</h1>
         <div className="no-print flex flex-wrap items-center gap-2">
-          <PeriodPicker
-            label={report.label}
+          <PeriodControl
+            key={`${period.start}-${period.end}`}
+            prefs={prefs}
             period={period}
-            preset={view.preset}
-            compare={view.compare}
-            yearStart={prefs.yearStart}
-            canShift={period.unit !== "all"}
-            onPreset={(id) => setView({ preset: id, custom: null })}
-            onCustom={(a, b) => setView({ preset: "custom", custom: customPeriod(a, b) })}
-            onShift={(dir) => setView({ preset: "custom", custom: shiftPeriod(period, dir) })}
-            onCompare={(c) => setView({ compare: c })}
-            onYearStart={(y) => setPrefs((p) => ({ ...p, yearStart: y }))}
+            label={report.label}
+            onPreset={(id) => patch({ preset: id, custom: null })}
+            onCustom={(a, b) => patch({ preset: "custom", custom: customPeriod(a, b) })}
+            onShift={(dir) => patch({ preset: "custom", custom: shiftPeriod(period, dir) })}
           />
           <Popover>
             <PopoverTrigger asChild>
-              <button type="button" className={btn}>{allViews.find((v) => v.id === prefs.activeViewId)?.name || "התצוגות שלי"}</button>
+              <button type="button" aria-label="סינון" className={`${iconBtn} relative`}>
+                <SlidersHorizontal className="h-[18px] w-[18px]" />
+                {activeFilters > 0 && <span className="absolute -top-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{activeFilters}</span>}
+              </button>
             </PopoverTrigger>
-            <PopoverContent dir="rtl" align="start" className="w-[280px] p-2">
-              {allViews.map((v) => (
-                <div key={v.id} className="flex items-center gap-1">
-                  <button type="button" onClick={() => applyView(v.id)} className={`flex-1 rounded-lg px-3 py-2 text-right text-[15px] font-semibold ${prefs.activeViewId === v.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"}`}>{v.name}</button>
-                  {!v.builtIn && (
-                    <button type="button" aria-label={`מחיקת התצוגה ${v.name}`} onClick={() => deleteView(v.id)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
-                  )}
-                </div>
-              ))}
-              <form onSubmit={saveView} className="mt-1 flex flex-col gap-2 border-t border-border px-1 pt-2">
-                <label className="text-[13px] text-muted-foreground" htmlFor="report-view-name">שמירת הבחירות הנוכחיות כתצוגה</label>
-                <div className="flex gap-1.5">
-                  <input id="report-view-name" value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="למשל: דוח לישיבת צוות" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-[14px]" />
-                  <button type="submit" disabled={!viewName.trim()} className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-3 text-[14px] font-semibold text-primary-foreground disabled:opacity-40"><Plus className="h-4 w-4" /> שמירה</button>
-                </div>
-              </form>
+            <PopoverContent dir="rtl" align="end" className="w-[340px] p-4">
+              <FilterBar filters={prefs.filters} lecturers={data.lecturers} onChange={(f) => patch({ filters: f })} />
+              <label className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[14px]">
+                השנה מתחילה ב־
+                <select value={prefs.yearStart} onChange={(e) => patch({ yearStart: Number(e.target.value) })} className="h-9 rounded-lg border border-border bg-background px-2">
+                  <option value={1}>ינואר</option>
+                  <option value={9}>ספטמבר (שנת לימודים)</option>
+                </select>
+              </label>
             </PopoverContent>
           </Popover>
-          {tab === "overview" && <button type="button" className={editing ? `${btn} border-primary bg-primary text-primary-foreground` : btn} onClick={() => setEditing((e) => !e)}>
-            {editing ? <><Check className="h-4 w-4" /> סיום עריכה</> : <><Pencil className="h-4 w-4" /> עריכת המסך</>}
-          </button>}
           <Popover>
-            <PopoverTrigger asChild><button type="button" className={btn}><Download className="h-4 w-4" /> ייצוא</button></PopoverTrigger>
-            <PopoverContent dir="rtl" align="end" className="w-[240px] p-2">
+            <PopoverTrigger asChild><button type="button" aria-label="ייצוא" className={iconBtn}><Download className="h-[18px] w-[18px]" /></button></PopoverTrigger>
+            <PopoverContent dir="rtl" align="end" className="w-[220px] p-2">
               <button type="button" onClick={exportCsv} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[15px] font-semibold hover:bg-muted"><Download className="h-4 w-4" /> קובץ לאקסל</button>
               <button type="button" onClick={() => window.print()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[15px] font-semibold hover:bg-muted"><Printer className="h-4 w-4" /> הדפסה או PDF</button>
             </PopoverContent>
@@ -276,96 +327,62 @@ export default function ReportsScreen() {
         </div>
       </header>
 
-      <div className="no-print mt-4"><FilterBar filters={view.filters} lecturers={data.lecturers} onChange={(f) => setView({ filters: f })} /></div>
-
-      <div role="tablist" aria-label="נושאי הדוח" className="no-print mt-4 flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => { setTab(t.id); setEditing(false); }}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[16px] font-semibold ${tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab !== "overview" && (
-        <TopicTab
-          tab={tab}
-          fd={report.fd}
-          lecturers={data.lecturers}
-          paymentTiers={data.paymentTiers}
-          period={period}
-          grain={view.grain}
-          onGrain={(g) => setView({ grain: g })}
-          yearStart={prefs.yearStart}
-          open={open}
-        />
-      )}
-
-      {tab === "overview" && <>
-
-      <section className="mt-5 rounded-2xl bg-primary px-6 py-4 text-[18px] leading-relaxed text-primary-foreground">
-        <b>בקצרה:</b> {report.summary}
-        {report.compare?.partial && <span className="block text-[14px] opacity-85">ההשוואה היא לאותו מספר ימים מתחילת {report.compare.label.title}, כי התקופה עוד לא נגמרה.</span>}
-      </section>
-
-      {report.unconfirmed.value > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-[15px] text-amber-950">
-          <AlertTriangle className="h-5 w-5 shrink-0" />
-          <span className="flex-1">
-            {report.unconfirmed.value === 1 ? "הרצאה אחת שמועדה עבר עוד לא סומנה" : `${report.unconfirmed.value} הרצאות שמועדן עבר עוד לא סומנו`} כ״התקיימה״ או כ״בוטלה״. הן לא נספרות בדוח עד שיסומנו.
-          </span>
-          <button type="button" className="font-semibold text-amber-900 underline" onClick={() => open("הרצאות שמחכות לעדכון", report.unconfirmed.ids, "מועד ההרצאה עבר")}>לעדכון</button>
-        </div>
-      )}
-      {data.truncated && <p className="mt-3 text-[14px] text-red-700">יש יותר מ־5,000 רשומות, והדוח מציג רק חלק מהן.</p>}
-
-      {editing && (
-        <p className="no-print mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[15px]">מצב עריכה: החצים מזיזים כרטיס, ✕ מסתיר אותו. כרטיסים מוסתרים נמצאים למטה. השינויים נשמרים אוטומטית.</p>
-      )}
-
-      {kpis.length > 0 && (
-        <section aria-label="מספרים מרכזיים" className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {kpis.map((id) => (
-            <KpiCard
-              key={id}
-              label={label(id)}
-              value={kpiValue(id, m)}
-              help={KPI_HELP[id]}
-              deltaText={deltaText(id, m, report.compare)}
-              tone={m[id].delta?.tone}
-              note={kpiNote(id, m) || (id === "held" && report.ongoing && m.planned.value ? `ועוד ${m.planned.value} מתוכננות עד סוף התקופה` : "")}
-              onOpen={() => open(label(id), m[id].ids)}
-              editing={editing}
-              edit={editProps(id, kpis)}
-            />
-          ))}
-        </section>
-      )}
-
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">{sections.map(renderSection)}</div>
-
-      {editing && hidden.length > 0 && (
-        <section className="no-print mt-4 rounded-2xl border border-dashed border-border bg-card p-5">
-          <h2 className="text-[17px] font-bold">כרטיסים שאפשר להוסיף</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {hidden.map((c) => (
-              <button key={c.id} type="button" onClick={() => setView({ order: [...order, c.id] })} className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-border px-3 text-[14px] font-semibold hover:border-primary">
-                <Plus className="h-4 w-4" /> {c.label}
+      {!view && (
+        <>
+          <section className="mt-6">
+            <p className="flex items-center gap-2 text-[14px] text-muted-foreground">
+              {report.label.title}{report.label.range ? ` · ${report.label.range}` : ""} · עודכן {timeAgo(data.loadedAt, now)}
+              <button type="button" onClick={() => query.refetch()} className="no-print inline-flex items-center text-primary" aria-label="רענון הנתונים">
+                <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} />
               </button>
-            ))}
-          </div>
-        </section>
+            </p>
+            <h2 className="mt-2 max-w-[900px] text-[28px] font-extrabold leading-tight md:text-[36px]">{headline}</h2>
+            {rest.length > 0 && <p className="mt-2 max-w-[900px] text-[17px] text-muted-foreground">{rest.join(" ")}</p>}
+          </section>
+
+          {report.unconfirmed.value > 0 && (
+            <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[18px] border border-amber-300 bg-amber-50 px-5 py-3 text-[15px] text-amber-950">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              <span className="flex-1">
+                {report.unconfirmed.value === 1 ? "הרצאה אחת שמועדה עבר עוד לא סומנה" : `${report.unconfirmed.value} הרצאות שמועדן עבר עוד לא סומנו`} כ״התקיימה״ או כ״בוטלה״, ולכן לא נספרות.
+              </span>
+              <button type="button" className="font-semibold text-amber-900 underline" onClick={() => open("הרצאות שמחכות לעדכון", report.unconfirmed.ids, "מועד ההרצאה עבר")}>לעדכון</button>
+            </div>
+          )}
+          {data.truncated && <p className="mt-3 text-[14px] text-red-700">יש יותר מ־5,000 רשומות, והדוח מציג רק חלק מהן.</p>}
+
+          <HomeCards ctx={ctx} period={period} yearStart={prefs.yearStart} openQ={openQ} />
+
+          <section className="no-print mt-8">
+            <h2 className="text-[17px] font-bold">עוד שאלות</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {QUESTIONS.filter((q) => !q.home).map((q) => (
+                <button key={q.id} type="button" onClick={() => openQ(q.id)} className={chip(false)}>{q.title}</button>
+              ))}
+            </div>
+          </section>
+
+          {prefs.saved.length > 0 && (
+            <section className="no-print mt-6">
+              <h2 className="text-[17px] font-bold">הדוחות שלי</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {prefs.saved.map((s) => (
+                  <span key={s.id} className="inline-flex h-9 items-center rounded-full border border-primary/30 bg-accent text-[14px] font-semibold text-accent-foreground">
+                    <button type="button" onClick={() => setView({ q: s.q, by: s.by, kind: s.kind })} className="inline-flex h-full items-center gap-1.5 ps-3.5 pe-1"><Star className="h-3.5 w-3.5 fill-current" /> {s.name}</button>
+                    <button type="button" aria-label={`מחיקת הדוח ${s.name}`} onClick={() => removeSaved(s.id)} className="me-1 flex h-7 w-7 items-center justify-center rounded-full hover:bg-background/70"><X className="h-3.5 w-3.5" /></button>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
-      </>}
+      {view && (
+        <QuestionView ctx={ctx} period={period} state={view} setState={setView} yearStart={prefs.yearStart} open={open} onBack={() => setView(null)} onSave={save} saved={prefs.saved} />
+      )}
 
-      <p className="mt-6 text-[13px] text-muted-foreground">
+      <p className="mt-8 text-[13px] text-muted-foreground">
         הרצאות נספרות לפי תאריך ההרצאה, ופניות לפי תאריך הפתיחה. פניות שיובאו מ־Monday נספרות לפי יום הייבוא.
         {" "}רוצה לראות מה קרה בפנייה מסוימת? <Link to="/dashboard" className="font-semibold text-primary">ללוח הראשי</Link>
       </p>
