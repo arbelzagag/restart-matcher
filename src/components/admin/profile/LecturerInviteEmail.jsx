@@ -46,20 +46,20 @@ export default function LecturerInviteEmail({ opportunityId, lecturer, values })
     }
   };
 
-  const title = "המרצה: זימון ביומן";
+  const title = "זימון ליומן";
   if (!tpl) return <ChannelRow title={title} status={<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />} />;
-  if (sentTo) return <ChannelRow title={title} detail={sentTo} status={<span className="text-[12px] font-medium text-green-700">נשלח</span>} />;
+  if (sentTo) return <ChannelRow title={title} detail={sentTo} status={<span className="text-[12px] font-medium text-signal-ok">✓ נשלח</span>} />;
   if (!lecturer.email) return <ChannelRow title={title} detail="אין כתובת מייל למרצה" status={<span className="text-[12px] text-muted-foreground">לא זמין</span>} />;
 
   return (
     <ChannelRow
       title={title}
-      detail={error || lecturer.email}
+      detail={error || `למרצה, במייל: ${lecturer.email}`}
       preview={<><div className="font-medium">{fillTemplate(tpl.subject, values)}</div><p className="mt-1 whitespace-pre-line">{fillTemplate(tpl.body, values)}</p></>}
       edit={<>
-        <input value={tpl.subject} onChange={(e) => setTpl({ ...tpl, subject: e.target.value })} maxLength={200}
+        <input aria-label="נושא המייל" value={tpl.subject} onChange={(e) => setTpl({ ...tpl, subject: e.target.value })} maxLength={200}
           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-[13px] font-medium focus:border-primary focus:outline-none" />
-        <textarea ref={bodyRef} value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} rows={6} maxLength={4000}
+        <textarea aria-label="תוכן המייל" ref={bodyRef} value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} rows={6} maxLength={4000}
           className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-[13px] leading-relaxed focus:border-primary focus:outline-none" />
         <div className="flex flex-wrap items-center gap-1.5">
           {ASSIGN_VARS.map((v) => (

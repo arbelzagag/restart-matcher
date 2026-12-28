@@ -9,8 +9,11 @@ import AssignCompletion from "./AssignCompletion";
 import AssignmentTerms from "./AssignmentTerms";
 
 const str = (v) => String(v ?? "").trim();
+// ״מחיר, משתתפים ואישור הלקוח״
+const listOf = (a) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} ו${a.at(-1)}` : a[0]);
 
-// תוכן חלון השיבוץ, לפי הסדר: המרצה · פרטי ההרצאה והלקוח · השלמת הפרטים · אישור הלקוח · אישור השיבוץ.
+// תוכן חלון השיבוץ: המרצה, מה שכבר ידוע בקצרה, ומתחת רק ״מה נשאר״ — מחיר ופרטים שחסרים, ואישור הלקוח.
+// כשיש חסימה (מועד שעבר, אישור למועד אחר) מוצגת רק הסיבה, בלי שדות שאין טעם למלא.
 // אותם תנאים שהשרת אוכף; הפעולה נפתחת ברגע שכולם מתקיימים — בלי שמירה נפרדת או רענון.
 // direct — שיבוץ ישיר: הזמינות תואמה בשיחה ונרשמת בשרת יחד עם השיבוץ, ולכן אין עדיין אישור לבדוק.
 export default function AssignmentForm({ opportunity: o, lecturer, editor, busy, error, onCancel, onConfirm, direct }) {
@@ -29,6 +32,8 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
     setValues((p) => ({ ...p, fee: on ? "" : feeBefore }));
   };
   const [clientApproved, setClientApproved] = useState(false);
+  // מחיר שכבר נקבע (או ״ללא חיוב״) מוצג בסיכום; השדה נפתח רק כשחסר מחיר או כשרוצים לשנות.
+  const [showFee, setShowFee] = useState(() => str(current.fee) === "" && o.noClientCharge !== true && !o.isVolunteer);
 
   const approval = approvalOf(o, lecturer.id);
   const valid = approvalValid(approval, o);
@@ -44,10 +49,9 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
     editor?.scheduleDirty && "יש שינוי שלא נשמר במועד או במיקום ההרצאה. יש לשמור אותו לפני השיבוץ",
   ].filter(Boolean);
   const open = [
-    feeError,
-    !hasFee && !free && "יש להזין מחיר, או לסמן ״ללא חיוב ללקוח״",
-    missing.length > 0 && `נדרש להשלים: ${missing.map((f) => f.label).join(", ")}`,
-    !clientApproved && "יש לסמן שהלקוח אישר את הפרטים",
+    feeError ? "מחיר תקין" : !hasFee && !free && "מחיר",
+    ...missing.map((f) => f.label),
+    !clientApproved && "אישור הלקוח",
   ].filter(Boolean);
   const ready = !blocks.length && !open.length;
   // רק פרטים שהשתנו נשמרים, באותה שמירה של הפנייה. ״ללא חיוב״: המחיר נמחק בשרת יחד עם השיבוץ, לא לפניו.
@@ -58,39 +62,51 @@ export default function AssignmentForm({ opportunity: o, lecturer, editor, busy,
   // בקשות פתוחות של מרצים אחרים — נסגרות עם השיבוץ.
   const others = (o.invited || []).some((r) => r.lecturerId !== lecturer.id && r.sendStatus !== "draft" && r.status !== "cancelled");
 
-  return (
-    <div className="space-y-3">
-      <AssignLecturerBlock lecturer={lecturer} approval={approval} valid={valid} direct={direct} preferred={(o.preferred || []).includes(lecturer.id)} />
-      <AssignLectureDetails form={saved} />
-      <AssignCompletion
-        values={values}
-        setValue={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
-        keys={keys}
-        noCharge={noCharge}
-        setNoCharge={setNoCharge}
-        volunteer={o.isVolunteer}
-        feeError={feeError}
-        editable={!!editor}
-      />
-      <AssignmentTerms clientApproved={clientApproved} setClientApproved={setClientApproved} />
+  const priceText = hasFee ? `₪${Number(values.fee).toLocaleString("he-IL")}` : o.isVolunteer ? "בהתנדבות" : noCharge ? "ללא חיוב" : "";
 
-      <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-        תישלח הודעה במערכת למרצה. ללקוח לא נשלחת הודעה.{others && " שאר הבקשות ייסגרו."}
-      </p>
+  return (
+    <div className="space-y-3.5">
+      <AssignLecturerBlock lecturer={lecturer} approval={approval} valid={valid} direct={direct} preferred={(o.preferred || []).includes(lecturer.id)} />
+      <AssignLectureDetails form={saved} price={showFee ? "" : priceText} onEditPrice={editor && !blocks.length ? () => setShowFee(true) : undefined} />
+
+      {blocks.length === 0 && (
+        <section aria-labelledby="assign-left" className="space-y-3 pt-1">
+          <h3 id="assign-left" className="text-[15px] font-bold text-foreground">מה נשאר</h3>
+          <AssignCompletion
+            values={values}
+            setValue={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+            keys={keys}
+            showFee={showFee || !!feeError}
+            noCharge={noCharge}
+            setNoCharge={setNoCharge}
+            feeError={feeError}
+            editable={!!editor}
+          />
+          <AssignmentTerms clientApproved={clientApproved} setClientApproved={setClientApproved} />
+        </section>
+      )}
 
       {(error || blocks[0]) && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-[13px] font-semibold text-destructive">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error || blocks[0]}
+        <div role="alert" className="flex items-start gap-2 rounded-xl bg-[#fde9eb] px-3.5 py-2.5 text-[14px] font-semibold text-[#a8222f]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {error || blocks[0]}
         </div>
       )}
 
+      {!blocks.length && (
+        <p className="border-t border-border pt-3 text-[13px] leading-relaxed text-muted-foreground">
+          המרצה יקבל הודעה במערכת{others && ", ושאר הבקשות ייסגרו"}. ללקוח לא נשלחת הודעה.
+        </p>
+      )}
+
       <div className="flex gap-2 pt-1">
-        <button type="button" onClick={onCancel} disabled={busy} className="btn-ghost flex-1">ביטול</button>
         <button type="button" onClick={submit} disabled={busy || !ready} className="btn-primary flex-1">
           {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> משבץ…</> : <><UserCheck className="h-4 w-4" /> אישור שיבוץ</>}
         </button>
+        <button type="button" onClick={onCancel} disabled={busy} className="btn-ghost">ביטול</button>
       </div>
-      {!blocks.length && !error && open[0] && <p className="text-center text-[12px] text-muted-foreground">{open[0]}</p>}
+      {!blocks.length && open.length > 0 && (
+        <p role="status" className="text-center text-[13px] font-semibold text-[#8a5a12]">{open.length === 1 ? "חסר" : "חסרים"}: {listOf(open)}</p>
+      )}
     </div>
   );
 }

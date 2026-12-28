@@ -52,10 +52,10 @@ export function ConfirmationSendDialog({ opportunity, lecturerId, open, onClose,
       {/* RTL: הכותרת מימין, כפתור הסגירה (הילד האחרון) משמאל */}
       <DialogContent
         dir="rtl"
-        className="max-h-[90vh] max-w-[560px] gap-3 overflow-y-auto [&>button:last-child]:left-4 [&>button:last-child]:right-auto"
+        className="max-h-[90vh] max-w-[480px] gap-3 overflow-y-auto [&>button:last-child]:left-4 [&>button:last-child]:right-auto"
       >
         <DialogHeader className="pe-8 text-right sm:text-right">
-          <DialogTitle className="text-[19px] font-bold text-foreground">אישור השיבוץ</DialogTitle>
+          <DialogTitle className="text-[19px] font-bold text-foreground">{direct ? "שיבוץ ישיר" : "אישור השיבוץ"}</DialogTitle>
         </DialogHeader>
 
         <AssignmentForm

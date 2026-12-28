@@ -21,7 +21,8 @@ function IconLink({ href, label, off, external, onClick, children }) {
 // קשר עם המרצה — אותם ארבעה אייקונים בכל שורה ובאותו סדר: וואטסאפ · אימייל · חיוג · פעמון.
 // כולם פותחים אפליקציה בלבד ולא משנים שום סטטוס. בבקשה שממתינה — וואטסאפ נפתח עם הודעה מוכנה לעריכה.
 // הפעמון שואל איך לשלוח את התזכורת, ופעיל רק כשיש בקשה שממתינה לתשובה.
-export default function LecturerContacts({ lecturer, pending, details, opportunityId }) {
+// reminder=false — בלי פעמון (מרצה שכבר שובץ).
+export default function LecturerContacts({ lecturer, pending, details, opportunityId, reminder = true }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const digits = normalizePhone(lecturer.phone);
@@ -50,7 +51,7 @@ export default function LecturerContacts({ lecturer, pending, details, opportuni
       )}
       <IconLink href={`mailto:${lecturer.email}`} label={`אימייל ל${lecturer.name}`} off={noMail}><Mail className={I} strokeWidth={1.8} /></IconLink>
       <IconLink href={`tel:+${digits}`} label={`חיוג ל${lecturer.name}`} off={noPhone}><Phone className={I} strokeWidth={1.8} /></IconLink>
-      <DropdownMenu dir="rtl" modal={false}>
+      {reminder && <DropdownMenu dir="rtl" modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" disabled={!pending || busy} title={pending ? `תזכורת ל${lecturer.name}` : "אין בקשה שממתינה לתשובה"} aria-label={pending ? `תזכורת ל${lecturer.name}` : "אין בקשה שממתינה לתשובה"} className="contact-icon">
             {busy ? <Loader2 className={`${I} animate-spin`} /> : sent ? <Check className={`${I} text-signal-ok`} strokeWidth={2.4} /> : <Bell className={I} strokeWidth={1.8} />}
@@ -68,7 +69,7 @@ export default function LecturerContacts({ lecturer, pending, details, opportuni
             <WhatsAppIcon size={16} /> בוואטסאפ
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </span>
   );
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AssignmentOutcome } from "./AssignmentOutcome";
 
@@ -35,7 +36,8 @@ export default function AssignmentOutcomeHost() {
           className="max-h-[90vh] max-w-[560px] gap-3 overflow-y-auto [&>button:last-child]:left-4 [&>button:last-child]:right-auto"
         >
           <DialogHeader className="pe-8 text-right sm:text-right">
-            <DialogTitle className="text-[19px] font-bold text-foreground">השיבוץ הושלם</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-[19px] font-bold text-foreground">
+              <CheckCircle2 className="h-6 w-6 text-signal-ok" aria-hidden="true" /> השיבוץ הושלם</DialogTitle>
           </DialogHeader>
           <AssignmentOutcome channels={outcome.channels} opportunityId={outcome.opportunityId} direct={!!outcome.direct} />
           <button type="button" onClick={close} className="btn-primary w-full">סיום</button>

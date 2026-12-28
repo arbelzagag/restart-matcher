@@ -33,7 +33,6 @@ import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
 import AssignmentCelebration from "./AssignmentCelebration";
-import EditDetailsButton from "./EditDetailsButton";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import ContactReviewAlert from "./ContactReviewAlert";
@@ -253,6 +252,8 @@ export default function InquiryWorkspace({ opportunity }) {
   const urgency = useMemo(() => {
     if (isNew || closed || !form.date || stageNum >= 6) return null;
     const d = daysUntil(form.date);
+    // בשלב 5 הספירה מוצגת ליד המועד בכרטיס ההרצאה — בכותרת רק מועד שעבר.
+    if (stageNum === 5 && d >= 0) return null;
     if (d < 0) return { label: "המועד עבר", tone: "bg-signal-urgent/10 text-signal-urgent" };
     if (d === 0) return { label: "ההרצאה היום", tone: "bg-signal-urgent/10 text-signal-urgent" };
     if (d <= 3) return { label: `בעוד ${d} ימים`, tone: "bg-signal-urgent/10 text-signal-urgent" };
@@ -475,9 +476,8 @@ export default function InquiryWorkspace({ opportunity }) {
       }
     : stageNum === 5
     ? {
-        key: "assign", title: assignmentTitle(stageNum), tone: "ops",
-        action: <EditDetailsButton onClick={() => editGroup("logistics")} />,
-        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
+        key: "assign",
+        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onEdit={editGroup} onReplace={replaceLecturer} onRelease={() => setReleasing(true)} scheduleDirty={scheduleDirty} />,
       }
     : {
         key: "assign", title: assignmentTitle(stageNum), tone: "match",
@@ -602,7 +602,8 @@ export default function InquiryWorkspace({ opportunity }) {
             </section>
           ))}
 
-          {step.key === "held" && !completed && (
+          {/* לפני המועד אין מה לסמן, והמצב כתוב בשורת הצעד הבא. */}
+          {step.key === "held" && !completed && (!opportunity.lecturer || !form.date || daysUntil(form.date) <= 0) && (
             <div className="rounded-xl border border-border bg-card px-4 py-3">
               <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
             </div>
