@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, Loader2 } from "lucide-react";
+import { Bell, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { adminClearFollowup } from "@/lib/activity-fns";
 import { fmtNaive } from "@/lib/customer-activity";
@@ -17,7 +17,7 @@ export default function FollowupRow({ opportunityId, followup }) {
     setBusy(true);
     try {
       const res = await clear({ data: { id: opportunityId } });
-      if (!res.ok) return toast.error("סיום המעקב נכשל", { description: Object.values(res.errors || {})[0] });
+      if (!res.ok) return toast.error("סימון המעקב כבוצע נכשל", { description: Object.values(res.errors || {})[0] });
       await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
     } finally {
       setBusy(false);
@@ -34,7 +34,7 @@ export default function FollowupRow({ opportunityId, followup }) {
         {followup.action && <p className="text-[13px] leading-snug text-foreground">{followup.action}</p>}
       </div>
       <button type="button" disabled={busy} onClick={done} className="inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-primary hover:opacity-75 disabled:opacity-50">
-        {busy && <Loader2 className="h-3 w-3 animate-spin" />} סיום מעקב
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" aria-hidden="true" />} בוצע
       </button>
     </div>
   );

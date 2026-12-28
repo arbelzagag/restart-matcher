@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 
-// כותרת קבוצה בתוך תת־קטגוריה: תווית שקטה, מונה, קו דק בגוון הקבוצה וחץ לכיווץ. נשארת גלויה בגלילה.
+// כותרת קבוצה בתוך תת־קטגוריה: תווית שקטה, מונה, קו דק בגוון הקבוצה וחץ לכיווץ.
 // כיווץ משפיע על התצוגה בלבד — לא על המונים ולא על שיוך הפניות.
 export default function PeriodHeader({ label, count, tone, open, onToggle }) {
   return (
@@ -8,7 +8,7 @@ export default function PeriodHeader({ label, count, tone, open, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className={`sticky top-0 z-[1] mt-1.5 flex w-full shrink-0 items-center gap-2 rounded px-1 py-1 text-start first:mt-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${tone.lane}`}
+      className="mt-1.5 flex w-full shrink-0 items-center gap-2 rounded px-1 py-1 text-start first:mt-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       <span className={`shrink-0 text-[12.5px] font-semibold ${tone.name}`}>{label}</span>
       <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-board-muted">{count}</span>

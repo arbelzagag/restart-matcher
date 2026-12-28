@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArchiveRestore, BellOff, History, LayoutDashboard, Loader2, PhoneCall, UserRound } from "lucide-react";
+import { AlertCircle, BellOff, History, LayoutDashboard, Loader2, PhoneCall, RotateCcw, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useBoardActions } from "@/components/admin/board/useBoardActions";
 import FieldInput from "@/components/admin/inquiry/FieldInput";
 import { fieldByKey } from "@/lib/inquiry";
 import { adminRestoreLecture, adminRestorePreview } from "@/lib/lectures-fns";
@@ -22,16 +24,21 @@ const LAYOUT = [
   { key: "audience", wide: true },
 ];
 
-// שחזור הרצאה שבוטלה או פנייה שבוטלה לפני שיבוץ / ״לא יצאה לפועל״ — כפתור + חלון.
-// בשימוש בארכיון (שורה) ובדף הפנייה (הודעת הביטול). הכל חוזר ל״בירור וסגירת פרטים״ בלי שיבוץ;
+// החזרת פנייה סגורה — כפתור אחד + חלון ששואל למה היא חוזרת:
+//   mistake — נסגרה בטעות: הכול חוזר כמו שהיה (adminReopenInquiry).
+//   back — הלקוח חזר: מתחילים מבירור (השחזור, מה שמתואר כאן למטה). לא קיים בהרצאה ש״לא התקיימה״ (canRestore).
+// בשימוש ב״לא יצאו לפועל״ (שורה) ובדף הפנייה (הודעת הסגירה). ב״הלקוח חזר״ הכל חוזר ל״בירור וסגירת פרטים״ בלי שיבוץ;
 // המרצה נבחר (מחדש) בתהליך הרגיל. השלב מוזכר בשורה הראשונה ברשימת ״מה יקרה״ — ברור, בלי הדגשה מיוחדת.
 // kind: ״lecture״ (הרצאה שבוטלה אחרי שיבוץ) / ״inquiry״ (פנייה) — משנה רק טקסטים. התשובה מהשרת (data.kind) גוברת.
 // data.marksCall — השחזור יסמן ״השיחה התקיימה״ (שלא סומנה עד עכשיו); מוצג כשורה שקטה באותה רשימה.
 // לפני השחזור המנהל עובר על המועד, המיקום, הקהל והמחיר (ממולאים מראש כפי שהיו בביטול) ויכול לעדכן אותם.
 // הבדיקות והשמירה בשרת: lecture-restore.server.js. הפרטים נטענים מחדש בכל פתיחה — כדי שהחסימות יהיו עדכניות.
-// variant: ״row״ — כפתור קומפקטי בשורת הארכיון; ״notice״ — כפתור בהודעת הביטול בדף הפנייה.
-// navigateAfter — אחרי השחזור עוברים לדף הפנייה (מהארכיון). בדף הפנייה עצמו נשארים, והוא מתעדכן.
-export default function RestoreLectureButton({ opportunityId, org = "", kind = "lecture", variant = "row", navigateAfter = false }) {
+// variant: ״row״ — כפתור קומפקטי בשורת הרשימה; ״notice״ — כפתור בהודעת הביטול בדף הפנייה.
+// navigateAfter — אחרי השחזור עוברים לדף הפנייה (מהרשימה). בדף הפנייה עצמו נשארים, והוא מתעדכן.
+export default function RestoreLectureButton({ opportunityId, org = "", kind = "lecture", variant = "row", navigateAfter = false, canRestore = true }) {
+  const [picked, setPicked] = useState("");
+  const mode = canRestore ? picked : "mistake";
+  const { reopen } = useBoardActions();
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState({ status: "idle" });
@@ -44,7 +51,7 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
   const { reload } = useOpportunityStore();
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || mode !== "back") return undefined;
     let alive = true;
     setPreview({ status: "loading" });
     adminRestorePreview({ data: { id: opportunityId } })
@@ -56,15 +63,15 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
       })
       .catch(() => alive && setPreview({ status: "error" }));
     return () => { alive = false; };
-  }, [open, opportunityId, attempt]);
+  }, [open, mode, opportunityId, attempt]);
 
   const onOpenChange = (next) => {
     if (busy) return;
     setOpen(next);
-    if (!next) { setErrors({}); setNote(""); setPreview({ status: "idle" }); }
+    if (!next) { setPicked(""); setErrors({}); setNote(""); setPreview({ status: "idle" }); }
   };
 
-  const data = preview.status === "ready" ? preview.data : null;
+  const data = mode === "back" && preview.status === "ready" ? preview.data : null;
   const inquiry = (data?.kind || kind) === "inquiry";
   const noun = inquiry ? "הפנייה" : "ההרצאה";
   const blocked = !!data?.blockers?.length;
@@ -75,6 +82,17 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
   // מועד שעבר — מסומן כבר בדפדפן; השרת בודק שוב.
   const pastDate = !!data && !!form.date && form.date < data.today;
 
+  const undoClose = async () => {
+    setBusy(true);
+    const res = await reopen({ id: opportunityId });
+    setBusy(false);
+    if (!res.ok) return setErrors({ _form: res.error || "ההחזרה נכשלה" });
+    setPicked("");
+    setOpen(false);
+    qc.invalidateQueries({ queryKey: ["lectures"] });
+    if (navigateAfter) navigate({ to: "/inquiries/$id", params: { id: opportunityId }, search: { from: "lectures" } });
+  };
+
   const restore = async () => {
     if (!data || blocked || busy) return;
     if (pastDate) return setErrors({ date: "המועד כבר עבר. יש לבחור מועד עתידי, או להשאיר ריק אם עוד לא נקבע" });
@@ -82,21 +100,22 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
     try {
       const res = await adminRestoreLecture({ data: { id: opportunityId, fields: form, note: note.trim() } });
       if (res?.ok === false) {
-        setErrors(res.errors || { _form: "השחזור נכשל" });
+        setErrors(res.errors || { _form: "ההחזרה נכשלה" });
         return;
       }
-      toast.success(`${noun} שוחזרה`, {
+      toast.success(`${noun} חזרה לטיפול`, {
         description:
           res?.warning ||
           `היא בלוח הראשי בשלב ״בירור וסגירת פרטים״. בוחרים מרצה${inquiry ? "" : " מחדש"} ושולחים בקשות זמינות כרגיל`,
       });
       setOpen(false);
       setNote("");
+      setPicked("");
       qc.invalidateQueries({ queryKey: ["lectures"] });
       await reload().catch(() => null);
       if (navigateAfter) navigate({ to: "/inquiries/$id", params: { id: opportunityId }, search: { from: "lectures" } });
     } catch (e) {
-      setErrors({ _form: e?.message || "השחזור נכשל" });
+      setErrors({ _form: e?.message || "ההחזרה נכשלה" });
     } finally {
       setBusy(false);
     }
@@ -111,19 +130,19 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
         {variant === "row" ? (
           <button
             type="button"
-            aria-label={inquiry ? `שחזור הפנייה${org ? ` של ${org}` : ""}` : `שחזור ההרצאה${org ? ` ב${org}` : ""}`}
+            aria-label={inquiry ? `החזרת הפנייה${org ? ` של ${org}` : ""}` : `החזרת ההרצאה${org ? ` ב${org}` : ""}`}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[12.5px] font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
-            שחזור
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            החזרה
           </button>
         ) : (
           <button
             type="button"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-card px-3 text-[13.5px] font-semibold text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
-            שחזור {noun}
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            החזרת {noun}
           </button>
         )}
       </AlertDialogTrigger>
@@ -134,21 +153,28 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
         <AlertDialogHeader className="space-y-2 text-right sm:text-right">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <ArchiveRestore className="h-5 w-5" aria-hidden="true" />
+              <RotateCcw className="h-5 w-5" aria-hidden="true" />
             </span>
-            <AlertDialogTitle className="text-[21px] font-bold">לשחזר את {noun}?</AlertDialogTitle>
+            <AlertDialogTitle className="text-[21px] font-bold">להחזיר את {noun}?</AlertDialogTitle>
           </div>
           <AlertDialogDescription className="text-[14.5px] leading-relaxed">
-            {data ? [data.org, data.topic].filter(Boolean).join(" · ") || `${noun} שבוטלה` : `${noun} חוזרת לטיפול, עם הפרטים שכבר נאספו`}
+            {data ? [data.org, data.topic].filter(Boolean).join(" · ") || `${noun} שבוטלה` : canRestore ? "למה היא חוזרת?" : "ההרצאה תחזור לשלב ״מתוכננת״, עם אותו מרצה ואותו מועד."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        {preview.status === "loading" && (
+        {canRestore && (
+          <RadioGroup dir="rtl" value={mode} onValueChange={(v) => { setErrors({}); setPicked(v); }} aria-label="למה הפנייה חוזרת" className="gap-2">
+            <Way value="mistake" on={mode === "mistake"} title="נסגרה בטעות">חוזרת בדיוק לאן שהייתה. בקשות ושיבוץ חוזרים לתוקף, והמרצים יתעדכנו באפליקציה</Way>
+            <Way value="back" on={mode === "back"} title="הלקוח חזר">מתחילים מ״בירור וסגירת פרטים״ ובוחרים מרצה מחדש</Way>
+          </RadioGroup>
+        )}
+
+        {mode === "back" && preview.status === "loading" && (
           <p role="status" className="flex items-center gap-2 text-[14px] text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" /> טוען את פרטי {noun}…
           </p>
         )}
-        {preview.status === "error" && (
+        {mode === "back" && preview.status === "error" && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-[14px] text-foreground">
             <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
             {preview.message || "לא הצלחנו לטעון את פרטי ההרצאה."}
@@ -210,29 +236,41 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
               </section>
             )}
 
-            {errors._form && (
-              <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-[14px] text-foreground">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-                {errors._form}
-              </div>
-            )}
           </>
+        )}
+        {errors._form && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-[14px] text-foreground">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+            {errors._form}
+          </div>
         )}
 
         <AlertDialogFooter className="gap-2 border-t border-border pt-5 sm:justify-start">
           <button
             type="button"
-            onClick={restore}
-            disabled={!data || blocked || busy}
+            onClick={mode === "mistake" ? undoClose : restore}
+            disabled={busy || !mode || (mode === "back" && (!data || blocked))}
             className="btn-primary inline-flex h-10 items-center justify-center gap-1.5 px-4 text-[14px] disabled:opacity-50"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArchiveRestore className="h-4 w-4" aria-hidden="true" />}
-            שחזור {noun}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            החזרת {noun}
           </button>
           <AlertDialogCancel disabled={busy}>חזרה</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function Way({ value, on, title, children }) {
+  return (
+    <label className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors", on ? "border-primary bg-accent/50" : "border-border hover:bg-accent/40")}>
+      <RadioGroupItem value={value} className="mt-1 shrink-0" />
+      <span>
+        <span className="block text-[15px] font-semibold text-foreground">{title}</span>
+        <span className="block text-[13px] leading-relaxed text-muted-foreground">{children}</span>
+      </span>
+    </label>
   );
 }
 

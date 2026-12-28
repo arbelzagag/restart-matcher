@@ -1,3 +1,4 @@
+import { AnswerText } from "./FormAnswersPanel";
 import { useState } from "react";
 import { FileText } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,7 +27,7 @@ export default function OriginalFormLink({ answers = [] }) {
             {answers.map((a, i) => (
               <div key={i} className="grid gap-1 py-2.5 sm:grid-cols-[12rem_1fr] sm:gap-4">
                 <dt className="text-[13px] text-muted-foreground">{a.question}</dt>
-                <dd className="whitespace-pre-wrap text-[14px] font-medium text-foreground">{a.answer}</dd>
+                <dd className="whitespace-pre-wrap text-[14px] font-medium text-foreground"><AnswerText text={a.answer} /></dd>
               </div>
             ))}
           </dl>

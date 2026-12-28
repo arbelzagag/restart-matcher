@@ -1,10 +1,11 @@
 import { groupByMonth } from "@/lib/lectures";
 import LectureRow from "./LectureRow";
 
-// רשימת הארכיון: עמוד אחד מהשרת, כבר ממוין לפי מועד ההרצאה, מקובץ לפי חודש.
+// עמוד אחד מהשרת, כבר ממוין לפי מועד ההרצאה, מקובץ לפי חודש.
 // מבנה כותרות (h3) ורשימות (ul) לקוראי מסך.
-// noun — מה סופרים בכותרת החודש: הרצאות, או פניות (בתצוגת ״לפני שיבוץ״).
-export default function LecturesList({ items, nameOf, today, onOpen, noun = { one: "הרצאה", many: "הרצאות" } }) {
+// noun — מה סופרים בכותרת החודש: הרצאות, או פניות (ב״לא יצאו לפועל״).
+// reason / onReason — הסיבה שמסננים לפיה, ולחיצה על סיבה בשורה (ב״לא יצאו לפועל״).
+export default function LecturesList({ items, reason, onReason, nameOf, today, onOpen, noun = { one: "הרצאה", many: "הרצאות" } }) {
   return (
     <div className="flex flex-col gap-4">
       {groupByMonth(items).map((g, i) => (
@@ -17,7 +18,7 @@ export default function LecturesList({ items, nameOf, today, onOpen, noun = { on
           <ul className="flex flex-col gap-2">
             {g.items.map((l) => (
               <li key={l.id}>
-                <LectureRow l={l} lecturerName={nameOf(l.lecturer)} today={today} onOpen={onOpen} />
+                <LectureRow l={l} lecturerName={nameOf(l.lecturer)} today={today} onOpen={onOpen} reason={reason} onReason={onReason} />
               </li>
             ))}
           </ul>

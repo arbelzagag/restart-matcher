@@ -1,12 +1,10 @@
-// מסך ״לוח הרצאות״ — שתי תצוגות על אותם נתונים: יומן חודשי (ברירת המחדל) וארכיון.
-// הנתונים נטענים מהשרת לפי מה שמוצג — חודש ביומן, עמוד בארכיון (lectures-fns.js / lectures.server.js) —
-// ולא מנתוני הלוח הראשי, כך שאין מגבלת 500 והמסך לא מכביד כשהמאגר גדל. אין שדות או ישויות חדשים.
+// מסך ״הרצאות״ — שלוש לשוניות על אותם נתונים: יומן חודשי (ברירת המחדל), ״התקיימו״ ו״לא יצאו לפועל״.
+// הנתונים נטענים מהשרת לפי מה שמוצג — חודש ביומן, עמוד ברשימה (lectures-fns.js / lectures.server.js) —
+// ולא מנתוני הלוח הראשי, כך שאין מגבלת 500 והמסך לא מכביד כשהמאגר גדל.
 //
-// יומן: הרצאות מתוכננות ושהתקיימו. ארכיון: הרצאות שהתקיימו ושבוטלו, ובבחירה — גם מתוכננות.
-// ארכיון אינו סטטוס: כל הרצאה שסומנה ״התקיימה״ נשארת בו לצמיתות, בלי תלות בקריאת משוב או בטווח זמן.
-// הרצאה שבוטלה אפשר לשחזר מהארכיון — היא חוזרת ל״בירור וסגירת פרטים״ (lecture-restore.js / .server.js).
-// ״בוטלו״ מתחלק ל״אחרי שיבוץ״ (הרצאות) ול״לפני שיבוץ״ — פניות שבוטלו לפני שנקבע מרצה (DROP_TYPES ב-lectures.server.js).
-import { CalendarCheck, CalendarX, CircleCheck, CircleOff, LayoutList } from "lucide-react";
+// אין העברה לארכיון: כל פנייה נשארת במקומה עם כל ההיסטוריה, והרשימות רק מסננות לפי הסטטוס (כמו נסגרה / אבדה ב-CRM).
+// ״לא יצאו לפועל״ = כל מה שנפל, בכל שלב. הסיבות והקבוצות שלהן — close-reasons.js.
+import { CalendarCheck, CalendarX, CircleCheck, LayoutList } from "lucide-react";
 
 // שלושת מצבי ההרצאה — צבע, אייקון ותווית קבועים, כך שהמצב לעולם אינו מועבר בצבע בלבד.
 // ״מתוכננת״ בירוק ו״התקיימה״ באפור־כחלחל, כמו השלבים בלוח; ״בוטלה״ בגוון שקט — מידע היסטורי, לא התראה.
@@ -43,46 +41,16 @@ export const LECTURE_KINDS = {
 // התווית של הרצאה מסוימת — ״לא התקיימה״ (not_held) שייכת לקבוצת ״בוטלו״ אבל מוצגת בשמה.
 export const lectureLabel = (l) => (l.statusKey === "not_held" ? "לא התקיימה" : LECTURE_KINDS[l.kind].label);
 
-// פנייה שבוטלה לפני שיבוץ (kind ״dropped״ בארכיון) — שני סוגים, כל אחד עם אייקון, תווית וצבע משלו.
-// ״לא יצאה לפועל״ בגוון חול (ליד שלא נסגר); ״בוטלה לפני שיבוץ״ באותו גוון כמו הרצאה שבוטלה.
-export const DROP_KINDS = {
-  did_not_happen: { label: "לא יצאה לפועל", icon: CircleOff, chip: "border-[#e5d6bb] bg-[#f7f1e6] text-[#7a5520]" },
-  cancelled: { label: "בוטלה לפני שיבוץ", icon: CalendarX, chip: LECTURE_KINDS.cancelled.chip },
-};
-export const DROP_TYPE_OPTIONS = [
-  { value: "all", label: "כל הסוגים" },
-  { value: "did_not_happen", label: DROP_KINDS.did_not_happen.label },
-  { value: "cancelled", label: DROP_KINDS.cancelled.label },
-];
-
-// התג של שורה בארכיון: { label, icon, chip }.
-export const badgeOf = (l) =>
-  l.kind === "dropped"
-    ? DROP_KINDS[l.statusKey === "did_not_happen" ? "did_not_happen" : "cancelled"]
-    : { ...LECTURE_KINDS[l.kind], label: lectureLabel(l) };
-
 // מסנן המצב ביומן (סינון בדפדפן על החודש שנטען).
 export const CALENDAR_STATUS = [
   { key: "all", label: "הכל", icon: LayoutList },
   { key: "planned", label: "מתוכננות", icon: CalendarCheck },
   { key: "held", label: "התקיימו", icon: CircleCheck },
 ];
-// מסנן המצב בארכיון. ״הצג גם מתוכננות״ הוא מתג נפרד שמוסיף אותן לכל בחירה (לא בתצוגת ״לפני שיבוץ״).
-export const ARCHIVE_STATUS = [
-  { key: "all", label: "הכל", icon: LayoutList },
-  { key: "held", label: "התקיימו", icon: CircleCheck },
-  { key: "cancelled", label: "בוטלו", icon: CalendarX },
-];
-// ״בוטלו״ — מתי בוטלו: אחרי שיבוץ (ברירת המחדל, הרצאות) או לפני שיבוץ (פניות).
-export const CANCEL_STAGES = [
-  { key: "after", label: "אחרי שיבוץ" },
-  { key: "before", label: "לפני שיבוץ" },
-];
-// האם הארכיון מציג עכשיו פניות שבוטלו לפני שיבוץ (f — מסנני הארכיון).
-export const isDroppedView = (f) => f.status === "cancelled" && f.cancelStage === "before";
-export const kindsForArchive = (status, includePlanned) => [
-  ...(status === "all" ? ["held", "cancelled"] : [status]),
-  ...(includePlanned ? ["planned"] : []),
+export const LECTURE_TABS = [
+  { key: "calendar", label: "יומן" },
+  { key: "held", label: "התקיימו" },
+  { key: "fallen", label: "לא יצאו לפועל" },
 ];
 
 // שם החודש בעברית — כמו בכותרת היומן (״דצמבר 2026״).

@@ -88,7 +88,7 @@ export const DEFAULT_FORM = {
 export const isFieldRequired = (f) => !!f.required || f.type === "values" || f.maps_to === "email" || f.maps_to === "phone" || f.maps_to === "requested_location";
 
 export const MAX_LECTURERS = 3;
-export const MAX_VALUES = 3;
+export const MAX_VALUES = 5;
 
 // שדה כתובת: הכתובת שנבחרה מההצעות נשמרת לצד הטקסט, במפתחות נלווים.
 export const isAddressField = (f) => f.type === "address" || f.maps_to === "requested_location";
