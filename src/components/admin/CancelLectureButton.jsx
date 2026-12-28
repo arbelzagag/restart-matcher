@@ -15,6 +15,8 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  // המרצה ביטל, אבל הלקוח אולי עוד רוצה — מזכירים שאפשר להחליף.
+  const suggestSwap = assigned && reason === "lecturer_cancelled";
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
 
@@ -51,18 +53,22 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
             <AlertDialogTitle className="text-[22px] font-bold">לבטל את {noun}?</AlertDialogTitle>
           </div>
           <AlertDialogDescription className="text-[15px] leading-relaxed">
-            {noun} תצא מהלוח הראשי ותישמר ב״הרצאות״, תחת ״לא יצאו לפועל״. אפשר להחזיר אותה בכל רגע.
-            {invitedCount
-              ? invitedCount === 1
-                ? " בקשת הזמינות תיסגר, ותישלח למרצה הודעה באפליקציה על הביטול."
-                : ` בקשות הזמינות הפתוחות ייסגרו, ותישלח הודעה באפליקציה ל־${invitedCount} מרצים.`
-              : " עדיין לא נשלחו בקשות זמינות למרצים."}
+            {/* במקום ההסבר, ולא בשורה נוספת — כדי שהחלון לא יזוז בזמן שבוחרים. */}
+            {suggestSwap ? (
+              <span role="status" className="font-semibold text-foreground">הלקוח עדיין רוצה הרצאה? אפשר להחליף מרצה בלי לבטל: סוגרים את החלון, ובוחרים ״החלפת מרצה״ בתפריט שליד שם המרצה.</span>
+            ) : (
+              <>
+                {noun} תצא מהלוח הראשי ותישמר ב״הרצאות״, תחת ״לא יצאו לפועל״. אפשר להחזיר אותה בכל רגע.
+                {invitedCount
+                  ? invitedCount === 1
+                    ? " בקשת הזמינות תיסגר, ותישלח למרצה הודעה באפליקציה על הביטול."
+                    : ` בקשות הזמינות הפתוחות ייסגרו, ותישלח הודעה באפליקציה ל־${invitedCount} מרצים.`
+                  : " עדיין לא נשלחו בקשות זמינות למרצים."}
+              </>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <CancelReasonPicker value={reason} onChange={setReason} note={note} onNote={setNote} />
-        {assigned && reason === "lecturer_cancelled" && (
-          <p role="status" className="rounded-lg bg-secondary/60 px-3 py-2 text-[13.5px] text-foreground">הלקוח עדיין רוצה הרצאה? אפשר להחליף מרצה בלי לבטל: ״החלפת מרצה״, בתפריט ⋯ שליד המרצה.</p>
-        )}
         <AlertDialogFooter className="gap-2 border-t border-border pt-5 sm:justify-start">
           <AlertDialogAction onClick={cancel} disabled={!reason || busy} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">כן, לבטל</AlertDialogAction>
           <AlertDialogCancel>חזרה</AlertDialogCancel>
