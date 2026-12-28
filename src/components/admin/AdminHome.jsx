@@ -102,8 +102,9 @@ export function AdminHome() {
   const groups = category === "all" ? BOARD_GROUPS : BOARD_GROUPS.filter((g) => g.key === category);
   const results = groups.reduce((n, g) => n + g.lanes.reduce((k, l) => k + (byStatus[l.status]?.length || 0), 0), 0);
 
-  // חיפוש או מסנן פעילים מציגים את כל התוצאות. בחירת קטגוריה מציגה אותה לבדה — שלוש פניות ו״עוד N״ כרגיל.
-  const narrowed = filter !== "all" || query.trim() !== "";
+  // חיפוש מציג את כל התוצאות. מסנן או קטגוריה — תמיד שלוש פניות פתוחות בכל שלב, והשאר בגלילה או ב״עוד N״.
+  const searching = query.trim() !== "";
+  const narrowed = filter !== "all" || searching;
   const filtering = narrowed || category !== "all";
   const clearFilters = () => {
     setFilter("all");
@@ -159,7 +160,7 @@ export function AdminHome() {
                 onOpen={openOpp}
                 range={range}
                 onRangeChange={setRange}
-                filtering={narrowed}
+                filtering={searching}
               />
             ))}
           </div>

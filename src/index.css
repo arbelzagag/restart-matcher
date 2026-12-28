@@ -565,12 +565,12 @@ main:has(.inq-page) { overflow-x: clip; }
 
 /* הלוח הראשי: הפריסה נקבעת לפי הרוחב הפנוי (גם כשהתפריט הצדדי נפתח), לא לפי רוחב המסך. */
 .board-cq { container-type: inline-size; }
-/* מסגרת ריקה סביב הלוח: עד 60px בכל צד, ומצטמצמת כשהמסך צר. הפעמון יושב על אותו קו. */
+/* מסגרת ריקה סביב הלוח: עד 60px בכל צד, ומצטמצמת כשהמסך צר. הפעמון יושב על אותו קו, ונגלל עם הכותרת כדי לא לכסות כפתורים בלוח. */
 [data-nav] { --board-frame: 16px; --board-today: 190 42% 26%; }
 @media (min-width: 1024px) {
   [data-nav="collapsed"] { --board-frame: clamp(24px, calc((100vw - 72px - 1250px) / 2), 60px); }
   [data-nav="open"] { --board-frame: clamp(24px, calc((100vw - 256px - 1250px) / 2), 60px); }
-  div:has(> main .board-cq) > .app-bell { left: var(--board-frame); top: 22px; }
+  div:has(> main .board-cq) > .app-bell { position: absolute; left: var(--board-frame); top: 22px; }
 }
 .board-frame { padding-inline: var(--board-frame); }
 .board-float { box-shadow: 0 0 0 1px hsl(var(--board-ink) / 0.07), 0 5px 16px hsl(var(--board-ink) / 0.06); }
@@ -591,6 +591,13 @@ main:has(.inq-page) { overflow-x: clip; }
 .board-counter { width: 74px; }
 .board-counter-faces { width: 132px; }
 .board-window > :nth-child(n + 4) { display: none; }
+@media (min-width: 1024px) {
+  @container (min-width: 760px) {
+    .board-window { max-height: 12.4rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: hsl(var(--board-muted) / 0.4) transparent; }
+    .board-window > :nth-child(n + 4) { display: grid; }
+    .board-window > * { flex-shrink: 0; }
+  }
+}
 @container (max-width: 480px) {
   .board-counter { width: 62px; }
   .board-counter-faces { width: 114px; }
