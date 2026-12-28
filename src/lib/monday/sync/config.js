@@ -165,6 +165,7 @@ export const MONDAY_TICK = {
 //   boards  — הבורדים שבהם התראה מפעילה סנכרון.
 //   types   — אילו אירועים מפעילים סנכרון. "columns": רק בעמודה מסונכרנת (עמודת הקישור, או שדה שאינו create_only / undecided).
 //             ארכוב ומחיקה (false): בלי פעולה בשלב הזה — החלטה 3 תיבנה בשלב הכללים. סוג שלא ברשימה — בלי פעולה.
+//             העברה בין קבוצות (false): לא נדרשת (הוחלט 28.12), כי הקבוצה נגזרת מהסטטוס, ושינוי הסטטוס מפעיל סנכרון בעצמו.
 //   ignoreOwnEvents — לדלג על שינויים של משתמש מפתח ה-API (ההד של הכתיבה של הסנכרון).
 //   keyUserCacheMs  — כמה זמן זוכרים מי משתמש מפתח ה-API, כדי לא לשאול את Monday בכל משיכה.
 export const MONDAY_EVENTS = {
@@ -175,7 +176,7 @@ export const MONDAY_EVENTS = {
     update_name: "columns",
     create_pulse: true,
     restore_pulse: true,
-    move_pulse_into_group: true,
+    move_pulse_into_group: false,
     archive_pulse: false,
     delete_pulse: false,
   },

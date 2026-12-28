@@ -32,12 +32,14 @@ export const SKIP_TEXT = {
   board: "בורד שלא מסונכרן",
   type: "סוג אירוע שלא מסונכרן",
   archive: "ארכוב או מחיקה: אין פעולה בשלב הזה",
+  group: "העברה בין קבוצות: אין פעולה (הקבוצה נגזרת מהסטטוס)",
   no_item: "אין מזהה פריט בהתראה",
   column: "עמודה שלא מסונכרנת",
   own: "שינוי של הסנכרון עצמו",
 };
 
-const ARCHIVE_TYPES = new Set(["archive_pulse", "delete_pulse"]);
+// הסיבה לסוג אירוע שכבוי בהגדרות (false). סוג אחר שכבוי — "type".
+const OFF_REASON = { archive_pulse: "archive", delete_pulse: "archive", move_pulse_into_group: "group" };
 const ITEM_ID = /^\d{1,20}$/;
 
 // boards: Map(מזהה בורד ← { key, columns: Set }). config: MONDAY_EVENTS.
@@ -49,7 +51,7 @@ export function eventDecision(facts, { boards, config }) {
   if (!board) return { act: false, reason: "board" };
   const rule = facts.type ? config.types?.[facts.type] : undefined;
   if (rule === undefined || rule === null) return { act: false, reason: "type" };
-  if (rule === false) return { act: false, reason: ARCHIVE_TYPES.has(facts.type) ? "archive" : "type" };
+  if (rule === false) return { act: false, reason: OFF_REASON[facts.type] || "type" };
   if (!facts.itemId || !ITEM_ID.test(facts.itemId)) return { act: false, reason: "no_item" };
   if (rule === "columns") {
     // שינוי שם: עמודת name, גם כשההתראה לא מציינת עמודה.
