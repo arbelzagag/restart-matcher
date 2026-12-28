@@ -579,7 +579,7 @@ export default function InquiryWorkspace({ opportunity }) {
           קודם העבודה של השלב, אחריה ניהול הטיפול, ובסוף הפרטים. */}
       {/* הפריסה לפי הרוחב שבאמת פנוי לעמוד (גם כשהתפריט הצדדי פתוח) — ראו inq-cols ב־index.css. */}
       <div className="inq-cq mt-4">
-      <div className={isNew ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : "inq-cols"}>
+      <div className={isNew ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : cn("inq-cols", stageNum <= 2 && "inq-details-first")}>
         {detailsColumn && <div className="inq-details min-w-0">{detailsColumn}</div>}
 
         <div className="inq-work rise-anim min-w-0 space-y-3" style={{ animationDelay: "0.08s" }}>

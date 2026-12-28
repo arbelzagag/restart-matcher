@@ -464,6 +464,8 @@
 .inq-work { order: 1; }
 .inq-treat { order: 2; }
 .inq-details { order: 3; }
+/* בשלבים 1–2 העבודה היא השלמת הפרטים — במסך צר הם קודמים למרצים. */
+.inq-details-first .inq-details { order: 0; }
 @container (min-width: 860px) {
   .inq-cols { grid-template-columns: minmax(0, 1fr) 290px; }
   .inq-treat { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
@@ -477,4 +479,35 @@
 }
 @container (min-width: 1400px) {
   .inq-cols { grid-template-columns: 330px minmax(0, 1fr) 310px; }
+}
+@container (min-width: 860px) and (max-width: 1179.98px) {
+  .inq-details-first .inq-details { grid-row: 1; }
+  .inq-details-first .inq-work { grid-row: 2; }
+}
+
+/* כותרת הפנייה: צר — שם ותפריט ⋮ בשורה, התאים בשורה משלהם. רחב — הכול בשורה אחת עם קווים מפרידים. */
+.inq-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.875rem 1.25rem; }
+.inq-head-title { grid-column: 1; grid-row: 1; }
+.inq-head-menu { grid-column: 2; grid-row: 1; }
+.inq-head-cells { grid-column: 1 / -1; grid-row: 2; }
+@container (min-width: 1080px) {
+  .inq-head { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .inq-head-cells { grid-column: 2; grid-row: 1; flex-wrap: nowrap; column-gap: 1.25rem; }
+  .inq-head-menu { grid-column: 3; }
+  .inq-cell { border-inline-start: 1px solid hsl(var(--border) / 0.7); padding-inline-start: 1.25rem; }
+}
+
+/* סרגל השלבים: רחב — השם ליד העיגול. בינוני — השם מתחת לעיגול, בשתי שורות אם צריך, בלי קיצוץ. טלפון — עיגולים בלבד. */
+.inq-step { align-items: flex-start; }
+.inq-step-btn { flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
+.inq-step-label { display: none; }
+.inq-step-line { margin: 14px 0.25rem 0; }
+@container (min-width: 560px) {
+  .inq-step-label { display: block; max-width: 5.5rem; }
+  .inq-step-current { display: none; }
+}
+@container (min-width: 1160px) {
+  .inq-step-btn { flex-direction: row; align-items: center; gap: 0.5rem; text-align: start; }
+  .inq-step-label { max-width: none; white-space: nowrap; }
+  .inq-step-line { margin-inline: 0.5rem; }
 }

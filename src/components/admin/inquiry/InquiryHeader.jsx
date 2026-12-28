@@ -11,7 +11,7 @@ const TAG = "inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 te
 // תא בשורת הפרטים: תווית קטנה עם אייקון, והערך מתחתיה. במסך רחב — קו דק מפריד בין התאים.
 function Cell({ icon: Icon, label, children, className }) {
   return (
-    <div className={cn("min-w-0 lg:border-s lg:border-border/70 lg:ps-5", className)}>
+    <div className={cn("inq-cell min-w-0", className)}>
       <span className="flex items-center gap-1 text-[11.5px] font-bold text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" /> {label}
       </span>
@@ -58,9 +58,9 @@ export default function InquiryHeader({
   return (
     <>
       {/* במחשב הפעמון צף בפינה השמאלית העליונה — משאירים לו מקום (lg:me-12). */}
-      <header className="rise-anim rounded-2xl border border-border bg-card px-5 py-4 shadow-[0_4px_18px_rgba(16,24,58,0.05)]">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:me-12">
-          <div className="flex min-w-0 max-w-full items-center gap-3">
+      <header className="inq-cq rise-anim rounded-2xl border border-border bg-card px-5 py-4 shadow-[0_4px_18px_rgba(16,24,58,0.05)]">
+        <div className="inq-head lg:me-12">
+          <div className="inq-head-title flex min-w-0 items-center gap-3">
             <Link
               to="/dashboard"
               title={backLabel}
@@ -88,8 +88,8 @@ export default function InquiryHeader({
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3 lg:justify-end lg:gap-x-5">
-            {contact && <div className="min-w-0 lg:border-s lg:border-border/70 lg:ps-5">{contact}</div>}
+          <div className="inq-head-cells flex min-w-0 flex-wrap items-start gap-x-7 gap-y-3">
+            {contact && <div className="inq-cell min-w-0">{contact}</div>}
             <Cell icon={CalendarDays} label={stageNum >= 5 ? "מועד ההרצאה" : "מועד מבוקש"}>
               {date ? (
                 <span className="whitespace-nowrap tabular-nums">
@@ -110,12 +110,12 @@ export default function InquiryHeader({
                 {place || "טרם נקבע"}
               </span>
             </Cell>
-            {opportunityId && (
-              <div className="ms-auto lg:ms-0">
-                <InquiryMenu opportunityId={opportunityId} />
-              </div>
-            )}
           </div>
+          {opportunityId && (
+            <div className="inq-head-menu">
+              <InquiryMenu opportunityId={opportunityId} />
+            </div>
+          )}
         </div>
       </header>
 

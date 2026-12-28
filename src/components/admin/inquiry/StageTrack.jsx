@@ -12,7 +12,7 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
   const canGo = (num) => !!onSelect && num >= lockBefore && (num <= 3 || num < current) && num !== current && !busy;
 
   return (
-    <div className="rounded-2xl border border-border/70 bg-card px-5 py-3.5 shadow-[0_4px_18px_rgba(16,24,58,0.05)]" aria-busy={!!pending}>
+    <div className="inq-cq rounded-2xl border border-border/70 bg-card px-4 py-3.5 sm:px-5 shadow-[0_4px_18px_rgba(16,24,58,0.05)]" aria-busy={!!pending}>
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
           {FAMILY_ORDER.map((f, gi) => {
             const steps = STAGES.slice(gi * 2, gi * 2 + 2);
@@ -25,22 +25,24 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                   <span className="truncate">{f.title}</span>
                   <span aria-hidden="true" className={cn("h-px flex-1 opacity-20", f.dot)} />
                 </div>
-                <ol className="mt-2 flex items-center">
+                <ol className="inq-steps mt-2.5 flex">
                   {steps.map((s) => {
                     const fam = familyOf(s.num);
                     const state = s.num < current ? "done" : s.num === current ? "now" : "next";
                     const loading = pending === s.num;
                     const go = canGo(s.num);
                     return (
-                      <li key={s.num} className="flex min-w-0 flex-1 items-center">
+                      <li key={s.num} className="inq-step flex min-w-0 flex-1">
                         <button
                           type="button"
                           disabled={!go}
                           onClick={() => onSelect(s.num)}
                           aria-current={state === "now" ? "step" : undefined}
                           title={go ? `מעבר ל״${s.label}״` : undefined}
-                          className="flex min-w-0 items-center gap-2 rounded-lg disabled:cursor-default enabled:hover:opacity-80"
+                          aria-label={`שלב ${s.num}: ${s.label}`}
+                          className="inq-step-btn flex rounded-lg disabled:cursor-default enabled:hover:opacity-80"
                         >
+                          <span className="flex h-[30px] shrink-0 items-center justify-center">
                           <span
                             className={cn(
                               "flex shrink-0 items-center justify-center rounded-full font-bold tabular-nums transition-all",
@@ -53,20 +55,20 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                           >
                             {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : s.num}
                           </span>
+                          </span>
                           <span
                             className={cn(
-                              "truncate text-[12.5px] leading-tight",
+                              "inq-step-label text-[12.5px] leading-tight",
                               state === "now" && "font-bold text-foreground",
                               state === "done" && cn("font-semibold", fam.text),
-                              state === "next" && "font-medium text-muted-foreground",
-                              state === "now" ? "block" : "hidden md:block"
+                              state === "next" && "font-medium text-muted-foreground"
                             )}
                           >
                             {s.label}
                           </span>
                         </button>
                         {s.num < STAGES.length && (
-                          <span aria-hidden="true" className={cn("mx-1.5 h-[2px] min-w-2 flex-1 sm:mx-2 rounded-full", s.num < current ? fam.dot : "bg-border")} />
+                          <span aria-hidden="true" className={cn("inq-step-line h-[2px] min-w-2 flex-1 rounded-full", s.num < current ? fam.dot : "bg-border")} />
                         )}
                       </li>
                     );
@@ -76,6 +78,9 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
             );
           })}
       </div>
+
+      {/* טלפון: אין מקום לשישה שמות — מוצג רק שם השלב הנוכחי, מתחת לעיגולים. */}
+      <p className="inq-step-current mt-2 text-[13px] font-bold text-foreground">{stageByNum(current).label}</p>
 
       {action && <div className="mt-3 border-t border-border/60 pt-3">{action}</div>}
 
