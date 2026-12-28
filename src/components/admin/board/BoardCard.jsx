@@ -7,7 +7,7 @@ import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTag
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
-import CardCounters, { CounterTag } from "./CardCounters";
+import CardCounters, { CounterTag, PrefBadge } from "./CardCounters";
 import CardDate, { ReceivedAge } from "./CardDate";
 import CardIndicators from "./CardIndicators";
 import CardActions, { HeldMenu, PlannedMenu } from "./CardActions";
@@ -39,6 +39,8 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
   const plain = risk || history;
   const name = o.org || o.contact || "פנייה";
   const held = history && !!lecturer;
+  // הלקוח ביקש את המרצה הזה — ★ על פינת התמונה (מתוכננת והתקיימה).
+  const pref = !!lecturer && (o.preferred || []).includes(o.lecturer);
   const tags = matching ? matchTags(o) : [];
   const followup = history || matching ? null : followupOf(o);
   const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
@@ -69,7 +71,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
       className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
     >
       <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
-        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><LecturerAvatar lecturer={lecturer} size={28} className="-my-1" /><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
+        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><span className="relative -my-1 flex shrink-0"><LecturerAvatar lecturer={lecturer} size={28} />{pref && <PrefBadge />}</span><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
       </span>
       <span className="board-row-date flex items-center justify-end gap-0.5">
         <CardDate o={o} late={late} urgent={urgent} />
@@ -91,7 +93,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
         {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
         {lecturer && !held && (
           <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="board-side-lecturer inline-flex min-w-0 items-center gap-2">
-            <LecturerAvatar lecturer={lecturer} size={26} />
+            <span className="relative flex shrink-0"><LecturerAvatar lecturer={lecturer} size={26} />{pref && <PrefBadge />}</span>
             <span className="truncate text-board-ink">{lecturer.name || "מרצה"}</span>
           </LecturerLink>
         )}

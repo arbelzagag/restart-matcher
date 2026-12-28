@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Star } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { scoreLecturer } from "@/lib/lecturer-ranking";
@@ -7,7 +6,7 @@ import { approvalValid, slotText } from "@/lib/approval-validity";
 import { pastDateError } from "@/lib/assign-gate";
 import { stopProps } from "./BoardPopover";
 import LecturerAvatar from "./LecturerAvatar";
-import { PrefStar } from "./CardCounters";
+import { PrefStar, PrefBadge } from "./CardCounters";
 
 // מרצה שאישר זמינות — תמונה בלבד. בריחוף (ובמגע או במקלדת: בלחיצה) נפתחת חלונית קטנה עם השם, ההתאמה והשיבוץ.
 export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign, onOpen, size = 36 }) {
@@ -51,11 +50,7 @@ export default function ApprovedFace({ o, invite, lecturer, preferred, onAssign,
           className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
         >
           <LecturerAvatar lecturer={lecturer} size={size} />
-          {preferred && (
-            <span aria-hidden="true" className="absolute -bottom-1 -start-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-card text-board-pref">
-              <Star className="h-3 w-3 fill-current" />
-            </span>
-          )}
+          {preferred && <PrefBadge />}
         </button>
       </PopoverAnchor>
       <PopoverContent

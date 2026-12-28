@@ -58,9 +58,19 @@ export default function CardCounters({ counters, o, lecturerOf, onAssign, onOpen
         const n = Number(c.value);
         // אישרו — תמונות המרצים במקום המספר (עד 3, ואז +N). ריחוף על תמונה: שם, התאמה ושיבוץ.
         if (n && c.tone === "positive") return <ApprovedFaces key={c.label} o={o} label={c.label} tone={tone} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
+        // ממתינים: ★ קטן כשמרצה שהלקוח ביקש עוד לא ענה. מעל פינת המספר — המספר לא זז.
+        const prefWaiting = c.tone === "waiting" && ROWS.waiting(o).some((r) => (o.preferred || []).includes(r.lecturerId));
         const body = (
           <>
-            <span className={`text-[15px] leading-none tabular-nums font-semibold ${c.tone === "alt" ? "rounded-full bg-signal-alt-soft px-2.5 py-1" : ""}`}>{n}</span>
+            <span className={`relative text-[15px] leading-none tabular-nums font-semibold ${c.tone === "alt" ? "rounded-full bg-signal-alt-soft px-2.5 py-1" : ""}`}>
+              {n}
+              {prefWaiting && (
+                <span title="מרצה שהלקוח ביקש עוד לא ענה" className="absolute -top-1.5 start-full ms-0.5 inline-flex text-board-pref">
+                  <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                  <span className="sr-only">כולל מרצה שהלקוח ביקש</span>
+                </span>
+              )}
+            </span>
             <span className="board-col-label text-[12px] leading-none">{c.label}</span>
           </>
         );
@@ -199,6 +209,15 @@ export function PrefStar() {
   return (
     <span title="העדפת הלקוח" className="inline-flex text-board-pref">
       <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+      <span className="sr-only">העדפת הלקוח</span>
+    </span>
+  );
+}
+// ★ על פינת תמונת המרצה — העדפת הלקוח. ממוקם מעל התמונה, כך ששום דבר בשורה לא זז.
+export function PrefBadge() {
+  return (
+    <span title="העדפת הלקוח" className="absolute -bottom-1 -start-1 grid h-[17px] w-[17px] place-items-center rounded-full bg-card text-board-pref">
+      <Star className="h-3 w-3 fill-current" aria-hidden="true" />
       <span className="sr-only">העדפת הלקוח</span>
     </span>
   );
