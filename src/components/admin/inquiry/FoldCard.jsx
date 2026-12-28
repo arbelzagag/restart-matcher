@@ -34,14 +34,16 @@ export function FoldPreview({ items = [], empty = "עדיין לא מולאו פ
 }
 
 // כרטיס שלם: כותרת מתקפלת, תצוגה מקדימה כשסגור ותוכן כשפתוח. badge — ליד השם; status — בקצה השורה.
-export default function FoldCard({ id, title, tone, open, onToggle, badge, status, preview, className, children }) {
+// keep — התוכן מוסתר ולא נמחק בסגירה, כדי שעריכה שהתחילה בו תישאר כמו שהיא.
+export default function FoldCard({ id, title, tone, open, onToggle, badge, status, preview, keep = false, className, children }) {
   return (
     <section aria-labelledby={id} className={cn(SIDE_CARD, className)}>
       <div className={FOLD_HEAD}>
         <FoldTitle id={id} tone={tone} open={open} onToggle={onToggle} title={title}>{badge}</FoldTitle>
         {status}
       </div>
-      {open ? <div className="px-4 pb-3">{children}</div> : preview}
+      {(open || keep) && <div hidden={!open} className="px-4 pb-3">{children}</div>}
+      {!open && preview}
     </section>
   );
 }
