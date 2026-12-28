@@ -1,19 +1,21 @@
-import { formatDateLong } from "@/lib/lecturer-format";
+import { ChevronLeft } from "lucide-react";
+import LectureCardHead from "@/components/lecturer/LectureCardHead";
+import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 
-// הרצאה בפאנל "הרצאות ב7 ימים הקרובים" — כל הפרטים מוצגים, בלי פתיחה נפרדת.
+// הרצאה ברשימת ״הרצאות קרובות״ — אותה תבנית אחידה כמו שאר כרטיסי המרצה.
+// לחיצה פותחת את פרטי ההרצאה המלאים. הרשימה היא לשונית בעמוד הלוח — ולכן בלי ״הצג בלוח״ בחלון.
 export function UpcomingRailItem({ lecture }) {
-  const meta = [lecture.time, lecture.location, lecture.participants ? `${lecture.participants} משתתפים` : null].filter(Boolean);
+  const openLecture = useLectureDetails();
+  const onOpen = openLecture ? () => openLecture(lecture.id, lecture, { fromCalendar: true }) : null;
   return (
-    <div className="rounded-xl border border-[#e3eced] bg-[#f8fbfb] px-4 py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="block text-[13px] font-semibold text-[#00808f]">{formatDateLong(lecture.date)}</span>
-          <h3 className="mt-1 text-[16px] font-bold leading-snug text-[#25383D]">{lecture.topic}</h3>
-          {lecture.org && <p className="mt-0.5 text-[14px] text-[#5d7378]">{lecture.org}</p>}
-          {meta.length > 0 && <p className="mt-1 text-[13px] text-[#5d7378]">{meta.join(" · ")}</p>}
-        </div>
-      </div>
-    </div>
+    <LectureOpenable onOpen={onOpen} className="rounded-xl border border-[#e3eced] bg-white px-4 py-3.5">
+      <LectureCardHead item={lecture}>
+        {onOpen && <ChevronLeft className="h-4 w-4 shrink-0 text-[#7b8f93]" aria-hidden />}
+      </LectureCardHead>
+      <LectureCardFacts item={lecture} status={`שובצת${lecture.participants ? ` · ${lecture.participants} משתתפים` : ""}`} />
+    </LectureOpenable>
   );
 }
 

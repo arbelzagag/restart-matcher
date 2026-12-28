@@ -174,6 +174,26 @@ export const SPECS = {
     duration_minutes: { t: "int", min: 1 },
     is_active: { t: "bool", required: true, default: true },
   },
+  // מסמכים משפטיים בגרסאות (כרגע: מדיניות פרטיות). לכל סוג — לכל היותר גרסה אחת is_current, נאכף בקוד
+  // (src/lib/legal-documents.server.js). גרסה שכבר אושרה לא עורכים — יוצרים גרסה חדשה ומסמנים אותה כנוכחית.
+  LegalDocument: {
+    document_type: en("legal_document_type", true),
+    title: { t: "string", required: true },
+    url: { t: "string", url: true, required: true },
+    version_label: s,
+    effective_date: { t: "date" },
+    is_current: { t: "bool", required: true, default: false },
+  },
+  // אישור של מרצה לגרסה מסוימת של מסמך. רשומה לכל אישור (היסטוריה משפטית); document_url נשמר כצילום של מה שאושר.
+  // ישות עצמאית: מזהים בלבד, אין קשרים אוטומטיים במסד, ואין מחיקה מדורגת — תיעוד האישור נשמר גם אם המרצה נמחק.
+  LecturerConsent: {
+    lecturer_id: ref("Lecturer", true),
+    document_id: ref("LegalDocument", true),
+    document_type: en("legal_document_type", true),
+    document_url: { t: "string", required: true },
+    accepted_at: { ...dt, required: true },
+    user_id: s,
+  },
   BankUpdateRequest: {
     lecturer_id: ref("Lecturer", true),
     account_holder: s,
@@ -187,6 +207,18 @@ export const SPECS = {
     request_status: { ...en("bank_request_status", true), default: "pending" },
     requested_by_id: s,
     decided_at: dt,
+  },
+  // שינויים שמרצה עשה בעצמו בפרופיל ועוד לא נצפו (או נצפו לאחרונה) — להתראה לצוות, בלי אישור.
+  // רשומה פתוחה אחת לכל מרצה (בלי seen_at). previous_values: JSON של הערכים שלפני השינוי (בלי פרטי בנק).
+  // ישות עצמאית: lecturer_id ו-seen_by_id הם מזהים בלבד, אין קשרים אוטומטיים במסד. הקשר היחיד בקוד: CASCADE ממרצה (למטה).
+  // הלוגיקה: src/lib/lecturer-change.server.js + src/lib/lecturer-change-fns.js · RLS: קריאה למנהל בלבד, אין כתיבה ישירה.
+  LecturerChange: {
+    lecturer_id: ref("Lecturer", true),
+    changed_fields: { t: "strings" },
+    previous_values: s,
+    last_changed_at: dt,
+    seen_at: dt,
+    seen_by_id: s,
   },
   LecturerNotification: {
     lecturer_id: ref("Lecturer", true),
@@ -229,9 +261,12 @@ export const UNIQUE = {
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
+// LecturerChange: השינויים של מרצה נמחקים איתו, כדי שמרצה שנמחק לא יישאר במונה בתפריט.
+// שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerChange — הטבלה חייבת להיות קיימת במסד
+// (base44/entities/LecturerChange.jsonc, נוצרה דרך ה-builder), אחרת מחיקת מרצה תיכשל.
 export const CASCADE = {
   Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"], ["AdminNotification", "opportunity_id"]],
-  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
+  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerChange", "lecturer_id"]],
 };
 
 // מחיקה חסומה: כל הצבעה אחרת על הרשומה.
@@ -250,7 +285,10 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
+  LegalDocument: "מסמך משפטי",
+  LecturerConsent: "אישור מרצה למסמך",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
   AdminNotification: "התראה לצוות",
+  LecturerChange: "שינוי בפרופיל מרצה",
 };

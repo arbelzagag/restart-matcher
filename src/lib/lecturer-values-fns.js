@@ -1,8 +1,9 @@
-// תגיות הערכים של מרצה — עריכה למנהל (ניר) בלבד. המרצה עצמו רק צופה.
+// תגיות הערכים של מרצה — עריכה ישירה של המנהל (ניר). המרצה משנה את הערכים שלו בעצמו דרך setMyValues
+// (src/lib/lecturer-change-fns.js) — בלי אישור, והצוות מקבל על כך התראה.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { saveRecord } from "@/lib/schema/writer.server";
+import { applyLecturerValues } from "@/lib/lecturer-values.server";
 
 export const MAX_LECTURER_VALUES = 5;
 
@@ -38,24 +39,5 @@ export const adminSetLecturerValues = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const service = requireAdmin(context);
-    const actor = { userId: context.user.id, isAdmin: true };
-    const links = items(await service.entities.LecturerTopic.filter({ lecturer_id: data.lecturer_id }, { limit: 200 }));
-    const wanted = new Set(data.value_ids);
-    const save = (id, patch) => saveRecord({ service, entity: "LecturerTopic", id, data: patch, actor });
-
-    for (const l of links) {
-      if (l.is_active && !wanted.has(l.value_id)) {
-        const res = await save(l.id, { is_active: false });
-        if (!res.ok) return res;
-      }
-    }
-    for (const valueId of wanted) {
-      const link = links.find((l) => l.value_id === valueId);
-      if (link?.is_active) continue;
-      const res = link
-        ? await save(link.id, { is_active: true })
-        : await save(undefined, { lecturer_id: data.lecturer_id, value_id: valueId, is_active: true });
-      if (!res.ok) return res;
-    }
-    return { ok: true };
+    return applyLecturerValues({ service, lecturerId: data.lecturer_id, valueIds: data.value_ids, actor: { userId: context.user.id, isAdmin: true } });
   });

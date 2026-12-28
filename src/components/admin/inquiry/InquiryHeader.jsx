@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useSearch } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, ChevronLeft, Clock, ExternalLink, Globe, MapPin, Phone, Video } from "lucide-react";
 import StageTrack from "./StageTrack";
 import FormAnswersPanel from "./FormAnswersPanel";
@@ -33,7 +33,9 @@ export default function InquiryHeader({
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
   const place = virtual ? "הרצאה מקוונת" : String(location || "").trim();
-  const backLabel = "חזרה ללוח הראשי";
+  // נכנסו מ״לוח הרצאות״ (?from=lectures) — החזרה היא לשם, והמסך משחזר את התצוגה, המסננים, החודש והגלילה.
+  const fromLectures = useSearch({ strict: false })?.from === "lectures";
+  const backLabel = fromLectures ? "חזרה ללוח ההרצאות" : "חזרה ללוח הראשי";
 
   const sourceTag = !source ? null : fromSite && formAnswers.length > 0 ? (
     // טופס האתר עם תשובות — התגית נלחצת ופותחת את כל התשובות בלוח צד.
@@ -62,7 +64,7 @@ export default function InquiryHeader({
         <div className="inq-head lg:me-12">
           <div className="inq-head-title flex min-w-0 items-center gap-3">
             <Link
-              to="/dashboard"
+              to={fromLectures ? "/lectures" : "/dashboard"}
               title={backLabel}
               aria-label={backLabel}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"

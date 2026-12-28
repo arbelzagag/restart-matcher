@@ -6,6 +6,7 @@ import { useSecureLogout } from "@/lib/use-secure-logout";
 import BrandMark from "@/components/BrandMark";
 import CopyLinkButton from "@/components/CopyLinkButton";
 import NotificationBell from "@/components/admin/NotificationBell";
+import { useChangedLecturers } from "@/lib/lecturer-changes-pending";
 import {
   Sheet,
   SheetContent,
@@ -146,8 +147,11 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
 // הסרגל הצדדי סגור כברירת מחדל ונפתח רק בלחיצה. הבחירה נשמרת במעבר בין מסכים, עד רענון הדף.
 let sidebarCollapsed = true;
 
-export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo, children }) {
+export function AppLayout({ navItems: baseNavItems, role, userName, area, avatarUrl, profileTo, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // מונה מרצים שעדכנו פרטים ועוד לא נצפו — רק כשהתפריט כולל את מאגר המרצים (אזור הניהול). 0 → בלי מונה.
+  const changedLecturers = useChangedLecturers(baseNavItems.some((i) => i.badgeKey === "lecturerChanges"));
+  const navItems = baseNavItems.map((i) => (i.badgeKey === "lecturerChanges" && changedLecturers.size ? { ...i, badge: changedLecturers.size } : i));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
   const toggleSidebar = () => {

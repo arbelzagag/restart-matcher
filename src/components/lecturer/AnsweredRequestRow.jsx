@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { formatDateLong } from "@/lib/lecturer-format";
+import { formatDateLong, daysFromToday } from "@/lib/lecturer-format";
 import ShowInCalendarButton from "@/components/lecturer/calendar/ShowInCalendarButton";
+import LectureOpenable from "@/components/lecturer/LectureOpenable";
+import { ChevronLeft } from "lucide-react";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 import { AltDateForm } from "@/components/lecturer/AltDateForm";
-import RequestWhen from "@/components/lecturer/RequestWhen";
+import LectureCardHead from "@/components/lecturer/LectureCardHead";
+import LectureCardFacts from "@/components/lecturer/LectureCardFacts";
 import OpenDateBadge from "@/components/OpenDateBadge";
 
 const STATES = {
@@ -31,11 +35,14 @@ const BTN =
 // פנייה שכבר נענתה — פרטי הזימון ואפשרות לשנות תשובה או להציע מועד אחר עד סגירת השיבוץ.
 export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }) {
   const [showAlt, setShowAlt] = useState(false);
+  const openLecture = useLectureDetails();
   const locked = request.locked || answer.answer === "closed";
   const open = !!request.openDate;
   const base = STATES[locked ? "closed" : answer.answer] || STATES.available;
   const s = open && !locked && OPEN_TITLES[answer.answer] ? { ...base, title: OPEN_TITLES[answer.answer] } : base;
   const isAlt = answer.answer === "alternative";
+  // לחיצה על הכרטיס פותחת את פרטי ההרצאה המלאים — חוץ מכפתורי התשובה, ״הצג בלוח״ וטופס המועד החלופי.
+  const onOpen = openLecture && request.opportunityId ? () => openLecture(request.opportunityId, request) : null;
 
   const submitAlt = async (payload) => {
     await onChange(payload);
@@ -43,33 +50,38 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
   };
 
   return (
-    <div className="mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
+    <LectureOpenable onOpen={onOpen} hasActions className="relative mb-3 rounded-xl border border-[#d5e2e4] bg-white px-5 py-4">
+      {/* החץ שמסמן שהכרטיס נפתח: במסך רחב — בסוף השורה, אחרי הכפתורים; במובייל — בפינה העליונה (כדי שלא יישאר לבד בשורה). */}
+      {onOpen && <ChevronLeft className="absolute left-4 top-[18px] h-4 w-4 text-[#7b8f93] sm:hidden" aria-hidden />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${onOpen ? "max-sm:pe-6" : ""}`}>
           {open && <OpenDateBadge className="mb-1" />}
-          <h4 className="m-0 text-[17px] font-medium text-[#25383D]">{request.topic}</h4>
-          {request.org && <p className="m-0 mt-0.5 text-sm text-[#7b8f93]">{request.org}</p>}
+          <LectureCardHead item={request} onOpen={onOpen} />
         </div>
         {(locked || !onChange) && <span className={`shrink-0 rounded-lg px-3 py-1 text-[13px] font-semibold ${s.pill}`}>{s.title}</span>}
-        {request.date && onShowCalendar && <ShowInCalendarButton onClick={onShowCalendar} />}
+        {/* ״הצג בלוח״ בתוך שורה — במובייל הוא לא נמתח לכל הרוחב. */}
+        {/* ״הצג בלוח״ — רק כשהאירוע מופיע בלוח: בקשה מהיום והלאה, או הרצאה שאני משובץ אליה (מוצגת גם בעבר). */}
+        {request.date && onShowCalendar && (request.assignedToMe || daysFromToday(request.date) >= 0) && (
+          <div className="flex shrink-0" data-no-open>
+            <ShowInCalendarButton onClick={onShowCalendar} />
+          </div>
+        )}
+        {/* שורת כפתורי התשובה — לחיצה בה (גם ברווח בין הכפתורים) לא פותחת את פרטי ההרצאה. */}
         {!locked && onChange && (
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2" data-no-open>
             {OPTIONS.map(([key, label, on]) => (
               <button key={key} onClick={() => onChange({ answer: key })} disabled={answer.answer === key} aria-pressed={answer.answer === key} className={`${BTN} ${answer.answer === key ? on : ""}`}>
                 {open ? OPEN_TITLES[key] : label}
               </button>
             ))}
             <button onClick={() => setShowAlt((v) => !v)} aria-pressed={isAlt} className={`${BTN} ${isAlt ? "border-[#e8cfa4] bg-[#fff7e8] text-[#8a5a00]" : ""}`}>
-              {open ? "מועדים שנוחים לי" : "הצע מועד אחר"}
+              {open ? "מועדים שנוחים לי" : "להציע מועד אחר"}
             </button>
           </div>
         )}
+        {onOpen && <ChevronLeft className="hidden h-4 w-4 shrink-0 text-[#7b8f93] sm:block" aria-hidden />}
       </div>
-      {open ? (
-        <RequestWhen date="" time="" location={request.location} openDate className="mt-3" />
-      ) : (
-        <RequestWhen date={request.date} time={request.time} location={request.location} className="mt-3" />
-      )}
+      <LectureCardFacts item={request} status={request.assignedToMe ? "שובצת להרצאה" : locked ? "השיבוץ נסגר" : `ענית: ${s.title} · ממתין להחלטת שיבוץ`} />
       {open && !locked && OPEN_DONE[answer.answer] && (
         <p className="mt-2 rounded-[10px] bg-[#f6f5fe] px-3 py-2 text-sm text-[#3d3394]">{OPEN_DONE[answer.answer]}</p>
       )}
@@ -84,12 +96,12 @@ export function AnsweredRequestRow({ request, answer, onChange, onShowCalendar }
       )}
       <AnimatePresence initial={false}>
         {showAlt && !locked && (
-          <div key="alt" className="mt-3">
+          <div key="alt" className="mt-3" data-no-open>
             <AltDateForm open={open} onSubmit={submitAlt} onCancel={() => setShowAlt(false)} />
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </LectureOpenable>
   );
 }
 

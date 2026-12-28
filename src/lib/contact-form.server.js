@@ -204,5 +204,5 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
     if (!link.ok) return { ok: false, errors: { _form: FRIENDLY } };
   }
-  return { ok: true };
+  return { ok: true, inquiryNumber: opp.record?.inquiry_number || null };
 }

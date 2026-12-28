@@ -1,0 +1,28 @@
+import { groupByMonth } from "@/lib/lectures";
+import LectureRow from "./LectureRow";
+
+// רשימת הארכיון: עמוד אחד מהשרת, כבר ממוין לפי מועד ההרצאה, מקובץ לפי חודש.
+// מבנה כותרות (h3) ורשימות (ul) לקוראי מסך.
+// noun — מה סופרים בכותרת החודש: הרצאות, או פניות (בתצוגת ״לפני שיבוץ״).
+export default function LecturesList({ items, nameOf, today, onOpen, noun = { one: "הרצאה", many: "הרצאות" } }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {groupByMonth(items).map((g, i) => (
+        <section key={`${g.key || "none"}-${i}`} aria-label={g.label}>
+          <h3 className="mb-1.5 flex items-center gap-2 px-0.5 text-[13.5px] font-semibold text-board-muted">
+            <span className="text-board-ink">{g.label}</span>
+            <span className="tabular-nums">· {g.items.length === 1 ? `${noun.one} אחת` : `${g.items.length} ${noun.many}`} בעמוד</span>
+            <span aria-hidden="true" className="h-px flex-1 bg-board-line" />
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {g.items.map((l) => (
+              <li key={l.id}>
+                <LectureRow l={l} lecturerName={nameOf(l.lecturer)} today={today} onOpen={onOpen} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

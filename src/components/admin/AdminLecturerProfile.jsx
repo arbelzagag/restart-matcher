@@ -13,6 +13,7 @@ import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
+import LecturerChangesNotice from "@/components/admin/LecturerChangesNotice";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
 import { formatIlPhone } from "@/lib/phone-format";
 
@@ -131,6 +132,15 @@ export function AdminLecturerProfile({ lecturerId, from }) {
         />
       ) : record ? (
         <div className="space-y-6">
+          {/* עדכונים שהמרצה עשה בעצמו בפרופיל — לידיעה בלבד, בלי אישור. הכניסה לעמוד מורידה את ההתראה. */}
+          <LecturerChangesNotice
+            lecturerId={record.id}
+            onValuesChanged={(names) => {
+              setTopics(names);
+              if (sample) sample.topics = names;
+            }}
+          />
+
           {/* כרטיס זהות רחב */}
           <LecturerIdentityCard
             name={displayName}
