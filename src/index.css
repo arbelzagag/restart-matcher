@@ -542,8 +542,20 @@ main:has(.inq-page) { overflow-x: clip; }
 .inq-step { align-items: flex-start; }
 .inq-step-btn { flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
 .inq-step-label { display: none; }
-.inq-step-line { margin: 14px 0.25rem 0; }
+/* הקו נמתח ממרכז העיגול למרכז העיגול הבא; far — חוצה גם את הרווח בין הקבוצות. */
+.inq-steps { --step-gap: 19px; --fam-gap: 0.75rem; }
+.inq-step-line { position: absolute; top: 8px; height: 14px; inset-inline-start: calc(50% + var(--step-gap)); width: calc(100% - 2 * var(--step-gap)); pointer-events: none; }
+.inq-step-line-far { width: calc(100% - 2 * var(--step-gap) + var(--fam-gap)); }
+@media (min-width: 640px) { .inq-steps { --fam-gap: 1rem; } }
+/* שם הקבוצה: קו משני צדיו. בטלפון אין מקום לצדדים — קו אחד מלא מתחת לשם. */
+.inq-fam { gap: 0.625rem; }
+@container (max-width: 559.98px) {
+  .inq-fam { flex-wrap: wrap; justify-content: center; gap: 0.25rem; font-size: 11.5px; }
+  .inq-fam-line { order: 2; flex-basis: 100%; }
+  .inq-fam-line:last-child { display: none; }
+}
 @container (min-width: 560px) {
+  .inq-steps { --step-gap: 26px; }
   .inq-step-label { display: block; max-width: 5.5rem; }
   .inq-step-current { display: none; }
 }

@@ -1,9 +1,10 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, Loader2 } from "lucide-react";
 import { STAGES, stageByNum } from "@/lib/stages";
 import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// סרגל השלבים: למעלה שלוש קבוצות-העל בצבעי הלוח הראשי, ומתחתן ששת השלבים הממוספרים, מחוברים בקו.
+// סרגל השלבים: למעלה שלוש קבוצות-העל בצבעי הלוח הראשי — קו מקצה לקצה והשם במרכזו, מעל שני השלבים של הקבוצה.
+// מתחתן ששת השלבים הממוספרים, וביניהם קו עם חץ עדין לכיוון השלב הבא.
 // שלב שהושלם — ✓ בצבע הקבוצה · השלב הנוכחי — עיגול מלא · שלב עתידי — עיגול אפור מתאר.
 // onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 // lockBefore — שלבים לתצוגה בלבד (הרצאה שהתקיימה: בלי חזרה חופשית לשלבים 1–4).
@@ -20,19 +21,19 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
             const past = steps[1].num < current;
             return (
               <div key={f.key} className="min-w-0">
-                <div className={cn("flex items-center gap-1.5 text-[12px] font-bold", f.text, !active && !past && "opacity-70")}>
-                  <span aria-hidden="true" className={cn("h-1 w-4 shrink-0 rounded-full", f.dot)} />
-                  <span className="truncate">{f.title}</span>
-                  <span aria-hidden="true" className={cn("h-px flex-1 opacity-20", f.dot)} />
+                <div className={cn("inq-fam flex items-center text-[12px] font-bold", f.text)}>
+                  <span aria-hidden="true" className={cn("inq-fam-line h-[3px] flex-1 rounded-full", f.dot, !active && !past && "opacity-35")} />
+                  <span className="whitespace-nowrap">{f.title}</span>
+                  <span aria-hidden="true" className={cn("inq-fam-line h-[3px] flex-1 rounded-full", f.dot, !active && !past && "opacity-35")} />
                 </div>
                 <ol className="inq-steps mt-2.5 flex">
-                  {steps.map((s) => {
+                  {steps.map((s, si) => {
                     const fam = familyOf(s.num);
                     const state = s.num < current ? "done" : s.num === current ? "now" : "next";
                     const loading = pending === s.num;
                     const go = canGo(s.num);
                     return (
-                      <li key={s.num} className="inq-step flex min-w-0 flex-1">
+                      <li key={s.num} className="inq-step relative flex min-w-0 flex-1 justify-center">
                         <button
                           type="button"
                           disabled={!go}
@@ -68,7 +69,10 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                           </span>
                         </button>
                         {s.num < STAGES.length && (
-                          <span aria-hidden="true" className={cn("inq-step-line h-[2px] min-w-2 flex-1 rounded-full", s.num < current ? fam.dot : "bg-border")} />
+                          <span aria-hidden="true" className={cn("inq-step-line flex items-center", si === 1 && "inq-step-line-far", s.num < current ? fam.text : "text-muted-foreground/40")}>
+                            <span className="h-[2px] min-w-0 flex-1 rounded-full bg-current" />
+                            <ChevronLeft className="-ms-[9px] h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+                          </span>
                         )}
                       </li>
                     );
