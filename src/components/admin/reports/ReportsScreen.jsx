@@ -395,7 +395,7 @@ export default function ReportsScreen() {
             <p className="mt-0.5 text-[13px] text-muted-foreground">אפשר לפתוח, לשנות ולשמור עותק משלך.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {READY_REPORTS.map((r) => (
-                <button key={r.id} type="button" onClick={() => setView({ custom: r.spec, name: r.name, readyId: r.id })} className={chip(false)}>{r.name}</button>
+                <button key={r.id} type="button" onClick={() => { if (r.preset) patch({ preset: r.preset, custom: null }); setView({ custom: r.spec, name: r.name, readyId: r.id }); }} className={chip(false)}>{r.name}</button>
               ))}
             </div>
           </section>

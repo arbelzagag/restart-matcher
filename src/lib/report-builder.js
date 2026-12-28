@@ -176,7 +176,11 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
 // ---------- דוחות מוכנים ----------
 // אפשר לפתוח, לשנות ולשכפל ל״הדוחות שלי״.
 const spec = (x) => sanitizeSpec({ ...EMPTY_SPEC, ...x });
+// preset — באיזו תקופה הדוח נפתח (אם לא — התקופה שכבר בחורה).
 export const READY_REPORTS = [
+  { id: "closed_by_source", name: "מאיזה מקור מגיעות הפניות שנסגרות", spec: spec({ metrics: ["closed"], by: "source", kind: "rows" }) },
+  { id: "cancelled_monthly", name: "ביטולים לפי חודש, מול התקופה הקודמת", preset: "this_year", spec: spec({ metrics: ["cancelled"], by: "time" }) },
+  { id: "revenue_by_category_q", name: "הכנסות לפי סוג לקוח ברבעון", preset: "this_quarter", spec: spec({ metrics: ["revenue"], by: "category", kind: "rows" }) },
   { id: "inq_vs_held", name: "פניות מול הרצאות לפי חודש", spec: spec({ metrics: ["newInquiries", "held"], by: "time" }) },
   { id: "open_by_stage", name: "פניות פתוחות לפי שלב", spec: spec({ metrics: ["openNow"], by: "oppStage", kind: "rows", compare: false }) },
   { id: "returning", name: "לקוחות חדשים מול חוזרים", spec: spec({ metrics: ["newInquiries"], by: "returning", kind: "rows" }) },

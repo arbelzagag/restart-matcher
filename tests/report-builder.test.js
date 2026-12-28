@@ -96,3 +96,15 @@ describe("custom report", () => {
     expect(p.saved[0]).toMatchObject({ name: "שלי", custom: { metrics: ["held"], by: "lecturer" } });
   });
 });
+
+describe("arbel's ready reports", () => {
+  it("are first and well-formed", async () => {
+    const { READY_REPORTS, sanitizeSpec } = await import("../src/lib/report-builder.js");
+    expect(READY_REPORTS.slice(0, 3).map((r) => r.id)).toEqual(["closed_by_source", "cancelled_monthly", "revenue_by_category_q"]);
+    for (const r of READY_REPORTS) expect(sanitizeSpec(r.spec)).toEqual(r.spec);
+    expect(READY_REPORTS[1].spec).toMatchObject({ metrics: ["cancelled"], by: "time", compare: true });
+    expect(READY_REPORTS[2].spec).toMatchObject({ metrics: ["revenue"], by: "category" });
+    expect(READY_REPORTS[2].preset).toBe("this_quarter");
+  });
+});
+
