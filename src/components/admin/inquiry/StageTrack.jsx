@@ -3,8 +3,8 @@ import { STAGES, stageByNum } from "@/lib/stages";
 import { FAMILY_ORDER, familyOf } from "@/lib/inquiry-stages";
 import { cn } from "@/lib/utils";
 
-// סרגל השלבים: למעלה שלוש קבוצות-העל בצבעי הלוח הראשי — קו מקצה לקצה והשם במרכזו, מעל שני השלבים של הקבוצה.
-// מתחתן ששת השלבים הממוספרים, מחוברים בקו דק.
+// סרגל השלבים: למעלה שלוש קבוצות-העל — השם בצבע הלוח הראשי, וקו אפור דק מקצה לקצה, מעל שני השלבים של הקבוצה.
+// מתחתן ששת השלבים הממוספרים, מחוברים בקו דק. כל הקווים ניטרליים, והצבע נשאר רק בעיגולים ובשמות.
 // שלב שהושלם — ✓ בצבע הקבוצה · השלב הנוכחי — עיגול מלא · שלב עתידי — עיגול אפור מתאר.
 // onSelect (אופציונלי) — אותם כללי מעבר בדיוק; pending — השלב שאליו עוברים כרגע.
 // lockBefore — שלבים לתצוגה בלבד (הרצאה שהתקיימה: בלי חזרה חופשית לשלבים 1–4).
@@ -17,14 +17,12 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
           {FAMILY_ORDER.map((f, gi) => {
             const steps = STAGES.slice(gi * 2, gi * 2 + 2);
-            const active = steps.some((s) => s.num === current);
-            const past = steps[1].num < current;
             return (
               <div key={f.key} className="min-w-0">
                 <div className={cn("inq-fam flex items-center text-[12px] font-bold", f.text)}>
-                  <span aria-hidden="true" className={cn("inq-fam-line h-[3px] flex-1 rounded-full", f.dot, !active && !past && "opacity-35")} />
+                  <span aria-hidden="true" className="inq-fam-line h-px flex-1 bg-border" />
                   <span className="whitespace-nowrap">{f.title}</span>
-                  <span aria-hidden="true" className={cn("inq-fam-line h-[3px] flex-1 rounded-full", f.dot, !active && !past && "opacity-35")} />
+                  <span aria-hidden="true" className="inq-fam-line h-px flex-1 bg-border" />
                 </div>
                 <ol className="inq-steps mt-2.5 flex">
                   {steps.map((s, si) => {
@@ -69,7 +67,7 @@ export default function StageTrack({ current, onSelect, busy, pending, lockBefor
                           </span>
                         </button>
                         {s.num < STAGES.length && (
-                          <span aria-hidden="true" className={cn("inq-step-line rounded-full", si === 1 && "inq-step-line-far", s.num < current ? fam.dot : "bg-border")} />
+                          <span aria-hidden="true" className={cn("inq-step-line rounded-full", si === 1 && "inq-step-line-far", s.num < current ? "bg-muted-foreground/45" : "bg-border")} />
                         )}
                       </li>
                     );
