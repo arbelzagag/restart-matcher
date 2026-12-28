@@ -1,6 +1,7 @@
 import LecturerWhatsAppCard from "./LecturerWhatsAppCard";
 import LecturerInviteEmail from "./LecturerInviteEmail";
 import ChannelRow from "./ChannelRow";
+import MatchBanner from "@/components/admin/inquiry/MatchBanner";
 
 // תוצאת השיבוץ בשורות קצרות: הודעה במערכת, זימון ליומן ווואטסאפ למרצה, ועדכון ללקוח (הדגמה).
 // הנוסח נפתח רק בלחיצה.
@@ -10,10 +11,8 @@ export function AssignmentOutcome({ channels, opportunityId, direct = false }) {
   const sent = inApp.status === "sent";
   return (
     <div>
-      <div className="pb-3 text-[14px] leading-relaxed">
-        <p className="font-bold text-foreground">{summary}</p>
-        <p className="text-muted-foreground">שאר הבקשות נסגרו.</p>
-      </div>
+      <MatchBanner>{summary}</MatchBanner>
+      <p className="py-3 text-[14px] text-muted-foreground">שאר הבקשות נסגרו.</p>
       <ChannelRow
         title="הודעה במערכת"
         detail={sent ? "למרצה, תופיע בכניסה הבאה" : "השיבוץ נשמר, אך ההודעה לא נשמרה"}

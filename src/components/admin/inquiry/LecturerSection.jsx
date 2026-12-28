@@ -17,7 +17,7 @@ import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onRecordAnswer, onClearAnswer,
-  canSend, blockers, override, busy, waDetails, onResendDate, onReask, stageNum = 1, allowAlternatives, assignMissing, view: chosenView, onView, editor, onAssigned,
+  canSend, blockers, override, busy, waDetails, onResendDate, onReask, stageNum = 1, allowAlternatives, assignMissing, view: chosenView, onView, editor,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -148,7 +148,7 @@ export default function LecturerSection({
         editor={editor}
         direct={direct}
         onClose={() => { setPick(null); setDirect(null); }}
-        onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }}
+        onConfirm={() => reload()}
       />
     </section>
   );
