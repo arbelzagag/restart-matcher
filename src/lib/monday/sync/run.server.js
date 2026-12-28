@@ -383,7 +383,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   const touched = new Set();
   for (const part of parts) {
     const rows = part.plan.rows.filter((r) => part.ids.has(r.recordId));
-    for (const r of rows) Object.assign(outcome.get(r.recordId), { itemId: r.itemId, held: r.hold.map((h) => ({ field: h.field, reason: h.reason })) });
+    for (const r of rows) Object.assign(outcome.get(r.recordId), { itemId: r.itemId, held: r.hold.map((h) => ({ field: h.field, label: h.label || null, reason: h.reason, message: h.message || null })) });
     for (const id of part.ids) {
       const o = outcome.get(id);
       o.itemId ||= itemOf.get(id) || [...part.plan.states].find(([, s]) => s.recordId === id)?.[0] || null;

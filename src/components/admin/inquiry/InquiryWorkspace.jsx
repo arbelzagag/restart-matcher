@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
-import { daysUntil, nextActionOf } from "@/lib/next-action";
+import { nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import ReleaseAssignmentDialog from "./ReleaseAssignmentDialog";
@@ -59,6 +59,7 @@ function writePick(id, value) {
   }
 }
 import ClosedInquiryNotice from "./ClosedInquiryNotice";
+import { useInquiryAttention } from "./useInquiryAttention";
 
 const GROUP_KEY = {
   "פרטי הלקוח": "client",
@@ -245,15 +246,8 @@ export default function InquiryWorkspace({ opportunity }) {
     setCelebration(null);
     actions.setStage(n);
   };
-  // מחוון דחיפות — נגזר ממועד ההרצאה שכבר קיים בפנייה.
-  const urgency = useMemo(() => {
-    if (isNew || closed || !form.date || stageNum >= 6) return null;
-    const d = daysUntil(form.date);
-    if (d < 0) return { label: "המועד עבר", tone: "bg-signal-urgent/10 text-signal-urgent" };
-    if (d === 0) return { label: "ההרצאה היום", tone: "bg-signal-urgent/10 text-signal-urgent" };
-    if (d <= 3) return { label: `בעוד ${d} ימים`, tone: "bg-signal-urgent/10 text-signal-urgent" };
-    return null;
-  }, [isNew, closed, form.date, stageNum]);
+  // "דורש תשומת לב" בכותרת (28.12): המועד (במקום התגית שהייתה), הסנכרון עם Monday, איש קשר לבדיקה, מועד למרצים ומעקב.
+  const headerAttention = useInquiryAttention({ opportunity: isNew ? null : opportunity, date: form.date, time: form.time, stageNum, isNew, closed });
 
   const onStep = () => {
     if (step.key === "create") return actions.create();
@@ -516,7 +510,7 @@ export default function InquiryWorkspace({ opportunity }) {
         lockBefore={completed ? 5 : 0}
         busy={actions.busy}
         pendingStage={actions.pendingStage}
-        urgency={urgency}
+        attention={headerAttention}
         format={form.format}
         location={form.location}
       />

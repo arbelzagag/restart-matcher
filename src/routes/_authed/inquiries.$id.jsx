@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
-import { MondaySyncBar } from "@/components/admin/MondaySyncBar";
 import InquiryWorkspace from "@/components/admin/inquiry/InquiryWorkspace";
 import { useOpportunity } from "@/lib/opportunityStore";
 import { adminNav } from "@/lib/nav";
@@ -20,7 +19,7 @@ function InquiryPage() {
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       {opportunity ? (
         <>
-          <MondaySyncBar record={{ entity: "Opportunity", id: opportunity.id }} />
+          {/* "סנכרון עם Monday" (28.12): בתפריט שלוש הנקודות ובאייקון "דורש תשומת לב" שבכותרת. */}
           <InquiryWorkspace key={opportunity.id} opportunity={opportunity} />
         </>
       ) : (

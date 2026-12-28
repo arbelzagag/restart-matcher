@@ -64,6 +64,8 @@ function recordsSummary(key, records = []) {
     pulled: records.flatMap((r) => r.pulled || []),
     held: held.length,
     heldReasons: [...new Set(held.map((h) => h.reason))],
+    // שדות מוחזקים שאינם שגרתיים (עד 5): העמודה והסיבה — לפריט Monday ב"דורש תשומת לב" בפנייה.
+    heldNotable: held.filter((h) => !ROUTINE_HOLDS.has(h.reason)).slice(0, 5).map((h) => ({ label: h.label || h.field || "", reason: h.reason, message: h.message || null })),
     error: records.find((r) => r.error)?.error || null,
   };
 }
@@ -104,7 +106,7 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
         for (const r of res.records) writes.push(...(r.writes || []));
         boards.push(recordsSummary(key, res.records));
       } catch (error) {
-        boards.push({ board: key, records: ids.length, status: "failed", pushed: [], pulled: [], held: 0, heldReasons: [], error: String(error?.message || error).slice(0, 300) });
+        boards.push({ board: key, records: ids.length, status: "failed", pushed: [], pulled: [], held: 0, heldReasons: [], heldNotable: [], error: String(error?.message || error).slice(0, 300) });
       }
     }
     const propagation = await propagateWrites(service, writes);

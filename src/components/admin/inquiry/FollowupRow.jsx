@@ -6,23 +6,31 @@ import { toast } from "sonner";
 import { adminClearFollowup } from "@/lib/activity-fns";
 import { fmtNaive } from "@/lib/customer-activity";
 
-// המעקב הפעיל של הפנייה — פעמון עדין, ואפשרות לסמן שהמעקב הסתיים.
-export default function FollowupRow({ opportunityId, followup }) {
+// סיום המעקב הפעיל של הפנייה — משותף לשורת המעקב ולרשימת "דורש תשומת לב" בכותרת.
+export function useClearFollowup(opportunityId) {
   const [busy, setBusy] = useState(false);
   const clear = useServerFn(adminClearFollowup);
   const qc = useQueryClient();
-  if (!followup) return null;
-
   const done = async () => {
+    if (!opportunityId) return;
     setBusy(true);
     try {
       const res = await clear({ data: { id: opportunityId } });
       if (!res.ok) return toast.error("סיום המעקב נכשל", { description: Object.values(res.errors || {})[0] });
       await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
+    } catch (error) {
+      toast.error("סיום המעקב נכשל", { description: String(error?.message || "") });
     } finally {
       setBusy(false);
     }
   };
+  return { done, busy };
+}
+
+// המעקב הפעיל של הפנייה — פעמון עדין, ואפשרות לסמן שהמעקב הסתיים.
+export default function FollowupRow({ opportunityId, followup }) {
+  const { done, busy } = useClearFollowup(opportunityId);
+  if (!followup) return null;
 
   return (
     <div className="flex items-start gap-2.5 rounded-lg border border-primary/20 bg-accent/40 px-3 py-2">

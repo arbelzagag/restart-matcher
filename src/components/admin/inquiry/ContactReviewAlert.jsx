@@ -6,7 +6,7 @@ export default function ContactReviewAlert({ opportunity, busy, onResolve }) {
   const { contact, contactPhone, contactEmail, contactReviewNote } = opportunity;
   const working = busy === "contact_review";
   return (
-    <div role="alert" className="rounded-[14px] border border-amber-300 bg-amber-50 p-4">
+    <div id="contact-review" role="alert" className="scroll-mt-6 rounded-[14px] border border-amber-300 bg-amber-50 p-4">
       <div className="flex items-center gap-2 text-amber-800">
         <AlertTriangle className="h-5 w-5 shrink-0" />
         <h2 className="text-[16px] font-bold">יש לבדוק את איש הקשר לפני שמקשרים אותו לפנייה</h2>

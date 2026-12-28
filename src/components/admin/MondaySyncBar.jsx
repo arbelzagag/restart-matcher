@@ -1,6 +1,7 @@
 // ── "סנכרון עם Monday" בראש מסך. למנהל בלבד. זמני: יוחלף בריצה מתוזמנת וב-webhook. ──
 // boards: מסך רשימה — כל בורד בקריאה נפרדת לשרת (בורד שלם בשני הכיוונים, ויצירת פריטים חסרים).
 // record: עמוד רשומה — רק הרשומה הזו. ליד הכפתור: כמה רשומות לא סונכרנו בשמירה (שגיאות פתוחות).
+// בעמוד הפנייה (28.12) הכפתור עבר לתפריט שלוש הנקודות ול"דורש תשומת לב" (useMondayRecordSync), עם אותן שורות תוצאה.
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw } from "lucide-react";
@@ -9,8 +10,9 @@ import { mondaySyncErrors, syncBoardWithMonday, syncRecordWithMonday } from "@/l
 import { SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
 import { holdText } from "@/lib/monday/sync/hold-text";
 import { errorText } from "@/lib/monday/ui-errors";
+import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
 
-const BOARD_NAMES = { lecturers: "מרצים", customers: "לקוחות", contacts: "אנשי קשר", sales: "מכירות", lectures: "הרצאות" };
+const BOARD_NAMES = MONDAY_BOARD_NAMES;
 const STATUS = {
   synced: "עודכן",
   created: "נוצר פריט",
@@ -49,7 +51,7 @@ function tickLine(tick) {
   return { warn: false, text: `ריצה מתוזמנת אחרונה: ${when}` };
 }
 
-function recordLine(b) {
+export function recordLine(b) {
   const moved = [
     b.pushed.length && `${b.pushed.length} ל-Monday`,
     b.pulled.length && `${b.pulled.length} ל-Base44`,
@@ -64,7 +66,7 @@ function recordLine(b) {
 }
 
 // מה שנמשך ל-Base44 והועבר לבורדים האחרים.
-function propagationLine(p) {
+export function propagationLine(p) {
   if (!p) return null;
   if (p.errors?.length) return `העברה לבורדים האחרים נכשלה: ${p.errors[0]}`;
   if (p.skipped) return `${p.skipped} שינויים יעברו לבורדים האחרים בסנכרון הבא של כל בורד`;

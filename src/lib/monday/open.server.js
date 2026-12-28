@@ -1,6 +1,7 @@
 // ── "פתיחה ב-Monday" בעמוד רשומה (פנייה, לקוח, מרצה): הפריט המקושר בכל בורד שהרשומה מסונכרנת אליו. ──
 // המקור: זיכרון הסנכרון (MondaySyncItem, ולזוגות ישנים — הזיכרון הקודם). בלי קריאה ל-Monday בפתיחת התפריט.
 // הבורד: זה שבהגדרות הדחיפה (היום test_sync). כשהבורדים יוחלפו בהגדרות — הקישורים יובילו לבורדים החדשים.
+// לכל בורד גם מצב הסנכרון של הרשומה (syncedAt, syncError) — לאייקון "דורש תשומת לב" בפנייה (28.12).
 // אין פריט (עוד לא סונכרן, או פנייה שעוד אין לה הרצאה בבורד ההרצאות) — url ריק, והתפריט מציג "לא מקושר ב-Monday".
 // איש הקשר (27.12): בפנייה ובלקוח — גם הפריט של איש הקשר בבורד אנשי הקשר. רק כשהבורד פתוח (contacts-board).
 //   איזה איש קשר — לפי contactKey של בורד הרשומה בהגדרות הסנכרון: בפנייה המבקש; בלקוח איש הקשר המועדף (כמו בסנכרון).
@@ -8,9 +9,10 @@ import { SYNC_RECORD_BOARDS, syncTarget } from "@/lib/monday/sync/config";
 import { pushTarget } from "@/lib/monday/push/config";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { mondayItemUrl } from "@/lib/monday/shadow/boards";
+import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
 import { contactLinkIndex, preferredContactOf } from "@/lib/monday/shadow/contact-links";
 
-export const MONDAY_BOARD_LABELS = { sales: "מכירות", lectures: "הרצאות", customers: "לקוחות", lecturers: "מרצים", contacts: "אנשי קשר" };
+export const MONDAY_BOARD_LABELS = MONDAY_BOARD_NAMES;
 
 const ITEM_ID = /^\d{1,20}$/;
 const CONTACTS_KEY = "contacts";
@@ -18,20 +20,31 @@ const MAX_CONTACTS = 20;
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const newer = (a, b) => (String(a.synced_at || "") >= String(b.synced_at || "") ? a : b);
 
-// הפריט של הרשומה בבורד אחד: השורה העדכנית בזיכרון החדש; בלעדיה — הזיכרון הקודם. null אם אין.
-async function itemOf(service, key, id) {
+// הרשומה בבורד אחד, מזיכרון הסנכרון: הפריט (השורה העדכנית; בלעדיה — הזיכרון הקודם), מתי סונכרנה לאחרונה,
+// ושגיאה פתוחה אם יש (בשורה של הפריט, או בשורה בלי פריט — יצירה שנכשלה). לסימן "דורש תשומת לב" בפנייה.
+async function syncInfoOf(service, key, id) {
   const store = await openItemStore(service, key, { recordIds: [id] });
   const rows = [...store.byItem.values()].filter((r) => String(r.record_id) === id && ITEM_ID.test(String(r.item_id || "")));
-  if (rows.length) return String(rows.reduce(newer).item_id);
-  if (!store.legacy?.available) return null;
-  for (const [item, v] of store.legacy.memory) if (String(v?.r) === id && ITEM_ID.test(String(item))) return String(item);
-  return null;
+  const row = rows.length ? rows.reduce(newer) : null;
+  let item = row ? String(row.item_id) : null;
+  if (!item && store.legacy?.available) {
+    for (const [i, v] of store.legacy.memory) {
+      if (String(v?.r) === id && ITEM_ID.test(String(i))) {
+        item = String(i);
+        break;
+      }
+    }
+  }
+  const bad = [row, store.byRecord.get(id)].filter((r) => r?.last_error).sort((a, b) => (String(a.error_at || "") < String(b.error_at || "") ? 1 : -1))[0];
+  // syncError ולא error: error בשורת הקישור כבר מסמן "הקישור לא נטען".
+  return { item, syncedAt: row?.synced_at || null, syncError: bad ? String(bad.last_error).slice(0, 300) : null, syncErrorAt: bad?.error_at || null };
 }
 
 const boardOn = (key) => syncTarget(key)?.enabled !== false && Boolean(pushTarget(key)?.enabled);
+// הקישור לפריט (או null), ולצידו מצב הסנכרון של הרשומה בבורד.
 const linkOf = async (service, key, id) => {
-  const item = await itemOf(service, key, String(id));
-  return item ? mondayItemUrl(pushTarget(key).boardId, item) : null;
+  const { item, ...status } = await syncInfoOf(service, key, String(id));
+  return { url: item ? mondayItemUrl(pushTarget(key).boardId, item) : null, ...status };
 };
 const contactById = (service, id) => service.entities.Contact.get(String(id)).catch(() => null);
 
@@ -59,7 +72,7 @@ async function contactLink(service, entity, id) {
   try {
     const contact = await contactOf(service, entity, id);
     if (!contact?.id) return { key: CONTACTS_KEY, label, url: null, none: true };
-    return { key: CONTACTS_KEY, label, name: contact.full_name || "", url: await linkOf(service, CONTACTS_KEY, contact.id) };
+    return { key: CONTACTS_KEY, label, name: contact.full_name || "", ...(await linkOf(service, CONTACTS_KEY, contact.id)) };
   } catch {
     return { key: CONTACTS_KEY, label, url: null, error: true };
   }
@@ -72,7 +85,7 @@ export async function mondayLinks(service, entity, id) {
   const own = keys.map(async (key) => {
     const label = MONDAY_BOARD_LABELS[key] || key;
     try {
-      return { key, label, url: await linkOf(service, key, id) };
+      return { key, label, ...(await linkOf(service, key, id)) };
     } catch {
       return { key, label, url: null, error: true };
     }
