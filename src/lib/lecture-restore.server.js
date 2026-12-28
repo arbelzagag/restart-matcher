@@ -25,8 +25,8 @@
 //
 // בקשות שהוקפאו בביטול (pipeline-sync) — החלטת רפאל, 26.12: שחזור מחזיר תמיד ל״בירור וסגירת פרטים״ ופונים מחדש למרצים.
 // לכן השחזור מסיר מהן את סימון ההקפאה (dropFrozenMarks למטה), וכשההזמנה תאושר שוב הן לא ייפתחו מעצמן.
-// על פנייה סגורה מוצגות שתי פעולות (ClosedInquiryNotice): ״פתיחה מחדש״ — נסגרה בטעות והכול חוזר כמו שהיה;
-// ״שחזור״ — הלקוח חזר אחרי ביטול, ומתחילים מבירור עם בחירת מרצה מחדש.
+// על פנייה סגורה יש כפתור אחד, ״החזרת הפנייה״ (RestoreLectureButton), ובו שתי דרכים: ״נסגרה בטעות״ — הכול חוזר כמו
+// שהיה (adminReopenInquiry); ״הלקוח חזר״ — השחזור שכאן: מתחילים מבירור עם בחירת מרצה מחדש.
 import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
 import { makeDb } from "@/lib/schema/db.server";
 import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
@@ -170,6 +170,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     confirmed_datetime: null,
     confirmed_location: null,
     loss_reason: null,
+    ...(opp.close_note ? { close_note: null } : {}),
     client_details_confirmed_at: null,
     client_details_confirmed_by: null,
     confirmed_fields: details.confirmed_fields,
@@ -200,6 +201,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     `${lecture ? "ההרצאה" : "הפנייה"} שוחזרה מהארכיון לשלב ״בירור וסגירת פרטים״.`,
     !lecture && `**הסטטוס לפני השחזור:** ${droppedLabel(opp)}.`,
     opp.loss_reason && `**סיבת הביטול הקודם:** ${labelOf("loss_reason", opp.loss_reason)}.`,
+    opp.close_note && `**הערת הביטול:** ${opp.close_note}`,
     lecture && lecturer?.full_name && `**המרצה ששובץ לפני הביטול:** ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
     marksCall && "**השיחה עם הלקוח:** סומנה כהתקיימה בשחזור.",
     when && `**המועד אחרי השחזור:** ${when}.`,

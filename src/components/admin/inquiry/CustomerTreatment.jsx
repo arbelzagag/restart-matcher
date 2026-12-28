@@ -69,7 +69,7 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
           events={timeline}
           editingKey={editingKey}
           onEdit={setEditingKey}
-          renderEditor={(e) => <ActivityEditor activity={e.activity} opportunityId={opportunityId} onDone={() => setEditingKey(null)} />}
+          renderEditor={(e) => <ActivityEditor activity={e.activity} opportunityId={opportunityId} onDone={() => setEditingKey(null)} ended={stage >= 6} />}
           renderReminder={(e, trigger) => <EntryReminder activity={e.activity} opportunityId={opportunityId} trigger={trigger} />}
           onRemoveReminder={(e) => removeReminder(e.activity)}
         />

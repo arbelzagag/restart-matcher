@@ -5,17 +5,19 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { adminEditActivity } from "@/lib/activity-fns";
 import { OUTCOMES, CLOSING_OUTCOMES, labelOf } from "@/lib/customer-activity";
+import CancelReasonSelect from "@/components/admin/CancelReasonSelect";
 import OutcomeChips from "./OutcomeChips";
 import ReminderButton, { followupDate } from "./ReminderButton";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { useRemoveReminder } from "./EntryReminder";
 
 // תיקון תיעוד ישר בשורה: התוכן והמצב. סגירה או דחייה — המצב שלהן נשאר.
-export default function ActivityEditor({ activity, opportunityId, onDone }) {
+export default function ActivityEditor({ activity, opportunityId, onDone, ended = false }) {
   const closing = CLOSING_OUTCOMES.includes(activity.outcome) && activity.activity_type !== "internal_note";
   const type = activity.activity_type;
   const [outcome, setOutcome] = useState(OUTCOMES.find((o) => o.key === activity.outcome && !o.retired) ? activity.outcome : "");
   const [summary, setSummary] = useState(activity.summary || "");
+  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const edit = useServerFn(adminEditActivity);
@@ -26,12 +28,15 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
   const [followup, setFollowup] = useState({ choice: "none", date: "", time: "09:00" });
   const { reload } = useOpportunityStore();
   const toClosing = !closing && CLOSING_OUTCOMES.includes(outcome);
+  // מעבר ל״לא רלוונטי״ סוגר את הפנייה — ואז חובה סיבה.
+  const closes = toClosing && outcome === "not_relevant" && !ended;
   const removeReminder = useRemoveReminder(opportunityId);
 
   const submit = async () => {
     setError("");
     if (!summary.trim()) return setError("יש לכתוב את העדכון");
     if (!isNote && !closing && !outcome) return setError("יש לבחור מה המצב");
+    if (closes && !reason) return setError("יש לבחור למה הפנייה נסגרת");
     setBusy(true);
     try {
       const when = followupDate(followup);
@@ -40,6 +45,7 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
         activityId: activity.id, activity_type: type,
         outcome: closing ? activity.outcome : isNote ? "no_change" : outcome, summary: summary.trim(),
         ...(toClosing && when ? { followup: when, replaceFollowup: true } : {}),
+        ...(closes ? { loss_reason: reason } : {}),
       } });
       if (!res) return setError("השמירה לא הגיעה לשרת. נסו שוב בעוד רגע");
       if (!res.ok) return setError(Object.values(res.errors || {})[0] || "השמירה נכשלה");
@@ -76,6 +82,7 @@ export default function ActivityEditor({ activity, opportunityId, onDone }) {
             {outcome === "come_back_later" && <ReminderButton value={followup} onChange={setFollowup} compact />}
           </div>
         )}
+        {closes && <CancelReasonSelect value={reason} onChange={setReason} />}
         <div className="flex items-center justify-end gap-1.5">
           {activity.followup_at && (
             <button type="button" disabled={busy} onClick={async () => { setBusy(true); const ok = await removeReminder(activity); setBusy(false); if (ok) onDone(); }}

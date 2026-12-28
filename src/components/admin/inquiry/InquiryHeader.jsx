@@ -34,9 +34,9 @@ export default function InquiryHeader({
   const virtual = format === "virtual";
   const PlaceIcon = virtual ? Video : MapPin;
   const place = virtual ? "הרצאה מקוונת" : String(location || "").trim();
-  // נכנסו מ״לוח הרצאות״ (?from=lectures) — החזרה היא לשם, והמסך משחזר את התצוגה, המסננים, החודש והגלילה.
+  // נכנסו מ״הרצאות״ (?from=lectures) — החזרה היא לשם, והמסך משחזר את התצוגה, המסננים, החודש והגלילה.
   const fromLectures = useSearch({ strict: false })?.from === "lectures";
-  const backLabel = fromLectures ? "חזרה ללוח ההרצאות" : "חזרה ללוח הראשי";
+  const backLabel = fromLectures ? "חזרה להרצאות" : "חזרה ללוח הראשי";
 
   const sourceTag = !source ? null : fromSite && formAnswers.length > 0 ? (
     // טופס האתר עם תשובות — התגית נלחצת ופותחת את כל התשובות בלוח צד.

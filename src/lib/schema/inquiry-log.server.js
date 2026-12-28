@@ -32,6 +32,7 @@ const FIELDS = {
   lecturer_payment_status: ["תשלום למרצה", (v) => labelOf("payment_status", v, "lecturer")],
   actual_attendees: ["משתתפים בפועל"],
   loss_reason: ["סיבת סגירה", (v) => labelOf("loss_reason", v)],
+  close_note: ["הערת סגירה"],
   not_held_reason: ["סיבה שההרצאה לא התקיימה", (v) => labelOf("not_held_reason", v)],
 };
 const NOTE_ONLY = { internal_notes: "ההערות עודכנו", client_notes: "בקשות הלקוח עודכנו" };

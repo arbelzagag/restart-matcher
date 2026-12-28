@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { adminCancelLecture } from "@/lib/inquiry-fns";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import CancelReasonSelect from "@/components/admin/CancelReasonSelect";
+import CancelReasonPicker from "@/components/admin/CancelReasonPicker";
 
 // ביטול בכל שלב — עם אישור. לפני שיבוץ: ״ביטול הפנייה״; אחרי שיבוץ: ״ביטול ההרצאה״.
 // מה קורה בפועל: הפנייה יוצאת מהלוח ונשמרת עם סיבת הביטול, בקשות הזמינות הפתוחות נסגרות,
@@ -14,6 +14,7 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
   const noun = assigned ? "ההרצאה" : "הפנייה";
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
 
@@ -21,7 +22,7 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
     setBusy(true);
     try {
       if (!reason) return;
-      const res = await adminCancelLecture({ data: { id: opportunityId, loss_reason: reason } });
+      const res = await adminCancelLecture({ data: { id: opportunityId, loss_reason: reason, note: note.trim() || undefined } });
       if (!res?.ok) return toast.error("הביטול נכשל", { description: Object.values(res?.errors || {})[0] });
       toast.success(`${noun} בוטלה`, { description: invitedCount ? invitedCount === 1 ? "נשלחה למרצה הודעה באפליקציה" : "נשלחה למרצים הודעה באפליקציה" : undefined });
       await reload();
@@ -34,14 +35,14 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
   };
 
   return (
-    <AlertDialog onOpenChange={(open) => { if (!open) setReason(""); }}>
+    <AlertDialog onOpenChange={(open) => { if (!open) { setReason(""); setNote(""); } }}>
       <AlertDialogTrigger asChild>
         <button type="button" disabled={busy} className={`inline-flex items-center gap-1.5 text-[13px] font-semibold text-destructive transition-opacity hover:opacity-70 disabled:opacity-40 ${className}`}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
           ביטול {noun}
         </button>
       </AlertDialogTrigger>
-      <AlertDialogContent dir="rtl" className="gap-6 rounded-2xl p-8 text-right sm:max-w-[560px]">
+      <AlertDialogContent dir="rtl" className="max-h-[92dvh] gap-5 overflow-y-auto rounded-2xl p-6 text-right sm:max-w-[600px] sm:p-8">
         <AlertDialogHeader className="space-y-3 text-right sm:text-right">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
@@ -50,7 +51,7 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
             <AlertDialogTitle className="text-[22px] font-bold">לבטל את {noun}?</AlertDialogTitle>
           </div>
           <AlertDialogDescription className="text-[15px] leading-relaxed">
-            {noun} תסומן כמבוטלת ותצא מהלוח הראשי. היא תישמר עם סיבת הביטול ותהיה זמינה בכרטיס הלקוח.
+            {noun} תצא מהלוח הראשי ותישמר ב״הרצאות״, תחת ״לא יצאו לפועל״. אפשר להחזיר אותה בכל רגע.
             {invitedCount
               ? invitedCount === 1
                 ? " בקשת הזמינות תיסגר, ותישלח למרצה הודעה באפליקציה על הביטול."
@@ -58,7 +59,10 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
               : " עדיין לא נשלחו בקשות זמינות למרצים."}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <CancelReasonSelect value={reason} onChange={setReason} />
+        <CancelReasonPicker value={reason} onChange={setReason} note={note} onNote={setNote} />
+        {assigned && reason === "lecturer_cancelled" && (
+          <p role="status" className="rounded-lg bg-secondary/60 px-3 py-2 text-[13.5px] text-foreground">הלקוח עדיין רוצה הרצאה? אפשר להחליף מרצה בלי לבטל: ״החלפת מרצה״, בתפריט ⋯ שליד המרצה.</p>
+        )}
         <AlertDialogFooter className="gap-2 border-t border-border pt-5 sm:justify-start">
           <AlertDialogAction onClick={cancel} disabled={!reason || busy} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">כן, לבטל</AlertDialogAction>
           <AlertDialogCancel>חזרה</AlertDialogCancel>

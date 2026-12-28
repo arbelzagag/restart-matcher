@@ -1,4 +1,5 @@
 // פונקציות שרת לעמוד הפנייה: שמירת פרטים, מעבר שלב ושליחת בקשות זמינות — הכל דרך שכבת השמירה.
+import { CLOSE_NOTE_MAX, LOSS_REASONS } from "@/lib/close-reasons";
 import { FROZEN_MARK, unfreezeChecks } from "@/lib/schema/pipeline-sync.server";
 import { makeDb } from "@/lib/schema/db.server";
 import { sendReopenedNotice } from "@/lib/schema/assignment-notice.server";
@@ -234,7 +235,8 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     id: z.string().min(1).max(64),
-    loss_reason: z.enum(["ordered_internally", "stopped_responding", "budget", "mismatch", "alternative_content", "bureaucracy", "internal_gap_restart"]),
+    loss_reason: z.enum(LOSS_REASONS),
+    note: z.string().trim().max(CLOSE_NOTE_MAX).optional(),
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
@@ -244,6 +246,7 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
     const patch = opp.sales_status === "approved"
       ? { operational_status: "cancelled", loss_reason: data.loss_reason }
       : { sales_status: "did_not_happen", operational_status: "not_started", loss_reason: data.loss_reason };
+    if (data.note) patch.close_note = data.note;
     const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true } : res;
   });
@@ -330,6 +333,7 @@ export const adminReopenInquiry = createServerFn({ method: "POST" })
     else if (opp.operational_status === "cancelled") patch = { operational_status: opp.assigned_lecturer_id ? "assigned" : "coordinating", loss_reason: null };
     else if (opp.sales_status === "did_not_happen") patch = { sales_status: opp.call_completed_at ? "in_review" : "new", loss_reason: null };
     else return fail("הפנייה לא סגורה — אין מה לפתוח מחדש");
+    if (opp.close_note) patch.close_note = null; // נשארת ביומן הפעילות
     // הסגירה סימנה את התשלומים ״לא נדרש״, והם חוזרים ל״ממתין לתשלום״. לא בהתנדבות ולא בהרצאה ללא חיוב. מה ששולם לא משתנה.
     if (patch.operational_status && opp.is_volunteer !== true) {
       if (opp.client_payment_status === "not_required" && opp.no_client_charge !== true) patch.client_payment_status = "pending";

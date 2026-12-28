@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertCircle, ArrowDownUp, CalendarCheck, Check, Loader2, Search, SearchX, UserRound, UserX, X } from "lucide-react";
+import { AlertCircle, ArrowDownUp, Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination } from "@/components/Pagination";
 import { adminLecturesArchive } from "@/lib/lectures-fns";
-import { ARCHIVE_STATUS, CANCEL_STAGES, DROP_TYPE_OPTIONS, isDroppedView, kindsForArchive } from "@/lib/lectures";
-import { DEFAULT_ARCHIVE } from "@/lib/lectures-prefs";
-import { optionsOf } from "@/lib/enum-labels";
+import { CLOSE_GROUPS, lossOptions } from "@/lib/close-reasons";
+import { DEFAULT_FILTERS } from "@/lib/lectures-prefs";
 import { cn } from "@/lib/utils";
-import InfoTip from "@/components/InfoTip";
 import LecturesList from "./LecturesList";
 
 // גודל עמוד קבוע — 25 הרצאות. כל עמוד נטען מהשרת בנפרד (בלי מגבלת 500 ובלי לטעון את כל המאגר).
 const PAGE_SIZE = 25;
 const ALL = "all";
-const REASONS = optionsOf("loss_reason");
+const GROUPS = [{ key: ALL, label: "הכול" }, ...CLOSE_GROUPS];
+// מסננים שמאחורי הכפתור ״סינון״.
+const PANEL = ["from", "to", "format", "reason", "sort"];
 const FORMATS = [
   { value: "all", label: "כל אופני ההרצאה" },
   { value: "physical", label: "פיזית" },
@@ -25,17 +25,11 @@ const SORTS = [
   { value: "asc", label: "מהישנה לחדשה" },
 ];
 
-// ארכיון ההרצאות: התקיימו ובוטלו (״לא התקיימה״ נכללת בבוטלו), ובבחירה — גם מתוכננות.
-// סינון מורחב: חיפוש (לקוח או נושא), מצב, טווח תאריכים, אופן ההרצאה, סיבת ביטול ומיון; המרצים — בסרגל העליון.
-// כל שינוי במסנן מחזיר לעמוד 1. f — מסנני הארכיון (נשמרים במצב המסך); onChange(patch).
-//
-// ״בוטלו״ מתחלק לשתי תצוגות (רצועת ״מתי בוטלו״, מופיעה רק כשבוחרים ״בוטלו״):
-//   אחרי שיבוץ — ברירת המחדל: הרצאות שבוטלו (כמו קודם).
-//   לפני שיבוץ — פניות שבוטלו לפני שנקבע להן מרצה: ״לא יצאה לפועל״ ו״בוטלה לפני שיבוץ״ (DROP_TYPES ב-lectures.server.js).
-//     בתצוגה הזו: המיון וסינון התאריכים לפי המועד המבוקש, בחירת ״סוג״ נוספת, בלי ״הצג גם מתוכננות״,
-//     וסינון המרצים שבסרגל העליון לא חל (LecturesToolbar מציג אותו כבוי עם הסבר).
-// ההסבר על שתי התצוגות — ב-tooltip על אייקון ה-info (InfoTip), כדי שהרצועה תישאר נקייה.
-export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, today, onOpen }) {
+// לשונית ״התקיימו״ או ״לא יצאו לפועל״ (tab: held / fallen). חיפוש גלוי תמיד; ב״לא יצאו לפועל״ גם קבוצות הסיבות.
+// תאריכים, אופן, סיבה ומיון — מאחורי ״סינון״, כדי שהמסך יישאר נקי. המרצים — בסרגל העליון.
+// כל שינוי במסנן מחזיר לעמוד 1. f — המסננים (נשמרים במצב המסך); onChange(patch).
+export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf, today, onOpen }) {
+  const fallen = tab === "fallen";
   const set = (patch) => onChange({ ...patch, page: patch.page ?? 1 });
   const topRef = useRef(null);
 
@@ -48,23 +42,23 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
     return () => clearTimeout(t);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dropped = isDroppedView(f);
+  const active = PANEL.filter((k) => f[k] !== DEFAULT_FILTERS[k]).length;
+  const [open, setOpen] = useState(active > 0);
   const request = {
+    tab,
     page: f.page,
     pageSize: PAGE_SIZE,
-    kinds: dropped ? ["cancelled"] : kindsForArchive(f.status, f.includePlanned),
-    lecturerIds: dropped ? [] : lecturerIds,
+    lecturerIds,
     from: f.from || undefined,
     to: f.to || undefined,
     format: f.format,
-    reasons: f.status === "cancelled" ? f.reasons : [],
+    group: fallen ? f.group : ALL,
+    reason: fallen ? f.reason : ALL,
     q: f.q.trim(),
     sort: f.sort,
-    stage: dropped ? "before" : "after",
-    dropType: dropped ? f.dropType : "all",
   };
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["lectures", "archive", request],
+    queryKey: ["lectures", "list", request],
     queryFn: () => adminLecturesArchive({ data: request }),
     placeholderData: keepPreviousData,
   });
@@ -76,12 +70,10 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
     if (data && f.page > pageCount) set({ page: pageCount });
   }, [data, pageCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtered =
-    ["q", "status", "includePlanned", "from", "to", "format", "sort", "cancelStage", "dropType"].some((k) => f[k] !== DEFAULT_ARCHIVE[k]) ||
-    f.reasons.length > 0;
-  // בתצוגת ״לפני שיבוץ״ סופרים פניות, לא הרצאות.
-  const noun = dropped ? { one: "פנייה", many: "פניות" } : { one: "הרצאה", many: "הרצאות" };
-  const clear = () => onChange(DEFAULT_ARCHIVE);
+  const filtered = active > 0 || !!f.q || f.group !== ALL;
+  const noun = fallen ? { one: "פנייה", many: "פניות" } : { one: "הרצאה", many: "הרצאות" };
+  const clear = () => onChange(DEFAULT_FILTERS);
+  const shownGroups = CLOSE_GROUPS.filter((g) => f.group === ALL || g.key === f.group);
   const goPage = (page) => {
     onChange({ page });
     topRef.current?.scrollIntoView({ block: "start" });
@@ -98,92 +90,38 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="חיפוש לקוח, נושא או מספר פנייה"
-              aria-label="חיפוש בארכיון לפי לקוח, נושא או מספר פנייה"
+              aria-label="חיפוש לפי לקוח, נושא או מספר פנייה"
               maxLength={100}
               className="h-9 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-[13.5px] outline-none focus:border-primary sm:w-72"
             />
           </div>
-          {/* בחירה ב״בוטלו״ מתחילה תמיד ב״אחרי שיבוץ״ — כמו לפני שנוספה התצוגה של ״לפני שיבוץ״. */}
-          <Chips
-            options={ARCHIVE_STATUS}
-            value={f.status}
-            onChange={(status) => set({ status, reasons: [], cancelStage: "after", dropType: "all" })}
-            label="מצב ההרצאה"
-          />
-          {/* מתג ולא מצב נוסף: מוסיף את ההרצאות המתוכננות לכל בחירה. בתצוגת ״לפני שיבוץ״ לא רלוונטי (למתוכננת יש מרצה). */}
-          {!dropped && (
-            <button
-              type="button"
-              onClick={() => set({ includePlanned: !f.includePlanned })}
-              aria-pressed={f.includePlanned}
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                f.includePlanned ? "border-[#bfe3d1] bg-[#e7f5ee] text-[#166a4b]" : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn("flex h-4 w-4 items-center justify-center rounded border", f.includePlanned ? "border-[#1a7f5a] bg-[#1a7f5a] text-white" : "border-muted-foreground/50")}
-              >
-                {f.includePlanned && <Check className="h-3 w-3" strokeWidth={3} />}
-              </span>
-              <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              הצג גם מתוכננות
-            </button>
-          )}
+          {fallen && <Chips options={GROUPS} value={f.group} onChange={(group) => set({ group, reason: ALL })} label="למה לא יצאו לפועל" />}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="lectures-filters"
+            className={cn(
+              "ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              active ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            סינון{active ? ` (${active})` : ""}
+          </button>
         </div>
 
-        {f.status === "cancelled" && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-board-line bg-board-page px-2.5 py-1.5">
-            <span id="archive-cancel-stage" className="text-[12.5px] font-bold text-board-ink">
-              מתי בוטלו
-            </span>
-            <div role="group" aria-labelledby="archive-cancel-stage" className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-0.5">
-              {CANCEL_STAGES.map(({ key, label }) => {
-                const Icon = key === "before" ? UserX : UserRound;
-                const on = f.cancelStage === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => set({ cancelStage: key, dropType: "all" })}
-                    aria-pressed={on}
-                    className={cn(
-                      "inline-flex h-[30px] items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                      on ? "bg-accent text-primary ring-1 ring-inset ring-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            <InfoTip label="הסבר: אחרי שיבוץ ולפני שיבוץ">
-              <span className="block">
-                <b>לפני שיבוץ:</b> פניות שבוטלו לפני שנקבע להן מרצה: ״לא יצאה לפועל״ ו״בוטלה לפני שיבוץ״. ממוינות לפי המועד המבוקש.
-              </span>
-              <span className="mt-1 block">
-                <b>אחרי שיבוץ:</b> הרצאות שבוטלו אחרי שנקבע להן מרצה.
-              </span>
-            </InfoTip>
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-end gap-2">
+        <div id="lectures-filters" className={cn("flex-wrap items-end gap-2", open ? "flex" : "hidden")}>
           <DateField label="מתאריך" value={f.from} max={f.to || undefined} onChange={(from) => set({ from })} />
           <DateField label="עד תאריך" value={f.to} min={f.from || undefined} onChange={(to) => set({ to })} />
           <Pick label="אופן ההרצאה" value={f.format} options={FORMATS} onChange={(format) => set({ format })} width="w-[160px]" />
-          {/* סוג הפנייה — רק בתצוגת ״לפני שיבוץ״. */}
-          {dropped && <Pick label="סוג" value={f.dropType} options={DROP_TYPE_OPTIONS} onChange={(dropType) => set({ dropType })} width="w-[170px]" />}
-          {/* סיבת ביטול קיימת רק בהרצאות שבוטלו — הבחירה מוצגת רק כשמסתכלים עליהן. */}
-          {f.status === "cancelled" && (
+          {fallen && (
             <Pick
-              label="סיבת ביטול"
-              value={f.reasons[0] || ALL}
-              options={[{ value: ALL, label: "כל הסיבות" }, ...REASONS]}
-              onChange={(v) => set({ reasons: v === ALL ? [] : [v] })}
-              width="w-[200px]"
+              label="סיבה"
+              value={f.reason}
+              options={[{ value: ALL, label: "כל הסיבות" }, ...shownGroups.flatMap(lossOptions)]}
+              onChange={(reason) => set({ reason })}
+              width="w-[210px]"
             />
           )}
           <Pick label="מיון" icon={ArrowDownUp} value={f.sort} options={SORTS} onChange={(sort) => set({ sort })} width="w-[170px]" />
@@ -202,11 +140,11 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
       <p aria-live="polite" className="flex items-center gap-1.5 px-0.5 text-[13px] text-board-muted">
         {isLoading ? (
           <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" /> טוען את הארכיון…
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" /> טוען…
           </>
         ) : isError ? (
           <>
-            <AlertCircle className="h-3.5 w-3.5 text-signal-urgent" aria-hidden="true" /> לא הצלחנו לטעון את הארכיון.
+            <AlertCircle className="h-3.5 w-3.5 text-signal-urgent" aria-hidden="true" /> לא הצלחנו לטעון את הרשימה.
             <button type="button" onClick={() => refetch()} className="font-semibold text-primary hover:underline">
               נסו שוב
             </button>
@@ -225,7 +163,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-board-muted">
             <SearchX className="h-5 w-5" aria-hidden="true" />
           </span>
-          <p className="mt-3 text-[16px] font-semibold text-board-ink">{filtered || lecturerIds.length ? `לא נמצאו ${noun.many} שמתאימות לסינון` : "עדיין אין הרצאות בארכיון"}</p>
+          <p className="mt-3 text-[16px] font-semibold text-board-ink">{filtered || lecturerIds.length ? `לא נמצאו ${noun.many} שמתאימות לסינון` : fallen ? "אין פניות שנפלו" : "עדיין אין הרצאות שהתקיימו"}</p>
           {filtered && (
             <button type="button" onClick={clear} className="btn-secondary mt-4 h-9 text-[13.5px]">
               <X className="h-4 w-4" aria-hidden="true" /> ניקוי סינון
@@ -245,7 +183,7 @@ export default function LecturesArchive({ f, onChange, lecturerIds, nameOf, toda
 function Chips({ options, value, onChange, label }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-0.5">
-      {options.map(({ key, label: text, icon: Icon }) => (
+      {options.map(({ key, label: text }) => (
         <button
           key={key}
           type="button"
@@ -256,7 +194,6 @@ function Chips({ options, value, onChange, label }) {
             value === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
           {text}
         </button>
       ))}

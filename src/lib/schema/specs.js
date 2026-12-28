@@ -82,6 +82,7 @@ export const SPECS = {
     invitation_sent: bool,
     internal_notes: s,
     loss_reason: en("loss_reason"),
+    close_note: s,
     not_held_reason: en("not_held_reason"),
     sales_status: { ...en("sales_status", true), default: "new" },
     operational_status: { ...en("operational_status", true), default: "not_started" },

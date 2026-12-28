@@ -111,8 +111,16 @@
         "mismatch",
         "alternative_content",
         "bureaucracy",
-        "internal_gap_restart"
+        "internal_gap_restart",
+        "client_cancelled",
+        "no_lecturer_found",
+        "lecturer_cancelled",
+        "opened_by_mistake"
       ]
+    },
+    "close_note": {
+      "type": "string",
+      "description": "הערה חופשית לסגירת הפנייה (לא חובה)"
     },
     "not_held_reason": {
       "type": "string",

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { adminLogActivity } from "@/lib/activity-fns";
 import { OUTCOMES, CLOSING_OUTCOMES } from "@/lib/customer-activity";
 import { useOpportunityStore } from "@/lib/opportunityStore";
+import CancelReasonSelect from "@/components/admin/CancelReasonSelect";
 import OutcomeChips from "./OutcomeChips";
 import ReminderButton, { followupDate } from "./ReminderButton";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
@@ -18,6 +19,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState("");
   const [summary, setSummary] = useState("");
+  const [reason, setReason] = useState("");
   const [followup, setFollowup] = useState(NO_FOLLOWUP);
   const [conflict, setConflict] = useState(null);
   const [error, setError] = useState("");
@@ -36,10 +38,12 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
     openComposer();
   }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => {
-    setOpen(false); setOutcome(""); setSummary(""); setFollowup(NO_FOLLOWUP); setConflict(null); setError("");
+    setOpen(false); setOutcome(""); setSummary(""); setReason(""); setFollowup(NO_FOLLOWUP); setConflict(null); setError("");
   };
   const comeBack = outcome === "come_back_later";
   const ended = stage >= 6;
+  // ״לא רלוונטי״ סוגר את הפנייה (לא אחרי שההרצאה הסתיימה) — ואז חובה סיבה.
+  const closes = outcome === "not_relevant" && !ended;
   const hint = outcome === "not_relevant"
     ? ended ? "נרשם בתיעוד בלבד · ההרצאה שהתקיימה לא משתנה" : stage >= 3 ? "הפנייה תיסגר, והמרצים שקיבלו בקשה יקבלו הודעה" : "הפנייה תיסגר"
     : comeBack
@@ -53,6 +57,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
     const text = summary.trim();
     if (!text) return setError("יש לכתוב את העדכון");
     if (!outcome) return setError("יש לבחור מה המצב עכשיו");
+    if (closes && !reason) return setError("יש לבחור למה הפנייה נסגרת");
     const when = followupDate(followup);
     const sendFollowup = !!when && mode !== "keep";
     if (sendFollowup && activeFollowup && mode !== "replace" && !comeBack) return setConflict(activeFollowup);
@@ -62,6 +67,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
         id: opportunityId, activity_type: "phone", outcome, summary: text,
         followup: sendFollowup ? { ...when, action: text.slice(0, 300) } : undefined,
         replaceFollowup: mode === "replace",
+        ...(closes ? { loss_reason: reason } : {}),
       } });
       if (!res) return setError("השמירה לא הגיעה לשרת. נסו שוב בעוד רגע");
       if (res.conflict) return setConflict(res.conflict);
@@ -112,6 +118,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
               <OutcomeChips options={outcomes} value={outcome} onChange={chooseOutcome} />
               <ReminderButton value={followup} onChange={setFollowup} compact />
             </div>
+            {closes && <CancelReasonSelect value={reason} onChange={setReason} />}
             <div className="flex items-center justify-end gap-1.5">
             <button type="button" disabled={busy} onClick={close} className="btn-ghost !h-8 !px-3 !text-[13px]">ביטול</button>
             <button type="button" disabled={busy} onClick={() => submit()} className="btn-primary !h-8 !px-4 !text-[13px]">

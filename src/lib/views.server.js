@@ -222,6 +222,7 @@ export async function listOpportunityViews(service, query = {}) {
       salesStatus: o.sales_status,
       lossReason: o.loss_reason || "",
       notHeldReason: o.not_held_reason || "",
+      closeNote: o.close_note || "",
       opStatus: o.operational_status,
       lecturer: o.assigned_lecturer_id || "",
       preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],

@@ -2,8 +2,8 @@ import { LayoutDashboard, Users, Inbox, Presentation, User, CalendarDays, Calend
 
 export const adminNav = () => [
   { to: "/dashboard", label: "לוח ראשי", icon: LayoutDashboard },
-  // יומן חודשי של ההרצאות וארכיון (התקיימו ובוטלו). הלוח הראשי נשאר לפניות שבטיפול.
-  { to: "/lectures", label: "לוח הרצאות", icon: CalendarRange },
+  // יומן חודשי, הרצאות שהתקיימו וכל מה שלא יצא לפועל. הלוח הראשי נשאר לפניות שבטיפול.
+  { to: "/lectures", label: "הרצאות", icon: CalendarRange },
   { to: "/come-back", label: "מעקב לקוחות", icon: Undo2 },
   { to: "/accounts", label: "לקוחות", icon: Building2 },
   // badgeKey: מונה מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו (AppLayout ממלא אותו; אין שינויים — אין מונה).

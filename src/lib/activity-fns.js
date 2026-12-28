@@ -7,6 +7,7 @@ import { saveRecord } from "@/lib/schema/writer.server";
 import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
 import { isSystemNote } from "@/lib/system-notes";
+import { LOSS_REASONS } from "@/lib/close-reasons";
 
 // מי ערך תיעוד ומתי — נרשם ביומן הפנייה (InquiryLog), בלי שדה חדש בנתונים.
 // הטקסט מזהה את התיעוד לפי מועד היצירה שלו: ״נערך תיעוד מ-24/12/2026 12:17״.
@@ -69,12 +70,14 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
 const endedOf = (opp) => ["completed", "not_held"].includes(opp.operational_status);
 
 // בדיקה לפני השמירה: { ok:false, … } כשאי אפשר, אחרת null.
-function outcomeBlock(opp, outcome, type, followupAt, replace) {
+function outcomeBlock(opp, outcome, type, followupAt, replace, reason) {
   const comeBack = outcome === "come_back_later" && type !== "internal_note";
   const notRelevant = outcome === "not_relevant" && type !== "internal_note";
   const ended = endedOf(opp);
   const closed = opp.sales_status === "did_not_happen" || opp.operational_status === "cancelled";
   if ((comeBack || notRelevant) && closed) return { ok: false, errors: { outcome: "הפנייה כבר סגורה" } };
+  // ״לא רלוונטי״ סוגר את הפנייה — והסיבה האמיתית חייבת להישמר.
+  if (notRelevant && !ended && !reason) return { ok: false, errors: { reason: "יש לבחור למה הפנייה נסגרת" } };
   // מרצה משובץ: דחייה משחררת אותו, וזה נעשה בחלון ״ביטול השיבוץ״ — שם נכתבת ההודעה אליו.
   if (comeBack && !ended && opp.operational_status === "assigned" && opp.assigned_lecturer_id) {
     return { ok: false, errors: { outcome: "יש מרצה משובץ. כדי לדחות, קודם בטלו את השיבוץ (⋯ ליד המרצה), ואז תעדו ״לחזור מאוחר יותר״" } };
@@ -88,15 +91,15 @@ function outcomeBlock(opp, outcome, type, followupAt, replace) {
 }
 
 // אחרי שהתיעוד נשמר: סגירה, דחייה או תזכורת — לפי המצב והשלב.
-async function applyOutcome(save, opp, outcome, type, followupAt, action) {
+async function applyOutcome(save, opp, outcome, type, followupAt, action, reason) {
   const comeBack = outcome === "come_back_later" && type !== "internal_note";
   const notRelevant = outcome === "not_relevant" && type !== "internal_note";
   const ended = endedOf(opp);
   if (notRelevant && !ended) {
-    // נסגרת כמו ״ביטול הפנייה״ (הסיבה ״אי התאמה״). אחרי שליחה למרצים — ההרצאה מבוטלת, והמרצים מקבלים את הודעות הביטול הרגילות.
+    // נסגרת כמו ״ביטול הפנייה״ (עם הסיבה שנבחרה). אחרי שליחה למרצים — ההרצאה מבוטלת, והמרצים מקבלים את הודעות הביטול הרגילות.
     const patch = opp.sales_status === "approved"
-      ? { operational_status: "cancelled", loss_reason: "mismatch", next_followup_at: null, next_action: null }
-      : { sales_status: "did_not_happen", operational_status: "not_started", loss_reason: "mismatch", next_followup_at: null, next_action: null };
+      ? { operational_status: "cancelled", loss_reason: reason, next_followup_at: null, next_action: null }
+      : { sales_status: "did_not_happen", operational_status: "not_started", loss_reason: reason, next_followup_at: null, next_action: null };
     const c = await save("Opportunity", opp.id, patch);
     return c.ok ? { ok: true } : { ok: false, saved: true, errors: { _form: c.errors?._form || "התיעוד נשמר, אך הפנייה לא נסגרה" } };
   }
@@ -126,12 +129,14 @@ export const adminLogActivity = createServerFn({ method: "POST" })
       action: z.string().trim().min(1).max(300),
     }).optional(),
     replaceFollowup: z.boolean().optional(),
+    // חובה כש״לא רלוונטי״ סוגר את הפנייה (outcomeBlock).
+    loss_reason: z.enum(LOSS_REASONS).optional(),
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const opp = await service.entities.Opportunity.get(data.id);
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
-    const block = outcomeBlock(opp, data.outcome, data.activity_type, followupAt, data.replaceFollowup);
+    const block = outcomeBlock(opp, data.outcome, data.activity_type, followupAt, data.replaceFollowup, data.loss_reason);
     if (block) return block;
     const res = await save("CustomerActivity", undefined, {
       opportunity_id: opp.id,
@@ -144,7 +149,7 @@ export const adminLogActivity = createServerFn({ method: "POST" })
       followup_action: data.followup?.action || null,
     });
     if (!res.ok) return res;
-    return applyOutcome(save, opp, data.outcome, data.activity_type, followupAt, data.followup?.action);
+    return applyOutcome(save, opp, data.outcome, data.activity_type, followupAt, data.followup?.action, data.loss_reason);
   });
 
 // תיקון תיעוד שנשמר: התוכן, סוג הפעילות והמצב. סגירה או דחייה אינן משתנות כאן, כי הן הוציאו את הפנייה מהלוח.
@@ -159,20 +164,22 @@ export const adminEditActivity = createServerFn({ method: "POST" })
     // מעבר ל״לחזור מאוחר יותר״ בעריכה — חובה מועד חזרה.
     followup: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).optional(),
     replaceFollowup: z.boolean().optional(),
+    // חובה כש״לא רלוונטי״ סוגר את הפנייה (outcomeBlock).
+    loss_reason: z.enum(LOSS_REASONS).optional(),
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const a = await service.entities.CustomerActivity.get(data.activityId);
     const wasClosing = CLOSING.includes(a.outcome) && a.activity_type !== "internal_note";
     if (wasClosing && (data.outcome !== a.outcome || data.activity_type === "internal_note")) {
-      return { ok: false, errors: { outcome: "הפנייה נסגרה או נדחתה בתיעוד הזה. כדי להחזיר אותה — ״פתיחה מחדש״ או ״החזרה ללוח״" } };
+      return { ok: false, errors: { outcome: "הפנייה נסגרה או נדחתה בתיעוד הזה. כדי להחזיר אותה — ״החזרת הפנייה״ או ״החזרה ללוח״" } };
     }
     // מעבר בעריכה ל״לא רלוונטי״ / ״לחזור מאוחר יותר״ — אותן בדיקות ואותה השפעה כמו בתיעוד חדש.
     const toClosing = !wasClosing && CLOSING.includes(data.outcome) && data.activity_type !== "internal_note";
     const opp = toClosing ? await service.entities.Opportunity.get(a.opportunity_id) : null;
     const followupAt = data.followup ? `${data.followup.date}T${data.followup.time}:00` : null;
     if (toClosing) {
-      const block = outcomeBlock(opp, data.outcome, data.activity_type, followupAt, data.replaceFollowup);
+      const block = outcomeBlock(opp, data.outcome, data.activity_type, followupAt, data.replaceFollowup, data.loss_reason);
       if (block) return block;
     }
     const res = await save("CustomerActivity", a.id, {
@@ -183,7 +190,7 @@ export const adminEditActivity = createServerFn({ method: "POST" })
     });
     if (!res.ok) return res;
     if (toClosing) {
-      const applied = await applyOutcome(save, opp, data.outcome, data.activity_type, followupAt, data.summary.slice(0, 300));
+      const applied = await applyOutcome(save, opp, data.outcome, data.activity_type, followupAt, data.summary.slice(0, 300), data.loss_reason);
       if (!applied.ok) return applied;
     }
     try {

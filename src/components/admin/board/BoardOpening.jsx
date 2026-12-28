@@ -35,7 +35,7 @@ export default function BoardOpening({ opps, lecturerOf, month, tiles }) {
         <div className="board-lane-head gap-3">
           <h2 id="open-week" className={`${HEAD} col-start-2 row-start-1 text-center`}>{view === "week" ? "השבוע" : monthName()}</h2>
           <ViewSwitch view={view} setView={setView} />
-          <Link to="/lectures" className={`${LINK} col-start-3 row-start-1 justify-self-end`}>ללוח ההרצאות</Link>
+          <Link to="/lectures" className={`${LINK} col-start-3 row-start-1 justify-self-end`}>לכל ההרצאות</Link>
         </div>
         {view === "month" ? (
           <>

@@ -95,8 +95,8 @@ export default function BoardLane({ lane, items, tone, expanded, onToggle, lectu
               <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
             </button>
           )}
-          {/* המאגר המלא — בארכיון של ״לוח הרצאות״, מסונן ל״התקיימו״. */}
-          {lane.history && <Link to="/lectures" search={{ status: "held" }} aria-label="לארכיון ההרצאות שהתקיימו" className={LINK}>לארכיון ←</Link>}
+          {/* המאגר המלא — במסך ״הרצאות״, בלשונית ״התקיימו״. */}
+          {lane.history && <Link to="/lectures" search={{ status: "held" }} aria-label="לכל ההרצאות שהתקיימו" className={LINK}>לכל ההרצאות ←</Link>}
         </div>
       )}
     </div>

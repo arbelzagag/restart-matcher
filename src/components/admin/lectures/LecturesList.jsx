@@ -1,9 +1,9 @@
 import { groupByMonth } from "@/lib/lectures";
 import LectureRow from "./LectureRow";
 
-// רשימת הארכיון: עמוד אחד מהשרת, כבר ממוין לפי מועד ההרצאה, מקובץ לפי חודש.
+// עמוד אחד מהשרת, כבר ממוין לפי מועד ההרצאה, מקובץ לפי חודש.
 // מבנה כותרות (h3) ורשימות (ul) לקוראי מסך.
-// noun — מה סופרים בכותרת החודש: הרצאות, או פניות (בתצוגת ״לפני שיבוץ״).
+// noun — מה סופרים בכותרת החודש: הרצאות, או פניות (ב״לא יצאו לפועל״).
 export default function LecturesList({ items, nameOf, today, onOpen, noun = { one: "הרצאה", many: "הרצאות" } }) {
   return (
     <div className="flex flex-col gap-4">
