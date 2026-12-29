@@ -147,7 +147,13 @@ export const PROCESS = {
 
   // פרטי תשלום בכרטיס מרצה — ניתנים לעריכה רק על ידי המרצה עצמו (actor.lecturerId === id) או מערכת.
   // האדמין יכול לצפות אך לא לשנות אותם.
-  async Lecturer({ err, changed, id, actor }) {
+  async Lecturer({ rec, before, err, changed, id, actor }) {
+    // החשבון המקושר קובע מי נכנס לכרטיס (כולל פרטי הבנק). הוא נקבע רק בשיוך הראשון לפי מייל מאומת,
+    // על ידי המשתמש עצמו. מנהל לא משנה ולא מנתק אותו מהאפליקציה — רק בלוח הבקרה של Base44.
+    const selfLink = !actor.isAdmin && actor.lecturerId === id && rec.user_id === actor.userId && isEmpty(before.user_id);
+    if (changed("user_id") && !selfLink)
+      err("user_id", "החשבון המקושר נקבע אוטומטית לפי המייל המאומת של המרצה, ואי אפשר לשנות אותו מכאן");
+
     const PAYMENT = [
       "account_holder", "bank_name", "bank_branch", "bank_branch_name",
       "bank_account_number", "invoice_type", "invoice_name", "business_id",

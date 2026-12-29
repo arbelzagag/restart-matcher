@@ -2,14 +2,12 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { useServerFn } from "@tanstack/react-start";
 import { lecturerById } from "@/lib/live-data";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
 import { LecturerProfileEdit } from "@/components/admin/LecturerProfileEdit";
-import { BankRequestStatusBadge } from "@/components/admin/BankUpdateRequestSection";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, LECTURER_STAGES, toLabel, toLabels } from "@/lib/lecturer-enums";
-import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
+import { adminSaveRecord } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
@@ -30,8 +28,6 @@ export function AdminLecturerProfile({ lecturerId, from }) {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
-  const [bankRequests, setBankRequests] = useState([]);
-  const loadBankRequests = useServerFn(adminLoadBankRequests);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -45,18 +41,7 @@ export function AdminLecturerProfile({ lecturerId, from }) {
     }
   }, [lecturerId]);
 
-  const reloadBankRequests = useCallback(async () => {
-    if (!record?.id) return;
-    try {
-      const rows = await loadBankRequests({ data: { lecturer_id: record.id } });
-      setBankRequests(rows || []);
-    } catch {
-      setBankRequests([]);
-    }
-  }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => { reload(); }, [reload]);
-  useEffect(() => { reloadBankRequests(); }, [reloadBankRequests]);
 
   // סנכרון בזמן-אמת: עדכון הרשומה מהמרצה מרענן את התיק. בזמן עריכה הטופס מחזיק מצב משלו ואינו נדרס.
   useEffect(() => {
@@ -67,8 +52,6 @@ export function AdminLecturerProfile({ lecturerId, from }) {
     });
     return () => { if (typeof unsubscribe === "function") unsubscribe(); };
   }, [lecturerId]);
-
-  const pendingBankRequest = bankRequests.find((r) => r.request_status === "pending");
 
   // כל שמירה עוברת בשרת דרך שכבת האכיפה; שגיאות חוזרות לפי שדה.
   const handleSave = async (patch) => {
@@ -176,11 +159,6 @@ export function AdminLecturerProfile({ lecturerId, from }) {
 
           {/* פרטי תשלום וחשבונית — כרטיס מלא */}
           <InfoCard icon={Banknote} title="פרטי תשלום וחשבונית" delay="d2">
-            {pendingBankRequest && (
-              <div className="mb-4">
-                <BankRequestStatusBadge request={pendingBankRequest} />
-              </div>
-            )}
             <div className="grid gap-x-8 md:grid-cols-2">
               <Field label="בעל החשבון" value={record.account_holder} />
               <Field label="בנק" value={record.bank_name} />

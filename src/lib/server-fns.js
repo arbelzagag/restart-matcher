@@ -42,7 +42,7 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
     const row = await service.entities.AvailabilityCheck.get(data.id);
     if (!me || row.lecturer_id !== me.id) throw new Error("forbidden");
     // מועד התשובה מתעדכן אוטומטית בשכבת האכיפה.
-    return saveRecord({
+    const res = await saveRecord({
       service,
       entity: "AvailabilityCheck",
       id: data.id,
@@ -57,6 +57,8 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
       },
       actor: actorFor(context, me),
     });
+    // לא מחזירים את רשומת הבקשה: יש בה את הסכום המוצע, שהמרצה לא אמור לראות.
+    return res.ok ? { ok: true, record: { id: data.id } } : res;
   });
 
 // שמירת פרטי המרצה ברשומת ה-Lecturer המרכזית.
@@ -196,7 +198,6 @@ export const saveMyLecturerProfessional = createServerFn({ method: "POST" })
   });
 
 // פרטי תשלום נשמרים ישירות על ידי המרצה (saveMyLecturerPayment, למעלה), והצוות מקבל על כך התראה.
-// decideMyBankUpdate (למטה) שייך למנגנון ישן של בקשת עדכון מהצוות שהמרצה מאשר — הממשק שלו לא מוצג כרגע באף מסך.
 
 // רשימת סניפי הבנקים הרשמית — מאגר המידע הממשלתי של בנק ישראל (data.gov.il).
 const BRANCHES_RESOURCE = "2202bada-4baf-45f5-aa61-8c5bad9646d3";
@@ -262,59 +263,6 @@ export const dismissMyNotification = createServerFn({ method: "POST" })
     const row = await service.entities.LecturerNotification.get(data.id);
     if (!me || row.lecturer_id !== me.id) throw new Error("forbidden");
     return saveRecord({ service, entity: "LecturerNotification", id: data.id, data: { read_at: new Date().toISOString() }, actor: actorFor(context, me) });
-  });
-
-// בקשות עדכון הבנק של המרצה המחובר — כדי שרואה ומאשר/דוחה.
-export const listMyBankUpdateRequests = createServerFn({ method: "GET" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => {
-    const me = await findMyLecturer(context);
-    if (!me) return [];
-    const rows = await context.getBase44().asServiceRole.entities.BankUpdateRequest.filter(
-      { lecturer_id: me.id },
-      { sort: "-created_date", limit: 10 }
-    );
-    return Array.isArray(rows) ? rows : rows?.items || [];
-  });
-
-// החלטת המרצה על בקשת עדכון בנק — אישור כותב את הפרטים לרשומתו, דחייה משאירה הכל כמו שהיה.
-export const decideMyBankUpdate = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ request_id: z.string().min(1).max(64), decision: z.enum(["approved", "rejected"]) }))
-  .handler(async ({ data, context }) => {
-    const me = await findMyLecturer(context);
-    const service = context.getBase44().asServiceRole;
-    const req = await service.entities.BankUpdateRequest.get(data.request_id);
-    if (!me || req.lecturer_id !== me.id) throw new Error("forbidden");
-    if (req.request_status !== "pending") return { ok: false, errors: { _form: "הבקשה כבר טופלה" } };
-
-    const now = new Date().toISOString();
-    if (data.decision === "approved") {
-      const res = await saveRecord({
-        service,
-        entity: "Lecturer",
-        id: me.id,
-        data: {
-          account_holder: req.account_holder,
-          bank_name: req.bank_name,
-          bank_branch: req.bank_branch,
-          bank_branch_name: req.bank_branch_name,
-          bank_account_number: req.bank_account_number,
-          invoice_type: req.invoice_type,
-          invoice_name: req.invoice_name,
-          business_id: req.business_id,
-        },
-        actor: { userId: context.user.id, lecturerId: me.id },
-      });
-      if (!res.ok) return res;
-    }
-    return saveRecord({
-      service,
-      entity: "BankUpdateRequest",
-      id: data.request_id,
-      data: { request_status: data.decision, decided_at: now },
-      actor: { userId: context.user.id, lecturerId: me.id },
-    });
   });
 
 export const listIsraeliBanks = createServerFn({ method: "GET" }).handler(async () => {
