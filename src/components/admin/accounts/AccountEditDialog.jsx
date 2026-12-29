@@ -9,7 +9,7 @@ import { optionsOf, labelOf } from "@/lib/enum-labels";
 import { COUNTRY_CODES, validateEmail, validatePhone, validateWebsite, normalizeWebsite, splitPhone, joinPhone } from "@/lib/account-validation";
 import { toast } from "sonner";
 
-const TEXT_FIELDS = ["account_name", "address", "registration_number", "website_domain"];
+const TEXT_FIELDS = ["account_name", "email", "address", "registration_number", "website_domain"];
 
 export function AccountEditDialog({ open, onClose, account, onSaved }) {
   const [form, setForm] = useState(null);
