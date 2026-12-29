@@ -4,12 +4,14 @@ import { base44 } from "@/api/base44Client";
 import { adminSaveRecord } from "@/lib/data-fns";
 import { toOpportunityData, formErrorsOf } from "@/lib/new-inquiry";
 import { isIndividual } from "@/lib/inquiry";
+import { adminCreateFromMondayItem } from "@/lib/monday-auto-fns";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const save = (entity, data) => adminSaveRecord({ data: { entity, data } });
 const fail = (title, res) => ({ ok: false, title, fieldErrors: formErrorsOf(res.errors) });
 
-export async function createInquiry({ form, complete, selectedAccountId, selectedContactId, phoneMatch, extra = {} }) {
+// monday ({ board, itemId, origin }): פנייה שנפתחה מפריט ב-Monday ("צור באפליקציה", החלטה 18) — הפריט מקושר לפנייה.
+export async function createInquiry({ form, complete, selectedAccountId, selectedContactId, phoneMatch, extra = {}, monday = null }) {
   const individual = isIndividual(form);
   const phone = form.phone.trim() || undefined;
   const email = form.email?.trim() || undefined;
@@ -48,11 +50,13 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
 
   const requester = { requester_name: form.contactName.trim() || undefined, requester_phone: phone, requester_email: email };
   if (contactId && !isCurrent) Object.assign(requester, { contact_review_needed: true, contact_review_note: "איש הקשר משויך כרגע ללקוח אחר" });
-  const res = await save("Opportunity", { ...toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }), ...requester, ...extra });
+  const opportunity = { ...toOpportunityData(form, { accountId, contactId: isCurrent ? contactId : null, complete }), ...requester, ...extra };
+  const res = monday ? await adminCreateFromMondayItem({ data: { ...monday, data: opportunity } }) : await save("Opportunity", opportunity);
   if (!res.ok) return fail("הפנייה לא נשמרה", res);
+  const linked = monday ? { monday: res.monday } : {};
   for (const value_id of form.valueIds || []) {
     const link = await save("OpportunityValue", { opportunity_id: res.record.id, value_id });
-    if (!link.ok) return { ok: true, opportunityId: res.record.id, accountId, warning: "חלק מהערכים לא נשמרו" };
+    if (!link.ok) return { ok: true, opportunityId: res.record.id, accountId, warning: "חלק מהערכים לא נשמרו", ...linked };
   }
-  return { ok: true, opportunityId: res.record.id, accountId };
+  return { ok: true, opportunityId: res.record.id, accountId, ...linked };
 }

@@ -12,6 +12,9 @@ import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 import { mondayLinks } from "@/lib/monday/open.server";
 import { ROUTINE_HOLDS } from "@/lib/monday/sync/hold-text";
+import { MONDAY_CREATE_FROM_ITEM } from "@/lib/monday/sync/config";
+import { claimItem, itemDraft, unlinkedItems } from "@/lib/monday/sync/from-item.server";
+import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 
@@ -134,3 +137,43 @@ export const mondayRecordLinks = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ entity: z.enum(Object.keys(RECORD_BOARDS)), id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }))
   .handler(async ({ context, data }) => ({ links: await mondayLinks(adminService(context), data.entity, data.id) }));
+
+// ── פנייה מפריט ב-Monday ("צור באפליקציה", שלב 2, החלטה 18). למנהל בלבד. ──
+const FromBoard = z.enum(MONDAY_CREATE_FROM_ITEM.boards.length ? MONDAY_CREATE_FROM_ITEM.boards : ["sales"]);
+const ItemId = z.string().regex(/^\d{1,20}$/);
+
+// הפריטים הלא מקושרים בבורד (רשימת "פריטים חדשים מ-Monday"). קריאה בלבד.
+export const mondayUnlinkedItems = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ board: FromBoard }))
+  .handler(async ({ context, data }) => unlinkedItems(adminService(context), data.board));
+
+// טיוטת הטופס "פנייה חדשה" מפריט לא מקושר. קריאה בלבד.
+export const mondayItemDraft = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ board: FromBoard, itemId: ItemId }))
+  .handler(async ({ context, data }) => {
+    adminService(context);
+    return itemDraft(data.board, data.itemId);
+  });
+
+// שמירת הפנייה שנפתחה מהפריט: כמו adminSaveRecord (יצירה, כל הכללים), והסנכרון בשמירה מעוכב (mondayHold) עד שהפריט
+// מקושר לרשומה החדשה — כך הסנכרון לא יוצר פריט נוסף. קישור שנכשל: הסנכרון ממשיך כרגיל (נוצר פריט), והסיבה חוזרת.
+export const adminCreateFromMondayItem = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ board: FromBoard, itemId: ItemId, origin: z.string().max(200), data: z.record(z.string(), z.any()) }))
+  .handler(async ({ context, data }) => {
+    const service = adminService(context);
+    const hold = [];
+    const res = await saveRecord({ service, entity: "Opportunity", data: data.data, mode: "app", actor: { userId: context.user.id, isAdmin: true }, mondayHold: hold });
+    let monday = null;
+    try {
+      if (res.ok && res.record?.id) monday = await claimItem(service, data.board, String(res.record.id), data.itemId, data.origin);
+    } catch (error) {
+      monday = { ok: false, error: String(error?.message || error).slice(0, 300) };
+    } finally {
+      await releaseMondaySync(service, hold);
+    }
+    return { ...res, monday };
+  });
+

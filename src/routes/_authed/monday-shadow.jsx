@@ -6,6 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
 import { DeleteCheckCard } from "@/components/admin/DeleteCheckCard";
+import { MondayFromItemsCard } from "@/components/admin/MondayFromItemsCard";
 import { MondayLinkCard } from "@/components/admin/MondayLinkCard";
 import { MondayPullCard } from "@/components/admin/MondayPullCard";
 import { MondayPushCard } from "@/components/admin/MondayPushCard";
@@ -25,6 +26,7 @@ function MondayShadowPage() {
   return (
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       <MondayShadowView />
+      <MondayFromItemsCard />
       <MondayLinkCard />
       <MondayPushCard />
       <MondayPullCard />
