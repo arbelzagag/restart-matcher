@@ -36,9 +36,15 @@ function indexRows(rows) {
   const newest = (a, b) => (String(a.synced_at || a.error_at || "") >= String(b.synced_at || b.error_at || "") ? a : b);
   for (const row of rows) {
     const item = String(row.item_id || "");
-    if (!item) {
-      // רשומה שעוד אין לה פריט (למשל יצירה שנכשלה): רק השגיאה.
-      byRecord.set(String(row.record_id), row);
+    // שורה שלא סונכרנה אף פעם (בלי synced_at) היא שורת שגיאה בלבד, גם כשיש בה פריט: למשל פריט תואם שעוד לא מקושר.
+    // היא לא זוג מקושר — אחרת הסנכרון הבא חושב שהקישור אבד ("נמחק"), ולא נוצר פריט (באג 29.12).
+    if (!item || !row.synced_at) {
+      // רשומה שעוד אין לה פריט מקושר (יצירה שנכשלה, פריט תואם לא מקושר): רק השגיאה. כמה שורות — נשארת העדכנית.
+      const record = String(row.record_id);
+      const prev = byRecord.get(record);
+      const keep = prev ? newest(prev, row) : row;
+      if (prev) extra.push(keep === prev ? row : prev);
+      byRecord.set(record, keep);
       continue;
     }
     const prev = byItem.get(item);
