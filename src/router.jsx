@@ -1,3 +1,4 @@
+// הערת בדיקה (29.12.2026): בדיקת דחיפה לבראנץ׳, אפשר למחוק
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { routeTree } from "./routeTree.gen";
