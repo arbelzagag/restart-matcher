@@ -125,6 +125,23 @@ export const GROUP_FIELD = "_group";
 // "סטטוס סנכרון" נרשם בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
 export const STATUS_FIELD = "_sync_status";
 
+// כפילות (שלב 2, החלטה 2): כמה פריטים מקושרים בעמודת base44 לאותה רשומה (למשל פריט ששוכפל ב-Monday).
+// המקורי הוא הפריט שבזיכרון הסנכרון של הרשומה; כל השאר — העתקים, שמתנתקים. בלי מקורי אחד ודאי — לא נוגעים (התנגשות).
+export function copiesOf(report, memory) {
+  const byRecord = new Map();
+  for (const r of report?.rows || []) {
+    if (r.kind !== "conflict" || r.match !== "link" || !r.base44Id) continue;
+    byRecord.set(r.base44Id, [...(byRecord.get(r.base44Id) || []), String(r.mondayItemId)]);
+  }
+  const out = [];
+  for (const [recordId, items] of byRecord) {
+    const original = items.filter((id) => memory?.get(id)?.r === recordId);
+    if (original.length !== 1) continue;
+    for (const id of items) if (id !== original[0]) out.push({ itemId: id, recordId, original: original[0] });
+  }
+  return out;
+}
+
 // "סטטוס סנכרון" של זוג מקושר, או null כשאין מה לכתוב. status: { column, label, labels, active (Set), errorReasons (Set) }.
 // errors: סיבות שבגללן שדה לא ייכתב ל-Monday (מוחזק, או ייפסל בכתיבה).
 function statusPush(status, item, errors) {

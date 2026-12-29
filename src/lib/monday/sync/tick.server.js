@@ -102,7 +102,8 @@ export async function syncChangedItems(service, t, store, itemIds, { full = fals
       out.full = true;
       res = await syncBoard(service, t.key, { creates: false, started });
     } else if (ids.length) {
-      res = await syncRecords(service, t.key, ids, { pull: true, creates: false, started });
+      // הפריטים שהשתנו נקראים יחד עם הפריטים שבזיכרון — כך העתק של פריט מקושר (החלטה 2) מזוהה ומתנתק.
+      res = await syncRecords(service, t.key, ids, { pull: true, creates: false, started, items: [...byItem.keys()] });
     }
   }
   const writes = [];

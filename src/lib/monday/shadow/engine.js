@@ -120,6 +120,18 @@ export function runShadow({ spec, items, records, ctx = {} }) {
 
   const candidates = read.map((m) => ({ m, hit: find(m) }));
   const claims = countBy(candidates.filter((c) => c.hit), (c) => String(c.hit.record.id));
+  // קישור בעמודת base44 גובר (שלב 2, החלטה 2): כשפריט אחד בדיוק מקושר לרשומה, פריט אחר שמתאים לה רק לפי מפתח
+  // (מייל, שם — למשל העתק שהקישור שלו נותק) לא מקושר, ולא שובר את הזוג. כמה פריטים מקושרים לאותה רשומה — התנגשות, כמו קודם.
+  const linkClaims = countBy(candidates.filter((c) => c.hit?.by === "link"), (c) => String(c.hit.record.id));
+  for (const c of candidates) {
+    const id = c.hit ? String(c.hit.record.id) : null;
+    if (id && c.hit.by !== "link" && linkClaims[id] === 1) {
+      c.m.problems.push({ code: "duplicate_of_linked", base44Id: id });
+      c.m.dupOfLinked = id;
+      claims[id] -= 1;
+      c.hit = null;
+    }
+  }
   const used = new Set();
   const rows = [];
 
@@ -152,7 +164,7 @@ export function runShadow({ spec, items, records, ctx = {} }) {
     // רק ב-Monday: נוצרת רשומה ב-Base44 רק אם יש את שדות החובה, אם הסטטוס מאפשר,
     // ואם הפריט לא מתאים לכמה רשומות קיימות (אחרת הייתה נוצרת עוד כפילות).
     const rule = spec.createRule ? spec.createRule(m, ctx) : { missing: [] };
-    const create = !rule.missing?.length && !rule.blocked && !m.ambiguous;
+    const create = !rule.missing?.length && !rule.blocked && !m.ambiguous && !m.dupOfLinked;
     const problems = [...base.problems];
     if (m.ambiguous) problems.push({ code: "ambiguous_match", by: m.ambiguous.by, ids: m.ambiguous.ids, urls: m.ambiguous.ids.map(urlOf) });
     if (rule.missing?.length) problems.push({ code: "missing_required", fields: rule.missing });

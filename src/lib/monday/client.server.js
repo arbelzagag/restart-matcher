@@ -338,6 +338,21 @@ function assertLinkValue(board, values) {
   if (!/^https:\/\/[^\s]+$/.test(String(link?.url ?? ""))) throw Object.assign(new Error("כתובת קישור לא תקינה"), { status: 400 });
 }
 
+// שלב 2, כפילות (החלטה 2): ניתוק העתק של פריט מקושר. רק שתי עמודות: עמודת base44 מתרוקנת (null — לפי התיעוד של
+// עמודת link), ו"סטטוס סנכרון" ← statusLabel (אם נשלח ויש לבורד עמודה כזו). שום עמודה אחרת לא נכתבת.
+export async function pushUnlinkItem(boardId, itemId, statusLabel = null) {
+  const target = MONDAY_PUSH.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
+  if (!target) throw Object.assign(new Error("אסור לכתוב לבורד הזה"), { status: 403 });
+  const values = { [target.linkColumn]: null, ...(statusLabel && target.statusColumn ? { [target.statusColumn]: { label: String(statusLabel) } } : {}) };
+  const board = pushBoard(boardId, Object.keys(values));
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  const data = await request(PUSH_UPDATE, { board: board.boardId, item, values: JSON.stringify(values) });
+  const written = String(data?.change_multiple_column_values?.id ?? "");
+  if (written !== item) throw new Error("Monday לא אישר את הכתיבה");
+  return written;
+}
+
 export async function pushUpdateItem(boardId, itemId, values) {
   const board = pushBoard(boardId, Object.keys(values || {}));
   const item = String(itemId ?? "");

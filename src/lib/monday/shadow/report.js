@@ -65,6 +65,7 @@ export const PROBLEM_LABELS = {
   value_no_label: "ערך ב-Base44 בלי תווית פעילה באותו שם ב-Monday, ולכן לא ייכתב",
   link_missing_record: "עמודת base44 מצביעה על רשומה שלא קיימת",
   duplicate_match: "כמה פריטים ב-Monday מתאימים לאותה רשומה, ולכן אף אחד לא קושר",
+  duplicate_of_linked: "מתאים לרשומה שכבר מקושרת לפריט אחר (כנראה העתק), ולכן לא קושר ולא נפתחת רשומה חדשה",
   missing_required: "חסרים שדות חובה",
   needs_confirmation: "התאמה לא ודאית: הסנכרון רק מציע לקשר, ומישהו צריך לאשר",
   status_needs_base44: "הסטטוס תלוי בלוגיקה של Base44, ולכן לא נפתחת ממנו רשומה",

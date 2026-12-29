@@ -97,6 +97,11 @@ function itemResults(entry, itemIds, done) {
       out.set(itemId, { ...base, recordId, status: "unchanged", note: STATUS_NOTE.unchanged });
       continue;
     }
+    // העתק של פריט מקושר (החלטה 2): הקישור שלו נותק בסנכרון הזה.
+    if ((done.res?.copies || []).some((c) => String(c.itemId) === itemId && c.status === "unlinked")) {
+      out.set(itemId, { ...base, recordId, status: "copy_unlinked", note: "העתק של פריט מקושר: הקישור שלו נותק, והוא לא מקושר" });
+      continue;
+    }
     // הרשומה מסונכרנת עם פריט אחר (למשל העתק של פריט, שהעתיק גם את הקישור): הפריט הזה לא סונכרן.
     if (r.itemId && String(r.itemId) !== itemId && r.status !== "failed") {
       out.set(itemId, { ...base, recordId, status: "other_item", note: "הרשומה מסונכרנת עם פריט אחר ב-Monday (שכפול?); הפריט הזה לא סונכרן" });

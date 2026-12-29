@@ -95,7 +95,7 @@ function Tag({ children, tone = "muted" }) {
 }
 
 const ACTION_TONE = { synced: "sync", failed: "warn", not_attempted: "warn" };
-const ACTION_LABEL = { synced: "סונכרן", unchanged: "בלי שינוי", failed: "נכשל", not_attempted: "לא הספיק", skipped: "דולג", unlinked: "לא מקושר", other_item: "פריט אחר" };
+const ACTION_LABEL = { synced: "סונכרן", unchanged: "בלי שינוי", failed: "נכשל", not_attempted: "לא הספיק", skipped: "דולג", unlinked: "לא מקושר", other_item: "פריט אחר", copy_unlinked: "העתק — נותק" };
 
 // פעולה אחת של הסנכרון: ההתראה, מה נעשה, וקישור לרשומה באפליקציה.
 function ActionRow({ a }) {
