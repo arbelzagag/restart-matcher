@@ -9,7 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
-import { applyLecturerValues, valueCatalog, activeValueIds } from "@/lib/lecturer-values.server";
+import { applyLecturerValues, valueCatalog, activeValueIds, pickableValues } from "@/lib/lecturer-values.server";
 import { recordLecturerChange, changedLecturerIds, loadChangeSummary, markChangesSeen } from "@/lib/lecturer-change.server";
 import { VALUES_FIELD } from "@/lib/lecturer-change-fields";
 import { MAX_LECTURER_VALUES } from "@/lib/lecturer-values-fns";
@@ -30,8 +30,8 @@ export const getMyValues = createServerFn({ method: "GET" })
     const me = await findMyLecturer(context);
     if (!me) return null;
     const service = context.getBase44().asServiceRole;
-    const [values, selected] = await Promise.all([valueCatalog(service), activeValueIds(service, me.id)]);
-    return { values, selected };
+    const [catalog, selected] = await Promise.all([valueCatalog(service), activeValueIds(service, me.id)]);
+    return { values: pickableValues(catalog, selected), selected };
   });
 
 // שמירת עד 5 ערכים על ידי המרצה — נכנס לתוקף מיד, ונרשם להתראה לצוות.
@@ -44,7 +44,7 @@ export const setMyValues = createServerFn({ method: "POST" })
     const service = context.getBase44().asServiceRole;
     const valueIds = [...new Set(data.value_ids)];
     const [catalog, current] = await Promise.all([valueCatalog(service), activeValueIds(service, me.id)]);
-    if (!valueIds.every((id) => catalog.some((v) => v.id === id))) return { ok: false, errors: { _form: "אחד הערכים שנבחרו לא קיים" } };
+    if (!valueIds.every((id) => pickableValues(catalog, current).some((v) => v.id === id))) return { ok: false, errors: { _form: "אחד הערכים שנבחרו לא קיים" } };
 
     const actor = { userId: context.user.id, lecturerId: me.id };
     const res = await applyLecturerValues({ service, lecturerId: me.id, valueIds, actor });

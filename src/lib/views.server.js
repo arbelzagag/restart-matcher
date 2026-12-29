@@ -94,7 +94,7 @@ export async function lecturerStats(service) {
   for (const r of done.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).lecturesDone = r.count;
   for (const r of recent.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).recentDone = r.count;
   for (const t of topics) if (valueName.has(t.value_id)) get(t.lecturer_id).topics.push(valueName.get(t.value_id));
-  return { stats, topicValues: values.filter((v) => v.value_type === "topic").map((v) => v.value_name) };
+  return { stats, topicValues: values.filter((v) => v.value_type === "topic" && !v.is_hidden).map((v) => v.value_name) };
 }
 
 const EMPTY_STATS = { lecturesDone: 0, recentDone: 0, topics: [] };

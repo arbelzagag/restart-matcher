@@ -2,11 +2,15 @@ import { saveRecord } from "@/lib/schema/writer.server";
 
 const items = (rows) => (Array.isArray(rows) ? rows : rows?.items || []);
 
-// כל הערכים לבחירה (מזהה + שם).
+// כל הערכים, כולל מוסתרים (מזהה + שם) — לתצוגת שמות. hidden: הוסתר בהגדרות.
 export async function valueCatalog(service) {
   const rows = items(await service.entities.Value.filter({}, { sort: "value_name", limit: 500 }));
-  return rows.map((v) => ({ id: v.id, name: v.value_name }));
+  return rows.map((v) => ({ id: v.id, name: v.value_name, ...(v.is_hidden ? { hidden: true } : {}) }));
 }
+
+// מה שמוצע לבחירה: בלי ערכים מוסתרים, חוץ מאלה שכבר נבחרו (כדי שהשם שלהם יוצג ואפשר יהיה להסיר אותם).
+export const pickableValues = (catalog, selected = []) =>
+  catalog.filter((v) => !v.hidden || selected.includes(v.id)).map(({ id, name }) => ({ id, name }));
 
 // מזהי הערכים הפעילים של מרצה.
 export async function activeValueIds(service, lecturerId) {

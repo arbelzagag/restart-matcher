@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { applyLecturerValues } from "@/lib/lecturer-values.server";
+import { applyLecturerValues, valueCatalog, activeValueIds, pickableValues } from "@/lib/lecturer-values.server";
 
 export const MAX_LECTURER_VALUES = 5;
 
@@ -12,22 +12,14 @@ function requireAdmin(context) {
   return context.getBase44().asServiceRole;
 }
 
-const items = (rows) => (Array.isArray(rows) ? rows : rows?.items || []);
-
 // כל הערכים לבחירה + הערכים הפעילים של המרצה.
 export const adminLoadLecturerValues = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(z.object({ lecturer_id: z.string().min(1).max(64) }))
   .handler(async ({ data, context }) => {
     const service = requireAdmin(context);
-    const [values, links] = await Promise.all([
-      service.entities.Value.filter({}, { sort: "value_name", limit: 500 }),
-      service.entities.LecturerTopic.filter({ lecturer_id: data.lecturer_id, is_active: true }, { limit: 50 }),
-    ]);
-    return {
-      values: items(values).map((v) => ({ id: v.id, name: v.value_name })),
-      selected: items(links).map((l) => l.value_id),
-    };
+    const [catalog, selected] = await Promise.all([valueCatalog(service), activeValueIds(service, data.lecturer_id)]);
+    return { values: pickableValues(catalog, selected), selected };
   });
 
 // שמירת עד 5 ערכים: מכבה את מה שהוסר, מפעיל/יוצר את מה שנבחר.

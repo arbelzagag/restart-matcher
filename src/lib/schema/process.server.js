@@ -156,10 +156,10 @@ export const PROCESS = {
       err("account_holder", "פרטי תשלום ניתנים לעריכה רק על ידי המרצה עצמו");
   },
 
-  // לכל מרצה עד 3 תגיות ערכים פעילות — לשמירה על אחידות.
+  // לכל מרצה עד 5 תגיות ערכים פעילות — לשמירה על אחידות.
   async LecturerTopic({ rec, err, changed, db, id, isCreate }) {
     if (!rec.is_active || !(isCreate || anyChanged(changed, ["is_active", "lecturer_id"]))) return;
-    const active = await db.find("LecturerTopic", { lecturer_id: rec.lecturer_id, is_active: true }, 4);
+    const active = await db.find("LecturerTopic", { lecturer_id: rec.lecturer_id, is_active: true }, 10);
     if (active.filter((t) => t.id !== id).length >= 5) err("value_id", "לכל מרצה אפשר לשייך עד 5 ערכים");
   },
 

@@ -1,0 +1,45 @@
+{
+  "name": "SettingChange",
+  "type": "object",
+  "properties": {
+    "area": {
+      "type": "string",
+      "description": "איזה חלק בהגדרות השתנה (values = ערכים ונושאים)"
+    },
+    "action": {
+      "type": "string",
+      "description": "סוג הפעולה (create, rename, hide, show, merge, lecturers)"
+    },
+    "summary": {
+      "type": "string",
+      "description": "תיאור קצר בעברית של מה שהשתנה"
+    },
+    "undo_data": {
+      "type": "string",
+      "description": "JSON עם מה שהיה לפני השינוי — לכפתור ההחזרה"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "המנהל ששינה"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "undone_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "מתי השינוי הוחזר (ריק = בתוקף)"
+    }
+  },
+  "required": ["area", "action", "summary"],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

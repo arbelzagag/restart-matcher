@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
+import { useValueNames } from "@/components/admin/settings/useValueNames";
 import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
@@ -105,11 +106,12 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const [justHeld, setJustHeld] = useState(null);
   const { lecturers, reload } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
+  const allValueNames = useValueNames();
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
   const valueNames = useMemo(() => {
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
-    return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
-  }, [catalog, form.valueIds, opportunity?.valueNames]);
+    return catalog ? (form.valueIds || []).map((id) => byId.get(id) || allValueNames.get(id) || `#${id}`) : opportunity?.valueNames || [];
+  }, [catalog, allValueNames, form.valueIds, opportunity?.valueNames]);
   const { accountMatches, phoneMatch, contactOf, query: matchQuery } = useClientMatch(form, isNew);
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,

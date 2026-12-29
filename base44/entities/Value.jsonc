@@ -8,6 +8,10 @@
     "value_name": {
       "type": "string"
     },
+    "is_hidden": {
+      "type": "boolean",
+      "description": "הוסתר בהגדרות: לא מוצע יותר לבחירה, אבל נשאר בפניות ובדוחות קיימים"
+    },
     "value_type": {
       "type": "string",
       "enum": [

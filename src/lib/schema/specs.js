@@ -142,6 +142,7 @@ export const SPECS = {
     monday_label_id: s,
     value_name: { t: "string", required: true },
     value_type: en("value_type", true),
+    is_hidden: bool,
   },
   LecturerTopic: {
     lecturer_id: ref("Lecturer", true),

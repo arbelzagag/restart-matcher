@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import PaymentKeyEditor from "./PaymentKeyEditor";
 import TemplateEditor from "./TemplateEditor";
 import ReasonListEditor from "./ReasonListEditor";
@@ -15,6 +17,13 @@ export default function SettingsPage({ settings }) {
           כאן קובעים את ברירות המחדל. בכל הרצאה עדיין אפשר לשנות את החלוקה ואת נוסח ההודעה לפני השליחה, רק לאותה הרצאה.
         </p>
       </div>
+      <Link to="/settings/values" className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary">
+        <div>
+          <h2 className="text-[18px] font-bold text-foreground">ערכים ונושאים</h2>
+          <p className="mt-0.5 text-[13.5px] text-muted-foreground">הוספה, שינוי שם, הסתרה ואיחוד של מה שלקוחות ומרצים בוחרים, ושיוך מרצים.</p>
+        </div>
+        <ChevronLeft className="h-5 w-5 shrink-0 text-primary" />
+      </Link>
       <PaymentKeyEditor initial={settings.tiers} defaults={settings.defaultTiers} />
       <div className="space-y-3">
         <div>

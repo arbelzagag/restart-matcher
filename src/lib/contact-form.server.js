@@ -26,14 +26,14 @@ export async function loadFormLecturers(service) {
   return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
 }
 
-// ערכים ונושאים שלפחות מרצה פעיל אחד מעביר — מקושרים למאגר המרצים.
+// ערכים ונושאים שמשויכים למרצה אחד לפחות ולא הוסתרו בהגדרות.
 export async function loadFormValues(service) {
   const [values, links] = await Promise.all([
     service.entities.Value.list({ sort: "value_name", limit: 500 }),
     service.entities.LecturerTopic.filter({ is_active: true }, { limit: 2000 }),
   ]);
   const used = new Set(rowsOf(links).map((l) => l.value_id));
-  return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
+  return rowsOf(values).filter((v) => used.has(v.id) && !v.is_hidden && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
 }
 
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
