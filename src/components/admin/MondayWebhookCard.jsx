@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { MONDAY_WEBHOOK, WEBHOOK_EVENT_LABELS } from "@/lib/monday/webhook/config";
 import { newKey } from "@/lib/monday/webhook/keys";
 import { MONDAY_WEBHOOK_POLL } from "@/lib/monday/webhook/poll-config";
+import { MONDAY_BACKGROUND } from "@/lib/monday/background";
 import { mondayWebhookEvents, mondayWebhookPoll, mondayWebhookStatus } from "@/lib/monday-webhook-fns";
 
 function StatusLine({ ok, children }) {
@@ -327,23 +328,28 @@ export function MondayWebhookCard() {
           </ul>
           <p className="text-xs text-muted-foreground">
             n8n מסמן כל התראה שנמשכה כנקראה, ומקבל חזרה מה נעשה בה: אם נשמרה, ומה הסנכרון עשה (או את השגיאה). שינוי שהסנכרון עצמו כתב ב-Monday מדולג.
-            המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל {MONDAY_WEBHOOK_POLL.intervalSec} שניות.
+            {MONDAY_BACKGROUND.enabled
+              ? `המשיכה רצה ברקע מכל מסך, כל ${MONDAY_BACKGROUND.pollEverySec} שניות, כל עוד מנהל מחובר (זמני, עד שה-webhook האמיתי יעלה). כאן אפשר למשוך מיד ולראות את התוצאה.`
+              : `המשיכה האוטומטית פועלת רק כשהעמוד פתוח, כל ${MONDAY_WEBHOOK_POLL.intervalSec} שניות.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={pollOnce} disabled={polling || !status.poll.host || !status.poll.keySet}>
               {polling ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
               משיכה עכשיו
             </Button>
-            <Button
-              type="button"
-              variant={auto ? "default" : "outline"}
-              onClick={() => setAuto((v) => !v)}
-              disabled={!status.poll.host || !status.poll.keySet}
-              aria-pressed={auto}
-            >
-              {auto ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-              {auto ? "עצירת המשיכה האוטומטית" : "הפעלת משיכה אוטומטית"}
-            </Button>
+            {/* כשהמשיכה רצה ברקע מכל מסך (lib/monday/background) — אין צורך במשיכה אוטומטית מהעמוד. */}
+            {!MONDAY_BACKGROUND.enabled && (
+              <Button
+                type="button"
+                variant={auto ? "default" : "outline"}
+                onClick={() => setAuto((v) => !v)}
+                disabled={!status.poll.host || !status.poll.keySet}
+                aria-pressed={auto}
+              >
+                {auto ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+                {auto ? "עצירת המשיכה האוטומטית" : "הפעלת משיכה אוטומטית"}
+              </Button>
+            )}
           </div>
           {pollResult && (
             <p className="text-sm text-muted-foreground">
