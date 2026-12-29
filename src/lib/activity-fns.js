@@ -8,6 +8,7 @@ import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
 import { isSystemNote } from "@/lib/system-notes";
 import { LOSS_REASONS } from "@/lib/close-reasons";
+import { adminCan, adminBlocked, BLOCKED_MESSAGES } from "@/lib/admin-policy";
 
 // מי ערך תיעוד ומתי — נרשם ביומן הפנייה (InquiryLog), בלי שדה חדש בנתונים.
 // הטקסט מזהה את התיעוד לפי מועד היצירה שלו: ״נערך תיעוד מ-24/12/2026 12:17״.
@@ -169,6 +170,7 @@ export const adminEditActivity = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
+    if (!adminCan("editActivity")) return adminBlocked(BLOCKED_MESSAGES.editActivity);
     const a = await service.entities.CustomerActivity.get(data.activityId);
     const wasClosing = CLOSING.includes(a.outcome) && a.activity_type !== "internal_note";
     if (wasClosing && (data.outcome !== a.outcome || data.activity_type === "internal_note")) {
@@ -216,6 +218,7 @@ export const adminSetActivityFollowup = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
+    if (!adminCan("changeActivityReminder")) return adminBlocked(BLOCKED_MESSAGES.changeActivityReminder);
     const a = await service.entities.CustomerActivity.get(data.activityId);
     const opp = await service.entities.Opportunity.get(a.opportunity_id);
     if (["did_not_happen", "future_opportunity"].includes(opp.sales_status) || ["cancelled", "not_held"].includes(opp.operational_status)) {
@@ -237,6 +240,7 @@ export const adminClearActivityFollowup = createServerFn({ method: "POST" })
   .validator(z.object({ activityId: idSchema }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
+    if (!adminCan("changeActivityReminder")) return adminBlocked(BLOCKED_MESSAGES.changeActivityReminder);
     const a = await service.entities.CustomerActivity.get(data.activityId);
     if (!a?.followup_at) return { ok: true };
     const opp = await service.entities.Opportunity.get(a.opportunity_id);
