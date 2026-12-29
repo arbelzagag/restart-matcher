@@ -20,7 +20,8 @@ const KINDS = {
   phone: {
     noun: "טלפון", copied: "המספר הועתק", saved: "הטלפון עודכן", inputMode: "tel", placeholder: "050-123-4567",
     show: (v) => formatIlPhone(v) || v,
-    check: (v) => { const { prefix, local } = splitPhone(v); return local ? validatePhone(prefix, local) : "יש להזין מספר טלפון"; },
+    // אין כאן בורר קידומת, אז הדוגמה בהודעה מתחילה ב־0.
+    check: (v) => { const { prefix, local } = splitPhone(v); return local ? validatePhone(prefix, local)?.replace("לדוגמה: 50-", "לדוגמה: 050-") : "יש להזין מספר טלפון"; },
     clean: (v) => { const { prefix, local } = splitPhone(v); return joinPhone(prefix, local); },
   },
   email: {
