@@ -1,64 +1,103 @@
 import { Fragment, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
-import { sectionsOf } from "@/lib/board-cards";
+import { ChevronDown } from "lucide-react";
+import { LANE_COLUMNS, sectionsOf } from "@/lib/board-cards";
 import { filterTest } from "@/lib/board-filters";
-
-const needsYou = filterTest("mine");
+import { daysUntil } from "@/lib/next-action";
+import { stageByStatus } from "@/lib/stages";
 import BoardCard from "./BoardCard";
 import CompletedRangeToggle from "./CompletedRangeToggle";
 import PeriodHeader from "./PeriodHeader";
 
-// תת־קטגוריה מוכללת: כותרת משנית וקלה, כרטיס אחד בשורה וגלילה פנימית מעבר לכשלושה.
-// חלוקה פנימית (תצוגה בלבד): בירור וממתינה לשיבוץ — דחופות / יתר הפניות; בדיקת זמינות — לפי משך ההמתנה;
-// מתוכננת — לפי קרבת המועד. הקבוצות פתוחות כברירת מחדל, ובחיפוש או סינון — תמיד פתוחות.
-export default function BoardLane({ lane, items, tone, nameOf, lecturerOf, onOpen, range, onRangeChange, filtering }) {
+const PREVIEW = 3;
+const SCROLL_FROM = 8;
+const needsYou = filterTest("mine");
+
+const isPast = (o) => !!o.date && daysUntil(o.date) < 0;
+// סינון בתוך שלב פתוח — רק מה שבאמת מצמצם את הרשימה.
+const QUICK = [
+  { key: "past", label: "המועד עבר", test: isPast },
+  { key: "mine", label: "דורשות טיפול", test: (o) => !!needsYou(o) },
+];
+// כותרת העמודה בצבע המספרים שמתחתיה; ״ממתינים״ נשאר אפור, כי המתנה אינה בעיה.
+const COLUMN_TONE = { "אישרו": "text-signal-ok", "מועד אחר": "text-signal-alt", "סירבו": "text-signal-declined" };
+const LINK = "inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+
+// שלב אחד בתוך הקטגוריה: שם וכמות, כותרות העמודות פעם אחת, ושלוש פניות. ״כל N הפניות״ בסוף פותח את כולן באותו מקום,
+// עם גלילה פנימית, סינון קצר וחלוקה לקבוצות (דחופות, משך המתנה, קרבת המועד). בחיפוש מוצגות כל התוצאות.
+export default function BoardLane({ lane, items, tone, expanded, onToggle, lecturerOf, onOpen, onLog, range, onRangeChange, filtering }) {
   const [closed, setClosed] = useState({});
-  const sections = lane.history ? null : sectionsOf(lane.status, items);
-  // כמה כרטיסים בעמודה מחכים להחלטה של ניר — אותו כלל של המסנן ״דורשות טיפול״.
-  const todo = lane.history ? 0 : items.filter(needsYou).length;
-  const card = (o, urgentSection) => (
-    <BoardCard key={o.id} o={o} history={lane.history} nameOf={nameOf} lecturerOf={lecturerOf} nameTone={tone.name} urgentSection={urgentSection} onOpen={() => onOpen(o)} />
-  );
+  const [quick, setQuick] = useState("all");
+  const more = items.length - PREVIEW;
+  const showAll = filtering || expanded || more <= 0;
+  const chips = expanded && more > 0 && !filtering && !lane.history
+    ? QUICK.map((q) => ({ ...q, n: items.filter(q.test).length })).filter((q) => q.n > 0 && q.n < items.length) : [];
+  const active = chips.find((q) => q.key === quick);
+  const list = active ? items.filter(active.test) : items;
+  const sections = lane.history || active ? null : sectionsOf(lane.status, items);
+  // בתצוגה המקוצרת — מה שמחכה להחלטה של ניר תמיד ראשון, כדי שלא יתחבא מאחורי ״כל N הפניות״.
+  const ordered = sections ? sections.flatMap((s) => s.items) : list;
+  const preview = lane.history || active ? list : [...ordered].sort((a, b) => Number(!!needsYou(b)) - Number(!!needsYou(a)));
+  const card = (o) => <BoardCard key={o.id} o={o} history={lane.history} lecturerOf={lecturerOf} onOpen={() => onOpen(o)} onLog={() => onLog(o)} />;
+  // רשימה פתוחה וארוכה נגללת בתוך עצמה (עד 60% מגובה המסך), כדי שלא תדחוף את שאר הלוח למטה.
+  const scrolls = showAll && list.length > SCROLL_FROM;
+  const num = stageByStatus(lane.status).num;
+  const listId = `board-lane-${num}`;
+  const what = lane.history ? "ההרצאות" : "הפניות";
+  const cols = LANE_COLUMNS[lane.status];
+
   return (
-    <div className={`flex min-w-0 flex-col rounded-lg p-2.5 ${tone.lane}`}>
-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 pb-2">
-        <span className={`text-[16px] font-semibold leading-tight ${tone.name}`}>{lane.label}</span>
-        <span className="rounded-full bg-card px-2 py-0.5 text-[12px] font-bold text-board-muted">{items.length}</span>
-        {todo > 0 && (
-          <span className="rounded-full bg-board-ink px-2 py-0.5 text-[12px] font-bold text-card" title="כרטיסים שמחכים להחלטה שלך">
-            {todo} לטיפול
-          </span>
-        )}
-        {lane.history && <CompletedRangeToggle value={range} onChange={onRangeChange} />}
-      </div>
-      {items.length ? (
-        <div data-board-lane={lane.status} className="flex max-h-[330px] flex-col gap-2 overflow-y-auto">
-          {sections
-            ? sections.map((s) => {
-                const open = filtering || !closed[s.key];
-                return (
-                  <Fragment key={s.key}>
-                    <PeriodHeader label={s.label} count={s.items.length} tone={tone} open={open} onToggle={() => setClosed((c) => ({ ...c, [s.key]: open }))} />
-                    {open && s.items.map((o) => card(o, s.key === "urgent"))}
-                  </Fragment>
-                );
-              })
-            : items.map((o) => card(o, false))}
+    <div className="board-lane flex min-w-0 flex-col px-5 pb-2 pt-3">
+      <div className="board-lane-head min-h-[36px]">
+        <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-2">
+          <h3 className="min-w-0 truncate text-[15px] font-semibold leading-tight text-board-ink">{lane.label}</h3>
+          <span className="rounded-full bg-board-page px-2 text-[12.5px] font-medium leading-5 tabular-nums text-board-ink">{items.length}</span>
         </div>
-      ) : (
-        <div className="px-3 py-4 text-center text-[12.5px] text-board-muted">אין פניות בשלב זה</div>
+        {lane.history && <div className="col-start-3 row-start-1 justify-self-end"><CompletedRangeToggle value={range} onChange={onRangeChange} /></div>}
+      </div>
+      {chips.length > 0 && (
+        <div role="group" aria-label={`סינון ב${lane.label}`} className="mb-1 flex flex-wrap justify-center gap-1.5">
+          {[{ key: "all", label: "הכול", n: items.length }, ...chips].map((q) => {
+            const on = q.key === (active?.key || "all");
+            return (
+              <button key={q.key} type="button" aria-pressed={on} onClick={() => setQuick(q.key)} className={`inline-flex min-h-7 items-center gap-1 rounded-full px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${on ? "bg-primary/10 font-semibold text-primary" : "bg-board-page text-board-ink hover:bg-secondary"}`}>
+                {q.label} <span className="tabular-nums">{q.n}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
-      {/* הלוח מציג רק את ההרצאות שהתקיימו לאחרונה; המאגר המלא — בארכיון של ״לוח הרצאות״, מסונן ל״התקיימו״. */}
-      {lane.history && (
-        <Link
-          to="/lectures"
-          search={{ status: "held" }}
-          className="mt-2 inline-flex items-center justify-center gap-1 self-center rounded-md px-2 py-1 text-[12.5px] font-semibold text-primary transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          לכל ההרצאות שהתקיימו
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+      <div id={listId} {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": `${lane.label}, רשימה נגללת` } : {})} className={`flex flex-col divide-y divide-board-line/60 ${scrolls ? "board-scroll" : ""}`}>
+        {items.length > 0 && (
+          <div aria-hidden="true" className="board-cols px-2 text-[12px] text-board-muted">
+            {cols.side.length > 0 && <span className="board-row-side board-counters" style={{ "--cols": cols.side.length }}>{cols.side.map((c) => <span key={c} className={COLUMN_TONE[c] || (c === "מרצה" ? "board-side-lecturer indent-[34px]" : undefined)}>{c}</span>)}</span>}
+            <span className={`board-cols-end ${num >= 5 ? "pe-5" : ""}`}>{cols.end}</span>
+          </div>
+        )}
+        {!items.length && <p className="py-5 text-center text-[13px] text-board-muted">אין פניות בשלב זה</p>}
+        {!showAll && preview.slice(0, PREVIEW).map(card)}
+        {showAll && (!sections || more <= 0) && preview.map(card)}
+        {showAll && sections && more > 0 && sections.map((s) => {
+          const open = filtering || !closed[s.key];
+          return (
+            <Fragment key={s.key}>
+              <PeriodHeader label={s.label} count={s.items.length} tone={tone} open={open} onToggle={() => setClosed((c) => ({ ...c, [s.key]: open }))} />
+              {open && s.items.map(card)}
+            </Fragment>
+          );
+        })}
+      </div>
+      {((more > 0 && !filtering) || lane.history) && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 border-t border-board-line/60 pt-1.5">
+          {more > 0 && !filtering && (
+            <button type="button" onClick={() => { setQuick("all"); onToggle(); }} aria-expanded={expanded} aria-controls={listId} aria-label={expanded ? `${lane.label}: להציג פחות` : `${lane.label}: כל ${items.length} ${what}`} className={LINK}>
+              {expanded ? "להציג פחות" : `כל ${items.length} ${what}`}
+              <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {/* המאגר המלא — במסך ״הרצאות״, בלשונית ״התקיימו״. */}
+          {lane.history && <Link to="/lectures" search={{ status: "held" }} aria-label="לכל ההרצאות שהתקיימו" className={LINK}>לכל ההרצאות ←</Link>}
+        </div>
       )}
     </div>
   );

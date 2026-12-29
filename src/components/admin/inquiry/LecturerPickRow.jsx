@@ -1,70 +1,57 @@
-import { Check } from "lucide-react";
+import { MoreVertical, UserCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { cn } from "@/lib/utils";
 import LecturerThumb from "./LecturerThumb";
 import LecturerLink from "./LecturerLink";
-import { PreferredMark, SystemMark } from "./LecturerMarks";
-import ValueMatch from "./ValueMatch";
-import LectureHistory from "./LectureHistory";
-import { PICK_GRID } from "./pick-grid";
+import { ValueDots } from "./lecturer-blocks";
 
 // מרצה בהעדפת הלקוח שאינו כשיר כרגע — נשאר ברשימה, עם חיווי ניטרלי.
 const STAGE_NOTE = { onboarding: "בתהליך קליטה", inactive: "לא פעיל במאגר" };
+const stop = (e) => e.stopPropagation();
 
-// כרטיס מועמד אופקי, זהה למועמדים ולשאר המאגר — אותו גריד עמודות לכל המרצים:
-// בחירה וזהות · התאמת ערכים · הרצאות שהתקיימו. בחירה = סימון טורקיז ומסגרת עדינה, בלי מילוי.
-// source: "customer" (העדפת הלקוח) · "system" (המלצת המערכת) · null (שאר המאגר).
-// menuSpace — מקום בקצה הכרטיס לכפתור ⋯ שמונח מעליו (הכרטיס עצמו הוא כפתור בחירה, ולכן ה־⋯ לידו ולא בתוכו).
-// השם והתמונה — קישור לכרטיס המרצה (הבחירה שסומנה נשמרת לחזרה); לחיצה על שאר הכרטיס מסמנת או מבטלת בחירה.
-// הכרטיס הוא div עם role="button" (ולא <button>), כי קישור בתוך כפתור אינו HTML תקין.
-export default function LecturerPickRow({ lecturer, selected, onToggle, source, rank, menuSpace = false }) {
+// שורת מועמד, זהה למומלצים ולשאר המאגר: סימון · תמונה ושם · נקודות ערכים · הרצאות · ⋮.
+// השם והתמונה — קישור לכרטיס המרצה; לחיצה על שאר השורה מסמנת או מבטלת בחירה.
+// ⋮ — ״שיבוץ ישיר״ למרצה שניר כבר דיבר איתו (בלי לשלוח בקשת זמינות).
+export default function LecturerPickRow({ lecturer, selected, onToggle, rank, onDirect, busy }) {
   const note = STAGE_NOTE[lecturer.stageKey];
-  const onKey = (e) => {
-    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    onToggle?.();
-  };
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onToggle}
-      onKeyDown={onKey}
-      aria-pressed={selected}
-      className={cn(
-        "grid w-full cursor-pointer items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3.5 py-2.5 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-        PICK_GRID,
-        menuSpace && "pe-11",
-        selected ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.35)]" : "border-border/80 hover:border-board-match/45"
-      )}
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-            selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40 bg-card"
-          )}
-        >
-          {selected && <Check className="h-3 w-3" strokeWidth={3} />}
-        </span>
+    <div onClick={onToggle} className={cn("lec-row lec-pick cursor-pointer transition-colors", selected ? "bg-accent/50" : "hover:bg-muted/40")}>
+      <Checkbox checked={selected} onCheckedChange={onToggle} onClick={stop} aria-label={`בחירת ${lecturer.name}`} className="h-5 w-5 rounded-md border-muted-foreground/50 shadow-none data-[state=checked]:border-primary" />
+      <div className="flex min-w-0 items-center gap-2.5">
         <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="shrink-0 rounded-full">
-          <LecturerThumb lecturer={lecturer} size="row" />
+          <LecturerThumb lecturer={lecturer} size="list" />
         </LecturerLink>
-        <span className="min-w-0">
-          <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="block break-words text-[15.5px] font-semibold leading-snug text-foreground underline-offset-4 hover:text-primary hover:underline">
+        <div className="min-w-0">
+          <LecturerLink lecturerId={lecturer.id} title={`לכרטיס של ${lecturer.name}`} className="break-words text-[15px] font-semibold leading-snug text-foreground">
             {lecturer.name}
           </LecturerLink>
-          {(source || note) && (
-            <span className="mt-1 flex flex-wrap items-center gap-1">
-              {source === "customer" && <PreferredMark />}
-              {source === "system" && <SystemMark />}
-              {note && <span className="rounded-full bg-muted px-1.5 py-px text-[11px] font-semibold text-muted-foreground">{note}</span>}
-            </span>
-          )}
-        </span>
-      </span>
-      {rank && <ValueMatch rank={rank} />}
-      {rank && <LectureHistory done={rank.done} />}
+          {note && <p className="text-[12px] text-muted-foreground">{note}</p>}
+        </div>
+      </div>
+      <ValueDots rank={rank} />
+      <span className="text-center text-[14.5px] font-semibold tabular-nums text-foreground" title={`הרצאות שהתקיימו ב־${MEASUREMENT_MONTHS} החודשים האחרונים`}>{rank?.done ?? 0}</span>
+      <div onClick={stop}>
+        {onDirect && (
+          <DropdownMenu dir="rtl" modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" disabled={!!busy} title="פעולות נוספות" aria-label={`פעולות נוספות ל${lecturer.name}`} className="grid h-8 w-6 place-items-center rounded-lg text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40">
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onSelect={() => onDirect(lecturer.id)} className="gap-2 text-[13px] font-semibold">
+                <UserCheck className="h-4 w-4" />
+                <span>
+                  שיבוץ ישיר
+                  <span className="block text-[11.5px] font-normal text-muted-foreground">הזמינות כבר תואמה בשיחה, בלי בקשה</span>
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
     </div>
   );
 }

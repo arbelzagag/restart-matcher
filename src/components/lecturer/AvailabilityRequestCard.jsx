@@ -40,6 +40,7 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
       }`}
     >
       {open && <OpenDateBadge size="md" className="mb-3" />}
+      {request.update && <UpdateNote update={request.update} />}
       <div className="mb-4">
         <LectureCardHead item={request} size="lg" onOpen={onOpen}>
           {/* ״הצג בלוח״ — רק כשהבקשה מופיעה בלוח (מהיום והלאה). */}
@@ -102,5 +103,25 @@ export function AvailabilityRequestCard({ request, primary, onRespond, onShowCal
 }
 
 const TBD = "מספר משתתפים טרם נקבע";
+const ANSWER_TEXT = { available: "זמין", unavailable: "לא זמין" };
+const dmy = (d) => (d ? d.split("-").reverse().join("/") : "");
+
+// בקשה שעודכנה — כמו זימון שעודכן ביומן: מה השתנה, מה היה קודם ומה ענית.
+function UpdateNote({ update }) {
+  const answered = ANSWER_TEXT[update.answer];
+  const date = update.kind === "date";
+  return (
+    <div className="mb-3 space-y-1.5">
+      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[12.5px] font-bold ${date ? "bg-[#eeedfe] text-[#3c3489]" : "bg-[#faece7] text-[#712b13]"}`}>
+        {date ? "המועד עודכן" : "חיפוש מחדש"}
+      </span>
+      <p className="m-0 text-[14px] text-[#3d5458]">
+        {date
+          ? <>המועד הקודם: <s>{dmy(update.date)}{update.time && ` · ${update.time}`}</s>{answered && <> · ענית ״{answered}״</>}. מתאים לך המועד החדש?</>
+          : <>ההרצאה חזרה לחיפוש מרצה.{answered && <> ענית ״{answered}״ בפעם הקודמת.</>} עדיין מתאים לך?</>}
+      </p>
+    </div>
+  );
+}
 
 export default AvailabilityRequestCard;

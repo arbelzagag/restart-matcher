@@ -1,25 +1,21 @@
-import { optionsOf } from "@/lib/enum-labels";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CLOSE_GROUPS, lossOptions } from "@/lib/close-reasons";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const REASONS = optionsOf("loss_reason");
-
-// בחירת סיבת ביטול מתוך רשימה נפתחת — חובה לפני אישור הביטול.
+// אותן סיבות כמו בחלון הביטול, כרשימה נפתחת — לטופס התיעוד הצר (״לא רלוונטי״).
 export default function CancelReasonSelect({ value, onChange }) {
   return (
-    <div className="text-right">
-      <label className="mb-2 block text-[14px] font-semibold text-foreground">
-        סיבת הביטול <span className="text-destructive">*</span>
-      </label>
-      <Select value={value || undefined} onValueChange={onChange} dir="rtl">
-        <SelectTrigger className="h-11 rounded-[10px] bg-card text-[15px]">
-          <SelectValue placeholder="בחירת סיבה…" />
-        </SelectTrigger>
-        <SelectContent dir="rtl">
-          {REASONS.map((r) => (
-            <SelectItem key={r.value} value={r.value} className="text-[15px]">{r.label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Select value={value || undefined} onValueChange={onChange} dir="rtl">
+      <SelectTrigger aria-label="למה הפנייה נסגרת" className="h-9 rounded-lg bg-card text-[13.5px]">
+        <SelectValue placeholder="למה הפנייה נסגרת?" />
+      </SelectTrigger>
+      <SelectContent dir="rtl">
+        {CLOSE_GROUPS.map((g) => (
+          <SelectGroup key={g.key}>
+            <SelectLabel className="text-[12px] text-muted-foreground">{g.label}</SelectLabel>
+            {lossOptions(g).map((r) => <SelectItem key={r.value} value={r.value} className="text-[13.5px]">{r.label}</SelectItem>)}
+          </SelectGroup>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

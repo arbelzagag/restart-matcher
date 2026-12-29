@@ -50,6 +50,7 @@ export const SPECS = {
   },
   Opportunity: {
     monday_item_id: mid,
+    inquiry_number: { t: "int", min: 1 },
     account_id: ref("Account", true),
     requester_contact_id: ref("Contact"),
     opportunity_title: { t: "string", required: true },
@@ -81,12 +82,16 @@ export const SPECS = {
     invitation_sent: bool,
     internal_notes: s,
     loss_reason: en("loss_reason"),
+    close_note: s,
     not_held_reason: en("not_held_reason"),
     sales_status: { ...en("sales_status", true), default: "new" },
     operational_status: { ...en("operational_status", true), default: "not_started" },
     quoted_amount: { t: "number", money: true },
     currency: s,
     client_payment_status: en("payment_status"),
+    client_payment_date: { t: "date" },
+    client_payment_amount: money,
+    client_payment_note: s,
     lecturer_fee: money,
     lecturer_payment_status: en("payment_status"),
     actual_attendees: { t: "int", min: 0 },
@@ -158,6 +163,8 @@ export const SPECS = {
     answered_by: en("answered_by"),
     answer_channel: en("answer_channel"),
     alt_datetime: dt,
+    previous_proposed_datetime: dt,
+    previous_answer: en("availability_request_status"),
   },
   LecturerContent: {
     monday_item_id: mid,
@@ -222,6 +229,16 @@ export const SPECS = {
     message: { t: "string", required: true },
     read_at: dt,
   },
+  AdminNotification: {
+    kind: { t: "string", required: true },
+    opportunity_id: ref("Opportunity", true),
+    lecturer_id: ref("Lecturer"),
+    answer: s,
+    note: s,
+    event_at: { ...dt, required: true },
+    event_key: { t: "string", required: true },
+    read_at: dt,
+  },
   CustomerActivity: {
     opportunity_id: ref("Opportunity", true),
     activity_type: { t: "string", required: true },
@@ -241,6 +258,7 @@ export const UNIQUE = {
   OpportunityValue: [["opportunity_id", "value_id"]],
   Value: [["value_type", "value_name"]],
   LecturerNotification: [["lecturer_id", "opportunity_id", "kind"]],
+  AdminNotification: [["event_key"]],
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
@@ -248,7 +266,7 @@ export const UNIQUE = {
 // שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerChange — הטבלה חייבת להיות קיימת במסד
 // (base44/entities/LecturerChange.jsonc, נוצרה דרך ה-builder), אחרת מחיקת מרצה תיכשל.
 export const CASCADE = {
-  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
+  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"], ["AdminNotification", "opportunity_id"]],
   Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerChange", "lecturer_id"]],
 };
 
@@ -272,5 +290,6 @@ export const ENTITY_LABELS = {
   LecturerConsent: "אישור מרצה למסמך",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
+  AdminNotification: "התראה לצוות",
   LecturerChange: "שינוי בפרופיל מרצה",
 };

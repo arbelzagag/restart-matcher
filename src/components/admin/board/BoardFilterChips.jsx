@@ -5,7 +5,7 @@ import { FILTERS } from "@/lib/board-filters";
 export default function BoardFilterChips({ counts, filter, setFilter }) {
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-0.5">
+      <div className="flex flex-wrap items-center gap-1">
         {FILTERS.map(({ key, label, icon: Icon, tip }) => (
           <Tooltip key={key}>
             <TooltipTrigger asChild>
@@ -13,13 +13,13 @@ export default function BoardFilterChips({ counts, filter, setFilter }) {
                 type="button"
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold transition-colors ${
-                  filter === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${
+                  filter === key ? "bg-primary/10 font-semibold text-primary" : "font-medium text-board-muted hover:bg-board-ink/5 hover:text-board-ink"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
-                <span className={`text-[12px] tabular-nums ${filter === key ? "opacity-90" : "text-foreground"}`}>{counts[key]}</span>
+                <span className={`text-[12.5px] tabular-nums ${filter === key ? "" : "text-board-ink"}`}>{counts[key]}</span>
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" dir="rtl" className="max-w-[280px] text-right text-[12.5px] leading-relaxed">

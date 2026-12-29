@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, History as HistoryIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { responseGroupOf } from "@/lib/response-groups";
+import { SIDE_CARD } from "./ChecklistGroup";
 import LecturerLink from "./LecturerLink";
 import LecturerThumb from "./LecturerThumb";
 
@@ -22,7 +23,7 @@ export default function AssignmentHistory({ invited = [], assignedId, lecturerOf
   if (!rows.length) return null;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
+    <section className={cn(SIDE_CARD, "overflow-hidden")}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-2.5 text-right">
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
         <HistoryIcon className="h-4 w-4 shrink-0 text-board-match" strokeWidth={1.9} aria-hidden="true" />
