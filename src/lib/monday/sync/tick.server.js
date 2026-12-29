@@ -11,7 +11,7 @@ import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { runEvents } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { openItemStore } from "@/lib/monday/sync/items.server";
-import { syncBoard, syncRecords, syncSetup } from "@/lib/monday/sync/run.server";
+import { syncBoard, syncRecords, syncSetup, syncUnlinkedItems } from "@/lib/monday/sync/run.server";
 
 export const TICK_KEY = "_tick";
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -58,6 +58,8 @@ export async function recordsOfItems(t, store, itemIds) {
     } else unknown.push(item);
   }
   let unlinked = 0;
+  // פריטים שנקראו ואין להם קישור — ל"סטטוס סנכרון" שלהם (החלטה 18).
+  const unlinkedIds = [];
   for (let i = 0; i < unknown.length; i += 100) {
     const part = unknown.slice(i, i + 100);
     const { items } = await listShadowItemsByIds(t.push.boardId, part, [t.push.linkColumn]);
@@ -68,12 +70,15 @@ export async function recordsOfItems(t, store, itemIds) {
       if (id) {
         records.add(String(id));
         byItem.set(String(item.id), String(id));
-      } else unlinked += 1;
+      } else {
+        unlinked += 1;
+        unlinkedIds.push(String(item.id));
+      }
     }
     // פריט שלא חזר (נמחק, או בבורד אחר) — אין מה לסנכרן ממנו.
     unlinked += part.filter((id) => !found.has(id)).length;
   }
-  return { records, unlinked, byItem };
+  return { records, unlinked, byItem, unlinkedIds };
 }
 
 // ── הליבה המשותפת: פריטים שהשתנו ב-Monday בבורד אחד ← הרשומות שלהם ← סנכרון בשני הכיוונים, בלי יצירת פריטים. ──
@@ -85,6 +90,7 @@ export async function syncChangedItems(service, t, store, itemIds, { full = fals
   const out = { items: itemIds.length, records: 0, synced: 0, failed: 0, notAttempted: 0, toBase44: 0, toMonday: 0, unlinked: 0, full: false };
   let res = null;
   let byItem = new Map();
+  let unlinkedStatus = null;
   if (full || itemIds.length > config.narrowMax) {
     // יותר מדי שינויים: הבורד כולו, בשני הכיוונים, בלי יצירת פריטים.
     out.full = true;
@@ -98,6 +104,14 @@ export async function syncChangedItems(service, t, store, itemIds, { full = fals
     for (const id of extra) records.add(String(id));
     const ids = [...records];
     out.records = ids.length;
+    // פריט לא מקושר (החלטה 18): רק "סטטוס סנכרון" שלו. כשל כאן לא עוצר את הסנכרון של הפריטים המקושרים.
+    if (linked.unlinkedIds.length) {
+      try {
+        unlinkedStatus = await syncUnlinkedItems(service, t.key, linked.unlinkedIds);
+      } catch (error) {
+        unlinkedStatus = { results: [], waiting: 0, error: String(error?.message || error).slice(0, 300) };
+      }
+    }
     if (ids.length > config.narrowMax) {
       out.full = true;
       res = await syncBoard(service, t.key, { creates: false, started });
@@ -111,7 +125,7 @@ export async function syncChangedItems(service, t, store, itemIds, { full = fals
     boardSummary(out, res);
     for (const r of res.records || res.results || []) writes.push(...(r.writes || []));
   }
-  return { out, res, writes, byItem };
+  return { out, res, writes, byItem, unlinkedStatus };
 }
 
 // רשומות עם שגיאה פתוחה, שהניסיון האחרון שלהן ישן מ-retryAfterMs.

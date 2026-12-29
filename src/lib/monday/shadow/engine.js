@@ -21,7 +21,7 @@ const QUIET = new Set(["none", "undecided"]);
 const countBy = (list, keyOf) => list.reduce((acc, x) => ((acc[keyOf(x)] = (acc[keyOf(x)] || 0) + 1), acc), {});
 
 // פריט מהבורד אחרי קריאה: ערך מנורמל לכל שדה, ובעיות קריאה.
-function readItem(spec, item, ctx) {
+export function readItem(spec, item, ctx) {
   const cols = columnsOf(item);
   const m = { id: String(item.id), name: nameKey(item.name) || null, group: item.group?.title || null, cols, problems: [] };
   m.linkId = spec.linkColumn ? recordIdFromLink(cols[spec.linkColumn], spec.route) : null;

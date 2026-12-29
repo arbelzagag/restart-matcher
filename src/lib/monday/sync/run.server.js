@@ -4,7 +4,7 @@
 // syncRecords — רשומות מסוימות: רק הפריטים שלהן נקראים מ-Monday (לפי הזיכרון). רשומה בלי זיכרון — קריאת הבורד כולו.
 // ל-Monday: רק עמודות הבורד (push/config). ל-Base44: רק השדות שבהגדרות (sync/config), במצב ייבוא, בלי אוטומציות והודעות.
 // אחרי כתיבה: קריאה חוזרת של מה שנכתב, ושמירת הזיכרון מהמצב שנקרא (שורה לכל זוג, items.server).
-import { getBoardsStructureCached, listShadowItems, pushCreateItem, pushMoveItem, pushUnlinkItem, pushUpdateItem } from "@/lib/monday/client.server";
+import { getBoardsStructureCached, listShadowItems, pushCreateItem, pushMoveItem, pushStatusItem, pushUnlinkItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
@@ -20,7 +20,7 @@ import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
-import { GROUP_FIELD, STATUS_FIELD, copiesOf, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { GROUP_FIELD, STATUS_FIELD, copiesOf, unlinkedStatus, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { labelSets } from "@/lib/monday/shadow/values";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
@@ -61,7 +61,38 @@ async function statusSetup(t, items, ttlMs) {
   const labels = await readLabels(t.push.boardId, [column], ttlMs);
   const active = labels.get(column)?.active;
   if (!active?.size) return null;
-  return { column, label: MONDAY_SYNC_STATUS.label, labels: MONDAY_SYNC_STATUS.labels, active, errorReasons: new Set(MONDAY_SYNC_STATUS.errorReasons) };
+  return {
+    column,
+    label: MONDAY_SYNC_STATUS.label,
+    labels: MONDAY_SYNC_STATUS.labels,
+    active,
+    errorReasons: new Set(MONDAY_SYNC_STATUS.errorReasons),
+    required: MONDAY_SYNC_STATUS.required?.[t.key] || [],
+  };
+}
+
+// פריטים לא מקושרים (החלטה 18): רק "סטטוס סנכרון" נכתב, עד limit פריטים. כשל בפריט אחד לא עוצר את השאר.
+async function writeUnlinked(t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun) {
+  const out = [];
+  for (const r of rows.slice(0, Math.max(0, limit))) {
+    try {
+      await pushStatusItem(t.push.boardId, r.itemId, r.status);
+      out.push({ ...r, written: true });
+    } catch (error) {
+      out.push({ ...r, written: false, error: errText(error) });
+    }
+  }
+  return { results: out, waiting: Math.max(0, rows.length - out.length) };
+}
+
+// פעמון: פריטים לא מקושרים שהשתנו ב-Monday ← "סטטוס סנכרון" שלהם (ממתין להשלמת פרטים / לא מקושר). רק הפריטים האלה נקראים.
+export async function syncUnlinkedItems(service, key, itemIds) {
+  const t = syncSetup(key);
+  const ids = [...new Set((itemIds || []).map(String))].filter((id) => /^\d{1,20}$/.test(id));
+  if (!ids.length || !MONDAY_SYNC_STATUS.enabled || !t.push.statusColumn) return { results: [], waiting: 0 };
+  const { unlinked, truncated } = await planSync(service, t, null, { itemIds: ids, ttlMs: MONDAY_AUTO.structureCacheMs, pull: false });
+  if (truncated?.monday || truncated?.base44) return { results: [], waiting: 0, skipped: "truncated" };
+  return writeUnlinked(t, unlinked);
 }
 
 // כפילות (החלטה 2): ניתוק ההעתקים — עמודת base44 מתרוקנת ו"סטטוס סנכרון" ← "לא מקושר" (אם התווית פעילה).
@@ -101,7 +132,9 @@ export async function planSync(service, t, memory, { itemIds = null, cache = nul
   let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push), status });
   if (onlyRecords) raw = { ...raw, rows: raw.rows.filter((r) => onlyRecords.has(r.recordId)) };
   const plan = pull ? holdRejected(raw, await dryRunPulls(service, raw.rows)) : pushOnly(raw);
-  return { board, report, ctx, plan, truncated: report.truncated, copies };
+  // פריטים לא מקושרים שה"סטטוס סנכרון" שלהם צריך להשתנות (החלטה 18). לא חלק מהתוכנית — נכתבים בנפרד.
+  const unlinked = unlinkedStatus({ spec: t.spec, report, items: report.source?.mondayItems, status, ctx });
+  return { board, report, ctx, plan, truncated: report.truncated, copies, unlinked };
 }
 
 // הרשומות המלאות (למשל פרטי בנק, שלא יוצאים בדוח) והפריטים המקושרים בבורדים אחרים — למה שנדחף או נוצר.
@@ -301,7 +334,7 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
   const memory = store.memory;
   const ttlMs = MONDAY_AUTO.structureCacheMs;
   // העתקים מתנתקים (החלטה 2) — רק בריצה בלי תצוגה מקדימה (sig), כדי שהתוכנית שאושרה לא תשתנה בגללם.
-  const { board, plan, ctx, truncated, report, copies } = await planSync(service, t, memory, { ttlMs, fixCopies: !sig });
+  const { board, plan, ctx, truncated, report, copies, unlinked } = await planSync(service, t, memory, { ttlMs, fixCopies: !sig });
   // קריאה חלקית יכולה להסתיר שינוי (או פריט קיים) — לא כותבים, וגם לא שומרים זיכרון.
   if (truncated?.monday || truncated?.base44) throw fail("הקריאה נעצרה במגבלה, ולכן לא נכתב כלום", 409);
   const head = { at: new Date().toISOString(), board: boardOut(board), memory: storeOut(store), copies };
@@ -310,6 +343,8 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
   const deadline = started + MONDAY_SYNC.timeBudgetMs;
   const planMs = Date.now() - started;
   const { results, outOfTime } = await executeRows(service, t, plan.rows, ctx, { deadline });
+  // פריטים לא מקושרים (החלטה 18): רק בריצה בלי תצוגה מקדימה, ורק כשנשאר זמן.
+  const unlinkedOut = !sig && unlinked.length && Date.now() < deadline ? await writeUnlinked(t, unlinked) : { results: [], waiting: sig ? 0 : unlinked.length };
   let created = null;
   if (creates && !results.some((r) => r.status === "failed")) {
     try {
@@ -365,6 +400,7 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
     created,
     verify,
     outOfTime,
+    unlinked: unlinkedOut,
     timeBudgetMs: MONDAY_SYNC.timeBudgetMs,
     memorySaved: saved,
     timing,

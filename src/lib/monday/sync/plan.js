@@ -19,7 +19,7 @@
 //   נרשם כ"דחיפה" של STATUS_FIELD, רק כשהעמודה נקראה בפריט, הערך בה שונה, והתווית פעילה. בכתיבה: ערך שלא נכתב (למשל
 //   פריט מקושר שלא נמצא) הופך אותו ל"שגיאת סנכרון" (executeRows).
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
-import { pairStates } from "@/lib/monday/shadow/engine";
+import { pairStates, readItem } from "@/lib/monday/shadow/engine";
 import { blank, nameKey } from "@/lib/monday/shadow/values";
 import { signature } from "@/lib/monday/push/plan";
 import { fieldValue } from "@/lib/monday/push/values";
@@ -124,6 +124,29 @@ export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === 
 export const GROUP_FIELD = "_group";
 // "סטטוס סנכרון" נרשם בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
 export const STATUS_FIELD = "_sync_status";
+
+// פריט לא מקושר (שלב 2, החלטה 18): "סטטוס סנכרון" — "ממתין להשלמת פרטים" כשחסר פרט חובה (status.required, ושם הפריט),
+// ואחרת "לא מקושר". רק פריט שעמודת base44 שלו ריקה: פריט שמתאים לרשומה רק לפי מפתח, העתק שנותק, או פריט חדש.
+// פריט שעמודת base44 שלו מצביעה על רשומה שלא קיימת, או שמקושר יחד עם פריט אחר לאותה רשומה (התנגשות) — לא נוגעים.
+export function unlinkedStatus({ spec, report, items, status, ctx = {} }) {
+  if (!status) return [];
+  const itemById = new Map((items || []).map((i) => [String(i.id), i]));
+  const out = [];
+  for (const r of report?.rows || []) {
+    if (r.kind !== "monday_only" && !(r.kind === "pair" && r.match !== "link")) continue;
+    const item = itemById.get(String(r.mondayItemId));
+    const cell = item && (item.column_values || []).find((c) => c.id === status.column);
+    if (!cell) continue;
+    const m = readItem(spec, item, ctx);
+    if (m.linkId) continue;
+    const missing = [!String(m.name || "").trim() && "name", ...(status.required || []).filter((f) => blank(m.values[f]?.value))].filter(Boolean);
+    const want = missing.length && status.active.has(status.labels.waiting) ? status.labels.waiting : status.labels.unlinked;
+    const now = nameKey(cell.text) || null;
+    if (now === want || !status.active.has(want)) continue;
+    out.push({ itemId: String(r.mondayItemId), name: r.name, monday: now, status: want, missing });
+  }
+  return out;
+}
 
 // כפילות (שלב 2, החלטה 2): כמה פריטים מקושרים בעמודת base44 לאותה רשומה (למשל פריט ששוכפל ב-Monday).
 // המקורי הוא הפריט שבזיכרון הסנכרון של הרשומה; כל השאר — העתקים, שמתנתקים. בלי מקורי אחד ודאי — לא נוגעים (התנגשות).

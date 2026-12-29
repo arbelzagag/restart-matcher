@@ -45,6 +45,12 @@ function boardSummary(key, res) {
     verifyMissing: res.verify?.missing?.length || 0,
     memorySaved: Boolean(res.memorySaved?.saved),
     held: heldSummary(res.held),
+    // פריטים לא מקושרים שקיבלו "סטטוס סנכרון" (החלטה 18): כמה, ולפי תווית.
+    unlinked: {
+      written: (res.unlinked?.results || []).filter((r) => r.written).length,
+      waiting: res.unlinked?.waiting || 0,
+      byStatus: (res.unlinked?.results || []).filter((r) => r.written).reduce((m, r) => ((m[r.status] = (m[r.status] || 0) + 1), m), {}),
+    },
   };
 }
 

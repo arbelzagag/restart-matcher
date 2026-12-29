@@ -89,7 +89,10 @@ function itemResults(entry, itemIds, done) {
     }
     const recordId = done.byItem.get(itemId) || null;
     if (!recordId) {
-      out.set(itemId, { ...base, status: "unlinked", note: "הפריט לא מקושר לרשומה ב-Base44" });
+      // "סטטוס סנכרון" שנכתב לפריט הלא מקושר (החלטה 18), אם השתנה.
+      const st = (done.unlinkedStatus?.results || []).find((x) => x.itemId === itemId && x.written);
+      const missing = st?.missing?.length ? ` (חסר: ${st.missing.map((f) => (f === "name" ? "שם" : labelOf.get(f) || f)).join(", ")})` : "";
+      out.set(itemId, { ...base, status: "unlinked", note: `הפריט לא מקושר לרשומה ב-Base44${st ? ` · סטטוס סנכרון: ${st.status}${missing}` : ""}` });
       continue;
     }
     const r = byRecord.get(recordId);

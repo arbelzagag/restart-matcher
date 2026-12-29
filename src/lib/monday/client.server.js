@@ -338,6 +338,21 @@ function assertLinkValue(board, values) {
   if (!/^https:\/\/[^\s]+$/.test(String(link?.url ?? ""))) throw Object.assign(new Error("כתובת קישור לא תקינה"), { status: 400 });
 }
 
+// שלב 2, פריט לא מקושר (החלטה 18): רק "סטטוס סנכרון" ← label. שום עמודה אחרת לא נכתבת.
+export async function pushStatusItem(boardId, itemId, label) {
+  const target = MONDAY_PUSH.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
+  if (!target?.statusColumn) throw Object.assign(new Error("לבורד הזה אין עמודת סטטוס סנכרון"), { status: 403 });
+  const values = { [target.statusColumn]: { label: String(label ?? "") } };
+  const board = pushBoard(boardId, Object.keys(values));
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  if (!label) throw Object.assign(new Error("חסרה תווית"), { status: 400 });
+  const data = await request(PUSH_UPDATE, { board: board.boardId, item, values: JSON.stringify(values) });
+  const written = String(data?.change_multiple_column_values?.id ?? "");
+  if (written !== item) throw new Error("Monday לא אישר את הכתיבה");
+  return written;
+}
+
 // שלב 2, כפילות (החלטה 2): ניתוק העתק של פריט מקושר. רק שתי עמודות: עמודת base44 מתרוקנת (null — לפי התיעוד של
 // עמודת link), ו"סטטוס סנכרון" ← statusLabel (אם נשלח ויש לבורד עמודה כזו). שום עמודה אחרת לא נכתבת.
 export async function pushUnlinkItem(boardId, itemId, statusLabel = null) {
