@@ -3,12 +3,6 @@ import { REGIONS, LECTURE_MODES, LANGUAGES } from "@/lib/lecturer-enums";
 // סטטוס נבחר בלשוניות (בחירה אחת); שאר הקבוצות בפאנל — בחירה מרובה (או בתוך קבוצה, וגם בין קבוצות).
 export const EMPTY_FILTERS = { stage: "", value: [], region: [], mode: [], language: [], experience: [], account: [] };
 
-export const SORTS = [
-  { value: "rank", label: "דירוג, הכי הרבה הרצאות" },
-  { value: "fewest", label: "הכי מעט הרצאות" },
-  { value: "name", label: "שם, א עד ת" },
-];
-
 export function poolFilterDefs(lecturers) {
   const values = [...new Set(lecturers.flatMap((l) => l.topics))].sort((a, b) => a.localeCompare(b, "he"));
   return [
@@ -40,9 +34,3 @@ export const activeGroupCount = (defs, filters) => defs.reduce((n, d) => n + fil
 export const clearGroups = (filters) => ({ ...EMPTY_FILTERS, stage: filters.stage });
 
 export const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-
-export function sortPool(rows, sort) {
-  if (sort === "name") return [...rows].sort((a, b) => a.l.name.localeCompare(b.l.name, "he"));
-  if (sort === "fewest") return [...rows].sort((a, b) => a.l.lecturesDone - b.l.lecturesDone);
-  return rows;
-}

@@ -1,21 +1,43 @@
-// שורת לקוח ברשימת הלקוחות. מספר הפניות הפעילות מודגש רק כשיש כאלה; אפס וחסר — קו.
-import { Cell, Row, RowLink } from "@/components/Rows";
+// שורת לקוח: הפרט המשני (קטגוריה, שלב, הרצאה אחרונה) בשורה קטנה מתחת לעיקר. מה שאין — נשאר ריק.
+import { ABOVE_ROW, Cell, Row, RowLink, Sub } from "@/components/Rows";
+import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
+import { labelOf } from "@/lib/enum-labels";
 import { formatDate } from "@/lib/lecturer-format";
-import { cn } from "@/lib/utils";
+import { normalizePhone } from "@/lib/summons";
 
-export const ACCOUNT_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1fr)_110px_100px_130px_16px]";
-export const ACCOUNT_HEAD = ["לקוח", "פניות פעילות", "התקיימו", "ההרצאה הבאה", ""];
+export const ACCOUNT_COLS = "grid-cols-[minmax(0,1fr)_72px_16px] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_72px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_156px_140px_104px_72px_16px]";
+export const ACCOUNT_HEAD = [
+  { label: "לקוח", sort: "name", first: "asc" },
+  { label: "איש קשר", className: "max-lg:hidden" },
+  { label: "בטיפול עכשיו", sort: "active" },
+  { label: "הרצאות שהתקיימו", sort: "completed", className: "max-lg:hidden" },
+  { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-lg:hidden" },
+  { label: "קשר" },
+  "",
+];
 
-export default function AccountRow({ account, stats, next }) {
+const activeText = (n) => (n === 1 ? "פנייה אחת" : `${n} פניות`);
+
+export default function AccountRow({ account: a, stats, stage, last, next, contact }) {
+  const kind = labelOf("account_category", a.account_category) || (a.customer_type === "individual" ? labelOf("customer_type", "individual") : "");
+  const person = contact?.full_name && contact.full_name !== a.account_name ? contact.full_name : "";
+  const phone = contact?.phone || a.phone;
   return (
-    <Row cols={ACCOUNT_COLS}>
+    <Row cols={ACCOUNT_COLS} size="lg">
       <Cell>
-        <RowLink to="/accounts/$accountId" params={{ accountId: account.id }}>{account.account_name}</RowLink>
-        {stats.active > 0 && <span className="block text-[12.5px] text-muted-foreground md:hidden">{stats.active === 1 ? "פנייה פעילה אחת" : `${stats.active} פניות פעילות`}</span>}
+        <RowLink to="/accounts/$accountId" params={{ accountId: a.id }} className="text-[15px]">{a.account_name}</RowLink>
+        <Sub>{kind}</Sub>
+        {stats.active > 0 && <Sub className="md:hidden">{activeText(stats.active)}{stage && ` · ${stage}`}</Sub>}
       </Cell>
-      <Cell className={cn("tabular-nums max-md:hidden", stats.active ? "font-bold" : "text-muted-foreground")}>{stats.active || "–"}</Cell>
-      <Cell className="tabular-nums text-muted-foreground max-md:hidden">{stats.completed || "–"}</Cell>
-      <Cell className={cn("whitespace-nowrap tabular-nums", !next && "text-muted-foreground max-md:invisible")}>{next ? formatDate(next) : "–"}</Cell>
+      <Cell className="truncate max-lg:hidden">{person}</Cell>
+      <Cell className="max-md:hidden">
+        {stats.active > 0 && <><span className="font-semibold">{activeText(stats.active)}</span><Sub>{stage}</Sub></>}
+      </Cell>
+      <Cell className="tabular-nums max-lg:hidden">
+        {stats.completed > 0 && <>{stats.completed}<Sub>{last && `אחרונה ${formatDate(last)}`}</Sub></>}
+      </Cell>
+      <Cell className="whitespace-nowrap tabular-nums max-lg:hidden">{next && formatDate(next)}</Cell>
+      <Cell>{normalizePhone(phone) && <div className={`${ABOVE_ROW} w-fit`}><LecturerContactButtons phone={phone} name={person || a.account_name} /></div>}</Cell>
     </Row>
   );
 }

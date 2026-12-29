@@ -1,7 +1,7 @@
 // טבלת שורות אחידה: כרטיס לבן אחד, כל השורה לחיצה, ושורות טעינה באותו גובה — כדי ששום דבר לא יזוז כשהנתונים מגיעים.
 // cols — מחלקות העמודות (grid-cols-...), זהות לכותרת ולשורות.
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -9,14 +9,30 @@ const CARD = "overflow-hidden rounded-xl border border-border bg-card";
 const GRID = "grid items-center gap-x-4 px-4 md:px-5";
 const HEIGHT = { sm: "min-h-[52px] py-2", lg: "min-h-[68px] py-2.5" };
 
-export function Rows({ label, cols, head, children }) {
+// head — טקסט, או { label, sort, first, className }: עמודה עם sort ממיינת בלחיצה (ראו lib/table-sort.js).
+export function Rows({ label, cols, head, sort, onSort, children }) {
   return (
     <div role="table" aria-label={label} className={CARD}>
       <div role="row" className={cn(GRID, cols, "h-9 text-[12.5px] text-muted-foreground max-md:sr-only")}>
-        {head.map((h, i) => <span key={i} role="columnheader">{h || <span className="sr-only">פתיחה</span>}</span>)}
+        {head.map((h, i) => <Head key={i} col={typeof h === "string" ? { label: h } : h} sort={sort} onSort={onSort} />)}
       </div>
       {children}
     </div>
+  );
+}
+
+function Head({ col, sort, onSort }) {
+  const on = !!col.sort && sort?.key === col.sort;
+  const Arrow = sort?.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <span role="columnheader" aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} className={cn("min-w-0", col.className)}>
+      {!col.label ? <span className="sr-only">פתיחה</span> : !col.sort ? col.label : (
+        <button type="button" onClick={() => onSort(col)} title={`מיון לפי ${col.label}`} className={cn("inline-flex h-8 items-center gap-1 whitespace-nowrap rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", on && "font-semibold text-foreground")}>
+          {col.label}
+          {on && <Arrow className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -30,6 +46,9 @@ export function Row({ cols, size = "sm", children }) {
 }
 
 export const Cell = ({ className, children }) => <div role="cell" className={cn("min-w-0", className)}>{children}</div>;
+
+// הפרט המשני, מתחת לעיקר. ריק — לא תופס מקום.
+export const Sub = ({ className, children }) => (children ? <span className={cn("block truncate text-[12.5px] text-muted-foreground", className)}>{children}</span> : null);
 
 // הקישור של השורה: יושב על השם, ואזור הלחיצה שלו מכסה את כל השורה. קישור או כפתור נוסף בשורה מקבל ABOVE_ROW.
 export const ABOVE_ROW = "relative z-10";

@@ -1,18 +1,34 @@
-// שורת מרצה במאגר: תמונה, שם ושורה אחת על המרצה, שני ערכים, מספר הרצאות וקשר. כל השורה פותחת את כרטיס המרצה.
-import { ABOVE_ROW, Cell, Row, RowLink } from "@/components/Rows";
+// שורת מרצה במאגר — אותו מבנה כמו שורת לקוח: זהות מימין, מספרים באמצע, קשר משמאל. כל השורה פותחת את כרטיס המרצה.
+import { ABOVE_ROW, Cell, Row, RowLink, Sub } from "@/components/Rows";
 import { DEFAULT_LECTURER_LOGO } from "@/components/lecturer/LecturerAvatar";
 import { StageBadge } from "@/components/lecturer/StageBadge";
 import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
+import { REGIONS, toLabels } from "@/lib/lecturer-enums";
+import { formatDate } from "@/lib/lecturer-format";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 
-const MAX_VALUES = 2;
-export const POOL_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1fr)_minmax(0,230px)_64px_104px_16px]";
-export const POOL_HEAD = ["מרצה", "ערכים", "הרצאות", "קשר", ""];
+const MAX = 2;
+export const POOL_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_104px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_140px_128px_104px_104px_16px]";
+export const POOL_HEAD = [
+  { label: "מרצה", sort: "name", first: "asc" },
+  { label: "ערכים" },
+  { label: "הרצאות שהתקיימו", sort: "done", className: "max-lg:hidden" },
+  { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-lg:hidden" },
+  { label: "ממתין לתשובה", sort: "pending", className: "max-lg:hidden" },
+  { label: "קשר" },
+  "",
+];
 
-export default function LecturerPoolRow({ lecturer: l, hasChanges }) {
+const Short = ({ items, sep, className }) => (
+  <span title={items.join(sep)} className={`flex min-w-0 gap-1.5 ${className || ""}`}>
+    <span className="truncate">{items.slice(0, MAX).join(sep)}</span>
+    {items.length > MAX && <bdi dir="ltr" className="shrink-0 text-muted-foreground">+{items.length - MAX}</bdi>}
+  </span>
+);
+
+export default function LecturerPoolRow({ lecturer: l, activity: s, hasChanges }) {
   const photo = useSignedPhoto(l.profile_media_url);
-  const values = l.topics || [];
-  const more = values.length - MAX_VALUES;
+  const regions = toLabels(REGIONS, l.regions);
   return (
     <Row cols={POOL_COLS} size="lg">
       <Cell className="flex items-center gap-3">
@@ -24,14 +40,15 @@ export default function LecturerPoolRow({ lecturer: l, hasChanges }) {
             {l.stageKey !== "active" && l.stage && <StageBadge stage={l.stage} size="sm" />}
             {hasChanges && <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">פרטים עודכנו</span>}
           </div>
-          {l.bio && <p className="m-0 truncate text-[13px] text-muted-foreground">{l.bio}</p>}
+          {regions.length > 0 && <Short items={regions} sep=", " className="text-[13px] text-muted-foreground" />}
         </div>
       </Cell>
-      <Cell className="flex items-center gap-1.5 text-[13.5px] max-md:hidden">
-        <span title={values.join(" · ")} className="truncate">{values.slice(0, MAX_VALUES).join(" · ") || <span className="text-muted-foreground">–</span>}</span>
-        {more > 0 && <bdi dir="ltr" className="shrink-0 text-muted-foreground">+{more}</bdi>}
+      <Cell className="text-[13.5px] max-md:hidden"><Short items={l.topics || []} sep=" · " /></Cell>
+      <Cell className="tabular-nums max-lg:hidden">
+        {l.lecturesDone > 0 && <>{l.lecturesDone}<Sub>{s?.last && `אחרונה ${formatDate(s.last)}`}</Sub></>}
       </Cell>
-      <Cell className="tabular-nums max-md:hidden">{l.lecturesDone || <span className="text-muted-foreground">–</span>}</Cell>
+      <Cell className="tabular-nums max-lg:hidden">{s?.next && <>{formatDate(s.next)}<Sub>{s.nextOrg}</Sub></>}</Cell>
+      <Cell className="max-lg:hidden">{s?.pending > 0 && (s.pending === 1 ? "בקשה אחת" : `${s.pending} בקשות`)}</Cell>
       <Cell><div className={`${ABOVE_ROW} w-fit`}><LecturerContactButtons phone={l.phone} name={l.name} lecturerId={l.id} /></div></Cell>
     </Row>
   );

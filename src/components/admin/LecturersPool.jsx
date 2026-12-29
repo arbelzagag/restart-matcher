@@ -2,32 +2,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import { Pagination } from "@/components/Pagination";
+import { DEFAULT_PAGE_SIZE, Pagination } from "@/components/Pagination";
 import { Rows, RowsSkeleton } from "@/components/Rows";
 import LecturerPoolRow, { POOL_COLS, POOL_HEAD } from "@/components/admin/LecturerPoolRow";
 import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
 import MondaySyncButton from "@/components/admin/MondaySyncButton";
 import PoolFilters from "@/components/admin/PoolFilters";
 import PoolStatusTabs from "@/components/admin/PoolStatusTabs";
-import PoolSort from "@/components/admin/PoolSort";
 import PoolFilterSheet from "@/components/admin/PoolFilterSheet";
 import ActiveFilterChips from "@/components/admin/ActiveFilterChips";
-import { EMPTY_FILTERS, poolFilterDefs, matchesGroups, sortPool, activeGroupCount } from "@/lib/lecturer-pool-filters";
+import { EMPTY_FILTERS, poolFilterDefs, matchesGroups, activeGroupCount } from "@/lib/lecturer-pool-filters";
+import { lecturerActivity } from "@/lib/lecturer-activity";
+import { nextSort, sortBy } from "@/lib/table-sort";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 import { textMatch } from "@/lib/text-match";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { useChangedLecturers } from "@/lib/lecturer-changes-pending";
 
+const SORT_VALUE = {
+  name: ({ l }) => l.name,
+  done: ({ l }) => l.lecturesDone,
+  next: ({ s }) => s?.next,
+  pending: ({ s }) => s?.pending || 0,
+};
+
 export function LecturersPool() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [sort, setSort] = useState("rank");
+  const [sort, setSort] = useState(null); // ריק — מי שהרצה הכי הרבה קודם
   const [sheetOpen, setSheetOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(16);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [addOpen, setAddOpen] = useState(false);
   const lecturers = useLecturersPool();
-  const { reload, loading } = useOpportunityStore();
+  const { reload, loading, opportunities } = useOpportunityStore();
   const changedLecturers = useChangedLecturers();
 
   // מפת אימיילים → מזהה מרצה, למניעת כפילות בטרם שמירה.
@@ -41,13 +49,15 @@ export function LecturersPool() {
 
   const filterDefs = useMemo(() => poolFilterDefs(lecturers), [lecturers]);
 
+  const activity = useMemo(() => lecturerActivity(opportunities), [opportunities]);
+
   // חיפוש חופשי → סטטוס → קבוצות הפאנל → מיון.
   const searched = useMemo(() => {
     const q = query.trim();
     return lecturers
-      .map((l) => ({ l }))
+      .map((l) => ({ l, s: activity[l.id] }))
       .filter(({ l }) => !q || textMatch(l.name, q) || textMatch(l.email, q) || l.topics.some((t) => textMatch(t, q)));
-  }, [query, lecturers]);
+  }, [query, lecturers, activity]);
 
   const stageCounts = useMemo(() => {
     const out = { all: searched.length };
@@ -57,11 +67,12 @@ export function LecturersPool() {
 
   const staged = useMemo(() => searched.filter(({ l }) => !filters.stage || l.stageKey === filters.stage), [searched, filters.stage]);
 
-  // מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו — בראש הרשימה, ובתוך כל קבוצה לפי המיון שנבחר.
+  // מרצים שעדכנו פרטים בפרופיל ועוד לא נצפו — בראש הרשימה, כל עוד לא נבחר מיון בעמודה.
   const filtered = useMemo(() => {
-    const sorted = sortPool(staged.filter(({ l }) => matchesGroups(l, filterDefs, filters)), sort);
-    if (!changedLecturers.size) return sorted;
-    return [...sorted.filter(({ l }) => changedLecturers.has(l.id)), ...sorted.filter(({ l }) => !changedLecturers.has(l.id))];
+    const rows = staged.filter(({ l }) => matchesGroups(l, filterDefs, filters));
+    if (sort) return sortBy(rows, SORT_VALUE[sort.key], sort.dir);
+    if (!changedLecturers.size) return rows;
+    return [...rows.filter(({ l }) => changedLecturers.has(l.id)), ...rows.filter(({ l }) => !changedLecturers.has(l.id))];
   }, [staged, filterDefs, filters, sort, changedLecturers]);
 
   // איפוס לעמוד 1 כשהחיפוש/המסננים/המיון משתנים
@@ -94,12 +105,11 @@ export function LecturersPool() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="חיפוש מרצה"
-            placeholder="חיפוש לפי שם או נושא…"
+            placeholder="חיפוש לפי שם או ערך"
             className="h-10 w-full rounded-lg border border-border bg-card pe-3 ps-9 text-[14px] outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 sm:w-[280px]"
           />
         </div>
         <div className="flex w-full items-center gap-2 sm:ms-auto sm:w-auto">
-          <div className="flex-1 sm:flex-none"><PoolSort value={sort} onChange={setSort} /></div>
           <PoolFilters count={activeGroupCount(filterDefs, filters)} onOpen={() => setSheetOpen(true)} />
         </div>
       </div>
@@ -115,14 +125,14 @@ export function LecturersPool() {
       />
 
       {loading ? (
-        <RowsSkeleton rows={8} size="lg" avatar tail={3} />
+        <RowsSkeleton rows={DEFAULT_PAGE_SIZE} size="lg" avatar tail={3} />
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center text-[15px] text-muted-foreground">
           {lecturers.length === 0 ? "עדיין אין מרצים במאגר" : "לא נמצאו מרצים שמתאימים לחיפוש"}
         </div>
       ) : (
-        <Rows label="מאגר מרצים" cols={POOL_COLS} head={POOL_HEAD}>
-          {paged.map(({ l }) => <LecturerPoolRow key={l.id} lecturer={l} hasChanges={changedLecturers.has(l.id)} />)}
+        <Rows label="מאגר מרצים" cols={POOL_COLS} head={POOL_HEAD} sort={sort} onSort={(c) => setSort((v) => nextSort(v, c.sort, c.first))}>
+          {paged.map(({ l, s }) => <LecturerPoolRow key={l.id} lecturer={l} activity={s} hasChanges={changedLecturers.has(l.id)} />)}
         </Rows>
       )}
 

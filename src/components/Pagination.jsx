@@ -1,10 +1,12 @@
-// ניווט עמודים עם מספרי עמודים ובחירת גודל עמוד (9 / 16 / 24).
+// ניווט עמודים עם מספרי עמודים ובחירת גודל עמוד (10 / 20 / 50). ברירת המחדל 10 — עמוד אחד שנכנס במסך כמעט בלי גלילה.
 import { ChevronRight, ChevronLeft } from "lucide-react";
 
-const PAGE_SIZES = [9, 16, 24];
+const PAGE_SIZES = [10, 20, 50];
+export const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];
 
 export function Pagination({ page, pageCount, pageSize, total, onPageChange, onPageSizeChange }) {
-  if (total === 0) return null;
+  // הכול נכנס בעמוד הקטן ביותר — אין מה לדפדף.
+  if (total === 0 || (onPageSizeChange && total <= PAGE_SIZES[0])) return null;
   const pages = buildPages(page, pageCount);
 
   return (
@@ -13,7 +15,7 @@ export function Pagination({ page, pageCount, pageSize, total, onPageChange, onP
         {/* בלי onPageSizeChange — גודל עמוד קבוע (למשל בארכיון ההרצאות): מוצג רק הסה״כ. */}
         {onPageSizeChange && (
         <>
-        <span>תוצאות בעמוד:</span>
+        <span>בעמוד:</span>
         <div className="flex gap-1">
           {PAGE_SIZES.map((s) => (
             <button
