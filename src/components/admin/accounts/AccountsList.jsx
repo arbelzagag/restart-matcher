@@ -6,14 +6,16 @@ import { optionsOf } from "@/lib/enum-labels";
 import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
 import { Rows, RowsSkeleton } from "@/components/Rows";
-import AccountRow, { ACCOUNT_COLS, ACCOUNT_HEAD } from "./AccountRow";
+import ColumnsButton from "@/components/ColumnsButton";
+import AccountRow, { ACCOUNT_COLUMNS } from "./AccountRow";
 import { NewAccountDialog } from "./NewAccountDialog";
 import PageTabs from "@/components/PageTabs";
 import { DEFAULT_PAGE_SIZE, Pagination } from "@/components/Pagination";
-import { boardOf } from "@/lib/board";
+import { NO_SUMMARY, accountSummary, contactsByAccount as groupContacts, mainContactOf } from "@/lib/account-summary";
+import { saveClientContact } from "@/lib/save-client-contact";
+import { useTableColumns } from "@/lib/table-columns";
 import { textMatch } from "@/lib/text-match";
 import { STAGES } from "@/lib/stages";
-import { nowIL } from "@/lib/il-time";
 import { nextSort, sortBy as sortRows } from "@/lib/table-sort";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -33,8 +35,6 @@ const TABS = [
   { key: "past", label: "הזמינו בעבר", test: (s) => s.completed > 0 && !s.active },
 ];
 
-const NO_STATS = { active: 0, completed: 0 };
-
 export function AccountsList() {
   const [accounts, setAccounts] = useState([]);
   const [contacts, setContacts] = useState([]);
@@ -47,6 +47,7 @@ export function AccountsList() {
   const [tab, setTab] = useState("");
   const [sort, setSort] = useState(null); // ריק — לפי פעילות אחרונה
   const [newOpen, setNewOpen] = useState(false);
+  const table = useTableColumns("accounts", ACCOUNT_COLUMNS);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
@@ -65,19 +66,7 @@ export function AccountsList() {
     });
   }, []);
 
-  // מפת אנשי קשר לפי account_id
-  const contactsByAccount = useMemo(() => {
-    const byId = new Map(contacts.map((c) => [c.id, c]));
-    const m = {};
-    links.forEach((l) => {
-      if (!m[l.account_id]) m[l.account_id] = [];
-      const c = byId.get(l.contact_id);
-      if (c) m[l.account_id].push(c);
-    });
-    // מיון אנשי קשר לפי created_date
-    Object.values(m).forEach((arr) => arr.sort((a, b) => (a.created_date || "").localeCompare(b.created_date || "")));
-    return m;
-  }, [links, contacts]);
+  const contactsByAccount = useMemo(() => groupContacts(links, contacts), [links, contacts]);
 
   // רק פניות שמקושרות ללקוח קיים ב-DB — יתומות לא נספרות.
   const validOpps = useMemo(() => {
@@ -85,26 +74,12 @@ export function AccountsList() {
     return opps.filter((o) => o.account_id && accIds.has(o.account_id));
   }, [opps, accounts]);
 
-  // מספרי הפניות לפי account_id
-  const statsByAccount = useMemo(() => {
-    const m = {};
-    validOpps.forEach((o) => {
-      if (!o.account_id) return;
-      if (!m[o.account_id]) m[o.account_id] = { active: 0, completed: 0, cancelled: 0, total: 0, activeStages: [] };
-      const s = m[o.account_id];
-      s.total++;
-      const { boardState, stage } = boardOf(o);
-      if (boardState === "open") {
-        s.active++;
-        if (stage) s.activeStages.push(stage);
-      } else if (boardState === "done") {
-        s.completed++;
-      } else if (boardState === "closed") {
-        s.cancelled++;
-      }
-    });
-    return m;
+  const summaryByAccount = useMemo(() => {
+    const groups = new Map();
+    validOpps.forEach((o) => groups.set(o.account_id, [...(groups.get(o.account_id) || []), o]));
+    return new Map([...groups].map(([id, list]) => [id, accountSummary(list)]));
   }, [validOpps]);
+  const summaryOf = (a) => summaryByAccount.get(a.id) || NO_SUMMARY;
 
   // פעילות אחרונה — העדכון האחרון בפניות הלקוח, או בלקוח עצמו.
   const lastActivityByAccount = useMemo(() => {
@@ -117,56 +92,17 @@ export function AccountsList() {
     return m;
   }, [accounts, validOpps]);
 
-  // תווית השלב לכרטיס — השלב המתקדם ביותר מבין הפניות הפעילות
-  const stageInfoByAccount = useMemo(() => {
-    const m = {};
-    for (const [accId, stats] of Object.entries(statsByAccount)) {
-      if (stats.activeStages.length === 0) {
-        m[accId] = null;
-        continue;
-      }
-      let best = null;
-      stats.activeStages.forEach((st) => {
-        const s = STAGES.find((x) => x.status === st);
-        if (s && (!best || s.num > best.num)) best = s;
-      });
-      m[accId] = best;
-    }
-    return m;
-  }, [statsByAccount]);
-
-  // ההרצאה הבאה של כל לקוח — הרצאה משובצת, מהיום והלאה (כמו ״ההרצאה הבאה״ בלוח הראשי).
-  const nextByAccount = useMemo(() => {
-    const today = nowIL().slice(0, 10);
-    const m = {};
-    validOpps.forEach((o) => {
-      if (boardOf(o).stage !== "אושרה" || !o.assigned_lecturer_id) return;
-      const day = String(o.confirmed_datetime || o.requested_date || "").slice(0, 10);
-      if (day >= today && (!m[o.account_id] || day < m[o.account_id])) m[o.account_id] = day;
-    });
-    return m;
-  }, [validOpps]);
-
-  // ההרצאה האחרונה שהתקיימה אצל כל לקוח.
-  const lastByAccount = useMemo(() => {
-    const m = {};
-    validOpps.forEach((o) => {
-      if (boardOf(o).boardState !== "done") return;
-      const day = String(o.confirmed_datetime || o.requested_date || "").slice(0, 10);
-      if (day > (m[o.account_id] || "")) m[o.account_id] = day;
-    });
-    return m;
-  }, [validOpps]);
-
-  // איש הקשר הראשי; אם לא סומן — הראשון שנוסף.
-  const contactOf = (a) => {
-    const list = contactsByAccount[a.id] || [];
-    return contacts.find((c) => c.id === a.primary_contact_id) || list[0];
+  const saveContact = async (account, contact, patch) => {
+    const res = await saveClientContact({ account, contact, patch });
+    const merge = (record) => (rows) => rows.map((x) => (x.id === record.id ? { ...x, ...record } : x));
+    if (res.contact) setContacts(merge(res.contact));
+    if (res.account) setAccounts(merge(res.account));
+    return res;
   };
 
   // התאמת לקוח לערך במסנן אחד.
   const matchOne = (a, key, v) => {
-    if (key === "stage") return stageInfoByAccount[a.id]?.status === v;
+    if (key === "stage") return summaryOf(a).stage?.status === v;
     return fieldMatch(a, key, v);
   };
   // חיפוש לפי שם, מזהה או איש קשר.
@@ -175,9 +111,9 @@ export function AccountsList() {
     !q ||
     (a.account_name || "").toLowerCase().includes(q) ||
     textMatch(a.monday_item_id, q) ||
-    (contactsByAccount[a.id] || []).some((c) => (c.full_name || "").toLowerCase().includes(q));
+    (contactsByAccount.get(a.id) || []).some((c) => (c.full_name || "").toLowerCase().includes(q));
   // עומד בחיפוש ובכל המסננים, חוץ מהמסנן skip (לספירה לפי שאר הסינון).
-  const inTab = (a, key) => TABS.find((t) => t.key === key).test(statsByAccount[a.id] || NO_STATS);
+  const inTab = (a, key) => TABS.find((t) => t.key === key).test(summaryOf(a));
   const passes = (a, skip, inKey = tab) => searchMatch(a) && inTab(a, inKey) && Object.entries(filters).every(([k, vals]) => k === skip || !vals.length || vals.some((v) => matchOne(a, k, v)));
 
   // קבוצות הסינון — הספירה לכל אפשרות לפי הסינון הנוכחי (שאר המסננים + חיפוש).
@@ -194,7 +130,7 @@ export function AccountsList() {
         .filter((o) => o.count > 0 || filters[g.key].includes(o.value));
       return { ...g, options };
     }).filter((g) => g.options.length);
-  }, [accounts, statsByAccount, stageInfoByAccount, contactsByAccount, filters, q, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accounts, summaryByAccount, contactsByAccount, filters, q, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const activeCount = Object.values(filters).filter((v) => v.length).length;
 
   const tabs = TABS.map((t) => ({ ...t, count: loading ? null : accounts.filter((a) => passes(a, null, t.key)).length }));
@@ -206,12 +142,12 @@ export function AccountsList() {
     if (!sort) return list.sort((a, b) => (lastActivityByAccount[b.id] || "").localeCompare(lastActivityByAccount[a.id] || ""));
     const valueOf = {
       name: (a) => a.account_name,
-      active: (a) => statsByAccount[a.id]?.active || 0,
-      completed: (a) => statsByAccount[a.id]?.completed || 0,
-      next: (a) => nextByAccount[a.id],
+      active: (a) => summaryOf(a).active,
+      completed: (a) => summaryOf(a).completed,
+      next: (a) => summaryOf(a).next,
     }[sort.key];
     return sortRows(list, valueOf, sort.dir);
-  }, [accounts, search, filters, sort, statsByAccount, stageInfoByAccount, contactsByAccount, lastActivityByAccount, nextByAccount, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accounts, search, filters, sort, summaryByAccount, contactsByAccount, lastActivityByAccount, tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // איפוס לעמוד 1 כשחיפוש/מסנן/מיון משתנים
   useEffect(() => setPage(1), [search, filters, sort, tab]);
@@ -223,6 +159,7 @@ export function AccountsList() {
 
   return (
     <PageShell
+      width="wide"
       title="לקוחות"
       count={loading ? null : accounts.length}
       actions={
@@ -242,8 +179,11 @@ export function AccountsList() {
         onClear={() => { setFilters(EMPTY_FILTERS); setSearch(""); }}
         shown={filtered.length}
         total={accounts.length}
-      />
+      >
+        <ColumnsButton table={table} />
+      </AccountFilters>
 
+      <div ref={table.ref}>
       {loading ? (
         <RowsSkeleton rows={DEFAULT_PAGE_SIZE} size="lg" tail={4} />
       ) : filtered.length === 0 ? (
@@ -252,10 +192,11 @@ export function AccountsList() {
           <p className="mt-1 text-[14px] text-muted-foreground">אפשר לשנות את הסינון או לנקות אותו</p>
         </div>
       ) : (
-        <Rows label="לקוחות" cols={ACCOUNT_COLS} head={ACCOUNT_HEAD} sort={sort} onSort={(c) => setSort((v) => nextSort(v, c.sort, c.first))}>
-          {paged.map((a) => <AccountRow key={a.id} account={a} stats={statsByAccount[a.id] || NO_STATS} stage={stageInfoByAccount[a.id]?.label} last={lastByAccount[a.id]} next={nextByAccount[a.id]} contact={contactOf(a)} />)}
+        <Rows label="לקוחות" template={table.template} head={[...table.visible.map((c) => ({ ...c, label: c.head || c.label })), ""]} sort={sort} onSort={(c) => setSort((v) => nextSort(v, c.sort, c.first))}>
+          {paged.map((a) => <AccountRow key={a.id} table={table} account={a} summary={summaryOf(a)} contact={mainContactOf(a, contactsByAccount.get(a.id))} onSaveContact={saveContact} />)}
         </Rows>
       )}
+      </div>
 
       <Pagination
         page={safePage}

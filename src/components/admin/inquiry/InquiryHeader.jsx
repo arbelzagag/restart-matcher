@@ -44,8 +44,11 @@ export default function InquiryHeader({
   const PlaceIcon = virtual ? Video : MapPin;
   const place = virtual ? "הרצאה מקוונת" : String(location || "").trim();
   // נכנסו מ״הרצאות״ (?from=lectures) — החזרה היא לשם, והמסך משחזר את התצוגה, המסננים, החודש והגלילה.
-  const fromLectures = useSearch({ strict: false })?.from === "lectures";
-  const backLabel = fromLectures ? "חזרה להרצאות" : "חזרה ללוח הראשי";
+  const from = useSearch({ strict: false })?.from;
+  const fromLectures = from === "lectures";
+  // נכנסו מכרטיס הלקוח (?from=account) — החזרה אליו.
+  const fromAccount = from === "account" && !!accountId;
+  const backLabel = fromAccount ? "חזרה ללקוח" : fromLectures ? "חזרה להרצאות" : "חזרה ללוח הראשי";
 
   const sourceTag = !source ? null : fromSite && formAnswers.length > 0 ? (
     // טופס האתר עם תשובות — התגית נלחצת ופותחת את כל התשובות בלוח צד.
@@ -74,7 +77,7 @@ export default function InquiryHeader({
         <div className="inq-head lg:me-12">
           <div className="inq-head-title flex min-w-0 items-center gap-3">
             <Link
-              to={fromLectures ? "/lectures" : "/dashboard"}
+              {...(fromAccount ? { to: "/accounts/$accountId", params: { accountId } } : { to: fromLectures ? "/lectures" : "/dashboard" })}
               title={backLabel}
               aria-label={backLabel}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
@@ -82,8 +85,8 @@ export default function InquiryHeader({
               <ArrowRight className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
-              <h1 title={accountId ? `${title} · לכרטיס הלקוח` : title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">
-                {accountId ? (
+              <h1 title={accountId && opportunityId ? `${title} · לכרטיס הלקוח` : title} className="truncate text-[22px] font-bold leading-tight tracking-tight text-foreground">
+                {accountId && opportunityId ? (
                   <Link
                     to="/accounts/$accountId"
                     params={{ accountId }}

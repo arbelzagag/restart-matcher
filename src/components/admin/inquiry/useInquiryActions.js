@@ -94,7 +94,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       return false;
     }
     const res = await createInquiry({
-      form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
+      form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: match.contactId || null,
       // פנייה שהמנהל פותח ידנית: כל פרט מלא נחשב מאושר.
       phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, FIELD_KEYS), intake_required_fields: intakeRequired },
     });

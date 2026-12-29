@@ -2,7 +2,7 @@ import { Search, X } from "lucide-react";
 import FilterSelect from "./FilterSelect";
 
 // שורה אחת מעל הטבלה: חיפוש ומאפייני לקוח. המיון — בלחיצה על שם עמודה.
-export default function AccountFilters({ search, setSearch, filters, setFilter, groups, activeCount, onClear, shown, total }) {
+export default function AccountFilters({ search, setSearch, filters, setFilter, groups, activeCount, onClear, shown, total, children }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <div className="relative w-full sm:w-[280px]">
@@ -30,6 +30,7 @@ export default function AccountFilters({ search, setSearch, filters, setFilter, 
             <X className="h-3.5 w-3.5" aria-hidden="true" /> ניקוי סינון
           </button>
         )}
+        {children}
       </div>
     </div>
   );

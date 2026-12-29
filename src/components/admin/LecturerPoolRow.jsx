@@ -1,24 +1,15 @@
-// שורת מרצה במאגר — אותו מבנה כמו שורת לקוח: זהות מימין, מספרים באמצע, קשר משמאל. כל השורה פותחת את כרטיס המרצה.
-import { ABOVE_ROW, Cell, Row, RowLink, Sub } from "@/components/Rows";
+// שורת מרצה במאגר — אותו מבנה כמו שורת לקוח: זהות מימין, ועמודות לבחירה בכפתור ״עמודות״. כל השורה פותחת את כרטיס המרצה.
+// הטלפון נערך כאן; האימייל קשור לכניסה של המרצה למערכת, ולכן נערך רק בכרטיס שלו.
+import { Cell, Row, RowLink, Sub } from "@/components/Rows";
+import ContactValue from "@/components/ContactValue";
+import { NextDate } from "@/components/StageLabel";
 import { DEFAULT_LECTURER_LOGO } from "@/components/lecturer/LecturerAvatar";
 import { StageBadge } from "@/components/lecturer/StageBadge";
-import LecturerContactButtons from "@/components/admin/LecturerContactButtons";
 import { REGIONS, toLabels } from "@/lib/lecturer-enums";
 import { formatDate } from "@/lib/lecturer-format";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 
 const MAX = 2;
-export const POOL_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_132px_104px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_140px_128px_104px_104px_16px]";
-export const POOL_HEAD = [
-  { label: "מרצה", sort: "name", first: "asc" },
-  { label: "ערכים" },
-  { label: "הרצאות שהתקיימו", sort: "done", className: "max-md:hidden" },
-  { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-lg:hidden" },
-  { label: "ממתין לתשובה", sort: "pending", className: "max-lg:hidden" },
-  { label: "קשר" },
-  "",
-];
-
 const Short = ({ items, sep, className }) => (
   <span title={items.join(sep)} className={`flex min-w-0 gap-1.5 ${className || ""}`}>
     <span className="truncate">{items.slice(0, MAX).join(sep)}</span>
@@ -26,12 +17,26 @@ const Short = ({ items, sep, className }) => (
   </span>
 );
 
-export default function LecturerPoolRow({ lecturer: l, activity: s, hasChanges }) {
+const PhoneCell = ({ lecturer: l, onSavePhone }) => <ContactValue kind="phone" value={l.phone} name={l.name} onSave={(v) => onSavePhone(l, v)} />;
+
+export const POOL_COLUMNS = [
+  { key: "name", label: "מרצה", sort: "name", first: "asc", min: 160, fr: 1.5, rank: 0, locked: true },
+  { key: "phone", label: "טלפון", min: 104, rank: 1, cell: (r) => <PhoneCell {...r} /> },
+  { key: "email", label: "אימייל", min: 160, fr: 1.2, rank: 5, cell: ({ lecturer: l }) => <ContactValue kind="email" value={l.email} name={l.name} /> },
+  { key: "topics", label: "ערכים", min: 130, fr: 1, rank: 2, cell: ({ lecturer: l }) => <Short items={l.topics || []} sep=" · " className="text-[13.5px]" /> },
+  { key: "done", label: "הרצאות שהתקיימו", head: "התקיימו", sort: "done", min: 118, rank: 3, cell: ({ lecturer: l, activity: s }) => l.lecturesDone > 0 && <span className="tabular-nums">{l.lecturesDone}<Sub>{s?.last && `אחרונה ${formatDate(s.last)}`}</Sub></span> },
+  { key: "next", label: "ההרצאה הבאה", sort: "next", first: "asc", min: 116, rank: 4, cell: ({ activity: s }) => s?.next && <><NextDate>{formatDate(s.next)}</NextDate><Sub className="mt-0.5">{s.nextOrg}</Sub></> },
+  { key: "pending", label: "ממתין לתשובה", sort: "pending", min: 108, rank: 6, off: true, cell: ({ activity: s }) => s?.pending > 0 && (s.pending === 1 ? "בקשה אחת" : `${s.pending} בקשות`) },
+];
+
+export default function LecturerPoolRow({ table, hasChanges, ...r }) {
+  const { lecturer: l } = r;
   const photo = useSignedPhoto(l.profile_media_url);
   const regions = toLabels(REGIONS, l.regions);
   return (
-    <Row cols={POOL_COLS} size="lg">
-      <Cell className="flex items-center gap-3">
+    <Row template={table.template} size="lg">
+      {table.visible.map((c) => (c.key !== "name" ? <Cell key={c.key}>{c.cell(r)}</Cell> : (
+      <Cell key="name" className="flex items-center gap-3">
         <img src={photo || DEFAULT_LECTURER_LOGO} alt="" className="h-11 w-11 shrink-0 rounded-full border border-border bg-accent object-cover" />
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -41,15 +46,10 @@ export default function LecturerPoolRow({ lecturer: l, activity: s, hasChanges }
             {hasChanges && <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">פרטים עודכנו</span>}
           </div>
           {regions.length > 0 && <Short items={regions} sep=", " className="text-[13px] text-muted-foreground" />}
+          {table.squeezed("phone") && l.phone && <PhoneCell {...r} />}
         </div>
       </Cell>
-      <Cell className="text-[13.5px] max-md:hidden"><Short items={l.topics || []} sep=" · " /></Cell>
-      <Cell className="tabular-nums max-md:hidden">
-        {l.lecturesDone > 0 && <>{l.lecturesDone}<Sub>{s?.last && `אחרונה ${formatDate(s.last)}`}</Sub></>}
-      </Cell>
-      <Cell className="tabular-nums max-lg:hidden">{s?.next && <>{formatDate(s.next)}<Sub>{s.nextOrg}</Sub></>}</Cell>
-      <Cell className="max-lg:hidden">{s?.pending > 0 && (s.pending === 1 ? "בקשה אחת" : `${s.pending} בקשות`)}</Cell>
-      <Cell><div className={`${ABOVE_ROW} w-fit`}><LecturerContactButtons phone={l.phone} name={l.name} lecturerId={l.id} /></div></Cell>
+      )))}
     </Row>
   );
 }

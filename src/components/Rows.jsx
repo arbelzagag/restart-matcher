@@ -1,5 +1,5 @@
 // טבלת שורות אחידה: כרטיס לבן אחד, כל השורה לחיצה, ושורות טעינה באותו גובה — כדי ששום דבר לא יזוז כשהנתונים מגיעים.
-// cols — מחלקות העמודות (grid-cols-...), זהות לכותרת ולשורות.
+// cols — מחלקות העמודות (grid-cols-...), זהות לכותרת ולשורות. template — במקומן, רוחבי עמודות מחושבים (lib/table-columns.js).
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,10 +10,10 @@ const GRID = "grid items-center gap-x-4 px-4 md:px-5";
 const HEIGHT = { sm: "min-h-[52px] py-2", lg: "min-h-[68px] py-2.5" };
 
 // head — טקסט, או { label, sort, first, className }: עמודה עם sort ממיינת בלחיצה (ראו lib/table-sort.js).
-export function Rows({ label, cols, head, sort, onSort, children }) {
+export function Rows({ label, cols, template, head, sort, onSort, children }) {
   return (
     <div role="table" aria-label={label} className={CARD}>
-      <div role="row" className={cn(GRID, cols, "h-9 text-[12.5px] text-muted-foreground max-md:sr-only")}>
+      <div role="row" style={template ? { gridTemplateColumns: template } : undefined} className={cn(GRID, cols, "h-9 text-[12.5px] text-muted-foreground max-md:sr-only")}>
         {head.map((h, i) => <Head key={i} col={typeof h === "string" ? { label: h } : h} sort={sort} onSort={onSort} />)}
       </div>
       {children}
@@ -36,9 +36,9 @@ function Head({ col, sort, onSort }) {
   );
 }
 
-export function Row({ cols, size = "sm", children }) {
+export function Row({ cols, template, size = "sm", children }) {
   return (
-    <div role="row" className={cn(GRID, cols, HEIGHT[size], "relative border-t border-border/70 text-[14px] transition-colors hover:bg-accent/50 max-md:[&:nth-child(2)]:border-t-0")}>
+    <div role="row" style={template ? { gridTemplateColumns: template } : undefined} className={cn(GRID, cols, HEIGHT[size], "group/row relative border-t border-border/70 text-[14px] transition-colors hover:bg-accent/50 max-md:[&:nth-child(2)]:border-t-0")}>
       {children}
       <span role="cell" className="justify-self-end"><ChevronLeft className="h-4 w-4 text-muted-foreground/70" aria-hidden="true" /></span>
     </div>

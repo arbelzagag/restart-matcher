@@ -9,15 +9,33 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const save = (entity, data) => adminSaveRecord({ data: { entity, data } });
 const fail = (title, res) => ({ ok: false, title, fieldErrors: formErrorsOf(res.errors) });
 
+// הלקוח שנבחר — רק אם הוא באמת הלקוח שבטופס: אותו סוג, ובלקוח פרטי גם אותו שם. אחרת נוצר לקוח חדש.
+// ללקוח שנפתח בלי סוג, הסוג שנבחר בטופס נשמר בכרטיס שלו.
+async function chosenAccount(id, form, contact) {
+  if (!id || id === "new") return null;
+  const account = await base44.entities.Account.get(id).catch(() => null);
+  if (!account || (account.customer_type && account.customer_type !== form.customerType)) return null;
+  if (isIndividual(form) && account.account_name.trim() !== form.contactName.trim()) return null;
+  if (account.customer_type) return { ok: true, record: account };
+  const res = await adminSaveRecord({ data: { entity: "Account", id, data: { customer_type: form.customerType, ...(isIndividual(form) ? contact : {}) } } });
+  return res.ok ? { ok: true, record: await base44.entities.Account.get(id) } : res;
+}
+
 export async function createInquiry({ form, complete, selectedAccountId, selectedContactId, phoneMatch, extra = {} }) {
   const individual = isIndividual(form);
   const phone = form.phone.trim() || undefined;
   const email = form.email?.trim() || undefined;
-  let accountId = !individual && selectedAccountId && selectedAccountId !== "new" ? selectedAccountId : null;
+  const chosen = await chosenAccount(selectedAccountId, form, { phone, email });
+  if (chosen && !chosen.ok) return fail("פרטי הלקוח לא נשמרו", chosen);
+  let accountId = chosen?.record.id || null;
   let contactId = individual ? null : selectedContactId === "new" ? null : selectedContactId || phoneMatch?.id || null;
   let isCurrent = false;
 
-  if (individual) {
+  if (individual && accountId) {
+    // לקוח פרטי קיים — הפנייה נוספת לכרטיס שלו ולא נוצר כרטיס כפול.
+    contactId = chosen.record.primary_contact_id || null;
+    isCurrent = !!contactId;
+  } else if (individual) {
     const res = await save("Account", { account_name: form.contactName.trim(), customer_type: "individual", phone, email });
     if (!res.ok) return fail("הלקוח לא נוצר", res);
     accountId = res.record.id;

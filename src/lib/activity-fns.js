@@ -64,6 +64,24 @@ export const listInquiryActivities = createServerFn({ method: "GET" })
     };
   });
 
+// פעילות אחרונה בכרטיס הלקוח: התיעוד מכל הפניות שלו, מהחדש לישן. קריאה בלבד — מתעדים מתוך הפנייה.
+export const listAccountActivities = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(z.object({ accountId: idSchema }))
+  .handler(async ({ data, context }) => {
+    const { service } = adminCtx(context);
+    const opps = rowsOf(await service.entities.Opportunity.filter({ account_id: data.accountId }, { limit: 500 }));
+    if (!opps.length) return { activities: [] };
+    const numbers = new Map(opps.map((o) => [o.id, o.inquiry_number]));
+    const rows = rowsOf(await service.entities.CustomerActivity.filter({ opportunity_id: { $in: [...numbers.keys()] } }, { sort: "-created_date", limit: 100 }));
+    return {
+      activities: rows.filter((a) => !isSystemNote(a)).map((a) => ({
+        id: a.id, opportunityId: a.opportunity_id, number: numbers.get(a.opportunity_id) || null,
+        activity_type: a.activity_type, summary: a.summary || "", author_name: a.author_name || "", created_date: a.created_date,
+      })),
+    };
+  });
+
 // כל חמשת המצבים — בכל ששת השלבים (החלטת המשתמש 24/12). מה שקורה אחרי הבחירה תלוי בשלב:
 // 1–5: ״לא רלוונטי״ סוגר כמו ביטול הפנייה; ״לחזור מאוחר יותר״ מוציא ל״לחזור אליהם״ (הבקשות למרצים מוקפאות עם הודעה).
 // 6 (ההרצאה הסתיימה): שניהם נרשמים בלבד; ״לחזור מאוחר יותר״ קובע תזכורת לחזור ללקוח.

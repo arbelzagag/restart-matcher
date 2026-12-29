@@ -76,17 +76,17 @@ const CARD_OF_GROUP = { content: "lecture", logistics: "lecture", audience: "lec
 const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, GROUP_KEY[g.title]]))), valueIds: "content" };
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
-// opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
-export default function InquiryWorkspace({ opportunity }) {
+// opportunity ריק = פנייה חדשה. initial — פרטי הלקוח כשפותחים פנייה מתוך הכרטיס שלו: { form, accountId, contactId }. כל הנתונים, הפעולות והאימותים — כפי שהיו.
+export default function InquiryWorkspace({ opportunity, initial }) {
   const isNew = !opportunity;
-  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : EMPTY_INQUIRY));
+  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : { ...EMPTY_INQUIRY, ...initial?.form }));
   const [confirmed, setConfirmed] = useState(() => opportunity?.confirmedFields || []);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
   const [selected, setSelected] = useState([]);
   // חריגה מפורשת של ניר: שליחה למרות שחסרים תאריך, שעה או מחיר. לא נשמר — חל רק על השליחה הבאה.
   const [sendOverride, setSendOverride] = useState(false);
-  const [accountId, setAccountId] = useState(null);
+  const [accountId, setAccountId] = useState(initial?.accountId || null);
   const [pendingSend, setPendingSend] = useState(null);
   const [backTo, setBackTo] = useState(null);
   // חלון ביטול השיבוץ (החלפת מרצה) — גם כשמנסים לחזור אחורה בזמן שיש מרצה משובץ.
@@ -112,7 +112,11 @@ export default function InquiryWorkspace({ opportunity }) {
   const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
-    match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
+    match: {
+      accountId: accountId === "new" ? null : accountId, phoneMatch,
+      // איש הקשר מכרטיס הלקוח — כל עוד לא החליפו לקוח או שם.
+      contactId: initial?.contactId && accountId === initial.accountId && form.contactName.trim() === initial.form.contactName ? initial.contactId : null,
+    },
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
       const key = [...FIELD_KEYS, "valueIds"].find((k) => errs[k]);
@@ -621,7 +625,7 @@ export default function InquiryWorkspace({ opportunity }) {
         source={opportunity?.source}
         formAnswers={opportunity?.formAnswers || []}
         submittedAt={opportunity?.createdDate}
-        accountId={opportunity?.accountId}
+        accountId={opportunity?.accountId || initial?.accountId}
         stageNum={stageNum}
         onSelectStage={!isNew && !closed ? goTo : undefined}
         closedNotice={closed && <ClosedInquiryNotice opportunity={opportunity} />}

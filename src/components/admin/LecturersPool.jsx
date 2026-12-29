@@ -4,7 +4,8 @@ import { Search, UserPlus } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { DEFAULT_PAGE_SIZE, Pagination } from "@/components/Pagination";
 import { Rows, RowsSkeleton } from "@/components/Rows";
-import LecturerPoolRow, { POOL_COLS, POOL_HEAD } from "@/components/admin/LecturerPoolRow";
+import ColumnsButton from "@/components/ColumnsButton";
+import LecturerPoolRow, { POOL_COLUMNS } from "@/components/admin/LecturerPoolRow";
 import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
 import MondaySyncButton from "@/components/admin/MondaySyncButton";
 import PoolFilters from "@/components/admin/PoolFilters";
@@ -13,6 +14,8 @@ import PoolFilterSheet from "@/components/admin/PoolFilterSheet";
 import ActiveFilterChips from "@/components/admin/ActiveFilterChips";
 import { EMPTY_FILTERS, poolFilterDefs, matchesGroups, activeGroupCount } from "@/lib/lecturer-pool-filters";
 import { lecturerActivity } from "@/lib/lecturer-activity";
+import { adminSaveRecord } from "@/lib/data-fns";
+import { useTableColumns } from "@/lib/table-columns";
 import { nextSort, sortBy } from "@/lib/table-sort";
 import { useLecturersPool } from "@/lib/lecturers-pool";
 import { textMatch } from "@/lib/text-match";
@@ -34,9 +37,16 @@ export function LecturersPool() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [addOpen, setAddOpen] = useState(false);
+  const table = useTableColumns("lecturers", POOL_COLUMNS);
   const lecturers = useLecturersPool();
   const { reload, loading, opportunities } = useOpportunityStore();
   const changedLecturers = useChangedLecturers();
+
+  const savePhone = async (l, phone) => {
+    const res = await adminSaveRecord({ data: { entity: "Lecturer", id: l.id, data: { phone } } });
+    if (res.ok) await reload();
+    return res;
+  };
 
   // מפת אימיילים → מזהה מרצה, למניעת כפילות בטרם שמירה.
   const existingEmails = useMemo(
@@ -84,6 +94,7 @@ export function LecturersPool() {
 
   return (
     <PageShell
+      width="wide"
       title="מאגר מרצים"
       count={loading ? null : lecturers.length}
       actions={
@@ -111,6 +122,7 @@ export function LecturersPool() {
         </div>
         <div className="flex w-full items-center gap-2 sm:ms-auto sm:w-auto">
           <PoolFilters count={activeGroupCount(filterDefs, filters)} onOpen={() => setSheetOpen(true)} />
+          <ColumnsButton table={table} />
         </div>
       </div>
       <div className="mb-4 empty:hidden"><ActiveFilterChips defs={filterDefs} filters={filters} onChange={setFilters} /></div>
@@ -124,6 +136,7 @@ export function LecturersPool() {
         resultCount={filtered.length}
       />
 
+      <div ref={table.ref}>
       {loading ? (
         <RowsSkeleton rows={DEFAULT_PAGE_SIZE} size="lg" avatar tail={3} />
       ) : filtered.length === 0 ? (
@@ -131,10 +144,11 @@ export function LecturersPool() {
           {lecturers.length === 0 ? "עדיין אין מרצים במאגר" : "לא נמצאו מרצים שמתאימים לחיפוש"}
         </div>
       ) : (
-        <Rows label="מאגר מרצים" cols={POOL_COLS} head={POOL_HEAD} sort={sort} onSort={(c) => setSort((v) => nextSort(v, c.sort, c.first))}>
-          {paged.map(({ l, s }) => <LecturerPoolRow key={l.id} lecturer={l} activity={s} hasChanges={changedLecturers.has(l.id)} />)}
+        <Rows label="מאגר מרצים" template={table.template} head={[...table.visible.map((c) => ({ ...c, label: c.head || c.label })), ""]} sort={sort} onSort={(c) => setSort((v) => nextSort(v, c.sort, c.first))}>
+          {paged.map(({ l, s }) => <LecturerPoolRow key={l.id} table={table} lecturer={l} activity={s} onSavePhone={savePhone} hasChanges={changedLecturers.has(l.id)} />)}
         </Rows>
       )}
+      </div>
 
       <Pagination
         page={safePage}

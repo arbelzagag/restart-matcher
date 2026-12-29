@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mail, Phone, Plus, Star, X } from "lucide-react";
 import { toast } from "sonner";
+import ContactForm from "@/components/admin/ContactForm";
 import { adminListContacts, adminAddContact, adminSetPrimaryContact, adminRemoveContact } from "@/lib/contacts-fns";
 
-const INPUT = "h-8 w-full rounded-md border border-border bg-background/60 px-2.5 text-[13px] text-foreground focus:border-primary focus:outline-none";
 const errOf = (res) => Object.values(res?.errors || {})[0] || "הפעולה נכשלה, נסו שוב";
 
 // אנשי קשר נוספים של הלקוח בפנייה: רשימה קצרה, הוספה, הפיכה לראשי והסרה. הראשי הוא מי שבלוח ובהודעות.
@@ -17,7 +17,6 @@ export default function ContactsList({ opportunityId, onChanged }) {
   const [contacts, setContacts] = useState(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
-  const [form, setForm] = useState({ name: "", role: "", phone: "", email: "" });
 
   useEffect(() => {
     list({ data: { opportunityId } }).then((r) => setContacts(r.contacts)).catch(() => setContacts([]));
@@ -35,7 +34,6 @@ export default function ContactsList({ opportunityId, onChanged }) {
 
   if (!contacts) return null;
   const extras = contacts.filter((c) => !c.primary);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
     <div className="border-t border-border/60 px-4 pb-3 pt-2.5">
@@ -73,26 +71,12 @@ export default function ContactsList({ opportunityId, onChanged }) {
       ))}
 
       {adding && (
-        <form
-          className="mt-2 space-y-2 rounded-lg border border-border p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run("add", () => add({ data: { opportunityId, ...form } }), "איש הקשר נוסף", () => { setAdding(false); setForm({ name: "", role: "", phone: "", email: "" }); });
-          }}
-        >
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input className={INPUT} placeholder="שם מלא" value={form.name} onChange={set("name")} aria-label="שם מלא" autoFocus />
-            <input className={INPUT} placeholder="תפקיד (לא חובה)" value={form.role} onChange={set("role")} aria-label="תפקיד" />
-            <input className={INPUT} placeholder="טלפון" value={form.phone} onChange={set("phone")} dir="ltr" aria-label="טלפון" />
-            <input className={INPUT} placeholder="אימייל" value={form.email} onChange={set("email")} dir="ltr" aria-label="אימייל" />
-          </div>
-          <div className="flex items-center justify-end gap-1.5">
-            <button type="button" onClick={() => setAdding(false)} className="btn-ghost !h-8 !px-3 !text-[12.5px]">ביטול</button>
-            <button type="submit" disabled={busy === "add" || !form.name.trim()} className="btn-primary !h-8 !px-3.5 !text-[12.5px]">
-              {busy === "add" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} הוספה
-            </button>
-          </div>
-        </form>
+        <ContactForm
+          busy={busy === "add"}
+          className="mt-2 rounded-lg border border-border p-3"
+          onCancel={() => setAdding(false)}
+          onSubmit={(form) => run("add", () => add({ data: { opportunityId, ...form } }), "איש הקשר נוסף", () => setAdding(false))}
+        />
       )}
     </div>
   );

@@ -1,79 +1,88 @@
-// הפניות של הלקוח — שורה לפנייה, עם אותם שמות שלבים כמו בלוח הראשי. לשוניות רק כשיש הרבה פניות.
+// הפניות של הלקוח בשלוש קבוצות: בטיפול עכשיו, הרצאות שהתקיימו, ומה שנסגר — עם שמות השלבים והצבעים של הלוח.
 import { useMemo, useState } from "react";
-import PageTabs from "@/components/PageTabs";
-import { ABOVE_ROW, Cell, Row, RowLink, Rows } from "@/components/Rows";
+import { ABOVE_ROW, Cell, Row, RowLink } from "@/components/Rows";
+import StageLabel from "@/components/StageLabel";
 import InquiryNumber from "@/components/admin/InquiryNumber";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
+import { LecturerAvatar } from "@/components/lecturer/LecturerAvatar";
+import { dayOf } from "@/lib/account-summary";
 import { boardOf } from "@/lib/board";
 import { formatDate } from "@/lib/lecturer-format";
-import { stageByStatus } from "@/lib/stages";
-import { cn } from "@/lib/utils";
+import { useSignedPhoto } from "@/lib/lecturer-photo";
+import SideCard from "./SideCard";
 
-const TABS_FROM = 10;
-const TABS = [
-  { key: "all", label: "כל הפניות" },
-  { key: "open", label: "בטיפול" },
-  { key: "done", label: "התקיימו" },
-  { key: "closed", label: "נסגרו" },
+const FIRST = 5;
+const COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(90px,0.7fr)_minmax(0,1.3fr)_100px_minmax(0,1.1fr)_16px]";
+// בטיפול — הקרוב קודם, ובלי מועד בסוף. השאר — מהחדש לישן.
+const GROUPS = [
+  { key: "open", label: "בטיפול עכשיו", sort: (a, b) => (a.date || "9999").localeCompare(b.date || "9999") },
+  { key: "done", label: "הרצאות שהתקיימו", sort: (a, b) => b.date.localeCompare(a.date) },
+  { key: "closed", label: "נסגרו", sort: () => 0 },
 ];
-const COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,170px)_minmax(0,1fr)_130px_minmax(0,200px)_16px]";
 
-// שם השלב, או איך הפנייה נסגרה.
-function stageLabel(o, { boardState, stage }) {
-  if (stage) return stageByStatus(stage).label;
-  if (boardState !== "closed") return "–";
+// איך הפנייה נסגרה.
+function closedLabel(o) {
   if (o.operational_status === "not_held") return "לא התקיימה";
   return o.sales_status === "future_opportunity" ? "לחזור מאוחר יותר" : "בוטלה";
 }
 
 export function OpportunitiesLedger({ opportunities, lecturers }) {
-  const [tab, setTab] = useState("all");
-
-  const rows = useMemo(() => {
-    const names = new Map(lecturers.map((l) => [l.id, l.full_name]));
-    return opportunities.map((o) => {
-      const board = boardOf(o);
+  const groups = useMemo(() => {
+    const byId = new Map(lecturers.map((l) => [l.id, l]));
+    const rows = opportunities.map((o) => {
+      const { boardState, stage } = boardOf(o);
       return {
-        id: o.id,
-        number: o.inquiry_number,
-        date: String(o.confirmed_datetime || o.requested_date || "").slice(0, 10),
+        id: o.id, number: o.inquiry_number, date: dayOf(o), stage,
+        group: boardState === "open" || boardState === "done" ? boardState : "closed",
+        closed: boardState === "closed" ? closedLabel(o) : "",
         contactReview: o.contact_review_needed === true,
-        stage: stageLabel(o, board),
-        boardState: board.boardState,
-        lecturerId: o.assigned_lecturer_id,
-        lecturerName: names.get(o.assigned_lecturer_id) || "",
+        lecturer: byId.get(o.assigned_lecturer_id),
       };
     });
+    return GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(g.sort) })).filter((g) => g.rows.length);
   }, [opportunities, lecturers]);
 
-  const tabs = TABS.map((t) => ({ ...t, count: t.key === "all" ? rows.length : rows.filter((r) => r.boardState === t.key).length }));
-  const withTabs = rows.length >= TABS_FROM;
-  const shown = !withTabs || tab === "all" ? rows : rows.filter((r) => r.boardState === tab);
-
   return (
-    <section aria-label="פניות הלקוח">
-      {withTabs && <PageTabs tabs={tabs} value={tab} onChange={setTab} label="סינון הפניות" className="mb-3" />}
-      {!shown.length ? (
-        <p className="rounded-xl border border-dashed border-border py-10 text-center text-[14px] text-muted-foreground">{rows.length ? "אין פניות בקטגוריה הזו" : "עדיין אין פניות ללקוח הזה"}</p>
-      ) : (
-        <Rows label="פניות הלקוח" cols={COLS} head={["פנייה", "שלב", "מועד", "מרצה", ""]}>
-          {shown.map((r) => (
-            <Row key={r.id} cols={COLS}>
-              <Cell className="flex flex-wrap items-center gap-x-2">
-                <RowLink to="/inquiries/$id" params={{ id: r.id }}>{r.number ? <InquiryNumber number={r.number} /> : "פנייה"}</RowLink>
-                {r.contactReview && <span className="whitespace-nowrap rounded-full bg-[#fdf1d6] px-2 py-0.5 text-[11.5px] font-semibold text-[#7a5200]">לבדוק איש קשר</span>}
-                <span className="w-full text-[12.5px] text-muted-foreground md:hidden">{[r.stage, r.lecturerName].filter(Boolean).join(" · ")}</span>
-              </Cell>
-              <Cell className="truncate max-md:hidden">{r.stage}</Cell>
-              <Cell className={cn("whitespace-nowrap tabular-nums", !r.date && "text-muted-foreground")}>{r.date ? formatDate(r.date) : "–"}</Cell>
-              <Cell className="truncate max-md:hidden">
-                {r.lecturerName ? <LecturerLink lecturerId={r.lecturerId} title={`לכרטיס של ${r.lecturerName}`} className={ABOVE_ROW}>{r.lecturerName}</LecturerLink> : <span className="text-muted-foreground">–</span>}
-              </Cell>
-            </Row>
-          ))}
-        </Rows>
+    <SideCard id="account-inquiries" title="פניות והרצאות" bodyClass={groups.length ? "" : undefined}>
+      {!groups.length ? <p className="text-[13.5px] text-muted-foreground">עדיין אין פניות ללקוח הזה</p> : (
+        <div role="table" aria-labelledby="account-inquiries">
+          <div role="row" className="sr-only">{["פנייה", "שלב", "מועד", "מרצה", "פתיחה"].map((h) => <span key={h} role="columnheader">{h}</span>)}</div>
+          {groups.map((g) => <Group key={g.key} group={g} />)}
+        </div>
       )}
-    </section>
+    </SideCard>
+  );
+}
+
+function Group({ group: { label, rows } }) {
+  const [all, setAll] = useState(false);
+  return (
+    <div role="rowgroup" aria-label={label}>
+      <div role="row" className="flex min-h-9 items-center justify-between border-t border-border/70 bg-muted/45 px-4 md:px-5">
+        <h3 role="cell" className="text-[13px] font-semibold text-foreground">{label} · <span className="tabular-nums">{rows.length}</span></h3>
+        {rows.length > FIRST && <span role="cell"><button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="h-8 rounded px-1 text-[12.5px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{all ? "הצגת פחות" : "הצגת הכול"}</button></span>}
+      </div>
+      {(all ? rows : rows.slice(0, FIRST)).map((r) => <LedgerRow key={r.id} r={r} />)}
+    </div>
+  );
+}
+
+function LedgerRow({ r }) {
+  const photo = useSignedPhoto(r.lecturer?.profile_media_url);
+  const name = r.lecturer?.full_name;
+  return (
+    <Row cols={COLS}>
+      <Cell className="flex flex-wrap items-center gap-x-2">
+        <RowLink to="/inquiries/$id" params={{ id: r.id }} search={{ from: "account" }}>{r.number ? <InquiryNumber number={r.number} /> : "פנייה"}</RowLink>
+        {r.contactReview && <span className="whitespace-nowrap rounded-full bg-[#fdf1d6] px-2 py-0.5 text-[11.5px] font-semibold text-[#7a5200]">לבדוק איש קשר</span>}
+        <span className="w-full truncate text-[12.5px] text-muted-foreground md:hidden">{r.stage ? <StageLabel status={r.stage} /> : r.closed}{name}</span>
+      </Cell>
+      <Cell className="max-md:hidden">{r.stage ? <StageLabel status={r.stage} /> : <span className="text-muted-foreground">{r.closed}</span>}</Cell>
+      <Cell className="whitespace-nowrap tabular-nums">{r.date && formatDate(r.date)}</Cell>
+      <Cell className="max-md:hidden">
+        {name && <LecturerLink lecturerId={r.lecturer.id} title={`לכרטיס של ${name}`} className={`${ABOVE_ROW} inline-flex max-w-full items-center gap-2.5`}><LecturerAvatar name={name} photoUrl={photo} size="sm" /><span className="truncate">{name}</span></LecturerLink>}
+      </Cell>
+    </Row>
   );
 }
 
