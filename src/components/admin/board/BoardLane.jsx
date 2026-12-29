@@ -70,7 +70,7 @@ export default function BoardLane({ lane, items, tone, expanded, onToggle, lectu
       <div id={listId} {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": `${lane.label}, רשימה נגללת` } : {})} className={`flex flex-col divide-y divide-board-line/60 ${scrolls ? "board-scroll" : ""}`}>
         {items.length > 0 && (
           <div aria-hidden="true" className="board-cols px-2 text-[12px] text-board-muted">
-            {cols.side.length > 0 && <span className="board-row-side board-counters" style={{ "--cols": cols.side.length }}>{cols.side.map((c) => <span key={c} className={COLUMN_TONE[c] || (c === "מרצה" ? "board-side-lecturer indent-[34px]" : undefined)}>{c}</span>)}</span>}
+            {cols.side.length > 0 && <span className="board-row-side board-counters" style={{ "--cols": cols.side.length }}>{cols.side.map((c) => <span key={c} className={COLUMN_TONE[c]}>{c}</span>)}</span>}
             <span className={`board-cols-end ${num >= 5 ? "pe-5" : ""}`}>{cols.end}</span>
           </div>
         )}

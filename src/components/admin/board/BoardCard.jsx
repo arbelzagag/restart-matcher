@@ -11,6 +11,7 @@ import CardCounters, { CounterTag, PrefBadge } from "./CardCounters";
 import CardDate, { ReceivedAge } from "./CardDate";
 import CardIndicators from "./CardIndicators";
 import CardActions, { HeldMenu, PlannedMenu } from "./CardActions";
+import AssignedFace from "./AssignedFace";
 import LecturerAvatar from "./LecturerAvatar";
 import OrgQuick from "./OrgQuick";
 import QuickComplete from "./QuickComplete";
@@ -92,10 +93,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
         {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
         {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
         {lecturer && !held && (
-          <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="board-side-lecturer inline-flex min-w-0 items-center gap-2">
-            <span className="relative flex shrink-0"><LecturerAvatar lecturer={lecturer} size={26} />{pref && <PrefBadge />}</span>
-            <span className="truncate text-board-ink">{lecturer.name || "מרצה"}</span>
-          </LecturerLink>
+          <AssignedFace lecturer={lecturer} preferred={pref} />
         )}
       </span>
 

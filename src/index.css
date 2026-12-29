@@ -532,8 +532,6 @@ main:has(.inq-page) { overflow-x: clip; }
   .board-row-meta > div { flex-wrap: nowrap; }
   .board-row-side { justify-content: center; }
   .board-side-text { text-align: center; }
-  /* תמונות המרצים ב״מתוכננת״ מתחילות באותו קו בכל השורות, בלי קשר לאורך השם. */
-  .board-side-lecturer { width: 100%; padding-inline-start: 1.25rem; }
   .board-row-plain .board-row-meta, .board-row-plain .board-row-name { grid-column: name-start / side-end; }
 }
 /* גלילה פנימית בשלב ארוך — במחשב בלבד; בטלפון גוללים את הדף כרגיל. ההצללה למטה מרמזת שיש עוד. */
