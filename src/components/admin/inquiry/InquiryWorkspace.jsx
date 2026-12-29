@@ -333,6 +333,8 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     return () => { live = false; };
   }, [presetAccountId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lecturerOf = (id) => lecturers.find((l) => l.id === id);
+  // המרצה המשובץ נמחק מהמערכת — רק אחרי שרשימת המרצים נטענה, כדי שלא יהבהב בזמן הטעינה.
+  const assignedRemoved = lecturers.length > 0 && !!opportunity?.lecturer && !lecturerOf(opportunity.lecturer);
   const nameOf = (id) => lecturerOf(id)?.name || "מרצה";
 
   // ---- קבוצות המידע: ברירת מחדל לפי שלב, פתיחה ידנית גוברת ----
@@ -492,7 +494,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     ? {
         key: "assign", title: assignmentTitle(stageNum), tone: "ops",
         action: <EditDetailsButton onClick={() => editGroup("logistics")} />,
-        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
+        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} lecturerRemoved={assignedRemoved} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
       }
     : {
         key: "assign", title: assignmentTitle(stageNum), tone: "match",
@@ -550,6 +552,14 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         format={form.format}
         location={form.location}
       />
+
+      {/* המרצה שהלקוח ביקש נמחק מהמערכת — הפנייה נשמרת ומתעדכנת כרגיל, הקישור הישן לא נמחק בשקט. */}
+      {!isNew && lecturers.length > 0 && preferredIds.some((id) => !lecturerOf(id)) && (
+        <p role="status" className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[13px] text-amber-900">
+          <Info className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          המרצה שהלקוח ביקש נמחק מהמערכת. שאר הפרטים בפנייה נשמרים ומתעדכנים כרגיל.
+        </p>
+      )}
 
       {notice && (
         <p className="mt-2 flex items-center gap-1.5 text-[12.5px] font-medium text-destructive">
@@ -645,6 +655,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
           open={releasing}
           onClose={() => setReleasing(false)}
           lecturer={lecturerOf(opportunity.lecturer)}
+          removed={assignedRemoved}
           org={opportunity.org}
           date={form.date}
           onRelease={(payload) => actions.releaseAssignment(payload).then((res) => { if (res?.ok) setCelebration(null); return res; })}

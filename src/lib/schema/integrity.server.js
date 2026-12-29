@@ -19,6 +19,8 @@ export async function checkIntegrity(entity, ctx) {
   // קישורים: כל X_id שמולא מצביע על רשומה קיימת
   for (const [field, fs] of Object.entries(spec)) {
     if (!fs.ref || isEmpty(rec[field]) || ctx.errors[field]) continue;
+    // קישור רך: רק כשבוחרים בו ערך חדש. הערך הקיים נשמר כמו שהוא — לא נמחק בשקט.
+    if (fs.soft && ctx.changed && !ctx.changed(field)) continue;
     if (!(await db.get(fs.ref, rec[field]))) err(field, "הרשומה המקושרת לא קיימת");
   }
 

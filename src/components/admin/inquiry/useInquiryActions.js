@@ -235,7 +235,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       toast.error("השיבוץ לא בוטל", { description: firstError(res.errors) });
       return { ok: false };
     }
-    toast.success(`השיבוץ בוטל, הפנייה ב״${stageByNum(res.stage).label}״`, { description: "המרצה קיבל הודעה במערכת" });
+    toast.success(`השיבוץ בוטל, הפנייה ב״${stageByNum(res.stage).label}״`, { description: res.lecturerGone ? "המרצה נמחק מהמערכת, לכן לא נשלחה לו הודעה" : "המרצה קיבל הודעה במערכת" });
     res.warnings.forEach((w) => toast.warning(w));
     await reload();
     return res;

@@ -39,6 +39,8 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     if (!opp) return fail("הפנייה לא נמצאה");
     if (opp.operational_status !== "assigned" || !opp.assigned_lecturer_id) return fail("אין בפנייה שיבוץ פעיל לבטל, רעננו את המסך");
     const lecturerId = opp.assigned_lecturer_id;
+    // מרצה משובץ שנמחק מהמערכת (למשל בלוח הבקרה של Base44): ההחלפה עדיין עובדת — בלי הודעה ובלי מייל, כי אין למי.
+    const lecturerGone = !(await E.Lecturer.get(lecturerId).catch(() => null));
 
     // 1. הבקשה של המרצה נסגרת — כדי שלא יופיע שוב כמי שאישר, ולא יוכל לענות עליה.
     const checks = rowsOf(await E.AvailabilityCheck.filter({ opportunity_id: opp.id, lecturer_id: lecturerId }, { limit: 20 }))
@@ -50,7 +52,8 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     for (const c of checks) {
       const res = await saveRecord({
         service, entity: "AvailabilityCheck", id: c.id, actor: system,
-        data: { availability_request_status: "cancelled", responded_at: c.responded_at ?? null },
+        // בקשה שבוטלה לא נושאת מועד תשובה (כלל שלמות הנתונים). בכשל — undo מחזיר את המועד המקורי.
+        data: { availability_request_status: "cancelled", responded_at: null },
       }).catch((e) => fail(e.message));
       if (!res.ok) {
         await undo();
@@ -80,16 +83,18 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     ]);
 
     // 3. הודעה למרצה בתוך המערכת — בנוסח שניר ראה ואישר.
-    const assignedNotice = await findNotice(db, lecturerId, opp.id, "lecture_assigned");
-    const notice = await notifyLecturer({
-      db, save, lecturerId, opportunityId: opp.id, kind: "assignment_released",
-      title: data.title, message: data.message, since: noticeTime(assignedNotice),
-    }).catch(() => ({ ok: false }));
-    if (notice && !notice.ok) warnings.push("ההודעה למרצה לא נשמרה");
+    if (!lecturerGone) {
+      const assignedNotice = await findNotice(db, lecturerId, opp.id, "lecture_assigned");
+      const notice = await notifyLecturer({
+        db, save, lecturerId, opportunityId: opp.id, kind: "assignment_released",
+        title: data.title, message: data.message, since: noticeTime(assignedNotice),
+      }).catch(() => ({ ok: false }));
+      if (notice && !notice.ok) warnings.push("ההודעה למרצה לא נשמרה");
+    }
 
     // 4. ביטול ליומן במייל — רק אם ניר ביקש (המערכת לא יודעת אם נשלח לו זימון ליומן).
     let mailed = false;
-    if (data.calendarCancel) {
+    if (data.calendarCancel && !lecturerGone) {
       const { values, date, time } = assignmentValuesOf(opp, lecturer, account, contact);
       if (!lecturer?.email) warnings.push("למרצה אין כתובת מייל, לא נשלח ביטול ליומן");
       else if (!date) warnings.push("אין מועד להרצאה, לא נשלח ביטול ליומן");
@@ -120,10 +125,10 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     const closed = closedRows.map((l) => ({ id: l.id, name: l.full_name || "" }));
 
     // 5. תיעוד בפנייה: מי, מתי ולמה (הערה פנימית — לא משנה את מצב הטיפול מול הלקוח).
-    const name = lecturer?.full_name || "המרצה";
+    const name = lecturer?.full_name || (lecturerGone ? "מרצה שנמחק מהמערכת" : "המרצה");
     const summary = [
       `השיבוץ של ${name} בוטל. סיבה: ${releaseReasonLabel(data.reason)}${data.note ? ` — ${data.note}` : ""}`,
-      `נשלחה למרצה הודעה במערכת${mailed ? " ומייל ביטול ליומן" : ""}`,
+      lecturerGone ? "המרצה נמחק מהמערכת, לכן לא נשלחה לו הודעה" : `נשלחה למרצה הודעה במערכת${mailed ? " ומייל ביטול ליומן" : ""}`,
       closed.length ? `בקשות שנסגרו בשיבוץ הקודם: ${closed.map((l) => l.name).join(", ")}` : "",
     ].filter(Boolean).join("\n");
     const logged = await saveRecord({
@@ -135,5 +140,5 @@ export const adminReleaseAssignment = createServerFn({ method: "POST" })
     }).catch(() => ({ ok: false }));
     if (!logged.ok) warnings.push("התיעוד בפנייה לא נשמר");
 
-    return { ok: true, stage: stageByStatus(stageOf(released.record)).num, closed, warnings };
+    return { ok: true, stage: stageByStatus(stageOf(released.record)).num, closed, warnings, lecturerGone };
   });
