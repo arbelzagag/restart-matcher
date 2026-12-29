@@ -8,11 +8,11 @@ import { formatDate } from "@/lib/lecturer-format";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 
 const MAX = 2;
-export const POOL_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_104px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_140px_128px_104px_104px_16px]";
+export const POOL_COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_132px_104px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_140px_128px_104px_104px_16px]";
 export const POOL_HEAD = [
   { label: "מרצה", sort: "name", first: "asc" },
   { label: "ערכים" },
-  { label: "הרצאות שהתקיימו", sort: "done", className: "max-lg:hidden" },
+  { label: "הרצאות שהתקיימו", sort: "done", className: "max-md:hidden" },
   { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-lg:hidden" },
   { label: "ממתין לתשובה", sort: "pending", className: "max-lg:hidden" },
   { label: "קשר" },
@@ -44,7 +44,7 @@ export default function LecturerPoolRow({ lecturer: l, activity: s, hasChanges }
         </div>
       </Cell>
       <Cell className="text-[13.5px] max-md:hidden"><Short items={l.topics || []} sep=" · " /></Cell>
-      <Cell className="tabular-nums max-lg:hidden">
+      <Cell className="tabular-nums max-md:hidden">
         {l.lecturesDone > 0 && <>{l.lecturesDone}<Sub>{s?.last && `אחרונה ${formatDate(s.last)}`}</Sub></>}
       </Cell>
       <Cell className="tabular-nums max-lg:hidden">{s?.next && <>{formatDate(s.next)}<Sub>{s.nextOrg}</Sub></>}</Cell>

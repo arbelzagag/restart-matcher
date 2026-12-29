@@ -5,13 +5,13 @@ import { labelOf } from "@/lib/enum-labels";
 import { formatDate } from "@/lib/lecturer-format";
 import { normalizePhone } from "@/lib/summons";
 
-export const ACCOUNT_COLS = "grid-cols-[minmax(0,1fr)_72px_16px] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_72px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_156px_140px_104px_72px_16px]";
+export const ACCOUNT_COLS = "grid-cols-[minmax(0,1fr)_72px_16px] md:grid-cols-[minmax(0,1fr)_150px_132px_92px_72px_16px] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_156px_140px_104px_72px_16px]";
 export const ACCOUNT_HEAD = [
   { label: "לקוח", sort: "name", first: "asc" },
   { label: "איש קשר", className: "max-lg:hidden" },
   { label: "בטיפול עכשיו", sort: "active" },
-  { label: "הרצאות שהתקיימו", sort: "completed", className: "max-lg:hidden" },
-  { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-lg:hidden" },
+  { label: "הרצאות שהתקיימו", sort: "completed", className: "max-md:hidden" },
+  { label: "ההרצאה הבאה", sort: "next", first: "asc", className: "max-md:hidden" },
   { label: "קשר" },
   "",
 ];
@@ -33,10 +33,10 @@ export default function AccountRow({ account: a, stats, stage, last, next, conta
       <Cell className="max-md:hidden">
         {stats.active > 0 && <><span className="font-semibold">{activeText(stats.active)}</span><Sub>{stage}</Sub></>}
       </Cell>
-      <Cell className="tabular-nums max-lg:hidden">
+      <Cell className="tabular-nums max-md:hidden">
         {stats.completed > 0 && <>{stats.completed}<Sub>{last && `אחרונה ${formatDate(last)}`}</Sub></>}
       </Cell>
-      <Cell className="whitespace-nowrap tabular-nums max-lg:hidden">{next && formatDate(next)}</Cell>
+      <Cell className="whitespace-nowrap tabular-nums max-md:hidden">{next && formatDate(next)}</Cell>
       <Cell>{normalizePhone(phone) && <div className={`${ABOVE_ROW} w-fit`}><LecturerContactButtons phone={phone} name={person || a.account_name} /></div>}</Cell>
     </Row>
   );
