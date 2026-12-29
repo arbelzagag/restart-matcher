@@ -107,7 +107,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
     toast.success("הפנייה נפתחה");
     setDirty(false);
     await reload();
-    navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, replace: true });
+    // נפתחה מכרטיס לקוח — «חזרה» ממשיכה להוביל ללקוח.
+    navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, search: (prev) => (prev?.from === "account" ? { from: "account" } : {}), replace: true });
   });
 
   // השלב שאליו עוברים כרגע — להצגת מחוון טעינה בסרגל השלבים.
