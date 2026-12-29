@@ -25,16 +25,20 @@ export function claimPoll(now = Date.now()) {
   return true;
 }
 
-// מחזיר את הבעיות שנמצאו, או null כשלא היה צורך לבדוק.
+// מחזיר { problems, mismatches } — שורות שלא נכנסו ופניות שבמאנדי נבחר להן מרצה אחר — או null כשלא היה צורך לבדוק.
 export async function pollOnce(now = Date.now()) {
   const kinds = { inquiries: syncedHere("inquiries"), lecturers: syncedHere("lecturers") };
   if (!kinds.inquiries && !kinds.lecturers) return null;
   if (!claimPoll(now)) return null;
   const r = await pollMondayChanges({ data: kinds });
-  return [
-    ...(r.inquiries ? [...r.inquiries.failed] : []),
-    ...(r.lecturers ? [...r.lecturers.pulled.failed] : []),
-  ];
+  return {
+    problems: [
+      ...(r.inquiries ? [...r.inquiries.failed] : []),
+      ...(r.lecturers ? [...r.lecturers.pulled.failed] : []),
+    ],
+    // null — בורד הפניות לא נבדק הפעם, הרשימה הקודמת נשארת.
+    mismatches: r.inquiries ? r.inquiries.lecturerMismatch || [] : null,
+  };
 }
 
 // משובי לקוחות שלא הגיעו למאנדי: ניסיון חוזר כל 10 דקות, מלשונית אחת, כשהלוח פתוח.

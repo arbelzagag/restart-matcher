@@ -106,6 +106,7 @@ export async function getBoardMeta(boardId) {
 }
 
 // כל פריטי הבורד, כולל הקבוצה וערך העמודה המלא (value) — לסנכרון הפניות.
+// בעמודת «קישור לבורד» (רשימת המרצים) text ו-value ריקים ב-API — השמות והמזהים מגיעים מ-BoardRelationValue.
 export async function listBoardItemsFull(boardId) {
   const board = assertBoard(boardId);
   const items = [];
@@ -116,7 +117,7 @@ export async function listBoardItemsFull(boardId) {
         boards(ids: [$board]) {
           items_page(limit: ${PAGE_SIZE}, cursor: $cursor) {
             cursor
-            items { id name group { id title } column_values { id text value } }
+            items { id name group { id title } column_values { id text value ... on BoardRelationValue { display_value linked_item_ids } } }
           }
         }
       }`,
@@ -169,7 +170,7 @@ export async function getBoardItem(boardId, itemId) {
   const board = assertBoard(boardId);
   const data = await request(
     `query ($item: ID!) {
-      items(ids: [$item]) { id name board { id } group { id title } column_values { id text value } }
+      items(ids: [$item]) { id name board { id } group { id title } column_values { id text value ... on BoardRelationValue { display_value linked_item_ids } } }
     }`,
     { item: String(itemId) }
   );

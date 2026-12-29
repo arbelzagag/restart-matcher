@@ -7,6 +7,8 @@ import { SALES_BOARD_URL } from "@/lib/monday/boards";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { MondayStuckChip, MondayStuckDialog, stuckTitle } from "@/components/admin/board/MondayStuckNotice";
 import { problemLine } from "@/lib/monday/stuck";
+import { MondayMismatchChip, MondayMismatchDialog } from "@/components/admin/board/MondayLecturerMismatch";
+import { mismatchTitle, mondaySide, systemSide } from "@/lib/monday/lecturer-mismatch";
 import FeedbackDuplicatesButton from "@/components/admin/board/FeedbackDuplicatesDialog";
 import { markMondaySynced, pollOnce, retryFeedbackOnce, POLL_MS } from "@/lib/monday-catch-up";
 
@@ -29,15 +31,34 @@ export default function MondayInquiriesSync() {
   // שורות ממאנדי שלא נכנסו למערכת (מהבדיקה האחרונה) — מוצגות כתווית בסרגל ורשימה מלאה.
   const [stuck, setStuck] = useState([]);
   const [stuckOpen, setStuckOpen] = useState(false);
+  // פניות שבמאנדי נבחר להן מרצה אחר מזה שבמערכת (מהבדיקה האחרונה).
+  const [mismatches, setMismatches] = useState([]);
+  const [mismatchOpen, setMismatchOpen] = useState(false);
   const { reload } = useOpportunityStore();
 
   // בדיקה כל דקה מה השתנה במאנדי (רק אחרי שכבר הורץ כאן סנכרון ידני). הלוח מתעדכן לבד מהשינויים.
   // תקלה מוצגת פעם אחת בלבד, לא בכל דקה.
   useEffect(() => {
     let warned = false;
+    const seen = new Set();
     const tick = () => pollOnce()
-      .then((problems) => {
-        if (problems === null) return;
+      .then((res) => {
+        if (res === null) return;
+        const { problems, mismatches: found } = res;
+        if (found) {
+          setMismatches(found);
+          // הודעה פעם אחת לכל פנייה חדשה ברשימה, לא בכל דקה.
+          const fresh = found.filter((m) => !seen.has(m.itemId));
+          fresh.forEach((m) => seen.add(m.itemId));
+          if (fresh.length) {
+            toast.info(mismatchTitle(found.length), {
+              description: `${fresh[0].name}: ${mondaySide(fresh[0])} · ${systemSide(fresh[0])}`,
+              classNames: { description: "!text-foreground !opacity-100" },
+              action: { label: "פירוט", onClick: () => setMismatchOpen(true) },
+              duration: 15000,
+            });
+          }
+        }
         setStuck(problems);
         if (problems.length && !warned) {
           warned = true;
@@ -76,6 +97,7 @@ export default function MondayInquiriesSync() {
       await reload();
       setPreview(null);
       setStuck(r.failed);
+      setMismatches(r.lecturerMismatch || []);
       const summary = linesOf(r, true).join(" · ") || "הכול כבר מסונכרן";
       if (r.failed.length) {
         toast.warning("הסנכרון הושלם חלקית", {
@@ -103,6 +125,8 @@ export default function MondayInquiriesSync() {
       <FeedbackDuplicatesButton />
       <MondayStuckChip count={stuck.length} onOpen={() => setStuckOpen(true)} />
       <MondayStuckDialog problems={stuck} open={stuckOpen} onOpenChange={setStuckOpen} />
+      <MondayMismatchChip count={mismatches.length} onOpen={() => setMismatchOpen(true)} />
+      <MondayMismatchDialog mismatches={mismatches} open={mismatchOpen} onOpenChange={setMismatchOpen} />
       <Dialog open={!!preview} onOpenChange={(open) => !open && !busy && setPreview(null)}>
         <DialogContent className="max-w-[460px]">
           <DialogHeader>
