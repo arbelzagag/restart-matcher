@@ -11,6 +11,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 import { applyLecturerValues, valueCatalog, activeValueIds, pickableValues } from "@/lib/lecturer-values.server";
 import { recordLecturerChange, changedLecturerIds, loadChangeSummary, markChangesSeen } from "@/lib/lecturer-change.server";
+import { loadLecturerFields } from "@/lib/custom-fields.server";
 import { VALUES_FIELD } from "@/lib/lecturer-change-fields";
 import { MAX_LECTURER_VALUES } from "@/lib/lecturer-values-fns";
 
@@ -66,13 +67,14 @@ export const adminLoadLecturerChange = createServerFn({ method: "GET" })
   .validator(z.object({ lecturer_id: Id }))
   .handler(async ({ data, context }) => {
     const service = requireAdmin(context);
-    return loadChangeSummary(service, data.lecturer_id, async ({ needValues }) => {
-      const [lecturer, catalog, valueIds] = await Promise.all([
+    return loadChangeSummary(service, data.lecturer_id, async ({ needValues, needCustom }) => {
+      const [lecturer, catalog, valueIds, custom] = await Promise.all([
         service.entities.Lecturer.get(data.lecturer_id),
         needValues ? valueCatalog(service) : [],
         needValues ? activeValueIds(service, data.lecturer_id) : [],
+        needCustom ? loadLecturerFields(service, data.lecturer_id) : null,
       ]);
-      return { lecturer, catalog, valueIds };
+      return { lecturer, catalog, valueIds, custom };
     });
   });
 

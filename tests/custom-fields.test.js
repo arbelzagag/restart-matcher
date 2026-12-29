@@ -1,7 +1,8 @@
 // שדות שאדמין מוסיף ישירות בכרטיס המרצה.
 import { describe, it, expect } from "vitest";
 import { createFakeBase44, ADMIN, STAFF } from "./support/fake-base44.js";
-import { adminLoadLecturerFields, adminCreateLecturerField, adminUpdateLecturerField, adminSaveLecturerFieldValue } from "@/lib/custom-fields-fns";
+import { adminLoadLecturerFields, adminCreateLecturerField, adminUpdateLecturerField, adminSaveLecturerFieldValue, getMySharedFields, saveMySharedField } from "@/lib/custom-fields-fns";
+import { adminLoadLecturerChange, adminChangedLecturers } from "@/lib/lecturer-change-fns";
 import { displayValue } from "@/lib/custom-fields";
 import { deleteRecord } from "@/lib/schema/writer.server";
 
@@ -154,5 +155,91 @@ describe("custom lecturer fields", () => {
     fake.failOn("CustomFieldValue", "update", null);
     expect((await call(fake, adminUpdateLecturerField, { id: a.id, forAll: true })).ok).toBe(true);
     expect((await load(fake, "b")).values[a.id]).toBe("false");
+  });
+
+  // מה שהמרצה עצמו רואה בפרופיל שלו.
+  const DANA = { id: "user_dana", role: "user", email: "dana@example.test" };
+  const mine = (fake, user = DANA) => getMySharedFields({ context: fake.contextFor(user) });
+  const linked = () => createFakeBase44({ Lecturer: [{ id: "a", full_name: "דנה", user_id: "user_dana" }, { id: "b", full_name: "אבי", user_id: "user_avi" }] });
+
+  it("a lecturer sees only shared fields, and only their own value", async () => {
+    const fake = linked();
+    const open = await add(fake, { shared: true });
+    const secret = await add(fake, { label: "הערה פנימית", type: "text" });
+    const avi = await add(fake, { label: "רק לאבי", type: "text", recordId: "b", forAll: false, shared: true });
+    await put(fake, open, "true"); await put(fake, open, "false", "b"); await put(fake, secret, "סוד"); await put(fake, avi, "x", "b");
+    expect(await mine(fake)).toEqual([{ id: open.id, section: "personal", label: "מגיע עם רכב", type: "boolean", options: [], value: "true" }]);
+    expect(await mine(fake, STAFF)).toEqual([]);
+    expect(await mine(fake, ADMIN)).toEqual([]);
+    await call(fake, adminUpdateLecturerField, { id: open.id, shared: false });
+    expect(await mine(fake)).toEqual([]);
+    await call(fake, adminUpdateLecturerField, { id: secret.id, shared: true });
+    expect(await mine(fake)).toMatchObject([{ value: "סוד" }]);
+    await call(fake, adminUpdateLecturerField, { id: secret.id, hidden: true });
+    expect(await mine(fake)).toEqual([]);
+  });
+
+  it("fields are admin-only unless chosen, and renaming keeps the choice", async () => {
+    const fake = linked();
+    expect((await add(fake)).shared).toBe(false);
+    const f = await add(fake, { label: "עיר", type: "text", shared: true });
+    expect((await call(fake, adminUpdateLecturerField, { id: f.id, label: "יישוב" })).field.shared).toBe(true);
+  });
+
+  it("joining an admin-only field of another lecturer does not reveal it", async () => {
+    const fake = linked();
+    const a = await add(fake, { forAll: false });
+    await put(fake, a, "true");
+    const res = await call(fake, adminCreateLecturerField, { recordId: "b", forAll: true, shared: true, section: "personal", label: "מגיע עם רכב", type: "boolean" });
+    expect(res.field.shared).toBe(false);
+    expect(res.warning).toContain("רק אדמין רואה");
+    expect(await mine(fake)).toEqual([]);
+  });
+
+  it("before the new column exists the field stays admin-only and says so", async () => {
+    const fake = linked();
+    fake.dropFields("CustomField", ["lecturer_access"]);
+    const res = await call(fake, adminCreateLecturerField, { recordId: "a", forAll: true, shared: true, section: "personal", label: "עיר", type: "text" });
+    expect(res).toMatchObject({ ok: true, field: { shared: false } });
+    expect(res.warning).toContain("lecturer_access");
+    expect((await call(fake, adminUpdateLecturerField, { id: res.field.id, shared: true })).warning).toContain("lecturer_access");
+    expect((await call(fake, adminUpdateLecturerField, { id: res.field.id, label: "יישוב" })).warning).toBeUndefined();
+    expect(await mine(fake)).toEqual([]);
+  });
+
+  it("what the lecturer fills shows on the admin card and the other way round", async () => {
+    const fake = linked();
+    const f = await add(fake, { label: "עיר", type: "text", shared: true });
+    const fill = (value, fieldId = f.id, user = DANA) => saveMySharedField({ data: { fieldId, value }, context: fake.contextFor(user) });
+    expect((await fill("חיפה")).ok).toBe(true);
+    expect((await load(fake, "a")).values[f.id]).toBe("חיפה");
+    expect((await load(fake, "b")).values).toEqual({});
+    await put(fake, f, "עכו");
+    expect((await mine(fake))[0].value).toBe("עכו");
+    expect(fake.rows("CustomFieldValue")).toHaveLength(1);
+  });
+
+  it("a lecturer cannot fill an admin-only, hidden or another lecturer's field", async () => {
+    const fake = linked();
+    const fill = (f, user = DANA) => saveMySharedField({ data: { fieldId: f.id, value: "x" }, context: fake.contextFor(user) });
+    const secret = await add(fake, { label: "פנימי", type: "text" });
+    const avi = await add(fake, { label: "רק לאבי", type: "text", recordId: "b", forAll: false, shared: true });
+    const open = await add(fake, { label: "עיר", type: "text", shared: true });
+    expect((await fill(secret)).ok).toBe(false);
+    expect((await fill(avi)).ok).toBe(false);
+    expect((await fill(open, STAFF)).ok).toBe(false);
+    await call(fake, adminUpdateLecturerField, { id: open.id, hidden: true });
+    expect((await fill(open)).ok).toBe(false);
+    expect(fake.rows("CustomFieldValue")).toEqual([]);
+  });
+
+  it("tells the team what the lecturer changed", async () => {
+    const fake = linked();
+    const f = await add(fake, { shared: true });
+    await put(fake, f, "false");
+    expect(await call(fake, adminChangedLecturers)).toEqual([]);
+    await saveMySharedField({ data: { fieldId: f.id, value: "true" }, context: fake.contextFor(DANA) });
+    expect(await call(fake, adminChangedLecturers)).toEqual(["a"]);
+    expect((await call(fake, adminLoadLecturerChange, { lecturer_id: "a" })).items).toEqual([{ field: `custom:${f.id}`, label: "מגיע עם רכב", from: "לא", to: "כן" }]);
   });
 });

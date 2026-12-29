@@ -58,7 +58,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, custom }
             {LECTURER_STAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </EditField>
-        {record?.id && <CustomFieldsEdit section="personal" recordId={record.id} custom={custom} />}
+        {record?.id && <CustomFieldsEdit section="personal" custom={custom} />}
       </EditSection>
 
       <EditSection title="פרטים מקצועיים">
@@ -72,7 +72,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel, custom }
         <EditField label="שפות" full error={errors.languages}>
           <ChipSelect options={labelsOf(LANGUAGES)} value={form.languages} onChange={(v) => set("languages", v)} />
         </EditField>
-        {record?.id && <CustomFieldsEdit section="professional" recordId={record.id} custom={custom} />}
+        {record?.id && <CustomFieldsEdit section="professional" custom={custom} />}
       </EditSection>
 
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">

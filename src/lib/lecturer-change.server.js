@@ -15,7 +15,8 @@
 //   לא מוצא אותו — כך נוצרו בעבר כמה רשומות פתוחות למרצה אחד. אם יש כמה כאלה, הן מאוחדות (כאן ובתצוגה לצוות).
 // - הטבלה LecturerRequest (מנגנון "הצעה ואישור" הקודם) כבר לא בשימוש בקוד; אפשר למחוק אותה דרך ה-builder.
 import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
-import { PAYMENT_FIELDS, TRACKED_FIELDS } from "@/lib/lecturer-change-fields";
+import { displayValue } from "@/lib/custom-fields";
+import { PAYMENT_FIELDS, TRACKED_FIELDS, customFieldId, orderFields } from "@/lib/lecturer-change-fields";
 
 const rows = (res) => (Array.isArray(res) ? res : res?.items || []);
 
@@ -57,7 +58,7 @@ export function mergeChanges(records) {
 // before / after: הערכים לפני ואחרי השמירה, רק של השדות שנשלחו בשמירה הזו.
 export async function recordLecturerChange({ service, lecturerId, before, after, actor }) {
   try {
-    const changedNow = Object.keys(after).filter((f) => TRACKED_FIELDS.includes(f) && !sameValue(before[f], after[f]));
+    const changedNow = Object.keys(after).filter((f) => (TRACKED_FIELDS.includes(f) || customFieldId(f)) && !sameValue(before[f], after[f]));
     if (!changedNow.length) return; // השמירה לא שינתה כלום — אין מה לרשום
 
     // הרשומות הפתוחות (בדרך כלל אחת). אם יש כמה — מאחדים לישנה ביותר ומוחקים את השאר.
@@ -84,7 +85,7 @@ export async function recordLecturerChange({ service, lecturerId, before, after,
       return;
     }
     const data = {
-      changed_fields: TRACKED_FIELDS.filter((f) => fields.has(f)),
+      changed_fields: orderFields(fields),
       previous_values: JSON.stringify(previous),
       last_changed_at: new Date().toISOString(),
     };
@@ -125,14 +126,21 @@ export async function loadChangeSummary(service, lecturerId, loadCurrent) {
   const merged = mergeChanges(group);
   if (!merged.fields.size) return null;
 
-  const fields = TRACKED_FIELDS.filter((f) => merged.fields.has(f));
+  const fields = orderFields(merged.fields);
   const previous = merged.previous;
-  const { lecturer, valueIds = [], catalog = [] } = await loadCurrent({ needValues: fields.includes("values") });
+  const { lecturer, valueIds = [], catalog = [], custom } = await loadCurrent({ needValues: fields.includes("values"), needCustom: fields.some(customFieldId) });
   const names = (ids) => (ids || []).map((id) => catalog.find((v) => v.id === id)?.name).filter(Boolean);
 
   const items = fields
     .map((field) => {
       if (PAYMENT_FIELDS.includes(field)) return { field };
+      const customId = customFieldId(field);
+      if (customId) {
+        const def = custom?.fields.find((f) => f.id === customId && !f.hidden);
+        const value = custom?.values[customId] || "";
+        if (!def || sameValue(previous[field], value)) return null; // השדה הוסתר, או שהערך חזר למקור
+        return { field, label: def.label, from: displayValue(def, previous[field]), to: displayValue(def, value) };
+      }
       const now = field === "values" ? valueIds : lecturer?.[field] ?? null;
       if (field in previous && sameValue(previous[field], now)) return null; // חזר לערכו המקורי
       return field === "values" ? { field, from: names(previous[field]), to: names(now) } : { field, from: previous[field] ?? null, to: now };

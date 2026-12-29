@@ -101,7 +101,7 @@ export function LecturerChangesView({ change }) {
       </div>
       <ul className="mt-4 space-y-3">
         {others.map((item) => (
-          <Row key={item.field} label={CHANGE_FIELD_LABELS[item.field]}>
+          <Row key={item.field} label={item.label || CHANGE_FIELD_LABELS[item.field]}>
             <ChangeValue item={item} />
           </Row>
         ))}

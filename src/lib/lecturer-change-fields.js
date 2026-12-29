@@ -19,6 +19,12 @@ export const PAYMENT_FIELDS = [
 // הסדר שבו השינויים מוצגים לצוות.
 export const TRACKED_FIELDS = [...PROFILE_FIELDS.slice(0, 4), VALUES_FIELD, ...PROFILE_FIELDS.slice(4), ...PAYMENT_FIELDS];
 
+// שדה שאדמין הוסיף ופתח למרצה (CustomField) — נרשם לפי המזהה שלו, ומוצג אחרי השדות הקבועים.
+const CUSTOM = "custom:";
+export const customKey = (fieldId) => `${CUSTOM}${fieldId}`;
+export const customFieldId = (field) => (field.startsWith(CUSTOM) ? field.slice(CUSTOM.length) : null);
+export const orderFields = (fields) => [...TRACKED_FIELDS.filter((f) => fields.has(f)), ...[...fields].filter(customFieldId)];
+
 export const CHANGE_FIELD_LABELS = {
   full_name: "שם",
   phone: "טלפון",

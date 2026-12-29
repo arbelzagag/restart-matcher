@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
 import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetailsForm";
+import { SharedFields, useSharedFields } from "@/components/lecturer/profile/SharedFields";
 import { MyValues } from "@/components/lecturer/profile/MyValues";
 
 const TRIGGER =
@@ -21,6 +22,7 @@ export function LecturerProfilePage() {
   // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
   const [lecturer, setLecturer] = useState(null);
   useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
+  const shared = useSharedFields();
   const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
   const [uploading, setUploading] = useState(false);
@@ -151,6 +153,7 @@ export function LecturerProfilePage() {
               saving={saving}
               onSave={(patch) => submit(() => save(patch), "הפרטים עודכנו בכל המערכת")}
             />
+            <SharedFields section="personal" shared={shared} />
           </TabsContent>
 
           <TabsContent value="professional" className="mt-5">
@@ -159,6 +162,7 @@ export function LecturerProfilePage() {
               saving={saving}
               onSave={(patch) => submit(() => saveProfessional(patch), "הפרטים המקצועיים נשמרו")}
             />
+            <SharedFields section="professional" shared={shared} />
           </TabsContent>
 
           <TabsContent value="payment" className="mt-5">

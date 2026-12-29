@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import AutoTextarea from "@/components/AutoTextarea";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 import { EditField, inputCls } from "@/components/admin/LecturerEditParts";
 import { valueError } from "@/lib/custom-fields";
-import { adminSaveLecturerFieldValue } from "@/lib/custom-fields-fns";
 
+// save(fieldId, value) → { ok, value, errors }. משמש גם בכרטיס של האדמין וגם בפרופיל של המרצה.
 // שדה אחד שאדמין הוסיף, עם שמירה אוטומטית כמו בשאר הטופס. יציאה מהעריכה שומרת מיד את מה שהוקלד.
-export default function CustomFieldInput({ field, recordId, saved, onSaved, action }) {
-  const save = useServerFn(adminSaveLecturerFieldValue);
+export default function CustomFieldInput({ field, save, saved, onSaved, action }) {
   const [value, setValue] = useState(saved);
   const [status, setStatus] = useState(null); // null | saving | saved
   const [error, setError] = useState(null);
@@ -18,8 +16,8 @@ export default function CustomFieldInput({ field, recordId, saved, onSaved, acti
   const chain = useRef(Promise.resolve());
   const mounted = useRef(false);
 
-  // הערכים נטענו אחרי שהשדה כבר על המסך, ועוד לא הוקלד בו כלום.
-  useEffect(() => { if (pending.current === null) setValue(saved); }, [saved]);
+  // ערך חדש מהשרת (נטען עכשיו, או שהצד השני שינה) — רק כשלא מקלידים כאן. רווח בסוף ההקלדה לא נמחק.
+  useEffect(() => { if (pending.current === null) setValue((v) => (v.trim() === saved ? v : saved)); }, [saved]);
 
   const flush = () => {
     clearTimeout(timer.current);
@@ -27,7 +25,7 @@ export default function CustomFieldInput({ field, recordId, saved, onSaved, acti
     if (next === null) return;
     // שמירות של אותו שדה רצות אחת אחרי השנייה, כדי שהאחרונה תקבע.
     chain.current = chain.current.then(async () => {
-      const res = await save({ data: { fieldId: field.id, recordId, value: next } }).catch(() => ({ ok: false, errors: { _form: "השמירה נכשלה. נסו שוב" } }));
+      const res = await save(field.id, next).catch(() => ({ ok: false, errors: { _form: "השמירה נכשלה. נסו שוב" } }));
       const message = res.ok ? null : Object.values(res.errors || {})[0];
       if (res.ok) {
         if (pending.current === next) pending.current = null;

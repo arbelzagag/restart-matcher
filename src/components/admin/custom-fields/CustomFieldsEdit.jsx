@@ -5,10 +5,11 @@ import CustomFieldForm from "./CustomFieldForm";
 import CustomFieldInput from "./CustomFieldInput";
 
 export const OneOnly = () => <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[12px] font-normal text-muted-foreground">רק אצל המרצה הזה</span>;
+const Shared = () => <span className="whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[12px] font-normal text-accent-foreground">גם המרצה רואה וממלא</span>;
 const LINK = "inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-semibold text-primary hover:bg-accent";
 
 // השדות שאדמין הוסיף לאזור הזה בכרטיס, והוספה או עריכה שלהם באותו מקום.
-export default function CustomFieldsEdit({ section, recordId, custom }) {
+export default function CustomFieldsEdit({ section, custom }) {
   const [open, setOpen] = useState(null); // "new" | מזהה השדה שבעריכה
   const [showHidden, setShowHidden] = useState(false);
   const mine = custom.fields.filter((f) => f.section === section);
@@ -32,11 +33,12 @@ export default function CustomFieldsEdit({ section, recordId, custom }) {
     <>
       {mine.filter((f) => !f.hidden).map((f) => (open === f.id ? (
         <CustomFieldForm key={f.id} field={f} onClose={close} onHide={() => hide(f)}
-          onSubmit={({ label, options, forAll }) => custom.update({ id: f.id, label, ...(forAll && f.recordId ? { forAll } : {}), ...(f.type === "choice" ? { options } : {}) })} />
+          onSubmit={({ label, options, forAll, shared }) => custom.update({ id: f.id, label, shared, ...(forAll && f.recordId ? { forAll } : {}), ...(f.type === "choice" ? { options } : {}) })} />
       ) : (
-        <CustomFieldInput key={f.id} field={f} recordId={recordId} saved={custom.values[f.id] || ""} onSaved={custom.setValue}
+        <CustomFieldInput key={f.id} field={f} save={custom.save} saved={custom.values[f.id] || ""} onSaved={custom.setValue}
           action={(<>
             {f.recordId && <OneOnly />}
+            {f.shared && <Shared />}
             <button type="button" onClick={() => setOpen(f.id)} aria-label={`עריכת השדה ${f.label}`} title="עריכת השדה" className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-primary">
               <Pencil className="h-3.5 w-3.5" />
             </button>

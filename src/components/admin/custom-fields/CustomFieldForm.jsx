@@ -6,12 +6,25 @@ import { FIELD_TYPES, MAX_LABEL, MAX_OPTIONS } from "@/lib/custom-fields";
 const HINT = "text-[13.5px] text-muted-foreground";
 const linesOf = (text) => text.split("\n").map((x) => x.trim()).filter(Boolean);
 
+function Radios({ name, value, onChange, options }) {
+  return (
+    <div className="flex flex-wrap gap-x-6 gap-y-2">
+      {options.map(([v, text]) => (
+        <label key={text} className="flex cursor-pointer items-center gap-2 text-[15px]">
+          <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} className="h-4 w-4 accent-primary" /> {text}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 // הוספת שדה או עריכה שלו, במקום שבו הוא מופיע בכרטיס. onSubmit מחזיר { ok, errors }.
 export default function CustomFieldForm({ field, onSubmit, onHide, onClose }) {
   const [label, setLabel] = useState(field?.label || "");
   const [type, setType] = useState(field?.type || "text");
   const [options, setOptions] = useState((field?.options || []).join("\n"));
   const [forAll, setForAll] = useState(!!field && !field.recordId);
+  const [shared, setShared] = useState(!!field?.shared);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -27,7 +40,7 @@ export default function CustomFieldForm({ field, onSubmit, onHide, onClose }) {
     const list = linesOf(options);
     if (type === "choice" && list.length > MAX_OPTIONS) return setErrors({ options: `עד ${MAX_OPTIONS} אפשרויות` });
     if (type === "choice" && list.some((o) => o.length > MAX_LABEL)) return setErrors({ options: `עד ${MAX_LABEL} תווים לאפשרות` });
-    run(() => onSubmit({ label, type, forAll, ...(type === "choice" ? { options: list } : {}) }));
+    run(() => onSubmit({ label, type, forAll, shared, ...(type === "choice" ? { options: list } : {}) }));
   };
 
   return (
@@ -54,17 +67,15 @@ export default function CustomFieldForm({ field, onSubmit, onHide, onClose }) {
       {field && !field.recordId ? <p className={HINT}>השדה מופיע אצל כל המרצים, והשינוי יחול אצל כולם.</p> : (
         <fieldset>
           <legend className="mb-1 text-[13px] font-medium text-muted-foreground">אצל מי השדה מופיע?</legend>
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {[[false, "רק למרצה הזה"], [true, "לכל המרצים"]].map(([all, text]) => (
-              <label key={text} className="flex cursor-pointer items-center gap-2 text-[15px]">
-                <input type="radio" name="field-scope" checked={forAll === all} onChange={() => setForAll(all)} className="h-4 w-4 accent-primary" /> {text}
-              </label>
-            ))}
-          </div>
+          <Radios name="field-scope" value={forAll} onChange={setForAll} options={[[false, "רק למרצה הזה"], [true, "לכל המרצים"]]} />
           {forAll && <p className={`mt-1.5 ${HINT}`}>לכל מרצה ממלאים בנפרד. אם השדה כבר קיים אצל מרצה אחר, מה שמולא שם יישמר. אחר כך אפשר להסתיר את השדה, אבל לא להחזיר אותו למרצה אחד.</p>}
         </fieldset>
       )}
-      <p className={HINT}>רק אדמין רואה את השדה, המרצים לא.</p>
+      <fieldset>
+        <legend className="mb-1 text-[13px] font-medium text-muted-foreground">מי רואה את השדה?</legend>
+        <Radios name="field-access" value={shared} onChange={setShared} options={[[false, "רק אדמין"], [true, "גם המרצה, בפרופיל שלו"]]} />
+        {shared && <p className={`mt-1.5 ${HINT}`}>כל מרצה רואה וממלא רק את הפרטים שלו. שינוי בכרטיס הזה מופיע גם אצל המרצה, ולהפך.{field && !field.shared ? " גם מה שכבר מולא בשדה ייחשף למרצה." : ""}</p>}
+      </fieldset>
       {errors._form && <p role="alert" className="text-[14px] font-semibold text-destructive">{errors._form}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy || !label.trim()} className="btn-primary disabled:opacity-40">{busy ? "שומר…" : field ? "שמירה" : "הוספת השדה"}</button>
