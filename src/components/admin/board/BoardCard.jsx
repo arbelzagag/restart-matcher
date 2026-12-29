@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, urgencyText } from "@/lib/board-cards";
+import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, stageTimeText, urgencyText } from "@/lib/board-cards";
 import { daysUntil } from "@/lib/next-action";
 import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { stopProps } from "./BoardPopover";
@@ -15,6 +15,7 @@ import AssignedFace from "./AssignedFace";
 import LecturerAvatar from "./LecturerAvatar";
 import OrgQuick from "./OrgQuick";
 import QuickComplete from "./QuickComplete";
+import StageTimeTip from "./StageTimeTip";
 
 const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 
@@ -63,45 +64,47 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`פתיחת הפנייה — ${name}`}
-      onClick={open}
-      onKeyDown={open}
-      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
-    >
-      <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
-        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><span className="relative -my-1 flex shrink-0"><LecturerAvatar lecturer={lecturer} size={28} />{pref && <PrefBadge />}</span><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
-      </span>
-      <span className="board-row-date flex items-center justify-end gap-0.5">
-        <CardDate o={o} late={late} urgent={urgent} />
-        {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
-        {history && <HeldMenu />}
-      </span>
-      <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
-        <InquiryNumber number={o.number} />
-        {held && orgName}
-        {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
-        {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
-        {!withButtons && indicators}
-        {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
-      </span>
-      <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
-        {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
-        {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} />}
-        {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
-        {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
-        {lecturer && !held && (
-          <AssignedFace lecturer={lecturer} preferred={pref} />
-        )}
-      </span>
-
-      {assignId && (
-        <span {...stopProps}>
-          <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />
+    <StageTimeTip text={history ? "" : stageTimeText(o)}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`פתיחת הפנייה — ${name}`}
+        onClick={open}
+        onKeyDown={open}
+        className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
+      >
+        <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
+          {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><span className="relative -my-1 flex shrink-0"><LecturerAvatar lecturer={lecturer} size={28} />{pref && <PrefBadge />}</span><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
         </span>
-      )}
-    </div>
+        <span className="board-row-date flex items-center justify-end gap-0.5">
+          <CardDate o={o} late={late} urgent={urgent} />
+          {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+          {history && <HeldMenu />}
+        </span>
+        <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
+          <InquiryNumber number={o.number} />
+          {held && orgName}
+          {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+          {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
+          {!withButtons && indicators}
+          {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
+        </span>
+        <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
+          {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
+          {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} />}
+          {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
+          {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
+          {lecturer && !held && (
+            <AssignedFace lecturer={lecturer} preferred={pref} />
+          )}
+        </span>
+
+        {assignId && (
+          <span {...stopProps}>
+            <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />
+          </span>
+        )}
+      </div>
+    </StageTimeTip>
   );
 }

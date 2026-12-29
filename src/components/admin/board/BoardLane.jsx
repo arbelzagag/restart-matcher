@@ -1,22 +1,22 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { LANE_COLUMNS, sectionsOf } from "@/lib/board-cards";
+import { LANE_COLUMNS, isUrgentCard, laneOrder, maxWaitOf } from "@/lib/board-cards";
 import { filterTest } from "@/lib/board-filters";
 import { daysUntil } from "@/lib/next-action";
 import { stageByStatus } from "@/lib/stages";
 import BoardCard from "./BoardCard";
 import CompletedRangeToggle from "./CompletedRangeToggle";
-import PeriodHeader from "./PeriodHeader";
 
 const PREVIEW = 3;
 const SCROLL_FROM = 8;
 const needsYou = filterTest("mine");
 
-const isPast = (o) => !!o.date && daysUntil(o.date) < 0;
 // סינון בתוך שלב פתוח — רק מה שבאמת מצמצם את הרשימה.
 const QUICK = [
-  { key: "past", label: "המועד עבר", test: isPast },
+  { key: "urgent", label: "דחופות", test: isUrgentCard },
+  { key: "past", label: "המועד עבר", test: (o) => o.status === "אושרה" && !!o.date && daysUntil(o.date) < 0 },
+  { key: "wait", label: "ממתינות 3 ימים ומעלה", test: (o) => o.status === "ממתין לתשובות" && maxWaitOf(o) >= 3 },
   { key: "mine", label: "דורשות טיפול", test: (o) => !!needsYou(o) },
 ];
 // כותרת העמודה בצבע המספרים שמתחתיה; ״ממתינים״ נשאר אפור, כי המתנה אינה בעיה.
@@ -24,20 +24,16 @@ const COLUMN_TONE = { "אישרו": "text-signal-ok", "מועד אחר": "text-s
 const LINK = "inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 // שלב אחד בתוך הקטגוריה: שם וכמות, כותרות העמודות פעם אחת, ושלוש פניות. ״כל N הפניות״ בסוף פותח את כולן באותו מקום,
-// עם גלילה פנימית, סינון קצר וחלוקה לקבוצות (דחופות, משך המתנה, קרבת המועד). בחיפוש מוצגות כל התוצאות.
-export default function BoardLane({ lane, items, tone, expanded, onToggle, lecturerOf, onOpen, onLog, range, onRangeChange, filtering }) {
-  const [closed, setClosed] = useState({});
+// עם גלילה פנימית וסינון קצר. רשימה אחת בלי קבוצות, הדחופות ראשונות — אותו סדר לפני הפתיחה ואחריה. בחיפוש מוצגות כל התוצאות.
+export default function BoardLane({ lane, items, expanded, onToggle, lecturerOf, onOpen, onLog, range, onRangeChange, filtering }) {
   const [quick, setQuick] = useState("all");
   const more = items.length - PREVIEW;
   const showAll = filtering || expanded || more <= 0;
   const chips = expanded && more > 0 && !filtering && !lane.history
     ? QUICK.map((q) => ({ ...q, n: items.filter(q.test).length })).filter((q) => q.n > 0 && q.n < items.length) : [];
   const active = chips.find((q) => q.key === quick);
-  const list = active ? items.filter(active.test) : items;
-  const sections = lane.history || active ? null : sectionsOf(lane.status, items);
-  // בתצוגה המקוצרת — מה שמחכה להחלטה של ניר תמיד ראשון, כדי שלא יתחבא מאחורי ״כל N הפניות״.
-  const ordered = sections ? sections.flatMap((s) => s.items) : list;
-  const preview = lane.history || active ? list : [...ordered].sort((a, b) => Number(!!needsYou(b)) - Number(!!needsYou(a)));
+  const shown = active ? items.filter(active.test) : items;
+  const list = lane.history ? shown : laneOrder(shown);
   const card = (o) => <BoardCard key={o.id} o={o} history={lane.history} lecturerOf={lecturerOf} onOpen={() => onOpen(o)} onLog={() => onLog(o)} />;
   // רשימה פתוחה וארוכה נגללת בתוך עצמה (עד 60% מגובה המסך), כדי שלא תדחוף את שאר הלוח למטה.
   const scrolls = showAll && list.length > SCROLL_FROM;
@@ -75,17 +71,7 @@ export default function BoardLane({ lane, items, tone, expanded, onToggle, lectu
           </div>
         )}
         {!items.length && <p className="py-5 text-center text-[13px] text-board-muted">אין פניות בשלב זה</p>}
-        {!showAll && preview.slice(0, PREVIEW).map(card)}
-        {showAll && (!sections || more <= 0) && preview.map(card)}
-        {showAll && sections && more > 0 && sections.map((s) => {
-          const open = filtering || !closed[s.key];
-          return (
-            <Fragment key={s.key}>
-              <PeriodHeader label={s.label} count={s.items.length} tone={tone} open={open} onToggle={() => setClosed((c) => ({ ...c, [s.key]: open }))} />
-              {open && s.items.map(card)}
-            </Fragment>
-          );
-        })}
+        {(showAll ? list : list.slice(0, PREVIEW)).map(card)}
       </div>
       {((more > 0 && !filtering) || lane.history) && (
         <div className="flex flex-wrap items-center justify-center gap-x-4 border-t border-board-line/60 pt-1.5">

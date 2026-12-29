@@ -52,7 +52,6 @@ export const BOARD_GROUPS = [
       fill: "bg-board-ops text-white",
     },
     lanes: [
-      // מתוכננת: חלוקה פנימית לפי קרבת המועד (sectionsOf).
       { status: "אושרה", label: "מתוכננת" },
       { status: "בוצעה", label: "הרצאות שהתקיימו", history: true },
     ],

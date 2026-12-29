@@ -1,4 +1,4 @@
-// תצוגת הלוח הראשי: מיון לכל תת־קטגוריה, חלוקה פנימית לקבוצות ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
+// תצוגת הלוח הראשי: מיון לכל תת־קטגוריה ושורות המידע בכרטיס. תצוגה בלבד — אין כאן לוגיקה עסקית.
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
@@ -93,46 +93,19 @@ function waitText(waits) {
   return max === 1 ? "ממתינים לתשובה יום אחד" : `ממתינים לתשובה כבר ${max} ימים`;
 }
 
-// ---- חלוקה פנימית בתוך תת־קטגוריה: כל פנייה בקבוצה אחת בלבד, והמיון הקיים נשמר בתוך כל קבוצה ----
-function partition(items, buckets, valueOf) {
-  const groups = buckets.map((b) => ({ key: b.key, label: b.label, items: [] }));
-  items.forEach((o) => {
-    const v = valueOf(o);
-    groups[buckets.findIndex((b) => b.test(v))].items.push(o);
-  });
-  return groups.filter((g) => g.items.length);
-}
+// הסדר בתוך כל שלב: הדחופות ראשונות (המועד הקרוב קודם), אחריהן מה שמחכה להחלטה של ניר, ואז השאר — במיון הרגיל של השלב.
+const rankOf = (o) => (isUrgentCard(o) ? 0 : o.assignmentAtRisk || nextActionOf(o)?.needsNir ? 1 : 2);
+export const laneOrder = (items) => [...items].sort((a, b) => rankOf(a) - rankOf(b) || (isUrgentCard(a) ? byDate(a, b) : 0));
 
-// מתוכננת: לפי קרבת המועד.
-const PERIODS = [
-  { key: "past", label: "המועד עבר", test: (d) => d < 0 },
-  { key: "week", label: "השבוע הקרוב", test: (d) => d <= 7 },
-  { key: "month", label: "החודש הקרוב", test: (d) => d <= 30 },
-  { key: "later", label: "בהמשך", test: () => true },
-];
-// בירור וממתינה לשיבוץ: לפי מנגנון הדחיפות הקיים בלבד.
-const URGENCY = [
-  { key: "urgent", label: "דחופות", test: isUrgentCard },
-  { key: "rest", label: "יתר הפניות", test: () => true },
-];
-// בדיקת זמינות: לפי משך ההמתנה לתשובות. פנייה בלי בקשות ממתינות (למשל כולם השיבו) מוצגת בקבוצה משלה.
-const WAITS = [
-  { key: "wait3", label: "ממתינות 3 ימים ומעלה", test: (d) => d != null && d >= 3 },
-  { key: "wait1", label: "ממתינות 1–2 ימים", test: (d) => d != null && d >= 1 },
-  { key: "wait0", label: "ממתינות מהיום", test: (d) => d != null },
-  { key: "none", label: "אין בקשות ממתינות", test: () => true },
-];
-
-// הקבוצות של תת־קטגוריה, או null כשהיא מוצגת כרשימה אחת (פנייה חדשה, הרצאות שהתקיימו).
-export function sectionsOf(status, items) {
-  if (status === "אושרה") return partition(items, PERIODS, (o) => daysUntil(o.date));
-  if (status === "ממתין לתשובות") return partition(items, WAITS, maxWaitOf);
-  if (status === "פרטים אושרו" || status === "מרצה נבחר") {
-    const groups = partition(items, URGENCY, (o) => o);
-    // בלי פניות דחופות אין מה להפריד — רשימה אחת, בלי כותרת ״יתר הפניות״ בודדת.
-    return groups.some((g) => g.key === "urgent") ? groups : null;
-  }
-  return null;
+// כמה זמן הפנייה בשלב הנוכחי, לחלונית הריחוף: ״6 ימים בשלב הזה · מאז 23/12/2026״. ריק כשאין מידע.
+// atLeast — הפנייה הגיעה לשלב לפני שהמערכת התחילה לרשום מעברים.
+export function stageTimeText(o) {
+  const day = o.stageSince?.day;
+  const d = day ? Math.round((Date.parse(dayIL(Date.now())) - Date.parse(day)) / 864e5) : NaN;
+  if (!Number.isFinite(d) || d < 0) return "";
+  const span = d === 2 ? "יומיים" : daysText(d);
+  if (o.stageSince.atLeast) return d ? `לפחות ${span} בשלב הזה` : "";
+  return d === 0 ? "הגיעה לשלב הזה היום" : `${span} בשלב הזה · מאז ${fmtDate(day)}`;
 }
 
 // ״תאריך ושעה״ — רשימה טבעית בעברית.

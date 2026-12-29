@@ -34,7 +34,6 @@ export default function BoardGroup({ group, open, onToggle, byStatus, expanded, 
             key={l.status}
             lane={l}
             items={byStatus[l.status] || []}
-            tone={group.tone}
             expanded={!!expanded[l.status]}
             onToggle={() => onToggleLane(l.status)}
             {...lane}

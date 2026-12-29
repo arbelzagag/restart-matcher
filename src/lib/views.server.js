@@ -6,6 +6,7 @@ import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 import { isDirectCheck } from "@/lib/answer-tag";
 import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
+import { stageLogs, stageSinceOf } from "@/lib/stage-since.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const all = async (E, query = {}, limit = 1000) => rowsOf(await E.filter(query, { limit }));
@@ -121,17 +122,19 @@ function topicOf(o, oppValues, valueName) {
 }
 
 // 3+4: הזדמנויות עם שם הלקוח ואיש הקשר (נשלפים), והמרצים שהוזמנו (מ-AvailabilityCheck).
-export async function listOpportunityViews(service, query = {}) {
+// withStage — רק ללוח: ממתי כל פנייה פתוחה נמצאת בשלב שלה (stageSince).
+export async function listOpportunityViews(service, query = {}, { withStage = false } = {}) {
   const E = service.entities;
   const opps = await all(E.Opportunity, query, 500);
   if (!opps.length) return [];
   const ids = opps.map((o) => o.id);
-  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
+  const [accounts, contacts, checks, oppValues, values, moves] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
     all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
     all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
     all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
     all(E.Value),
+    withStage ? stageLogs(E, opps) : null,
   ]);
   const acc = byId(accounts);
   const con = byId(contacts);
@@ -217,6 +220,7 @@ export async function listOpportunityViews(service, query = {}) {
       lecturerFee: o.lecturer_fee ?? null,
       status: stageOf(o),
       boardState: boardOf(o).boardState,
+      ...(withStage && { stageSince: moves.has(o.id) ? stageSinceOf(o, moves.get(o.id), checks.filter((c) => c.opportunity_id === o.id)) : null }),
       salesStatus: o.sales_status,
       lossReason: o.loss_reason || "",
       notHeldReason: o.not_held_reason || "",

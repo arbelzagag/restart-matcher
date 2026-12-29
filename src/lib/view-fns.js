@@ -17,7 +17,7 @@ export const adminLoadBoard = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const service = requireAdmin(context);
-    const [opportunities, { lecturers, topicValues }] = await Promise.all([listOpportunityViews(service), listLecturerViews(service)]);
+    const [opportunities, { lecturers, topicValues }] = await Promise.all([listOpportunityViews(service, {}, { withStage: true }), listLecturerViews(service)]);
     return { opportunities, lecturers, topicValues };
   });
 
