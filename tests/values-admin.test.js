@@ -162,7 +162,7 @@ describe("values admin", () => {
     const fake = scenario();
     fake.dropFields("Value", ["is_hidden"]);
     const hide = await call(fake, adminHideValue, { id: "v1", hidden: true });
-    expect(hide.errors._form).toContain("לפרסם מחדש");
+    expect(hide.errors._form).toContain("SettingChange");
     expect(hide.state.history).toEqual([]);
     expect((await call(fake, adminMergeValues, { fromId: "v2", intoId: "v1" })).ok).toBe(false);
     expect(activeOf(fake, "v2")).toEqual(["a", "b"]);

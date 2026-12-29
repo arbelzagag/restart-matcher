@@ -12,7 +12,7 @@ const clean = (name) => String(name || "").trim().replace(/\s+/g, " ");
 const keyOf = (name) => clean(name).toLocaleLowerCase();
 const fail = (message) => ({ ok: false, errors: { _form: message } });
 const firstError = (res) => Object.values(res?.errors || {})[0] || "השמירה נכשלה";
-const NOT_PUBLISHED = "השמירה לא נקלטה במסד הנתונים. צריך לפרסם מחדש את האפליקציה ב-Base44";
+const NOT_PUBLISHED = "השינוי לא נשמר: במסד הנתונים חסרים הטבלה SettingChange או השדה is_hidden בטבלה Value. צריך להוסיף אותם ב-Base44";
 const CHANGED_SINCE = "הדבר הזה השתנה שוב מאז, ולכן אי אפשר להחזיר אותו אוטומטית";
 
 const allValues = async (s) => rowsOf(await s.entities.Value.filter({}, { sort: "value_name", limit: 500 }));
