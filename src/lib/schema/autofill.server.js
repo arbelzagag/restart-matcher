@@ -66,6 +66,11 @@ export const AUTOFILL = {
       if (rec.operational_status !== "completed" && !isEmpty(rec.completed_at)) set("completed_at", null);
     }
 
+    // תאריך, סכום והערה שייכים לתשלום שהתקבל — ביטול הסימון ״שולם״ מנקה אותם.
+    if (changed("client_payment_status") && rec.client_payment_status !== "paid") {
+      for (const f of ["client_payment_date", "client_payment_amount", "client_payment_note"]) if (!isEmpty(rec[f])) set(f, null);
+    }
+
     // ביטול / לא התקיימה: התשלומים לא נדרשים, אלא אם כבר שולמו.
     if (changed("operational_status") && CLOSED.includes(rec.operational_status)) {
       if (rec.sales_status === "approved" && rec.client_payment_status !== "paid") put("client_payment_status", "not_required");
@@ -73,8 +78,14 @@ export const AUTOFILL = {
     }
   },
 
-  AvailabilityCheck({ rec, set, changed, patch }) {
+  AvailabilityCheck({ rec, before, set, changed, patch }) {
     const now = new Date().toISOString();
+    // תשובה שניתנה (זמין / לא זמין) ומשתנה — לבוטלה בשיבוץ, או לממתינה במועד חדש: נשמרת התשובה הקודמת והמועד שאליו ניתנה,
+    // כדי שהמרצה יראה ״ענית X למועד הקודם״ וניר יידע את מי אפשר לשאול שוב.
+    if (changed("availability_request_status") && ANSWERED.includes(before?.availability_request_status) && !("previous_answer" in patch)) {
+      set("previous_answer", before.availability_request_status);
+      set("previous_proposed_datetime", before.proposed_datetime ?? null);
+    }
     if (changed("delivery_status") && !("sent_at" in patch)) {
       if (rec.delivery_status !== "draft" && isEmpty(rec.sent_at)) set("sent_at", now);
       if (rec.delivery_status === "draft" && !isEmpty(rec.sent_at)) set("sent_at", null);

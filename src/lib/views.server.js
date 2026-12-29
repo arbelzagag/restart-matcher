@@ -4,6 +4,7 @@ import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
 import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
 import { isDirectCheck } from "@/lib/answer-tag";
+import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
 import { participantsTextOf } from "@/lib/schema/enums";
 
@@ -163,23 +164,39 @@ export async function listOpportunityViews(service, query = {}) {
         answerChannel: c.answer_channel || null,
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״.
         openDate: !c.proposed_datetime,
+        // התשובה לפני העדכון האחרון (בוטלה בשיבוץ / מועד חדש) — ״אמר כן בפעם הקודמת״.
+        previousAnswer: c.previous_answer || null,
       }));
-    const answers = { approved: 0, declined: 0, pending: 0, interested: 0 };
+    const answers = { approved: 0, declined: 0, pending: 0, interested: 0, alt: 0 };
     // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות. ״מעוניין/ת״ במועד פתוח אינו אישור זמינות.
     invited.forEach((r) => {
       if (r.sendStatus === "draft" || answers[r.status] === undefined) return;
-      answers[r.status === "approved" && r.openDate ? "interested" : r.status] += 1;
+      // הצעת מועד חלופי (לא זמין למועד המקורי + מועד מוצע) נספרת בנפרד — היא התאמה אפשרית, לא סירוב.
+      answers[r.status === "approved" && r.openDate ? "interested" : r.status === "declined" && r.altDate ? "alt" : r.status] += 1;
     });
     // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
-    const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
+    // הבקשה הפעילה של המרצה המשובץ (אחרי החלפה ייתכן שיש לו גם בקשה ישנה שבוטלה — היא לא קובעת).
+    const mineAll = invited.filter((r) => r.lecturerId === o.assigned_lecturer_id);
+    const assignedCheck = mineAll.find((r) => r.status === "approved") || mineAll.find((r) => r.status !== "cancelled") || mineAll[0];
+    const assignedAnswer = assignedCheck?.status;
+    // המרצה המשובץ התבקש לאשר מועד חדש ועוד לא ענה — לא ״בסיכון״, אלא ממתינים לאישורו.
+    const awaitingReconfirm = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
+      assignedAnswer === "pending" && assignedCheck?.previousAnswer === "available";
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
-      !!assignedAnswer && assignedAnswer !== "approved";
+      !!assignedAnswer && assignedAnswer !== "approved" && !awaitingReconfirm &&
+      // פתיחה מחדש אחרי ביטול: הבקשה עוד מוקפאת לרגע, זה לא ביטול של המרצה.
+      !(assignedCheck.note || "").includes(FROZEN_MARK);
     const contact = con.get(o.requester_contact_id);
     return {
       id: o.id,
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
+      // מספר פנייה קבוע — מבדיל בין כמה פניות של אותו ארגון.
+      number: o.inquiry_number || null,
       createdDate: o.created_date || "",
+      // מעקב שנקבע בתיעוד הטיפול (מועד בשעון ישראל בלי אזור זמן, ומה לעשות).
+      followupAt: o.next_followup_at || "",
+      followupAction: o.next_action || "",
       accountId: o.account_id,
       // בלי איש קשר מקושר — הפרטים שהפונה הקליד בטופס, כדי שתמיד יהיה ברור למי לחזור.
       contact: contact?.full_name || o.requester_name || "",
@@ -206,6 +223,7 @@ export async function listOpportunityViews(service, query = {}) {
       salesStatus: o.sales_status,
       lossReason: o.loss_reason || "",
       notHeldReason: o.not_held_reason || "",
+      closeNote: o.close_note || "",
       opStatus: o.operational_status,
       lecturer: o.assigned_lecturer_id || "",
       preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
@@ -214,12 +232,17 @@ export async function listOpportunityViews(service, query = {}) {
       invited,
       answers,
       assignmentAtRisk,
+      awaitingReconfirm,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,
       executionDate: datePart(o.completed_at),
       ...statusOfOpportunity(o),
       paymentStatus: labelOf("payment_status", o.client_payment_status),
+      paymentKey: o.client_payment_status || "",
+      paymentDate: o.client_payment_date || "",
+      paymentAmount: o.client_payment_amount ?? null,
+      paymentNote: o.client_payment_note || "",
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       source: o.inquiry_source || "",
@@ -315,6 +338,15 @@ export async function listRequestCards(service, lecturerId) {
         note: c.response_note || "",
         // נשלחה בלי תאריך ושעה — ״מועד פתוח״: המרצה מתבקש לסמן עניין או להציע מועדים.
         openDate: !c.proposed_datetime,
+        // בקשה שעודכנה וממתינה שוב לתשובה: מועד חדש (״המועד עודכן״) או אותו מועד אחרי שיבוץ שבוטל (״חיפוש מחדש״).
+        update: c.availability_request_status === "pending" && c.previous_answer
+          ? {
+              kind: c.previous_proposed_datetime && c.previous_proposed_datetime !== c.proposed_datetime ? "date" : "reopen",
+              answer: c.previous_answer,
+              date: datePart(c.previous_proposed_datetime),
+              time: timePart(c.previous_proposed_datetime),
+            }
+          : null,
         awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,

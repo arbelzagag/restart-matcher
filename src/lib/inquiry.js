@@ -121,7 +121,9 @@ export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFille
 // מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
   return FIELDS.filter((f) => !f.optional && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
-    !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
+    !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form)) &&
+    // הרצאה ״ללא חיוב ללקוח״ או התנדבות — אין מחיר לדרוש.
+    !(f.key === "fee" && form.noCharge)).map((f) => f.key);
 }
 
 // סימוני V תקפים בלבד — רק לפרט שיש לו ערך.
@@ -190,6 +192,7 @@ export function formFromView(o) {
     participants: o.participants != null ? String(o.participants) : str(o.attendeesText),
     audience: str(o.audience),
     fee: o.fee != null ? String(o.fee) : "",
+    noCharge: o.noClientCharge === true || o.isVolunteer === true,
     clientNotes: str(o.clientNotes),
     notes: str(o.callNotes),
   };
@@ -210,6 +213,7 @@ export function formFromRecord(opp, account, contact) {
     participants: opp.estimated_attendees != null ? String(opp.estimated_attendees) : participantsTextOf(opp.attendees_text, opp.attendees_range),
     audience: str(opp.audience_description),
     fee: opp.quoted_amount != null ? String(opp.quoted_amount) : "",
+    noCharge: opp.no_client_charge === true || opp.is_volunteer === true,
     clientNotes: str(opp.client_notes),
     notes: str(opp.internal_notes),
   };
@@ -292,7 +296,7 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
     return {
       key: "send",
       title: "פנייה למרצים",
-      desc: selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
+      desc: selectedCount === 1 ? "נבחר מרצה אחד. הבקשה תישלח באפליקציה והפנייה תעבור להמתנה לתשובה" : selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
       label: selectedCount ? `שליחת בקשות זמינות (${selectedCount})` : "בחירת מרצים",
     };
   }

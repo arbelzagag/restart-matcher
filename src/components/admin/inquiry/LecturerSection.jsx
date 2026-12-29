@@ -1,23 +1,23 @@
 import { useMemo, useState } from "react";
+import { ArrowRight, Plus } from "lucide-react";
 import DateResendBanner from "./DateResendBanner";
+import ReaskBanner, { reaskRows } from "./ReaskBanner";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { candidatesOf } from "@/lib/lecturer-candidates";
 import { rankLecturers, ELIGIBLE_STAGES } from "@/lib/lecturer-ranking";
 import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
-import RequestedSlot from "./RequestedSlot";
-import LecturerTabs from "./LecturerTabs";
-import ClientPreferenceStrip from "./ClientPreferenceStrip";
 import CandidatesView from "./CandidatesView";
 import RequestsView from "./RequestsView";
 import RecordAnswerDialog from "@/components/admin/RecordAnswerDialog";
 
-// מרכז התאמת המרצים והזמינות (שלבים 1–4): המועד המבוקש, ושתי תצוגות — בחירת מרצים ובקשות זמינות.
+// אזור המרצים (שלבים 1–4), כרטיס אחד עם שתי תצוגות — בחירת מרצים ובקשות זמינות — וכפתור אחד שעובר ביניהן.
+// המועד והמיקום מוצגים בכותרת הפנייה, שקפואה בגלילה.
 // ברירת המחדל לפי השלב (בירור — בחירת מרצים; ממתינה לתשובות ולשיבוץ — בקשות הזמינות).
-// בחירה ידנית של לשונית נשמרת אצל ההורה ואינה מתאפסת ברענון נתונים. מרצה עם בקשה פעילה אינו מופיע שוב כמועמד.
+// בחירה ידנית של תצוגה נשמרת אצל ההורה ואינה מתאפסת ברענון נתונים. מרצה עם בקשה פעילה אינו מופיע שוב כמועמד.
 // משלב 3 השיבוץ נעשה מכאן — מכרטיס המרצה שאישר זמינות, דרך חלון אישור השיבוץ הקיים (editor — השלמת פרטים מהחלון).
 export default function LecturerSection({
   opportunity, valueNames, selected, toggle, onSend, onCancelInvite, onAltDate, onRecordAnswer, onClearAnswer,
-  canSend, blockers, override, busy, waDetails, onResendDate, stageNum = 1, allowAlternatives, view: chosenView, onView, editor, onAssigned,
+  canSend, blockers, override, busy, waDetails, onResendDate, onReask, stageNum = 1, allowAlternatives, assignMissing, view: chosenView, onView, editor,
 }) {
   const { lecturers, reload } = useOpportunityStore();
   const [pick, setPick] = useState(null);
@@ -59,31 +59,39 @@ export default function LecturerSection({
 
   const sent = live.length > 0;
   const view = chosenView || (stageNum >= 3 && sent ? "requests" : "candidates");
-  const tabs = sent
-    ? [
-        { key: "requests", label: "בקשות זמינות", count: live.length },
-        { key: "candidates", label: "בחירת מרצים נוספים", count: featured.length },
-      ]
-    : [
-        { key: "candidates", label: "בחירת מרצים", count: featured.length },
-        { key: "requests", label: "בקשות זמינות", count: 0 },
-      ];
+  const picking = view === "candidates";
+  const nameOf = (id) => byId.get(id)?.name || "מרצה";
+  // המרצה שהלקוח ביקש ועוד לא קיבל בקשה — שלא יישכח אחרי ששלחו לאחרים.
+  const unsent = preferred.filter((id) => byId.has(id) && !liveIds.has(id));
+  const title = !picking ? "המרצים" : sent ? "מרצים נוספים" : stageNum === 1 ? "מרצים מתאימים" : "בחירת מרצים";
 
   return (
-    <section id="lecturers" aria-labelledby="lecturers-heading" className="scroll-mt-6 space-y-2.5 rounded-xl border border-board-match/25 bg-card p-3.5">
-      <RequestedSlot details={waDetails} />
+    <section id="lecturers" aria-labelledby="lecturers-heading" className="lec-area rounded-2xl border border-border/70 bg-card shadow-[0_2px_10px_rgba(16,24,58,0.04)]">
+      <div className="space-y-3 p-3.5">
+      <div className="flex min-h-8 flex-wrap items-center gap-2.5">
+        <h2 id="lecturers-heading" className="text-[17px] font-bold text-board-match">{title}</h2>
+        <span className="text-[13px] text-muted-foreground">{picking ? "עד 3 מומלצים" : live.length === 1 ? "בקשה אחת" : `${live.length} בקשות`}</span>
+        {sent && (
+          <button type="button" onClick={() => onView(picking ? "requests" : "candidates")} className="btn-ghost ms-auto h-8 px-3 text-[13px]">
+            {picking ? <><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /> חזרה לבקשות ({live.length})</> : <><Plus className="h-3.5 w-3.5" aria-hidden="true" /> מרצים נוספים</>}
+          </button>
+        )}
+      </div>
       {onResendDate && (
         <DateResendBanner live={live} date={opportunity?.date} time={opportunity?.time} dirty={!!editor?.scheduleDirty} busy={busy} onResend={onResendDate} />
       )}
-      <LecturerTabs tabs={tabs} value={view} onChange={onView} />
-      <ClientPreferenceStrip
-        preferred={preferred}
-        live={live}
-        nameOf={(id) => byId.get(id)?.name || "מרצה"}
-        allowAlternatives={allowAlternatives}
-      />
+      {onReask && (
+        <ReaskBanner rows={reaskRows(opportunity?.invited, opportunity?.lecturer)} nameOf={nameOf} busy={busy} onReask={onReask} />
+      )}
+      {!picking && (unsent.length > 0 || (allowAlternatives === false && preferred.length > 0)) && (
+        <p className="text-[13px] font-semibold text-[#8a5a12]">
+          ★ הלקוח ביקש את {(unsent.length ? unsent : preferred).map(nameOf).join(", ")}
+          {allowAlternatives === false && " בלבד"}
+          {unsent.length > 0 && " · עוד לא נשלחה בקשה"}
+        </p>
+      )}
 
-      {view === "candidates" ? (
+      {picking ? (
         <CandidatesView
           featured={featured}
           pool={pool}
@@ -92,6 +100,9 @@ export default function LecturerSection({
           byId={byId}
           liveIds={liveIds}
           more={sent}
+          stageNum={stageNum}
+          valueNames={valueNames}
+          onlyPreferred={allowAlternatives === false}
           onSend={onSend}
           canSend={canSend}
           blockers={blockers}
@@ -104,9 +115,9 @@ export default function LecturerSection({
           live={live}
           byId={byId}
           preferred={new Set(preferred)}
-          onMore={() => onView("candidates")}
           opportunity={opportunity}
           onAssign={stageNum >= 3 ? setPick : undefined}
+          assignMissing={assignMissing}
           ranks={ranks}
           onCancelInvite={onCancelInvite}
           onAltDate={onAltDate}
@@ -116,6 +127,7 @@ export default function LecturerSection({
           waDetails={waDetails}
         />
       )}
+      </div>
 
       <RecordAnswerDialog
         open={!!record}
@@ -136,7 +148,7 @@ export default function LecturerSection({
         editor={editor}
         direct={direct}
         onClose={() => { setPick(null); setDirect(null); }}
-        onConfirm={(outcome) => { onAssigned?.(outcome); return reload(); }}
+        onConfirm={() => reload()}
       />
     </section>
   );

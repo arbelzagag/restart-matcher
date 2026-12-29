@@ -1,9 +1,10 @@
-// פונקציות שרת ל״לוח הרצאות״ — לאדמין בלבד. יומן וארכיון: קריאה בלבד; שחזור הרצאה שבוטלה: כתיבה.
+// פונקציות שרת למסך ״הרצאות״ — לאדמין בלבד. יומן ורשימות: קריאה בלבד; שחזור הרצאה שבוטלה: כתיבה.
 // כמו כל פונקציית שרת, אלה נקודות קצה ציבוריות: requireUser + בדיקת תפקיד אדמין, וכל קלט מאומת ומוגבל.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { lecturesInRange, lecturesPage } from "@/lib/lectures.server";
+import { lectureCounts, lecturesInRange, lecturesPage } from "@/lib/lectures.server";
+import { CLOSE_GROUPS, LOSS_REASONS } from "@/lib/close-reasons";
 import { restoreLecture, restorePreview } from "@/lib/lecture-restore.server";
 
 function requireAdmin(context) {
@@ -13,7 +14,6 @@ function requireAdmin(context) {
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const ids = z.array(z.string().min(1).max(64)).max(200);
-const LOSS = ["ordered_internally", "stopped_responding", "budget", "mismatch", "alternative_content", "bureaucracy", "internal_gap_restart"];
 
 // יומן — טווח של רשת חודש אחת (עד 45 ימים), כדי שבקשה אחת לא תטען את כל המאגר.
 export const adminLecturesRange = createServerFn({ method: "GET" })
@@ -25,24 +25,28 @@ export const adminLecturesRange = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => lecturesInRange(requireAdmin(context), data));
 
-// ארכיון — עמוד אחד לפי המסננים.
+// המונים שעל הלשוניות.
+export const adminLecturesCounts = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => lectureCounts(requireAdmin(context)));
+
+// ״התקיימו״ / ״לא יצאו לפועל״ — עמוד אחד לפי המסננים.
 export const adminLecturesArchive = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .validator(
     z.object({
       page: z.number().int().min(1).max(10000),
       pageSize: z.number().int().min(10).max(50),
-      kinds: z.array(z.enum(["planned", "held", "cancelled"])).min(1).max(3),
+      tab: z.enum(["held", "fallen"]),
       lecturerIds: ids.default([]),
       from: day.optional(),
       to: day.optional(),
       format: z.enum(["all", "physical", "virtual"]).default("all"),
-      reasons: z.array(z.enum(LOSS)).max(LOSS.length).default([]),
+      // רק ב״לא יצאו לפועל״: קבוצת סיבות (close-reasons.js), או סיבה אחת.
+      group: z.enum(["all", ...CLOSE_GROUPS.map((g) => g.key)]).default("all"),
+      reason: z.enum(["all", ...LOSS_REASONS]).default("all"),
       q: z.string().max(100).default(""),
       sort: z.enum(["desc", "asc"]).default("desc"),
-      // ״בוטלו״: after = הרצאות שבוטלו אחרי שיבוץ; before = פניות שבוטלו לפני שיבוץ, מכל הסוגים או מסוג אחד.
-      stage: z.enum(["after", "before"]).default("after"),
-      dropType: z.enum(["all", "did_not_happen", "cancelled"]).default("all"),
     })
   )
   .handler(async ({ data, context }) => lecturesPage(requireAdmin(context), data));

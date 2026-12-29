@@ -184,8 +184,17 @@ export const MONDAY_EVENTS = {
   keyUserCacheMs: 10 * 60 * 1000,
 };
 
+// ── הסנכרון במסכים (החלטות 28.12). ──
+//   listSyncBars — פסי הסנכרון ברשימות (לוח ראשי, לקוחות, מרצים): לתקופת הבדיקות בלבד.
+//                  כשהסנכרון האוטומטי יעבוד ב-main — false, והפסים לא יוצגו.
+//   syncNowLockMs — "סנכרון עכשיו" (רק בחלון של תגית "בעיה בסנכרון") ננעל אחרי לחיצה, כדי שלחיצות חוזרות לא יעמיסו על Monday.
+export const MONDAY_UI = {
+  listSyncBars: true,
+  syncNowLockMs: 60 * 1000,
+};
+
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.
-export const SYNC_RECORD_BOARDS = { Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
+export const SYNC_RECORD_BOARDS ={ Lecturer: ["lecturers"], Account: ["customers"], Opportunity: ["sales", "lectures"] };
 // הכפתור בעמוד רשומה, לפני הבורדים של הרשומה עצמה: הרשומות הקשורות בבורדים אחרים, כדי ששינוי שנעשה בהן ב-Monday ייקלט
 // ויעבור משם הלאה. אנשי קשר (רק כשהבורד פתוח): של לקוח — השיוכים העכשוויים והראשי; של פנייה — המבקש/ת.
 export const SYNC_RECORD_RELATED = { Lecturer: [], Account: CONTACTS_ON ? ["contacts"] : [], Opportunity: CONTACTS_ON ? ["contacts"] : [] };

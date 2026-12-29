@@ -4,8 +4,6 @@ import { formFromView, missingOf, excludedOf } from "@/lib/inquiry";
 import { responseGroupOf, isOpenDate } from "@/lib/response-groups";
 
 export const RECENT_DAYS = 30;
-export const RECENT_MAX = 5;
-const NONE = "טרם נקבע";
 
 // אותה הגדרת דחיפות שמשמשת את סרגל הסינון — מוצגת גם כחיווי קטן בכרטיס.
 export const URGENT_DAYS = 14;
@@ -54,6 +52,28 @@ const pendingSentTimes = (o) =>
 export function maxWaitOf(o) {
   const times = pendingSentTimes(o);
   return times.length ? daysSince(Math.min(...times)) : null;
+}
+
+// מעקב שנקבע בתיעוד הטיפול: מתי חוזרים ללקוח. המועד נשמר בשעון ישראל בלי אזור זמן, ולכן משווים לפי יום קלנדרי בישראל.
+// אפור = בעתיד, כחול = היום, ענבר = עבר המועד. בלי מעקב — null.
+export function followupOf(o) {
+  if (!o.followupAt) return null;
+  const at = String(o.followupAt);
+  const diff = Math.round((Date.parse(at.slice(0, 10)) - Date.parse(dayIL(Date.now()))) / 864e5);
+  if (!Number.isFinite(diff)) return null;
+  const what = o.followupAction ? `${o.followupAction} · ` : "";
+  if (diff < 0) return { tone: "pending", due: true, text: `מעקב: ${what}עבר ${daysText(-diff)}` };
+  if (diff === 0) return { tone: "action", due: true, text: `מעקב: ${what}היום ${at.slice(11, 16)}` };
+  return { tone: "neutral", due: false, text: `מעקב: ${what}${diff === 1 ? "מחר" : fmtDate(at)}` };
+}
+export const isFollowupDue = (o) => !!followupOf(o)?.due;
+
+// מתי התקבלה הפנייה, במילים: היום · אתמול · לפני 4 ימים.
+export function ageText(createdDate) {
+  const t = createdDate ? toTime(String(createdDate)) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const d = daysSince(t);
+  return d <= 0 ? "היום" : d === 1 ? "אתמול" : d === 2 ? "לפני יומיים" : `לפני ${d} ימים`;
 }
 
 const daysText = (d) => (d === 1 ? "יום אחד" : `${d} ימים`);
@@ -117,9 +137,14 @@ export function sectionsOf(status, items) {
 
 // ״תאריך ושעה״ — רשימה טבעית בעברית.
 const listText = (labels) => (labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")} ו${labels[labels.length - 1]}`);
-function missingText(o) {
+export function missingText(o) {
   const missing = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired));
   return listText(missing.map((f) => f.label));
+}
+// בכרטיס — שני הפרטים הראשונים ו״עוד N״; הרשימה המלאה בריחוף ובחלון ההשלמה.
+export function missingShort(o) {
+  const labels = missingOf(formFromView(o), o.confirmedFields, excludedOf(o.intakeRequired)).map((f) => f.label);
+  return labels.length > 3 ? `${labels.slice(0, 2).join(", ")} ועוד ${labels.length - 2}` : listText(labels);
 }
 
 // חיוויים קומפקטיים באזור ״התאמה ושיבוץ״ — רק מנתוני בקשות הזמינות הקיימים, בלי כללים חדשים.
@@ -161,6 +186,10 @@ const noneAvailable = (next) => next.action === "בחירת מועמדים נו�
 
 // חיווי תפעולי בתחתית הכרטיס — רק כשהוא מוסיף מידע שלא משתמע מתת־הקטגוריה או מגוף הכרטיס.
 // נשען על nextActionOf הקיים; אין כאן כללים חדשים. { text, tone: "risk" | "action" | "wait" | "ready" } או null.
+// ״ניתן לשבץ״ רק כשהמועד לא עבר; אחרת — קודם מועד חדש.
+const PAST_READY = { text: "המועד עבר · לקבוע מועד חדש", tone: "action" };
+const readyOf = (o) => (daysUntil(o.date) < 0 ? PAST_READY : READY);
+
 export function cardAlert(o) {
   if (o.assignmentAtRisk) return { text: "המרצה עדכן שאינו יכול · שיבוץ בסיכון", tone: "risk" };
   const next = nextActionOf(o);
@@ -169,79 +198,49 @@ export function cardAlert(o) {
     case "פרטים אושרו":
       return missingText(o) ? null : { text: "הפרטים הושלמו · לשליחת בקשות זמינות", tone: "action" };
     case "ממתין לתשובות":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : null;
     case "מרצה נבחר":
-      if (next.action === "שיבוץ מרצה") return READY;
+      if (next.action === "שיבוץ מרצה") return readyOf(o);
       if (noneAvailable(next)) return NONE_AVAILABLE;
       return next.needsNir ? { text: `${next.desc} · ${next.action}`, tone: "action" } : { text: next.desc, tone: "wait" };
     // המועד עבר: הכפתורים ״התקיימה / לא התקיימה״ בכרטיס אומרים את זה בעצמם.
     case "אושרה":
-      return null;
+      return o.awaitingReconfirm ? { text: "ממתין לאישור המרצה למועד החדש", tone: "wait" } : null;
     default:
       return null;
   }
 }
 
-// מועד בצד השמאלי של הכרטיס: תווית, תאריך, ומתחתיו השעה. לפני שיבוץ — ״מועד מבוקש״, אחריו — ״מועד ההרצאה״.
-const dateLine = (o, label) => ({ kind: "date", label, value: fmtDate(o.date) || NONE, time: o.date ? o.time || "" : "" });
-
-// סרגל המונים של אזור ״התאמה ושיבוץ״ — זהה בשני השלבים: נשלחו · סירבו · ממתינים.
-const SENT_COUNTERS = (a) => [
-  { kind: "counter", label: "נשלחו", value: String((a.approved || 0) + (a.interested || 0) + (a.declined || 0) + (a.pending || 0)), tone: "sent" },
-  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
+// סרגל המונים של אזור ״התאמה ושיבוץ״: סירבו · ממתינים, ובשלב ״ממתינה לשיבוץ״ גם אישרו (בשלב התשובות הוא תמיד 0, לכן מוסתר).
+// הסכום שלהם הוא כמה נשלחו, ולכן אין מונה ״נשלחו״. מי שהציע מועד חלופי נספר בנפרד, רק כשיש כאלה.
+// שלושה מונים בכל שלב, תמיד באותו מקום (28/12): מי שהציע מועד אחר נספר בעמודה משלו בשלב התשובות,
+// ובשלב השיבוץ — בתגית קטנה ליד מספר הפנייה (matchTags).
+const SENT_COUNTERS = (a, withApproved) => [
+  ...(withApproved ? [{ kind: "counter", label: "אישרו", value: String(a.approved || 0), tone: "positive" }] : []),
   { kind: "counter", label: "ממתינים", value: String(a.pending || 0), tone: "waiting" },
+  ...(withApproved ? [] : [{ kind: "counter", label: "מועד אחר", value: String(a.alt || 0), tone: "alt" }]),
+  { kind: "counter", label: "סירבו", value: String(a.declined || 0), tone: "negative" },
 ];
+// המונים של כרטיס בהתאמה ושיבוץ. בממתינה לתשובות בלי ״אישרו״: אישור ראשון מעביר לממתינה לשיבוץ, ולכן הוא תמיד 0.
+export const countersOf = (o) => SENT_COUNTERS(o.answers || {}, o.status === "מרצה נבחר");
 
-// שורות המידע בכרטיס לפי השלב. kind קובע את מקומה של השורה בכרטיס ואת משקלה הוויזואלי.
-// received = תאריך קבלה · topic = נושא · date = מועד · counter = מוני זמינות · meta = מידע משני · missing = חסר שחוסם.
-export function cardLines(o, nameOf) {
+// מה שאין לו עמודה קבועה — תגית קטנה: הצעת מועד אחר בשלב השיבוץ, ומי שמעוניין כשהמועד עוד פתוח.
+export function matchTags(o) {
   const a = o.answers || {};
-  switch (o.status) {
-    case "חדשה":
-      return [
-        { kind: "received", label: "התקבלה", value: fmtDate(o.createdDate) || NONE },
-        // נושא הבקשה בלבד — בלי תגיות הערכים.
-        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
-        dateLine(o, "מועד מבוקש"),
-      ];
-    case "פרטים אושרו": {
-      const missing = missingText(o);
-      return [
-        { kind: "topic", label: "נושא", value: o.requestedTopic || NONE },
-        dateLine(o, "מועד מבוקש"),
-        ...(missing ? [{ kind: "missing", label: "נדרש להשלמה", value: missing }] : []),
-      ];
-    }
-    case "ממתין לתשובות":
-      return [
-        dateLine(o, "מועד מבוקש"),
-        // בלי ״אישרו״: אישור זמינות ראשון מעביר את הפנייה לממתינה לשיבוץ, כך שכאן הוא תמיד 0.
-        ...SENT_COUNTERS(a),
-      ];
-    case "מרצה נבחר": {
-      const preferred = (o.preferred || []).map(nameOf).filter(Boolean);
-      return [
-        dateLine(o, "מועד מבוקש"),
-        // אותו סרגל בדיוק כמו בממתינה לתשובות (נשלחו · סירבו · ממתינים), כדי שהלוח ייראה אחיד. מי אישר — בשורת השמות (CardActions).
-        ...SENT_COUNTERS(a),
-        // העדפת הלקוח אינה אישור זמינות — שורה נפרדת, בגוון ההעדפות.
-        ...(preferred.length ? [{ kind: "meta", label: "העדפות הלקוח", value: preferred.join(", "), tone: "pref" }] : []),
-      ];
-    }
-    case "אושרה":
-      return [
-        dateLine(o, "מועד ההרצאה"),
-        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
-        { kind: "meta", label: "מיקום", value: o.location || NONE },
-      ];
-    case "בוצעה":
-      return [
-        { kind: "date", label: "מועד ההרצאה", value: fmtDate(o.date) || NONE, time: "" },
-        { kind: "meta", label: "מרצה", value: nameOf(o.lecturer) || NONE },
-      ];
-    default:
-      return [];
-  }
+  return [
+    ...(o.status === "מרצה נבחר" && a.alt ? [{ tone: "alt", label: "מועד אחר", value: a.alt }] : []),
+    ...(a.interested ? [{ tone: "interested", label: "מעוניינים", value: a.interested }] : []),
+  ];
 }
+
+// כותרות העמודות של כל שלב — כתובות פעם אחת, מעל הרשימה.
+export const LANE_COLUMNS = {
+  "חדשה": { side: ["התקבלה"], end: "מועד ההרצאה" },
+  "פרטים אושרו": { side: ["להשלמה"], end: "מועד ההרצאה" },
+  "ממתין לתשובות": { side: ["ממתינים", "מועד אחר", "סירבו"], end: "מועד ההרצאה" },
+  "מרצה נבחר": { side: ["אישרו", "ממתינים", "סירבו"], end: "מועד ההרצאה" },
+  "אושרה": { side: ["מרצה"], end: "מועד ההרצאה" },
+  "בוצעה": { side: [], end: "התקיימה" },
+};

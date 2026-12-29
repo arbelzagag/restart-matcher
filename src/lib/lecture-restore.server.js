@@ -23,14 +23,13 @@
 //
 // הודעות למרצים: אחרי שחזור מוצלח נמחקות כל ההודעות הישנות של ההרצאה למרצים (clearLecturerNotices למטה).
 //
-// ⚠ לחן — לפני מיזוג ״פתיחה מחדש״ והקפאת בקשות (pipeline-sync) — החלטת רפאל, 26.12:
-// שחזור מחזיר תמיד ל״בירור וסגירת פרטים״ ופונים מחדש למרצים, לפי הכללים שלמעלה. אין לשלב כאן את מנגנון ההקפאה.
-// 1. בקשות שהוקפאו בביטול נשארות סגורות גם כשההזמנה מאושרת שוב אחרי שחזור. בלי טיפול, unfreezeChecks יפתח אותן
-//    מעצמו (המרצה הקודם חוזר כ״זמין״ והפנייה קופצת ל״התקבלה זמינות״) — זה נבדק בהרצה על שני הבראנצ׳ים יחד.
-//    פתרון אפשרי: השחזור מסיר את סימון ההקפאה מהבקשות הישנות, או ש-unfreezeChecks מדלג על פנייה ששוחזרה.
-// 2. על פנייה סגורה יופיעו ״פתיחה מחדש״ ו״שחזור״ (ClosedInquiryNotice) — לתאם עם רפאל מתי מוצג כל אחד.
+// בקשות שהוקפאו בביטול (pipeline-sync) — החלטת רפאל, 26.12: שחזור מחזיר תמיד ל״בירור וסגירת פרטים״ ופונים מחדש למרצים.
+// לכן השחזור מסיר מהן את סימון ההקפאה (dropFrozenMarks למטה), וכשההזמנה תאושר שוב הן לא ייפתחו מעצמן.
+// על פנייה סגורה יש כפתור אחד, ״החזרת הפנייה״ (RestoreLectureButton), ובו שתי דרכים: ״נסגרה בטעות״ — הכול חוזר כמו
+// שהיה (adminReopenInquiry); ״הלקוח חזר״ — השחזור שכאן: מתחילים מבירור עם בחירת מרצה מחדש.
 import { saveRecord, deleteRecord } from "@/lib/schema/writer.server";
 import { makeDb } from "@/lib/schema/db.server";
+import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { formFromRecord, formatErrorsOf, opportunityPatchOf, validConfirmed } from "@/lib/inquiry";
 import { labelOf } from "@/lib/enum-labels";
 import { RESTORE_KEYS, isLectureRecord, isRestorableRecord } from "@/lib/lecture-restore";
@@ -65,6 +64,20 @@ async function clearLecturerNotices(service, opportunityId) {
   let ok = true;
   for (const n of notices) {
     const res = await deleteRecord({ service, entity: "LecturerNotification", id: n.id }).catch(() => null);
+    if (!res?.ok) ok = false;
+  }
+  return ok;
+}
+
+// הבקשות הישנות נשארות ״בוטלה״ (לתיעוד), אבל בלי סימון ההקפאה — אחרת unfreezeChecks היה פותח אותן אחרי אישור חוזר.
+async function dropFrozenMarks(service, opportunityId, actor) {
+  const checks = await makeDb(service).find("AvailabilityCheck", { opportunity_id: opportunityId, availability_request_status: "cancelled" }, 500).catch(() => null);
+  if (!checks) return false;
+  let ok = true;
+  for (const c of checks) {
+    if (!(c.response_note || "").includes(FROZEN_MARK)) continue;
+    const note = c.response_note.split(" · ").filter((p) => p !== FROZEN_MARK).join(" · ") || null;
+    const res = await saveRecord({ service, entity: "AvailabilityCheck", id: c.id, data: { response_note: note }, mode: "app", actor }).catch(() => null);
     if (!res?.ok) ok = false;
   }
   return ok;
@@ -171,6 +184,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     confirmed_datetime: null,
     confirmed_location: null,
     loss_reason: null,
+    ...(opp.close_note ? { close_note: null } : {}),
     client_details_confirmed_at: null,
     client_details_confirmed_by: null,
     confirmed_fields: details.confirmed_fields,
@@ -192,6 +206,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
   if (!res.ok) return shownErrors(res, keys);
   // רק אחרי שהשחזור נשמר. כישלון במחיקה לא מבטל את השחזור — מוצגת אזהרה.
   const cleared = await clearLecturerNotices(service, opp.id);
+  const unmarked = await dropFrozenMarks(service, opp.id, { system: true });
 
   // הערת היומן: הכותרות מודגשות בתחביר markdown (**כותרת:**). כרגע יומן הפעילות מציג את הטקסט כמו שהוא
   // (markdown גולמי, עם הכוכביות) — כך הוחלט. אם בעתיד היומן יציג markdown, ההדגשה תופיע בלי לשנות את ההערות.
@@ -200,6 +215,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     `${lecture ? "ההרצאה" : "הפנייה"} שוחזרה מהארכיון לשלב ״בירור וסגירת פרטים״.`,
     !lecture && `**הסטטוס לפני השחזור:** ${droppedLabel(opp)}.`,
     opp.loss_reason && `**סיבת הביטול הקודם:** ${labelOf("loss_reason", opp.loss_reason)}.`,
+    opp.close_note && `**הערת הביטול:** ${opp.close_note}`,
     lecture && lecturer?.full_name && `**המרצה ששובץ לפני הביטול:** ${lecturer.full_name}. השיבוץ לא חזר, ויש לפנות שוב למרצים.`,
     marksCall && "**השיחה עם הלקוח:** סומנה כהתקיימה בשחזור.",
     when && `**המועד אחרי השחזור:** ${when}.`,
@@ -219,6 +235,6 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
     actor,
   }).catch(() => ({ ok: false }));
   const what = lecture ? "ההרצאה" : "הפנייה";
-  const problems = [!logged.ok && "הרישום ביומן הפעילות נכשל", !cleared && "חלק מההודעות הישנות למרצים לא נמחקו"].filter(Boolean);
+  const problems = [!logged.ok && "הרישום ביומן הפעילות נכשל", !cleared && "חלק מההודעות הישנות למרצים לא נמחקו", !unmarked && "חלק מהבקשות הישנות למרצים עלולות להיפתח שוב"].filter(Boolean);
   return problems.length ? { ok: true, warning: `${what} שוחזרה, אבל ${problems.join(", ו")}` } : { ok: true };
 }

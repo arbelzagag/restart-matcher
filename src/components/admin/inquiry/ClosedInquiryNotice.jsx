@@ -3,10 +3,10 @@ import { labelOf } from "@/lib/enum-labels";
 import { isRestorableView } from "@/lib/lecture-restore";
 import RestoreLectureButton from "@/components/admin/lectures/RestoreLectureButton";
 
-// פנייה שנסגרה: מה קרה וסיבת הביטול הקיימת. הפנייה וכל פרטיה נשמרים, ונגישים גם מכרטיס הלקוח.
-// הרצאה שבוטלה, פנייה שבוטלה לפני שיבוץ או ״לא יצאה לפועל״ — כפתור שחזור
-// (חזרה ל״בירור וסגירת פרטים״; ראו lecture-restore.server.js). הרצאה = אושרה ושובץ לה מרצה; אחרת ״פנייה״.
+// פנייה שנסגרה: מה קרה, הסיבה וההערה. הפנייה וכל פרטיה נשמרים, ומופיעים ב״הרצאות״ ← ״לא יצאו לפועל״ ובכרטיס הלקוח.
+// כפתור אחד, ״החזרת הפנייה״ (RestoreLectureButton): נסגרה בטעות, או שהלקוח חזר. ״לחזור אליהם״ חוזרת מהמאגר שלה.
 export default function ClosedInquiryNotice({ opportunity }) {
+  const canReopen = ["cancelled", "not_held"].includes(opportunity.opStatus) || opportunity.salesStatus === "did_not_happen";
   const cancelled = opportunity.opStatus === "cancelled" || opportunity.salesStatus === "did_not_happen";
   const title = cancelled
     ? opportunity.lecturer ? "ההרצאה בוטלה" : "הפנייה בוטלה"
@@ -25,13 +25,13 @@ export default function ClosedInquiryNotice({ opportunity }) {
           {opportunity.opStatus === "not_held" ? "סיבה" : "סיבת הביטול"}: <span className="font-semibold text-foreground">{reason}</span>
         </span>
       )}
-      <span className="text-[12.5px] text-muted-foreground">הפנייה וכל פרטיה נשמרים גם בכרטיס הלקוח</span>
-      {/* שחזור ל״בירור וסגירת פרטים״. לחן: מול ״פתיחה מחדש״ — ראו ההערה בראש lecture-restore.server.js */}
-      {isRestorableView(opportunity) && (
+      {opportunity.closeNote && <span className="text-[13px] text-foreground">{opportunity.closeNote}</span>}
+      {canReopen && (
         <span className="ms-auto">
           <RestoreLectureButton
             opportunityId={opportunity.id}
             kind={opportunity.salesStatus === "approved" && opportunity.lecturer ? "lecture" : "inquiry"}
+            canRestore={isRestorableView(opportunity)}
             variant="notice"
           />
         </span>

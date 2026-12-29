@@ -1,13 +1,13 @@
-// ── "סנכרון עם Monday" בראש מסך. למנהל בלבד. זמני: יוחלף בריצה מתוזמנת וב-webhook. ──
-// boards: מסך רשימה — כל בורד בקריאה נפרדת לשרת (בורד שלם בשני הכיוונים, ויצירת פריטים חסרים).
-// record: עמוד רשומה — רק הרשומה הזו. ליד הכפתור: כמה רשומות לא סונכרנו בשמירה (שגיאות פתוחות).
-// בעמוד הפנייה (28.12) הכפתור עבר לתפריט שלוש הנקודות ול"דורש תשומת לב" (useMondayRecordSync), עם אותן שורות תוצאה.
+// ── "סנכרון עם Monday" בראש מסך רשימה (לוח ראשי, לקוחות, מרצים). למנהל בלבד, לתקופת הבדיקות. ──
+// כל בורד בקריאה נפרדת לשרת (בורד שלם בשני הכיוונים, ויצירת פריטים חסרים). ליד הכפתור: כמה רשומות לא סונכרנו בשמירה.
+// הפס מוצג רק כל עוד MONDAY_UI.listSyncBars. בעמוד רשומה (פנייה, לקוח, מרצה) אין פס: תגית "בעיה בסנכרון" (MondaySyncTag),
+// רק כשיש בעיה, ו"סנכרון עכשיו" בתוכה (useMondayRecordSync, עם אותן שורות תוצאה).
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { mondaySyncErrors, syncBoardWithMonday, syncRecordWithMonday } from "@/lib/monday-auto-fns";
-import { SYNC_RECORD_BOARDS as RECORD_BOARDS } from "@/lib/monday/sync/config";
+import { mondaySyncErrors, syncBoardWithMonday } from "@/lib/monday-auto-fns";
+import { MONDAY_UI } from "@/lib/monday/sync/config";
 import { holdText } from "@/lib/monday/sync/hold-text";
 import { errorText } from "@/lib/monday/ui-errors";
 import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
@@ -74,8 +74,12 @@ export function propagationLine(p) {
   return null;
 }
 
-export function MondaySyncBar({ boards = null, record = null }) {
-  const keys = boards || (record ? RECORD_BOARDS[record.entity] : []) || [];
+export function MondaySyncBar({ boards = [] }) {
+  if (!MONDAY_UI.listSyncBars || !boards?.length) return null;
+  return <ListSyncBar keys={boards} />;
+}
+
+function ListSyncBar({ keys }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(null);
   const [lines, setLines] = useState([]);
@@ -102,24 +106,15 @@ export function MondaySyncBar({ boards = null, record = null }) {
     const origin = window.location.origin;
     const out = [];
     try {
-      if (record) {
-        setBusy(BOARD_NAMES[keys[0]]);
-        const res = await syncRecordWithMonday({ data: { entity: record.entity, id: String(record.id), origin } });
-        out.push(...res.boards.map(recordLine));
+      // בורד אחד בכל קריאה, כדי שכל קריאה תסתיים בזמן.
+      for (const key of keys) {
+        setBusy(BOARD_NAMES[key]);
+        const res = await syncBoardWithMonday({ data: { board: key, origin } });
+        out.push(boardLine(res));
         const p = propagationLine(res.propagation);
-        if (p) out.push(p);
-        if (res.boards.some((b) => b.status === "failed") || res.propagation?.errors?.length) setFailed(true);
-      } else {
-        // בורד אחד בכל קריאה, כדי שכל קריאה תסתיים בזמן.
-        for (const key of keys) {
-          setBusy(BOARD_NAMES[key]);
-          const res = await syncBoardWithMonday({ data: { board: key, origin } });
-          out.push(boardLine(res));
-          const p = propagationLine(res.propagation);
-          if (p) out.push(`${BOARD_NAMES[key]}: ${p}`);
-          if (res.failed.length || res.createError || res.propagation?.errors?.length) setFailed(true);
-          setLines([...out]);
-        }
+        if (p) out.push(`${BOARD_NAMES[key]}: ${p}`);
+        if (res.failed.length || res.createError || res.propagation?.errors?.length) setFailed(true);
+        setLines([...out]);
       }
     } catch (error) {
       out.push(errorText(error, { write: true }));
@@ -132,7 +127,6 @@ export function MondaySyncBar({ boards = null, record = null }) {
     }
   };
 
-  if (!keys.length) return null;
   const openCount = errors ? keys.reduce((n, k) => n + (errors[k]?.count || 0), 0) : 0;
   const tick = tickLine(errors?._tick);
   return (
