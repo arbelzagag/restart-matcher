@@ -19,12 +19,12 @@ export default function LecturerTabs({ tabs, value, onChange }) {
             onClick={() => onChange(tab.key)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[13px] font-bold transition-colors",
-              on ? "bg-card text-board-match shadow-sm" : "text-board-match/70 hover:text-board-match"
+              on ? "bg-card text-board-match shadow-sm" : "text-board-match hover:bg-card/60"
             )}
           >
             {tab.label}
             {tab.count > 0 && (
-              <span className={cn("tabular-nums text-[11px] font-bold", on ? "text-board-match" : "text-board-match/60")}>
+              <span className={cn("tabular-nums text-[11px] font-bold", "text-board-match")}>
                 {tab.count}
               </span>
             )}

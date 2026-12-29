@@ -6,6 +6,7 @@ import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabel
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
 import { slotError } from "@/lib/schedule-rules";
+import { noticeTime } from "@/lib/schema/notify.server";
 import { pendingOnboardingSteps } from "@/lib/lecturer-onboarding.server";
 import { OTHER, activeReasons, isActiveReason } from "@/lib/answer-reasons";
 import { loadReasons } from "@/lib/reasons.server";
@@ -272,12 +273,26 @@ export const listMyNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const me = await findMyLecturer(context);
     if (!me) return [];
-    // תזכורות נדנוד אינן מוצגות — הפיצ׳ר כבוי בשלב זה.
-    const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
-      { lecturer_id: me.id, read_at: { $exists: false }, kind: { $ne: "availability_nudge" } },
-      { sort: "-created_date", limit: 20 }
+    // ״לא נקראה״ = read_at ריק. השמירה כותבת null (לא משאירה את השדה חסר), ולכן $exists:false לא מצא אף הודעה —
+    // הסינון נעשה כאן, אחרי השליפה, ולא בשאילתה.
+    const service = context.getBase44().asServiceRole;
+    const rows = await service.entities.LecturerNotification.filter(
+      { lecturer_id: me.id },
+      { sort: "-created_date", limit: 100 }
     );
-    return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
+    // רק מ-14 הימים האחרונים: הודעות ישנות שלא הוצגו בגלל הבאג לא קופצות עכשיו בבת אחת.
+    const since = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const unread = (Array.isArray(rows) ? rows : rows?.items || []).filter((n) => !n.read_at && noticeTime(n) >= since);
+    // תזכורת מוצגת רק כל עוד הבקשה עדיין ממתינה לתשובה של המרצה.
+    let waiting = new Set();
+    if (unread.some((n) => n.kind === "availability_nudge")) {
+      const pending = await service.entities.AvailabilityCheck.filter({ lecturer_id: me.id, availability_request_status: "pending" }, { limit: 100 });
+      waiting = new Set((Array.isArray(pending) ? pending : pending?.items || []).map((c) => c.opportunity_id));
+    }
+    return unread
+      .filter((n) => n.kind !== "availability_nudge" || waiting.has(n.opportunity_id))
+      .slice(0, 20)
+      .map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
   });
 
 // סימון הודעה כנקראה — רק הודעה של המרצה המחובר.

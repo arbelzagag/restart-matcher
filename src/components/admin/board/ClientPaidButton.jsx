@@ -32,7 +32,8 @@ export function OpenPayment({ o }) {
 }
 
 // הרצאה שהתקיימה: ״הלקוח שילם״ (או ״סיום טיפול״ כשאין חיוב), עם חלון אישור לפני שהפנייה יוצאת מהלוח.
-function ClientPaidButton({ o }) {
+// className — עיצוב אחר לכפתור, בשורה הקומפקטית בלוח.
+export function ClientPaidButton({ o, className = CARD_BUTTON }) {
   const { close } = useClientPaid();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,7 @@ function ClientPaidButton({ o }) {
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={CARD_BUTTON}>
+      <button type="button" onClick={() => setOpen(true)} title={free ? "ללא חיוב" : "טרם שולם"} className={className}>
         <CircleCheck className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
         {label}
       </button>

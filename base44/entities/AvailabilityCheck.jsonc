@@ -82,7 +82,7 @@
         "lecturer",
         "admin"
       ],
-      "description": "מי תיעד את התשובה: המרצה עצמו, או מנהל בשמו"
+      "description": "\u05de\u05d9 \u05ea\u05d9\u05e2\u05d3 \u05d0\u05ea \u05d4\u05ea\u05e9\u05d5\u05d1\u05d4: \u05d4\u05de\u05e8\u05e6\u05d4 \u05e2\u05e6\u05de\u05d5, \u05d0\u05d5 \u05de\u05e0\u05d4\u05dc \u05d1\u05e9\u05de\u05d5"
     },
     "answer_channel": {
       "type": "string",
@@ -93,7 +93,7 @@
         "meeting",
         "other"
       ],
-      "description": "באיזה ערוץ נמסרה התשובה"
+      "description": "\u05d1\u05d0\u05d9\u05d6\u05d4 \u05e2\u05e8\u05d5\u05e5 \u05e0\u05de\u05e1\u05e8\u05d4 \u05d4\u05ea\u05e9\u05d5\u05d1\u05d4"
     },
     "alt_datetime": {
       "type": "string",
@@ -109,15 +109,30 @@
         "interested",
         "withdrew"
       ],
-      "description": "סוג התשובה של המרצה — נשמר גם כשהבקשה מתבטלת"
+      "description": "\u05e1\u05d5\u05d2 \u05d4\u05ea\u05e9\u05d5\u05d1\u05d4 \u05e9\u05dc \u05d4\u05de\u05e8\u05e6\u05d4 \u2014 \u05e0\u05e9\u05de\u05e8 \u05d2\u05dd \u05db\u05e9\u05d4\u05d1\u05e7\u05e9\u05d4 \u05de\u05ea\u05d1\u05d8\u05dc\u05ea"
     },
     "decline_reason": {
       "type": "string",
-      "description": "למה המרצה לא יכול (מפתח מרשימת הסיבות בהגדרות). לא חובה"
+      "description": "\u05dc\u05de\u05d4 \u05d4\u05de\u05e8\u05e6\u05d4 \u05dc\u05d0 \u05d9\u05db\u05d5\u05dc (\u05de\u05e4\u05ea\u05d7 \u05de\u05e8\u05e9\u05d9\u05de\u05ea \u05d4\u05e1\u05d9\u05d1\u05d5\u05ea \u05d1\u05d4\u05d2\u05d3\u05e8\u05d5\u05ea). \u05dc\u05d0 \u05d7\u05d5\u05d1\u05d4"
     },
     "decline_note": {
       "type": "string",
-      "description": "פירוט כשהסיבה היא ״אחר״"
+      "description": "\u05e4\u05d9\u05e8\u05d5\u05d8 \u05db\u05e9\u05d4\u05e1\u05d9\u05d1\u05d4 \u05d4\u05d9\u05d0 \u05f4\u05d0\u05d7\u05e8\u05f4"
+    },
+    "previous_proposed_datetime": {
+      "type": "string",
+      "format": "date-time",
+      "description": "\u05d4\u05de\u05d5\u05e2\u05d3 \u05e9\u05d4\u05d5\u05e6\u05e2 \u05dc\u05de\u05e8\u05e6\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05d4\u05e2\u05d3\u05db\u05d5\u05df \u05d4\u05d0\u05d7\u05e8\u05d5\u05df \u05e9\u05dc \u05d4\u05d1\u05e7\u05e9\u05d4"
+    },
+    "previous_answer": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "available",
+        "unavailable",
+        "cancelled"
+      ],
+      "description": "\u05d4\u05ea\u05e9\u05d5\u05d1\u05d4 \u05e9\u05dc \u05d4\u05de\u05e8\u05e6\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05d4\u05e2\u05d3\u05db\u05d5\u05df \u05d4\u05d0\u05d7\u05e8\u05d5\u05df \u05e9\u05dc \u05d4\u05d1\u05e7\u05e9\u05d4 (\u05de\u05d5\u05e2\u05d3 \u05d7\u05d3\u05e9 \u05d0\u05d5 \u05d7\u05d9\u05e4\u05d5\u05e9 \u05de\u05d7\u05d3\u05e9)"
     }
   },
   "required": [

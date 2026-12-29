@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { AuthGateError, requireSignedIn } from "@/components/auth/AuthGate";
 import { OpportunityStoreProvider } from "@/lib/opportunityStore";
 import { recordLastPath } from "@/lib/last-page";
+import AssignmentOutcomeHost from "@/components/admin/profile/AssignmentOutcomeHost";
 
 export const Route = createFileRoute("/_authed")({
   ssr: false,
@@ -19,6 +20,7 @@ function AuthedLayout() {
   return (
     <OpportunityStoreProvider isAdmin={user?.role === "admin"}>
       <Outlet />
+      {user?.role === "admin" && <AssignmentOutcomeHost />}
     </OpportunityStoreProvider>
   );
 }

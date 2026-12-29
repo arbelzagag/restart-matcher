@@ -29,6 +29,8 @@ export const adminDirectAssign = createServerFn({ method: "POST" })
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     noCharge: z.boolean().optional(),
     clientApproved: z.boolean().optional(),
+    // התגמול למרצה להזדמנות הזו. בלי ערך — לפי מפתח התשלומים הקבוע.
+    lecturerFee: z.number().min(0).max(10_000_000).nullable().optional(),
   }))
   .handler(async ({ data, context }) => {
     const ctx = adminCtx(context);

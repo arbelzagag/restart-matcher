@@ -1,24 +1,17 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 const RANGES = [30, 60, 90, 0]; // 0 = הכל
 
-// בקרת טווח ימים קומפקטית לכותרת ״התקיימו לאחרונה״ — ברירת המחדל 30 יום.
+// טווח הימים של ״הרצאות שהתקיימו״ — תפריט קטן ליד הכמות. ברירת המחדל 30 יום.
 export default function CompletedRangeToggle({ value, onChange }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-full border border-board-line bg-card p-0.5" role="group" aria-label="טווח ימים">
-      <span className="ps-1.5 pe-0.5 text-[11px] font-semibold text-board-muted">ימים</span>
-      {RANGES.map((days) => (
-        <button
-          key={days}
-          type="button"
-          onClick={() => onChange(days)}
-          aria-pressed={value === days}
-          aria-label={days ? `${days} הימים האחרונים` : "כל ההרצאות שעוד לא הושלמו"}
-          className={`h-6 min-w-[26px] rounded-full px-1.5 text-[11.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-            value === days ? "bg-board-ops text-white" : "text-board-muted hover:bg-board-ops-soft hover:text-board-ops"
-          }`}
-        >
-          {days || "הכל"}
-        </button>
-      ))}
-    </div>
+    <Select value={String(value)} onValueChange={(v) => onChange(Number(v))} dir="rtl">
+      <SelectTrigger aria-label="טווח ימים להרצאות שהתקיימו" className="h-7 w-auto shrink-0 gap-1 rounded-md border-0 bg-transparent px-1.5 text-[12.5px] text-board-muted shadow-none hover:bg-secondary">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {RANGES.map((d) => <SelectItem key={d} value={String(d)} className="text-[13px]">{d ? `${d} ימים` : "הכל"}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }

@@ -19,7 +19,7 @@ const seed = (extra = {}) => ({
 describe("טופס פנייה: לקוח פרטי", () => {
   it("לקוח פרטי חדש נשמר עם איש קשר", async () => {
     const fake = createFakeBase44(seed());
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     const [opp] = fake.rows("Opportunity");
     expect(opp.requester_contact_id).toBe(fake.rows("Contact")[0].id);
     // שם הלקוח (השדה ״שם לקוח / גוף מזמין״ שחובה בכל לקוח) הוא שם הפונה, וגם שם הפנייה.
@@ -35,7 +35,7 @@ describe("טופס פנייה: לקוח פרטי", () => {
       Contact: [{ id: "con_old", full_name: "רונית ישראלי", email: "ronit@example.test", contact_status: "active" }],
       ContactAccount: [{ id: "ca_old", contact_id: "con_old", account_id: "acc_old", contact_account_status: "current" }],
     }));
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     const [opp] = fake.rows("Opportunity");
     expect(opp).toMatchObject({ account_id: "acc_old", requester_contact_id: "con_old" });
     expect(opp.contact_review_needed).toBeUndefined();
@@ -45,7 +45,7 @@ describe("טופס פנייה: לקוח פרטי", () => {
 
   it("לקוח פרטי קיים שאיש הקשר הראשי שלו נמחק: נוצר איש קשר חדש ומשויך, והפנייה נשמרת", async () => {
     const fake = createFakeBase44(seed({ Account: [oldAccount({ primary_contact_id: "con_deleted" })] }));
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     const [opp] = fake.rows("Opportunity");
     const [contact] = fake.rows("Contact");
     expect(contact).toMatchObject({ full_name: "רונית ישראלי", email: "ronit@example.test" });
@@ -60,7 +60,7 @@ describe("טופס פנייה: לקוח פרטי", () => {
       Contact: [{ id: "con_old", full_name: "רונית ישראלי", email: "ronit@example.test", contact_status: "active" }],
       ContactAccount: [{ id: "ca_old", contact_id: "con_old", account_id: "acc_old", contact_account_status: "current" }],
     }));
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     expect(fake.rows("Opportunity")[0].requester_contact_id).toBe("con_old");
     expect(fake.row("Account", "acc_old").primary_contact_id).toBe("con_old");
     expect(fake.rows("Contact")).toHaveLength(1);
@@ -72,7 +72,7 @@ describe("טופס פנייה: לקוח פרטי", () => {
       Contact: [{ id: "con_org", full_name: "רונית ישראלי", email: "ronit@example.test", contact_status: "active" }],
       ContactAccount: [{ id: "ca_org", contact_id: "con_org", account_id: "acc_org", contact_account_status: "current" }],
     }));
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     const individual = fake.rows("Account").find((a) => a.customer_type === "individual");
     expect(fake.rows("Opportunity")[0].account_id).toBe(individual.id);
     expect(fake.rows("ContactAccount").find((l) => l.id === "ca_org")).toMatchObject({ account_id: "acc_org", contact_account_status: "current" });

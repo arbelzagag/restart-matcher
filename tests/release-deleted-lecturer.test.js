@@ -7,7 +7,7 @@ import { inquiryScenario, awaitingAssignment, sentCheck } from "./support/scenar
 import { adminReleaseAssignment } from "@/lib/release-fns";
 
 vi.mock("@/components/admin/inquiry/LecturerLink", () => ({ default: ({ children }) => children }));
-vi.mock("@/components/admin/LecturerContactButtons", () => ({ default: () => h("span", null, "contact-buttons") }));
+vi.mock("@/components/admin/inquiry/LecturerContacts", () => ({ default: () => h("span", null, "contact-buttons") }));
 vi.mock("@/components/admin/inquiry/LecturerThumb", () => ({ default: () => null }));
 const { default: PlannedLecturerRow } = await import("@/components/admin/inquiry/PlannedLecturerRow");
 
@@ -25,7 +25,7 @@ describe("החלפת מרצה משובץ שנמחק", () => {
     expect(fake.rows("LecturerNotification")).toHaveLength(0);
     // מרצה א׳ כבר אישר את המועד — הפנייה חוזרת ל״ממתינה לשיבוץ״.
     expect(res.stage).toBe(4);
-    expect(fake.rows("CustomerActivity").at(-1).summary).toContain("המרצה נמחק מהמערכת");
+    expect(fake.rows("InquiryLog").some((r) => r.text.includes("המרצה נמחק מהמערכת"))).toBe(true);
   });
 
   it("מרצה קיים שאישר זמינות: ההחלפה עובדת (קודם נכשלה על מועד התשובה) והודעה נשלחת", async () => {

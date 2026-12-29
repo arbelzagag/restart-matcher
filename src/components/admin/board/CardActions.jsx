@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, CircleCheck, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, MoreHorizontal } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -7,16 +7,19 @@ import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { PrefStar } from "./CardCounters";
 import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import LecturerAvatar from "./LecturerAvatar";
-import { CARD_BUTTON, OpenPayment, State } from "./ClientPaidButton";
+import { ClientPaidButton } from "./ClientPaidButton";
+import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
 
-const BTN = "inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
 const SECONDARY = `${BTN} border border-board-line bg-card text-board-ink hover:bg-secondary`;
-// ״התקיימה״ — הפעולה המרכזית בכרטיס, באותו גובה של ״לא התקיימה״: רק הרקע הבהיר מבדיל אותה.
-const SOFT_MAIN = `${CARD_BUTTON} !border-primary/25 !bg-accent !text-primary hover:!border-primary/50`;
+const MORE = "board-more -me-1.5 grid h-6 w-6 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+// כפתורים בתוך שורה בלוח: קטנים ורכים, כדי שלא יבלטו יותר משם הלקוח.
+const SMALL = "inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const SOFT = `${SMALL} bg-primary/10 text-primary hover:bg-primary/20`;
+const PLAIN = `${SMALL} text-board-muted hover:bg-secondary hover:text-board-ink`;
 const DANGER = `${BTN} bg-signal-risk text-white hover:bg-signal-risk/90`;
 
 // פעולות מהלוח, לפי השלב — רק מה שאפשר להחליט בלי להיכנס לפנייה. כל השאר נפתח בתוך הפנייה.
@@ -32,14 +35,14 @@ export default function CardActions({ o, lecturerOf, onOpen, onAssign }) {
       </Row>
     );
   }
-  if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} />;
+  if (o.status === "מרצה נבחר") return <ApprovedLine o={o} lecturerOf={lecturerOf} onAssign={onAssign} onOpen={onOpen} />;
   if (o.status === "אושרה" && daysUntil(o.date) <= 0) return <HeldActions o={o} />;
   if (o.status === "בוצעה") return <HeldRow o={o} />;
   return null;
 }
 
 function Row({ children }) {
-  return <div className="mt-2 flex flex-wrap items-center gap-2" {...stopProps}>{children}</div>;
+  return <div className="flex items-center gap-1.5" {...stopProps}>{children}</div>;
 }
 
 // שיבוץ בסיכון: מצב אחד ברור — מי ביטל, וואטסאפ מהיר אליו, והחלפת מרצה בתוך הפנייה.
@@ -47,9 +50,9 @@ function RiskActions({ o, lecturerOf, onOpen }) {
   const lecturer = lecturerOf(o.lecturer);
   return (
     <>
-      <div className="mt-2 flex items-center gap-1 text-[13px] font-bold text-signal-risk">
+      <div className="flex min-w-0 items-center gap-1 text-[13px] font-bold text-signal-risk">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-        מרצה ביטל{lecturer?.name ? ` · ${lecturer.name}` : ""}
+        <span className="truncate" title={lecturer?.name}>מרצה ביטל{lecturer?.name ? ` · ${lecturer.name}` : ""}</span>
       </div>
       <Row>
         <button type="button" onClick={onOpen} className={DANGER}>החלפת מרצה ←</button>
@@ -59,9 +62,9 @@ function RiskActions({ o, lecturerOf, onOpen }) {
   );
 }
 
-// ממתינה לשיבוץ: מי אישר (תמונה קטנה, ★ = העדפת הלקוח). לחיצה על שם פותחת את חלון אישור השיבוץ הקיים.
+// ממתינה לשיבוץ: תמונות המרצים שאישרו, העדפת הלקוח ראשונה (★). השם, ההתאמה והשיבוץ — בחלונית בריחוף (ApprovedFace).
 // מרצה מועדף שעוד לא אישר — בשורה נפרדת.
-function ApprovedLine({ o, lecturerOf, onAssign }) {
+function ApprovedLine({ o, lecturerOf, onAssign, onOpen }) {
   const preferred = new Set(o.preferred || []);
   const live = (o.invited || []).filter((r) => r.sendStatus !== "draft" && r.status !== "cancelled");
   const approved = live
@@ -73,20 +76,18 @@ function ApprovedLine({ o, lecturerOf, onAssign }) {
   return (
     <div className="mt-2 space-y-1" {...stopProps}>
       {approved.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[12.5px] text-board-muted">אישרו:</span>
           {approved.map((r) => (
-            <button
+            <ApprovedFace
               key={r.id}
-              type="button"
-              onClick={() => onAssign(r.lecturerId)}
-              title={`שיבוץ ${name(r.lecturerId)}`}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-signal-ok/30 bg-card py-0.5 pe-2.5 ps-1 text-[12.5px] font-bold text-signal-ok transition-colors hover:bg-signal-ok-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <LecturerAvatar lecturer={lecturerOf(r.lecturerId)} />
-              {name(r.lecturerId)}
-              {preferred.has(r.lecturerId) && <PrefStar />}
-            </button>
+              o={o}
+              invite={r}
+              lecturer={lecturerOf(r.lecturerId)}
+              preferred={preferred.has(r.lecturerId)}
+              onAssign={onAssign}
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}
@@ -127,12 +128,7 @@ function HeldActions({ o }) {
         title="ההרצאה התקיימה"
         headClass="bg-signal-ok-soft text-signal-ok"
         width="w-64"
-        trigger={
-          <button type="button" className={SOFT_MAIN}>
-            <CircleCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            התקיימה
-          </button>
-        }
+        trigger={<button type="button" className={SOFT}>התקיימה</button>}
       >
         <form
           className="space-y-2 px-3 py-2.5"
@@ -161,7 +157,7 @@ function HeldActions({ o }) {
         title="למה לא התקיימה?"
         headClass="bg-secondary text-board-ink"
         width="w-56"
-        trigger={<button type="button" className={CARD_BUTTON}>לא התקיימה</button>}
+        trigger={<button type="button" className={PLAIN}>לא התקיימה</button>}
       >
         {NOT_HELD.map((r) => (
           <PopoverRow key={r.key} name={r.label}>
@@ -174,14 +170,13 @@ function HeldActions({ o }) {
   );
 }
 
-// הרצאה שהתקיימה — שורה אחת שקטה: התשלום (מצב + ״הלקוח שילם״) ולצדו המשוב. כל הכפתורים באותו גובה;
-// במסך צר המשוב יורד לשורה משלו. הרצאה שלא התקיימה — בלי תשלום ובלי משוב.
+// הרצאה שהתקיימה — בשורת הפרטים: ״הלקוח שילם״ (או ״סיום טיפול״ כשאין חיוב) ולצדו המשוב.
+// הרצאה שלא התקיימה — בלי תשלום ובלי משוב.
 function HeldRow({ o }) {
   if (o.opStatus && o.opStatus !== "completed") return null;
   return (
-    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" {...stopProps}>
-      <OpenPayment o={o} />
-      <span aria-hidden="true" className="hidden h-4 w-px bg-board-line sm:block" />
+    <div className="ms-auto flex shrink-0 items-center gap-0.5" {...stopProps}>
+      <ClientPaidButton o={o} className={PLAIN} />
       <FeedbackActions o={o} />
     </div>
   );
@@ -198,10 +193,9 @@ function FeedbackActions({ o }) {
   if (isNew || fb.state === "read") {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className={`${CARD_BUTTON} ${isNew ? "!border-primary/25 !bg-accent !text-primary hover:!border-primary/50" : ""}`}>
-          {isNew ? "משוב חדש" : "קריאת המשוב"}
+        <button type="button" onClick={() => setOpen(true)} className={isNew ? SOFT : PLAIN}>
+          {isNew ? "משוב חדש" : "המשוב"}
           <Stars value={fb.rating || 0} size="h-3 w-3" />
-          {isNew && <span className="font-normal">לקריאה</span>}
         </button>
         {open && (
           <span {...stopProps}>
@@ -212,12 +206,10 @@ function FeedbackActions({ o }) {
     );
   }
   return (
-    <div className="flex items-center gap-2.5">
-      {sent && <State dot="bg-board-muted/40">ממתין למשוב</State>}
       <BoardPopover
         title="בקשת משוב מהלקוח"
         headClass="bg-secondary text-board-ink"
-        trigger={<button type="button" className={CARD_BUTTON}>{sent ? "שליחה שוב" : "בקשת משוב"}</button>}
+        trigger={<button type="button" className={PLAIN}>{sent ? "ממתין למשוב" : "בקשת משוב"}</button>}
       >
         <div className="space-y-1.5 px-3 py-2.5">
           <p className="text-[12.5px] text-board-muted">
@@ -226,7 +218,6 @@ function FeedbackActions({ o }) {
           <FeedbackSendButtons opportunityId={o.id} f={sent ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
         </div>
       </BoardPopover>
-    </div>
   );
 }
 
@@ -246,7 +237,7 @@ export function PlannedMenu({ o, lecturerOf, onOpen }) {
             type="button"
             aria-label="פעולות נוספות"
             title="פעולות נוספות"
-            className="grid h-8 w-8 place-items-center rounded-lg text-board-muted transition-colors hover:bg-secondary hover:text-board-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className={MORE}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -1,43 +1,40 @@
-import { ARCHIVE_STATUS, CALENDAR_STATUS, DROP_TYPE_OPTIONS } from "@/lib/lectures";
+import { CALENDAR_STATUS, LECTURE_TABS } from "@/lib/lectures";
+import { CLOSE_GROUPS, LOSS_REASONS } from "@/lib/close-reasons";
 
-// מצב מסך ״לוח הרצאות״ (תצוגה, מרצים, חודש, מסנני הארכיון ומיקום גלילה) — נשמר בדפדפן בלבד, ללא שדות במסד הנתונים.
+// מצב מסך ״הרצאות״ (לשונית, מרצים, חודש, מסנני הרשימות ומיקום גלילה) — נשמר בדפדפן בלבד, ללא שדות במסד הנתונים.
 // sessionStorage ולא localStorage: חזרה מעמוד פנייה מחזירה בדיוק לאותו מקום, אבל כניסה חדשה
 // מתחילה מהיומן, בחודש הנוכחי ובלי מסננים ישנים שנשכחו.
-const KEY = "restart:lectures:v2";
-const VIEWS = ["calendar", "archive"];
+const KEY = "restart:lectures:v3";
+const VIEWS = LECTURE_TABS.map((t) => t.key);
 const FORMATS = ["all", "physical", "virtual"];
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
 const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 200) : []);
 
-// cancelStage / dropType — רק כשהמצב ״בוטלו״: מתי בוטלו (after / before), וסוג הפנייה בתצוגת ״לפני שיבוץ״.
-export const DEFAULT_ARCHIVE = {
-  q: "", status: "all", includePlanned: false, from: "", to: "", format: "all", reasons: [], sort: "desc", page: 1,
-  cancelStage: "after", dropType: "all",
-};
-export const DEFAULT_LECTURES_PREFS = { view: "calendar", lecturers: [], month: "", calStatus: "all", archive: DEFAULT_ARCHIVE, scroll: 0 };
+// group / reason — רק ב״לא יצאו לפועל״: קבוצת סיבות וסיבה אחת.
+// completed — רק ב״התקיימו״: להציג רק הרצאות שהושלמו (הלקוח שילם / הטיפול הסתיים).
+export const DEFAULT_FILTERS = { q: "", from: "", to: "", format: "all", group: "all", reason: "all", completed: false, sort: "desc", page: 1 };
+export const DEFAULT_LECTURES_PREFS = { view: "calendar", lecturers: [], month: "", calStatus: "all", filters: DEFAULT_FILTERS, scroll: 0 };
 
 export function readLecturesPrefs() {
   if (typeof window === "undefined") return DEFAULT_LECTURES_PREFS;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(KEY) || "{}");
-    const a = saved.archive || {};
+    const a = saved.filters || {};
     return {
       view: VIEWS.includes(saved.view) ? saved.view : "calendar",
       lecturers: strings(saved.lecturers),
       month: /^\d{4}-\d{2}$/.test(saved.month || "") ? saved.month : "",
       calStatus: CALENDAR_STATUS.some((s) => s.key === saved.calStatus) ? saved.calStatus : "all",
-      archive: {
+      filters: {
         q: typeof a.q === "string" ? a.q.slice(0, 100) : "",
-        status: ARCHIVE_STATUS.some((s) => s.key === a.status) ? a.status : "all",
-        includePlanned: a.includePlanned === true,
         from: isDay(a.from) ? a.from : "",
         to: isDay(a.to) ? a.to : "",
         format: FORMATS.includes(a.format) ? a.format : "all",
-        reasons: strings(a.reasons),
+        group: CLOSE_GROUPS.some((g) => g.key === a.group) ? a.group : "all",
+        reason: LOSS_REASONS.includes(a.reason) ? a.reason : "all",
+        completed: a.completed === true,
         sort: a.sort === "asc" ? "asc" : "desc",
         page: Number.isInteger(a.page) && a.page > 0 ? a.page : 1,
-        cancelStage: a.cancelStage === "before" ? "before" : "after",
-        dropType: DROP_TYPE_OPTIONS.some((t) => t.value === a.dropType) ? a.dropType : "all",
       },
       scroll: Number(saved.scroll) || 0,
     };

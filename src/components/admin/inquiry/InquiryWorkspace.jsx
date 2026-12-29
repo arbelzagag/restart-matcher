@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Info } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
 import { daysUntil, nextActionOf } from "@/lib/next-action";
 import AssignmentSection, { assignmentTitle } from "./AssignmentSection";
 import BackStageDialog from "./BackStageDialog";
 import ReleaseAssignmentDialog from "./ReleaseAssignmentDialog";
+import SwapLecturerDialog from "./SwapLecturerDialog";
+import { pastDateError } from "@/lib/assign-gate";
 import { GROUPS, GROUP_TITLES, groupOf, FIELD_KEYS, EMPTY_INQUIRY, formFromView, missingOf, nextStepOf, isFilled, isIndividual, excludedOf, manualRequired, assignMissingOf, requiredKeys, ASSIGN_ONLY_KEYS } from "@/lib/inquiry";
 import { sendBlockers, splitMissing } from "@/lib/availability-rule";
-import ClientRequestsBlock from "./ClientRequestsBlock";
 import ClientValuesEditor from "./ClientValuesEditor";
 import ExtraLecturerConfirmDialog from "./ExtraLecturerConfirmDialog";
 import { useOpportunityStore } from "@/lib/opportunityStore";
@@ -17,30 +19,30 @@ import { stageByStatus } from "@/lib/stages";
 import { FAMILIES, openSectionsOf } from "@/lib/inquiry-stages";
 import { treatmentEventsOf } from "@/lib/treatment-history";
 import InquiryHeader from "./InquiryHeader";
-import ChecklistGroup from "./ChecklistGroup";
+import ChecklistGroup, { SIDE_CARD } from "./ChecklistGroup";
 import HeldStep from "./HeldStep";
+import CallPrep from "./CallPrep";
 import InquiryNotesBlock from "./InquiryNotesBlock";
 import ConversationNotes from "./ConversationNotes";
 import ClientPaymentRow from "./ClientPaymentRow";
 import ContextPanel from "./ContextPanel";
 import CustomerTreatment from "./CustomerTreatment";
-import CustomerContactActions from "./CustomerContactActions";
+import HeaderContact from "./HeaderContact";
+import ContactsList from "./ContactsList";
 import WorkspaceHeading from "./WorkspaceHeading";
 import MissingFieldsHint from "./MissingFieldsHint";
 import FeedbackSection from "./FeedbackSection";
+import ClientPayment from "./ClientPayment";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
-import AssignmentCelebration from "./AssignmentCelebration";
-import EditDetailsButton from "./EditDetailsButton";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
 import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
-import ActionBar from "./ActionBar";
-import ParallelActivity from "./ParallelActivity";
+import NextStep from "./NextStep";
 import CancelLectureButton from "@/components/admin/CancelLectureButton";
 
 // הבחירה בלשונית המרצים נשמרת לפנייה בזיכרון הכרטיסייה (sessionStorage) — נמחקת כשהכרטיסייה נסגרת.
@@ -90,6 +92,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const [backTo, setBackTo] = useState(null);
   // חלון ביטול השיבוץ (החלפת מרצה) — גם כשמנסים לחזור אחורה בזמן שיש מרצה משובץ.
   const [releasing, setReleasing] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   // חיווי עדין מתחת למחוון השלבים כשמעבר שלב חסום — במקום הודעה קופצת.
   const [notice, setNotice] = useState("");
   // פתיחה/כיווץ ידני של קבוצות המידע — גובר על ברירת המחדל של השלב.
@@ -98,9 +101,9 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const [lecturerView, setLecturerView] = useState(null);
   // בקשת עריכה לקבוצת פרטים מסוימת (מכרטיס ההרצאה המתוכננת) — n עולה בכל בקשה.
   const [editRequest, setEditRequest] = useState(null);
-  // רגע השיבוץ: תוצאת שיבוץ שהושלם עכשיו — מציגה את כרטיס ההצלחה עד היציאה מהפנייה.
-  const [celebration, setCelebration] = useState(null);
-  const { lecturers } = useOpportunityStore();
+  // ״התקיימה״ סומנה עכשיו — הרגע החגיגי בכרטיס, עד היציאה מהפנייה.
+  const [justHeld, setJustHeld] = useState(null);
+  const { lecturers, reload } = useOpportunityStore();
   // שמות הערכים שנבחרו כעת בטופס — לחישוב המלצות המרצים בזמן אמת.
   const { data: catalog } = useQuery({ queryKey: ["contact-form-options"], queryFn: () => getContactForm(), staleTime: 5 * 60 * 1000 });
   const valueNames = useMemo(() => {
@@ -119,10 +122,13 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   });
   // שמירה אוטומטית בפנייה קיימת: סיכום שיחה אחרי השהיה קצרה, סימון V מיד.
   const editRef = useRef(0);
+  // השמירה המושהית שולחת תמיד את הטופס העדכני — גם אם הוקלד עוד משהו בזמן ההשהיה.
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
   const [autoTick, setAutoTick] = useState(null);
   useEffect(() => {
     if (!autoTick || isNew) return;
-    const t = setTimeout(() => actions.autoSave(editRef), autoTick.delay);
+    const t = setTimeout(() => actionsRef.current.autoSave(editRef), autoTick.delay);
     return () => clearTimeout(t);
   }, [autoTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const queueAutoSave = (delay) => setAutoTick({ delay, at: editRef.current });
@@ -141,7 +147,6 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     const kept = readPick(opportunity?.id);
     setSelected((kept ? kept.selected : opportunity?.preferred || []).filter((id) => !sentIds.has(id)));
     setLecturerView(kept?.view || null);
-    setCelebration(null);
   }, [opportunity?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (opportunity?.id) writePick(opportunity.id, { selected, view: lecturerView });
@@ -202,7 +207,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const later = !isNew && stageNum >= 3 ? nextActionOf(opportunity) : null;
   // הזמנה מתוכננת — הצעד הבא הוא אישור שההרצאה התקיימה (שלב 6), כשמועדה הגיע ועם מספר משתתפים.
   const step = !isNew && stageNum === 5
-    ? { key: "held", title: "תיעוד ביצוע", desc: later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
+    ? { key: "held", title: "תיעוד ביצוע", desc: opportunity.assignmentAtRisk ? "" : later?.action === "תיעוד ביצוע" ? "לאשר שההרצאה התקיימה ולעדכן כמה השתתפו" : "מרצה שובץ, ההרצאה מתוכננת. אחרי המועד מאשרים שהתקיימה" }
     : !isNew && stageNum >= 3
     ? { key: "assign", title: later?.action || "ההרצאה התקיימה", desc: later?.desc || "אפשר לעדכן את מספר המשתתפים בפועל", label: stageNum === 4 ? null : "למרצים ולשיבוץ" }
     : nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount: selected.length, missingLabels: missing.map((m) => m.label) });
@@ -240,7 +245,8 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
       return setNotice("המעבר לשלב הבא נפתח אחרי סימון «השיחה התקיימה»");
     }
     // חזרה אחורה עם מרצה משובץ: קודם ביטול שיבוץ מפורש (סיבה והודעה למרצה), ומשם אפשר להמשיך אחורה.
-    if (n < stageNum && opportunity.lecturer && n <= 4) return setReleasing(true);
+    // חזרה לשלב לפני השיבוץ כשיש מרצה משובץ: שואלים מה קרה (סגרתי עם מרצה אחר / עדיין לא) — הפנייה לא זזה מעצמה.
+    if (n < stageNum && opportunity.lecturer && n <= 4) return setSwapping("stage");
     if (n < stageNum) return setBackTo(n);
     if (n === 3 && n > stageNum) {
       if (!complete) return actions.proceed(missing);
@@ -256,13 +262,14 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const confirmBack = () => {
     const n = backTo;
     setBackTo(null);
-    setCelebration(null);
     actions.setStage(n);
   };
   // מחוון דחיפות — נגזר ממועד ההרצאה שכבר קיים בפנייה.
   const urgency = useMemo(() => {
     if (isNew || closed || !form.date || stageNum >= 6) return null;
     const d = daysUntil(form.date);
+    // בשלב 5 הספירה מוצגת ליד המועד בכרטיס ההרצאה — בכותרת רק מועד שעבר.
+    if (stageNum === 5 && d >= 0) return null;
     if (d < 0) return { label: "המועד עבר", tone: "bg-signal-urgent/10 text-signal-urgent" };
     if (d === 0) return { label: "ההרצאה היום", tone: "bg-signal-urgent/10 text-signal-urgent" };
     if (d <= 3) return { label: `בעוד ${d} ימים`, tone: "bg-signal-urgent/10 text-signal-urgent" };
@@ -271,7 +278,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
 
   const onStep = () => {
     if (step.key === "create") return actions.create();
-    if (step.key === "call_done") return actions.callDone();
+    if (step.key === "call_done") { setAutoTick(null); return actions.callDone(); }
     if (step.key === "advance") return actions.setStage(3);
     if (step.key === "continue") {
       // לא מתקדמים: עוברים לפרט הפתוח הראשון ומסמנים את הפתוחים, בלי חלון קופץ.
@@ -403,18 +410,10 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   };
 
   // פרטי ההזמנה בשתי עמודות עצמאיות (בלי חללים בין שורות): לקוח ומועד · תוכן ההרצאה וקהל, זה לצד זה.
-  const fieldsBlock = (
-    <div className="grid items-start gap-3 md:grid-cols-2">
-      <div className="min-w-0 space-y-3">
+  // קבוצת תוכן ההרצאה — עם הערכים והבקשות מהלקוח. משמשת גם בטופס הפתיחה וגם בטור הימני.
+  const contentGroup = (
         <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.client))}
-          actions={!isNew && <CustomerContactActions name={opportunity.contact} phone={opportunity.contactPhone} email={opportunity.contactEmail} />}
-        />
-        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
-      </div>
-      <div className="min-w-0 space-y-3">
-        <ChecklistGroup
-          {...groupProps(groupOf(GROUP_TITLES.content))}
+          {...groupProps(groupOf(GROUP_TITLES.content), isNew ? "card" : "panel")}
           extraKeys={["valueIds", "clientNotes"]}
           footer={({ readOnly }) => (
             <div className="mt-0.5 space-y-2.5">
@@ -433,6 +432,19 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
             </div>
           )}
         />
+  );
+
+  const fieldsBlock = (
+    <div className="grid items-start gap-3 md:grid-cols-2">
+      <div className="min-w-0 space-y-3">
+        <ChecklistGroup
+          {...groupProps(groupOf(GROUP_TITLES.client))}
+          footer={!isNew && opportunity?.id ? <ContactsList opportunityId={opportunity.id} onChanged={reload} /> : null}
+        />
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics))} />
+      </div>
+      <div className="min-w-0 space-y-3">
+        {contentGroup}
         <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience))} />
       </div>
     </div>
@@ -452,17 +464,18 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
       onRecordAnswer={actions.recordAnswer}
       onClearAnswer={actions.clearRecordedAnswer}
       onResendDate={actions.resendDate}
+      onReask={actions.reask}
       canSend={canSend}
       blockers={sendReasonsShort}
       override={{ labels: overrideLabels, on: overriding, set: setSendOverride, openDate: !isFilled(form, "date") || !isFilled(form, "time") }}
       busy={actions.busy}
       stageNum={stageNum}
       allowAlternatives={opportunity.allowAlternatives}
+      assignMissing={[...missing, ...assignMissing].map((m) => m.label)}
       view={lecturerView}
       onView={setLecturerView}
       waDetails={{ date: form.date, time: form.time, format: form.format, location: form.location }}
       editor={{ form, scheduleDirty, saveDetails: actions.saveDetails }}
-      onAssigned={setCelebration}
     />
   ) : null;
   // לפני השיבוץ הבחירה והשיבוץ נעשים במרכז המרצים; אזור השיבוץ מציג את המרצה שנבחר (ומשלב 5).
@@ -474,27 +487,25 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     key: "order", title: "פרטי ההזמנה", tone: "sales", body: fieldsBlock,
     action: completed && <OriginalFormLink answers={opportunity.formAnswers || []} />,
   };
-  // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת לפי השלב.
-  const lecturersArea = lecturersBlock && { key: "lecturers", title: stageNum === 4 ? "שיבוץ מרצה" : "התאמת מרצים וזמינות", tone: "match", body: lecturersBlock };
+  // מרכז עבודה אחד לבחירה, לבקשות ולשיבוץ — הכותרת בתוך הכרטיס, לפי השלב.
+  const lecturersArea = lecturersBlock && { key: "lecturers", body: lecturersBlock };
   // החלפת מרצה — חלון ביטול השיבוץ. פתיחה או סגירה של החלון אינן משנות את השיבוץ.
-  const replaceLecturer = () => setReleasing(true);
+  const replaceLecturer = () => setSwapping("button");
+  const markHeld = async (n) => {
+    const res = await actions.markHeld(n);
+    if (res?.ok) setJustHeld(opportunity.id);
+    return res;
+  };
   // אחרי ביטול: המרצים שבחרו לפנות אליהם שוב מסומנים לשליחה, ומרכז המרצים עובר לבחירת מרצים.
   const pickAgain = (ids) => {
-    setCelebration(null);
     setSelected((s) => [...new Set([...s, ...ids])]);
     setLecturerView("candidates");
   };
   // שלב 5: המרצה המשובץ ופרטי הביצוע במרכז עבודה אחד, בירוק של תפעול וביצוע.
-  const assignArea = showAssign && !completed && (stageNum === 5 && celebration
+  const assignArea = showAssign && !completed && (stageNum === 5
     ? {
-        key: "assign", title: "הרצאה מתוכננת", tone: "ops",
-        body: <AssignmentCelebration opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} outcome={celebration} onReplace={replaceLecturer} />,
-      }
-    : stageNum === 5
-    ? {
-        key: "assign", title: assignmentTitle(stageNum), tone: "ops",
-        action: <EditDetailsButton onClick={() => editGroup("logistics")} />,
-        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} lecturerRemoved={assignedRemoved} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
+        key: "assign",
+        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} lecturerRemoved={assignedRemoved} onEdit={editGroup} onReplace={replaceLecturer} onRelease={() => setReleasing(true)} scheduleDirty={scheduleDirty} />,
       }
     : {
         key: "assign", title: assignmentTitle(stageNum), tone: "match",
@@ -506,8 +517,29 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     body: <FeedbackSection opportunityId={opportunity.id} />,
   };
   const heldArea = completed && !closed && {
-    key: "held", title: "פרטי ההרצאה שהתקיימה", tone: "ops",
-    body: <CompletedLectureSummary opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} />,
+    key: "held",
+    body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} celebrate={justHeld === opportunity.id} />,
+  };
+  // שלב 1: מה לברר בשיחה עם הלקוח — מעל המרצים המתאימים.
+  const callArea = !isNew && !closed && stageNum === 1 && {
+    key: "call",
+    body: (
+      <CallPrep
+        key={opportunity.id}
+        opportunityId={opportunity.id}
+        form={form}
+        confirmed={confirmed}
+        excluded={excluded}
+        skip={skip}
+        errors={errors}
+        set={set}
+        dirty={dirty}
+        busy={actions.busy}
+        savedDate={savedView.date}
+        onCommit={queueAutoSave}
+        onVerify={(keys) => { setAutoTick(null); return actions.save(keys); }}
+      />
+    ),
   };
   const historyArea = completed && (opportunity.invited || []).some((r) => r.sendStatus !== "draft") && {
     key: "assign-history",
@@ -515,7 +547,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   };
   const [first, ...rest] = (
     isNew || stageNum <= 2
-      ? [orderArea, lecturersArea]
+      ? [orderArea, callArea, lecturersArea]
       : completed
       ? [heldArea, feedbackArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]
@@ -533,14 +565,68 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     />
   );
 
+  // הצעד הבא — בשורה שמתחת לסרגל השלבים. בשלב 5 אישור הביצוע נפתח בתוך אזור העבודה (HeldStep), ולכן בשורה רק המצב.
+  const nextStep = !completed && (
+    <NextStep
+      label={step.key === "held" ? null : step.label}
+      onStep={onStep}
+      busy={actions.busy}
+      hint={hint}
+      note={step.desc}
+      dirty={dirty}
+      onSave={actions.save}
+    />
+  );
+
+  // צד ימין: הלקוח ופרטי ההרצאה — אותן קבוצות, אותו טופס ואותה שמירה, בכרטיסים זה מתחת לזה.
+  const detailsColumn = !isNew && (
+    <div className="min-w-0 space-y-3">
+      {completed && opportunity.formAnswers?.length > 0 && <div className="flex justify-end px-1"><OriginalFormLink answers={opportunity.formAnswers || []} /></div>}
+      <ChecklistGroup
+        {...groupProps(groupOf(GROUP_TITLES.client), "side")}
+        label="הלקוח"
+        footer={<ContactsList opportunityId={opportunity.id} onChanged={reload} />}
+      />
+      {/* כרטיס אחד לפרטי ההרצאה; כל חלק נפתח, נערך ונשמר בנפרד — כמו קודם. */}
+      <section aria-labelledby="lecture-details-heading" className={cn(SIDE_CARD, "px-4 pb-1 pt-3")}>
+        <h2 id="lecture-details-heading" className="pb-1 text-[15px] font-bold text-board-match">פרטי ההרצאה</h2>
+        {contentGroup}
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.logistics), "panel")} />
+        <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.audience), "panel")} />
+      </section>
+    </div>
+  );
+  // צד שמאל, מתחת לניהול הטיפול ובכל שלב: מחיר ותשלום. אחרי ההרצאה הקבוצה פתוחה, עם רישום התשלום מהלקוח.
+  const dealProps = !isNew && groupProps(groupOf(GROUP_TITLES.deal), "side", FAMILIES.ops);
+  const dealCard = dealProps && (
+    <ChecklistGroup
+      {...dealProps}
+      label="מחיר ותשלום"
+      open={sectionOpen("deal", dealProps.attention || completed)}
+      onToggle={() => toggleSection("deal", dealProps.attention || completed)}
+      hidePreview={false}
+      footer={completed && !closed ? (
+        // בתשלום — תאריך, סכום והערה. ללא חיוב — ״סיום טיפול״. בשני המקרים הפנייה יוצאת מהלוח ועוברת ל״הושלמו״.
+        opportunity.isVolunteer || opportunity.noClientCharge
+          ? <ClientPaymentRow o={opportunity} />
+          : <div className="mt-1 border-t border-border/60 pt-3"><ClientPayment opportunity={opportunity} onPayment={actions.setPayment} busy={actions.busy} /></div>
+      ) : null}
+    />
+  );
+  // באמצע: העבודה של השלב. פנייה חדשה — טופס הפתיחה המלא, כמו קודם.
+  const workAreas = isNew ? [orderArea] : [first, ...rest].filter((a) => a && a.key !== "order");
+
   return (
-    <div className="mx-auto max-w-[1440px] px-5 py-5 md:px-8">
+    <div className="inq-page mx-auto max-w-[1640px] px-4 py-5 sm:px-5 md:px-8">
       <InquiryHeader
+        opportunityId={isNew ? undefined : opportunity?.id}
         title={(isIndividual(form) ? "" : form.orgName.trim()) || form.contactName.trim() || "פנייה חדשה"}
-        topic={form.topic}
+        number={isNew ? null : opportunity?.number}
         date={form.date}
         time={form.time}
         source={opportunity?.source}
+        formAnswers={opportunity?.formAnswers || []}
+        submittedAt={opportunity?.createdDate}
         accountId={opportunity?.accountId}
         stageNum={stageNum}
         onSelectStage={!isNew && !closed ? goTo : undefined}
@@ -551,6 +637,10 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         urgency={urgency}
         format={form.format}
         location={form.location}
+        contact={!isNew && opportunity?.id && (
+          <HeaderContact opportunityId={opportunity.id} fallback={{ name: opportunity.contact, phone: opportunity.contactPhone, email: opportunity.contactEmail }} />
+        )}
+        nextStep={nextStep}
       />
 
       {/* המרצה שהלקוח ביקש נמחק מהמערכת — הפנייה נשמרת ומתעדכנת כרגיל, הקישור הישן לא נמחק בשקט. */}
@@ -567,18 +657,20 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
         </p>
       )}
 
-      {/* רשת אחת לשתי העמודות (כ־68% / 32%): שורת כותרות משותפת על אותו קו בסיס,
-          ומתחתיה התוכן — הכרטיס הראשון בשתי העמודות מתחיל באותו גובה. */}
-      <div className="mt-4 grid items-start gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,68fr)_minmax(0,32fr)]">
-        <WorkspaceHeading id={`${first.key}-heading`} tone={first.tone} action={first.action} className="lg:col-start-1 lg:row-start-1">
-          {first.title}
-        </WorkspaceHeading>
-        <div className="rise-anim min-w-0 space-y-3 lg:col-start-1 lg:row-start-2" style={{ animationDelay: "0.08s" }}>
+      {/* שלושה טורים קבועים, כמו בעמוד רשומה ב־Salesforce: כרטיסים לבנים על רקע העמוד, כל כרטיס בגובה התוכן שלו.
+          מימין הלקוח ופרטי ההרצאה · באמצע העבודה של השלב · משמאל ניהול הטיפול, שנשאר מול העיניים בגלילה.
+          הסדר והמקום קבועים בכל רוחב, גם כשהתפריט הצדדי נפתח ונסגר: רק הרוחב משתנה, ובעיקר של האמצע.
+          צר מדי לשלושה טורים — גוללים הצידה, ושום אזור לא עובר מקום. רק בטלפון הכול בטור אחד. ראו inq-cols ב־index.css. */}
+      <div className="inq-cq mt-4">
+      <div className="inq-scroll">
+      <div className={isNew ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : "inq-cols"}>
+        {detailsColumn && <div className="inq-details min-w-0">{detailsColumn}</div>}
+
+        <div className="inq-work rise-anim min-w-0 space-y-3" style={{ animationDelay: "0.08s" }}>
           {!isNew && <ContactReviewAlert opportunity={opportunity} busy={actions.busy} onResolve={actions.resolveContactReview} />}
 
-          {first.body}
-          {rest.map((area) => (
-            <section key={area.key} aria-labelledby={area.title ? `${area.key}-heading` : undefined} className="space-y-2.5 pt-1.5">
+          {workAreas.map((area, i) => (
+            <section key={area.key} aria-labelledby={area.title ? `${area.key}-heading` : undefined} className={cn("space-y-2.5", i > 0 && "pt-1.5")}>
               {area.title && (
                 <WorkspaceHeading id={`${area.key}-heading`} tone={area.tone} action={area.action}>
                   {area.title}
@@ -588,55 +680,40 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
             </section>
           ))}
 
+          {/* לפני המועד אין מה לסמן, והמצב כתוב בשורת הצעד הבא. */}
+          {step.key === "held" && !completed && (!opportunity.lecturer || !form.date || daysUntil(form.date) <= 0) && (
+            <div className={cn(SIDE_CARD, "px-5 py-4")}>
+              <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={markHeld} onNotHeld={actions.markNotHeld} />
+            </div>
+          )}
+
           {errors._form && <p className="text-[13px] font-medium text-destructive">{errors._form}</p>}
 
           {isNew && (
-            <p className="text-[13px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
-          )}
-
-          {/* בהרצאה שהתקיימה הטופס המקורי נפתח מהקישור שליד ״פרטי ההזמנה״. */}
-          {!isNew && !completed && <ClientRequestsBlock formAnswers={opportunity?.formAnswers || []} />}
-
-          {/* אחרי שיבוץ סופי בקשות הזמינות אינן פעילות לטיפול — הרשומות וההיסטוריה נשמרות. */}
-          {!isNew && !completed && stageNum < 5 && <ParallelActivity invited={opportunity?.invited || []} nameOf={nameOf} />}
-
-          {!completed && (
-            <ActionBar
-              label={step.label}
-              stepAction={step.key === "held" && (
-                <HeldStep key={opportunity.id} hasLecturer={!!opportunity.lecturer} date={form.date} busy={actions.busy} onConfirm={actions.markHeld} />
-              )}
-              onStep={onStep}
-              busy={actions.busy}
-              dirty={dirty}
-              onSave={actions.save}
-              hint={hint}
-            />
+            <>
+              <p className="text-[13px] text-muted-foreground">בחירת מרצים ושליחת בקשות זמינות — אחרי פתיחת הפנייה</p>
+              <NextStep label={step.label} onStep={onStep} busy={actions.busy} />
+            </>
           )}
         </div>
 
-        <WorkspaceHeading id="treatment-heading" tone="primary" className="mt-3 lg:col-start-2 lg:row-start-1 lg:mt-0">
-          ניהול הטיפול
-        </WorkspaceHeading>
-        <ContextPanel
-          className="lg:col-start-2 lg:row-start-2"
-          openOf={sectionOpen}
-          toggle={toggleSection}
-          completed={completed}
-          contact={
-            <CustomerTreatment opportunityId={opportunity?.id} events={isNew ? [] : treatmentEventsOf(opportunity)}>
-              <ConversationNotes notes={form.notes} set={set} />
-            </CustomerTreatment>
-          }
-          deal={
-            <>
-              <ChecklistGroup {...groupProps(groupOf(GROUP_TITLES.deal), "panel", FAMILIES.match)} label="מחיר ותנאי ההזמנה" />
-              {completed && !closed && opportunity.opStatus === "completed" && <ClientPaymentRow o={opportunity} />}
-            </>
-          }
-          saveState={isNew ? null : actions.saveState}
-          cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
-        />
+        <div className={cn("inq-treat min-w-0 space-y-2.5", isNew && "lg:sticky lg:top-4")}>
+          <ContextPanel
+            openOf={sectionOpen}
+            toggle={toggleSection}
+            completed={completed}
+            contact={
+              <CustomerTreatment opportunityId={opportunity?.id} stage={completed ? 6 : stageNum} events={isNew ? [] : treatmentEventsOf(opportunity)}>
+                <ConversationNotes notes={form.notes} set={set} />
+              </CustomerTreatment>
+            }
+            saveState={isNew ? null : actions.saveState}
+            deal={dealCard}
+            cancel={!isNew && !closed && stageNum < 6 ? <CancelLectureButton opportunityId={opportunity.id} invitedCount={sentCount} assigned={!!opportunity.lecturer} /> : null}
+          />
+        </div>
+      </div>
+      </div>
       </div>
 
       <ExtraLecturerConfirmDialog
@@ -650,6 +727,20 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
       />
       <DateReasonDialog ask={actions.dateReasonAsk} />
       <BackStageDialog current={stageNum} target={backTo} clearsAttendees={stageNum === 6} onConfirm={confirmBack} onCancel={() => setBackTo(null)} />
+      {!isNew && opportunity.lecturer && (
+        <SwapLecturerDialog
+          open={!!swapping}
+          fromStage={swapping === "stage"}
+          onClose={() => setSwapping(false)}
+          opportunityId={opportunity.id}
+          currentId={opportunity.lecturer}
+          currentName={assignedRemoved ? "מרצה שנמחק מהמערכת" : lecturerOf(opportunity.lecturer)?.name}
+          past={completed || !!pastDateError(form.date)}
+          invited={opportunity.invited || []}
+          canRelease={!completed}
+          onRelease={() => setReleasing(true)}
+        />
+      )}
       {!isNew && (
         <ReleaseAssignmentDialog
           open={releasing}
@@ -658,7 +749,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
           removed={assignedRemoved}
           org={opportunity.org}
           date={form.date}
-          onRelease={(payload) => actions.releaseAssignment(payload).then((res) => { if (res?.ok) setCelebration(null); return res; })}
+          onRelease={actions.releaseAssignment}
           onPick={pickAgain}
         />
       )}

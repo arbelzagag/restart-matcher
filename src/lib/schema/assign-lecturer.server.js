@@ -26,7 +26,8 @@ export async function assignLecturerCore(context, data) {
     const gate = assignGate(opp, data);
     if (gate) return { ok: false, errors: gate };
     const noCharge = data.noCharge === true || opp.no_client_charge === true || opp.is_volunteer === true;
-    const fee = lecturerFeeFor(opp, data.lecturerFee, await loadTiers(service));
+    // ״ללא חיוב״ שסומן בחלון מבטל את המחיר הקיים — ולכן אין לפי מה לחלק.
+    const fee = lecturerFeeFor(data.noCharge === true ? { ...opp, quoted_amount: null } : opp, data.lecturerFee, await loadTiers(service));
     if (fee.error) return { ok: false, errors: { lecturer_fee: fee.error } };
     const res = await saveRecord({
       service,
@@ -34,8 +35,9 @@ export async function assignLecturerCore(context, data) {
       id: opp.id,
       data: {
         assigned_lecturer_id: data.lecturerId,
-        ...(opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
         ...("value" in fee ? { lecturer_fee: fee.value } : {}),
+        // ״ללא חיוב״ שסומן בחלון גובר על מחיר קיים: המחיר נמחק יחד עם השיבוץ, ולא לפניו.
+        ...(data.noCharge === true ? { no_client_charge: true, quoted_amount: null } : opp.quoted_amount == null && noCharge ? { no_client_charge: true } : {}),
         client_details_confirmed_at: new Date().toISOString(),
         client_details_confirmed_by: context.user.id,
       },

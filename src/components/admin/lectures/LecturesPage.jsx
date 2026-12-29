@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useOpportunityStore } from "@/lib/opportunityStore";
-import { DEFAULT_ARCHIVE, readLecturesPrefs, writeLecturesPrefs } from "@/lib/lectures-prefs";
-import { isDroppedView } from "@/lib/lectures";
+import { DEFAULT_FILTERS, readLecturesPrefs, writeLecturesPrefs } from "@/lib/lectures-prefs";
+import { adminLecturesCounts } from "@/lib/lectures-fns";
 import LecturesToolbar from "./LecturesToolbar";
 import LecturesCalendar from "./LecturesCalendar";
 import LecturesArchive from "./LecturesArchive";
 
-// מסך ״לוח הרצאות״ — יומן חודשי (ברירת המחדל) וארכיון, עם סינון מרצים משותף.
+// מסך ״הרצאות״ — יומן חודשי (ברירת המחדל), ״התקיימו״ ו״לא יצאו לפועל״, עם סינון מרצים משותף.
 // ההרצאות נטענות מהשרת לפי מה שמוצג (חודש / עמוד) — ראו lectures.server.js. מנתוני הלוח הראשי נלקחת
 // רק רשימת המרצים (לשמות ולבחירת המרצים), ולכן מגבלת 500 הפניות של הלוח לא חלה על המסך הזה.
-// initialStatus — כניסה מהלוח הראשי (״לכל ההרצאות שהתקיימו״): פותח את הארכיון מסונן, בלי מסננים שנשארו מקודם.
+// initialStatus — כניסה מהלוח הראשי (״לכל ההרצאות שהתקיימו״): פותח את הלשונית המתאימה, בלי מסננים שנשארו מקודם.
 export default function LecturesPage({ initialStatus }) {
   const { lecturers } = useOpportunityStore();
   return <LecturesView lecturers={lecturers} initialStatus={initialStatus} />;
@@ -29,14 +29,17 @@ export function LecturesView({ lecturers, initialStatus }) {
   const [prefs, setPrefs] = useState(() => {
     const saved = readLecturesPrefs();
     const base = { ...saved, month: saved.month || today.slice(0, 7) };
-    return initialStatus ? { ...base, view: "archive", lecturers: [], archive: { ...DEFAULT_ARCHIVE, status: initialStatus } } : base;
+    return initialStatus ? { ...base, view: initialStatus === "cancelled" ? "fallen" : "held", lecturers: [], filters: { ...DEFAULT_FILTERS, completed: initialStatus === "completed" } } : base;
   });
   const set = (patch) => setPrefs((p) => ({ ...p, ...patch }));
-  const setArchive = (patch) => setPrefs((p) => ({ ...p, archive: { ...p.archive, ...patch } }));
+  const setFilters = (patch) => setPrefs((p) => ({ ...p, filters: { ...p.filters, ...patch } }));
+  // מעבר לשונית מתחיל ברשימה מלאה — מסנן שנשאר מהלשונית הקודמת היה מסתיר הרצאות בלי שרואים למה.
+  const setView = (view) => setPrefs((p) => (p.view === view ? p : { ...p, view, filters: DEFAULT_FILTERS }));
+  const { data: counts } = useQuery({ queryKey: ["lectures", "counts"], queryFn: () => adminLecturesCounts() });
 
   useEffect(() => {
-    const { view, lecturers: ids, month, calStatus, archive } = prefs;
-    writeLecturesPrefs({ view, lecturers: ids, month, calStatus, archive });
+    const { view, lecturers: ids, month, calStatus, filters } = prefs;
+    writeLecturesPrefs({ view, lecturers: ids, month, calStatus, filters });
   }, [prefs]);
 
   // חזרה מעמוד פנייה — לאותו מיקום גלילה; פעם אחת בלבד, כדי שכניסה רגילה למסך תתחיל מלמעלה.
@@ -79,15 +82,15 @@ export function LecturesView({ lecturers, initialStatus }) {
       <div className="mx-auto max-w-[1100px] px-4 pt-4 lg:px-6 lg:pt-5">
         <LecturesToolbar
           view={prefs.view}
-          setView={(view) => set({ view })}
+          setView={setView}
+          counts={counts}
           lecturers={lecturers}
           lecturerIds={prefs.lecturers}
-          setLecturerIds={(ids) => setPrefs((p) => ({ ...p, lecturers: ids, archive: { ...p.archive, page: 1 } }))}
+          setLecturerIds={(ids) => setPrefs((p) => ({ ...p, lecturers: ids, filters: { ...p.filters, page: 1 } }))}
           calStatus={prefs.calStatus}
           setCalStatus={(calStatus) => set({ calStatus })}
-          lecturersOff={prefs.view === "archive" && isDroppedView(prefs.archive)}
         />
-        <div className="mt-4">
+        <div className="mt-4" role="tabpanel" id="lectures-panel" aria-labelledby={`lectures-tab-${prefs.view}`}>
           {prefs.view === "calendar" ? (
             <LecturesCalendar
               month={prefs.month}
@@ -99,7 +102,7 @@ export function LecturesView({ lecturers, initialStatus }) {
               onOpen={rememberScroll}
             />
           ) : (
-            <LecturesArchive f={prefs.archive} onChange={setArchive} lecturerIds={lecturerIds} nameOf={nameOf} today={today} onOpen={rememberScroll} />
+            <LecturesArchive key={prefs.view} tab={prefs.view} f={prefs.filters} onChange={setFilters} lecturerIds={lecturerIds} nameOf={nameOf} today={today} onOpen={rememberScroll} />
           )}
         </div>
       </div>

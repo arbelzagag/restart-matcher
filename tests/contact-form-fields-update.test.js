@@ -63,7 +63,7 @@ describe("טופס ההזמנה: עדכון השדות", () => {
     expect(form.fields.find((f) => f.id === "values").label).toBe("אילו ערכים חשוב לכם שההרצאה תעביר? (עד 5)");
     const res = await submitContactForm({ data: { answers: { ...answers, audience: "" } }, context: ctx(fake) });
     expect(res).toEqual({ ok: false, errors: { audience: "שדה חובה" } });
-    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
   });
 
   it("קישור המרצים — כרטיס ברור עם כותרת והסבר, נפתח בלשונית חדשה", () => {

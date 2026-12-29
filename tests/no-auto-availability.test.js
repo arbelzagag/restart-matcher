@@ -38,7 +38,7 @@ describe("no automatic availability requests from the booking form", () => {
   it("saves the chosen lecturers as a preference only, with no request sent", async () => {
     const fake = createFakeBase44(seed());
     const res = await submitContactForm({ data: { answers }, context: anonymous(fake) });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, inquiryNumber: 1001 });
 
     const [opp] = fake.rows("Opportunity");
     expect(opp.preferred_lecturer_ids).toEqual(["lec_a", "lec_b"]);

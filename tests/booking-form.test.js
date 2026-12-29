@@ -52,7 +52,7 @@ describe("public booking form", () => {
   it("creates account, contact, link, opportunity and value links for an organization", async () => {
     const fake = createFakeBase44(seed());
     const res = await submitContactForm({ data: { answers: orgAnswers() }, context: anonymous(fake) });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, inquiryNumber: 1001 });
 
     const [account] = fake.rows("Account");
     expect(account).toMatchObject({ account_name: "חברת בדיקה בע״מ", customer_type: "organization", account_status: "initial" });
@@ -88,7 +88,7 @@ describe("public booking form", () => {
     const fake = createFakeBase44(seed());
     const answers = orgAnswers({ customer_type: "לקוח פרטי", org_name: "" });
     const res = await submitContactForm({ data: { answers }, context: anonymous(fake) });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, inquiryNumber: 1001 });
     const [account] = fake.rows("Account");
     expect(account).toMatchObject({ account_name: "רונית ישראלי", customer_type: "individual" });
     expect(account.primary_contact_id).toBeTruthy();

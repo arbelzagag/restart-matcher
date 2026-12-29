@@ -30,7 +30,7 @@ describe("טופס פנייה: לקוח פרטי עם הגדרות ערוכות"
       expect(activeFields(fields, answers).some((f) => f.id === "org_name")).toBe(false);
       expect(validateAnswers(fields, answers, [{ id: "lec_active" }], [{ id: "val_1" }])).toEqual({});
       const fake = createFakeBase44(seed(fields));
-      expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true });
+      expect(await submitContactForm({ data: { answers }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
       expect(fake.rows("Account")[0]).toMatchObject({ customer_type: "individual", account_name: "רונית ישראלי" });
     });
   }
@@ -40,7 +40,7 @@ describe("טופס פנייה: לקוח פרטי עם הגדרות ערוכות"
     const answers = { ...base, customer_type: "ארגון" };
     expect(validateAnswers(fields, answers, [], [{ id: "val_1" }])).toMatchObject({ org_name: "שדה חובה" });
     const fake = createFakeBase44(seed(fields));
-    expect(await submitContactForm({ data: { answers: { ...answers, org_name: "חברה" } }, context: ctx(fake) })).toEqual({ ok: true });
+    expect(await submitContactForm({ data: { answers: { ...answers, org_name: "חברה" } }, context: ctx(fake) })).toEqual({ ok: true, inquiryNumber: 1001 });
     expect(fake.rows("Account")[0]).toMatchObject({ customer_type: "organization", account_name: "חברה" });
   });
 });

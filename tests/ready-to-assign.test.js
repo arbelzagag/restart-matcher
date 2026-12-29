@@ -50,10 +50,10 @@ describe("one available lecturer is enough to wait for assignment", () => {
     expect(fake.row("Opportunity", "opp_1").sales_status).toBe("in_review");
   });
 
-  it("״advance״ from stage 2 lands in waiting for answers even when someone already answered available (as in main)", async () => {
+  it("״advance״ from stage 2 follows the actual answers: someone already available lands in waiting for assignment (as in main)", async () => {
     const fake = inquiryScenario({ opportunity: inReview, checks: [sentCheck("chk_a", "lec_a", "available"), sentCheck("chk_b", "lec_b")] });
     const res = await adminInquiryStage({ data: { id: "opp_1", action: "set", stage: 3 }, context: fake.contextFor(ADMIN) });
-    expect(res).toEqual({ ok: true, stage: 3 });
+    expect(res).toEqual({ ok: true, stage: 4 });
   });
 
   it("״advance״ without any available answer still lands in waiting for answers", async () => {
