@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { RowsSkeleton } from "@/components/Rows";
 import { listMyLectures } from "@/lib/view-fns";
 import { groupUpcoming } from "@/lib/upcoming-ranges";
 import UpcomingRangeToggle from "@/components/lecturer/calendar/UpcomingRangeToggle";
@@ -20,10 +20,7 @@ export default function UpcomingListPage() {
       <div className="max-w-[860px] rounded-[18px] border border-[#d5e2e4] bg-white p-5 shadow-[0_4px_16px_rgba(37,56,61,0.06)] md:p-7">
         <UpcomingRangeToggle value={range} onChange={setRange} />
         {lectures === null ? (
-          <div className="flex items-center justify-center py-16 text-[#5d7378]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
-            <span className="mr-3 text-[15px]">טוען הרצאות…</span>
-          </div>
+          <RowsSkeleton rows={4} size="lg" head={false} tail={1} />
         ) : (
           <div className="space-y-8">
             {groups.map((g) => (

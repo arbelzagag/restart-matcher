@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageShell } from "@/components/PageShell";
+import { RowsSkeleton } from "@/components/Rows";
 import { listComeBack, adminReturnToBoard } from "@/lib/comeback-fns";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 
@@ -44,7 +45,7 @@ export function ComeBackPool({ embedded = false }) {
   };
 
   const body = isLoading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
+        <RowsSkeleton rows={4} size="lg" head={false} tail={1} />
       ) : !rows.length ? (
         <p className="text-[15px] text-muted-foreground">אין פניות במאגר.</p>
       ) : (
@@ -71,7 +72,7 @@ export function ComeBackPool({ embedded = false }) {
       );
   if (embedded) return body;
   return (
-    <PageShell title="לחזור אליהם" subtitle={isLoading ? "" : `${rows.length} פניות`}>
+    <PageShell title="לחזור אליהם" count={isLoading ? null : rows.length}>
       {body}
     </PageShell>
   );

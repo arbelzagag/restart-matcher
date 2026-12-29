@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Inbox, CalendarDays, CheckCircle2, Loader2 } from "lucide-react";
+import { Inbox, CalendarDays, CheckCircle2 } from "lucide-react";
 import { listMyRequestCards, listMyLectures } from "@/lib/view-fns";
 import { useLecturerProfile } from "@/lib/lecturer-record";
+import { PAGE_TITLE } from "@/components/PageHeader";
+import { CardSkeleton } from "@/components/Rows";
 import OverviewCard from "./OverviewCard";
 import OverviewItem from "./OverviewItem";
 
@@ -14,14 +16,7 @@ export default function LecturerOverview() {
   const requests = useQuery({ queryKey: ["my-request-cards"], queryFn: () => listMyRequestCards() });
   const lectures = useQuery({ queryKey: ["my-lectures"], queryFn: () => listMyLectures() });
 
-  if (requests.isLoading || lectures.isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center gap-3 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" /> טוען את העמוד הראשי…
-      </div>
-    );
-  }
-
+  const loading = requests.isLoading || lectures.isLoading;
   const cards = requests.data || [];
   const pending = cards.filter((r) => r.status === "pending" && !r.outcome && !r.locked).sort(byDate);
   const awaiting = cards.filter((r) => r.awaitingAssignment && !r.outcome);
@@ -29,14 +24,15 @@ export default function LecturerOverview() {
   const performed = [...(lectures.data?.performed || [])].sort((a, b) => byDate(b, a));
 
   return (
-    <div className="mx-auto max-w-[1180px] px-5 py-8 md:px-10 md:py-12">
+    <div className="mx-auto max-w-[1180px] px-5 py-7 md:px-8 md:py-8">
       <header className="rise-anim">
         <p className="text-[14px] font-semibold text-primary">אזור המרצה</p>
-        <h1 className="mt-1 text-[32px] font-bold leading-tight text-foreground">שלום{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}</h1>
+        <h1 className={`mt-1 ${PAGE_TITLE}`}>שלום{profile.name ? `, ${profile.name.split(" ")[0]}` : ""}</h1>
         <p className="mt-2 text-[15px] text-muted-foreground">כאן רואים בקצרה מה מחכה לך, מה בדרך ומה כבר מאחוריך</p>
       </header>
 
-      <div className="mt-9 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {loading ? [0, 1, 2].map((i) => <CardSkeleton key={i} lines={5} className="min-h-[280px]" />) : <>
         <OverviewCard icon={Inbox} title="פניות אליי" count={pending.length} countLabel="ממתינות לתשובה" to="/lecturer/requests" linkLabel="לכל הפניות" delay={0.05}
           empty={!pending.length && (awaiting.length ? `${awaiting.length} פניות ממתינות להחלטת שיבוץ` : "אין פניות שממתינות לתשובה")}>
           {pending.slice(0, SHOWN).map((r) => (
@@ -58,6 +54,7 @@ export default function LecturerOverview() {
             <OverviewItem key={l.id} to="/lecturer/lectures" item={l} />
           ))}
         </OverviewCard>
+        </>}
       </div>
     </div>
   );

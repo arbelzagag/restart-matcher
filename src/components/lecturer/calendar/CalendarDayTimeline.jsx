@@ -92,21 +92,27 @@ export default function CalendarDayTimeline({ events, highlightId }) {
 }
 
 // לחיצה על אירוע פותחת את פרטי ההרצאה המלאים — מתוך הלוח, ולכן בלי ״הצג בלוח״ בחלון.
-function EventBlock({ e, highlight, full }) {
+// onOpen — פתיחה אחרת (בלוח שבתוך חלון: החלון נסגר ואז נפתחים הפרטים, כדי שלא יהיה חלון מעל חלון).
+function EventBlock({ e, highlight, full, onOpen }) {
   const k = KINDS[e.kind];
   const openLecture = useLectureDetails();
   return (
     <LectureOpenable
-      onOpen={openLecture && e.opportunityId ? () => openLecture(e.opportunityId, e, { fromCalendar: true }) : null}
+      onOpen={openLecture && e.opportunityId ? () => (onOpen ? onOpen(e) : openLecture(e.opportunityId, e, { fromCalendar: true })) : null}
       className={cn(
-        "flex flex-col gap-1 overflow-hidden rounded-xl border-r-4 px-3 py-2 shadow-sm",
-        k.fill,
-        k.bar,
+        "flex flex-col gap-1 overflow-hidden rounded-lg border border-border bg-card px-3 py-2",
         full && "flex-1",
-        highlight && "ring-2 ring-[#d99a1e]"
+        highlight && "ring-2 ring-primary/40"
       )}
     >
-      <LectureCardCompact item={e} status={k.label} showDate={false} inherit />
+      <LectureCardCompact item={e} status={k.label} showDate={false} />
     </LectureOpenable>
   );
+}
+
+// אירועי היום כרשימה קצרה, בתוך אותו חלון של הלוח.
+export function CalendarDayList({ events, highlightId, onOpen }) {
+  if (!events.length) return <p className="text-[14px] text-muted-foreground">אין הרצאות או פניות ביום הזה</p>;
+  const sorted = [...events].sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")));
+  return <div className="flex flex-col gap-2">{sorted.map((e) => <EventBlock key={e.id} e={e} highlight={e.id === highlightId} onOpen={onOpen} />)}</div>;
 }

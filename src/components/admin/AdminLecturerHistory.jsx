@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { History, Loader2 } from "lucide-react";
+import { History } from "lucide-react";
 import { adminLoadLecturerHistory } from "@/lib/view-fns";
+import { RowsSkeleton } from "@/components/Rows";
 import { LecturerHistoryPanel } from "@/components/lecturer/LecturerHistoryPanel";
 
 export function AdminLecturerHistory({ lecturerId }) {
@@ -23,9 +24,7 @@ export function AdminLecturerHistory({ lecturerId }) {
       </div>
 
       {!items ? (
-        <div className="flex items-center justify-center py-10 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" /><span className="mr-2 text-sm">טוען…</span>
-        </div>
+        <RowsSkeleton rows={3} head={false} />
       ) : (
         <LecturerHistoryPanel lectures={items} showFee />
       )}

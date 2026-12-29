@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { listMyLectures, listMyLectureHistory } from "@/lib/view-fns";
 import { PageShell } from "@/components/PageShell";
+import { RowsSkeleton } from "@/components/Rows";
 import { UpcomingLectureRow } from "@/components/lecturer/UpcomingLectureRow";
 import { FeaturedLectureCard } from "@/components/lecturer/FeaturedLectureCard";
 import { LecturerHistoryPanel } from "@/components/lecturer/LecturerHistoryPanel";
 import PendingApprovalSection from "@/components/lecturer/PendingApprovalSection";
 import { useMyCalendar } from "@/lib/use-my-calendar";
-
-const SUBTITLE = "ההרצאות המתוכננות שלך והיסטוריית ההרצאות";
 
 // כל ההרצאות של המרצה במקום אחד: מתוכננות והיסטוריה מלאה.
 export function MyLectures() {
@@ -28,16 +26,14 @@ export function MyLectures() {
 
   if (!data || !history) {
     return (
-      <PageShell title="ההרצאות שלי" subtitle={SUBTITLE}>
-        <div className="flex items-center justify-center py-20 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /><span className="mr-2 text-sm">טוען…</span>
-        </div>
+      <PageShell title="ההרצאות שלי">
+        <RowsSkeleton rows={5} size="lg" head={false} />
       </PageShell>
     );
   }
 
   return (
-    <PageShell title="ההרצאות שלי" subtitle={SUBTITLE}>
+    <PageShell title="ההרצאות שלי">
       <PendingApprovalSection events={calendar} />
 
       <section className="mb-8">

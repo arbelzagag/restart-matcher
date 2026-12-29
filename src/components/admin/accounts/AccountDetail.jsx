@@ -1,8 +1,9 @@
-// עמוד תיק לקוח — שורת ארגון קומפקטית וטבלת הזדמנויות. אנשי קשר מוסתרים.
+// תיק לקוח — כרטיס הלקוח ומתחתיו הפניות שלו.
 import { useState, useEffect } from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowRight, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { BackButton } from "@/components/PageHeader";
+import { PageShell } from "@/components/PageShell";
+import { CardSkeleton, RowsSkeleton } from "@/components/Rows";
 import { AccountDossier } from "./AccountDossier";
 import { OpportunitiesLedger } from "./OpportunitiesLedger";
 import { AccountEditDialog } from "./AccountEditDialog";
@@ -12,15 +13,15 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 // from — העמוד שממנו נכנסו (פנייה, לוח): כפתור החזרה מחזיר לשם, במקום ״חזרה ללקוחות״.
 const backLabel = (from) => (from.startsWith("/inquiries") || from.startsWith("/opportunities") ? "חזרה לפנייה" : from === "/" || from.startsWith("/dashboard") ? "חזרה ללוח" : "חזרה");
 
+// איש הקשר שמוצג בראש התיק: מי שפנה בפנייה האחרונה; אם אין — איש הקשר הראשון של הלקוח.
+function mainContact(opportunities, contacts) {
+  const last = opportunities[0];
+  const c = contacts.find((x) => x.id === last?.requester_contact_id) || (last?.requester_name ? null : contacts[0]);
+  return c ? { name: c.full_name, phone: c.phone, email: c.email } : last ? { name: last.requester_name, phone: last.requester_phone, email: last.requester_email } : null;
+}
+
 export function AccountDetail({ accountId, from }) {
-  const navigate = useNavigate();
-  const router = useRouter();
-  // חזרה: אחורה בהיסטוריה (אותו מקום בעמוד הקודם); בלי היסטוריה — מעבר לעמוד עצמו.
-  const goBack = () => {
-    if (!from) return navigate({ to: "/accounts" });
-    if (router.history.canGoBack()) return router.history.back();
-    return navigate({ to: from });
-  };
+  const back = { from, to: "/accounts", label: from ? backLabel(from) : "חזרה ללקוחות" };
   const [account, setAccount] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
@@ -50,46 +51,26 @@ export function AccountDetail({ accountId, from }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f3f6f6]">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00707a]" />
-        <span className="mr-3 text-base text-[#4d646b]">טוען…</span>
-      </div>
+      <PageShell>
+        <CardSkeleton lines={2} className="mb-4" />
+        <RowsSkeleton rows={4} />
+      </PageShell>
     );
   }
 
   if (!account) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f3f6f6]">
-        <p className="text-base text-[#4d646b]">הלקוח לא נמצא</p>
-        <button onClick={() => navigate({ to: "/accounts" })} className="btn-secondary">חזרה ללקוחות</button>
-      </div>
+      <PageShell back={<BackButton {...back} />} title="הלקוח לא נמצא">
+        <p className="text-[15px] text-muted-foreground">ייתכן שהלקוח אוחד עם לקוח אחר או שהקישור ישן</p>
+      </PageShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f3f6f6] px-6 py-10 md:px-12 lg:px-16">
-      <div className="mx-auto max-w-[1400px]">
-        {/* כותרת עליונה */}
-        <div className="rise-anim" style={{ animationDelay: "0.05s" }}>
-          <button
-            onClick={goBack}
-            className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
-          >
-            <ArrowRight className="h-5 w-5" /> {from ? backLabel(from) : "חזרה ללקוחות"}
-          </button>
-          <h1 className="mt-5 text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
-          <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
-        </div>
-
-        {/* שורת פרטי ארגון */}
-        <div className="mt-8" style={{ animationDelay: "0.2s" }}>
-          <AccountDossier account={account} opportunityCount={opportunities.length} onEdit={() => setEditOpen(true)} />
-        </div>
-
-        {/* טבלת הזדמנויות */}
-        <div className="mt-6" style={{ animationDelay: "0.35s" }}>
-          <OpportunitiesLedger opportunities={opportunities} contacts={contacts} lecturers={lecturers} accountName={account.account_name} />
-        </div>
+    <PageShell>
+      <AccountDossier account={account} contact={mainContact(opportunities, contacts)} back={back} onEdit={() => setEditOpen(true)} />
+      <div className="mt-4">
+        <OpportunitiesLedger opportunities={opportunities} lecturers={lecturers} />
       </div>
 
       <AccountEditDialog
@@ -98,7 +79,7 @@ export function AccountDetail({ accountId, from }) {
         account={account}
         onSaved={(updated) => setAccount(updated)}
       />
-    </div>
+    </PageShell>
   );
 }
 

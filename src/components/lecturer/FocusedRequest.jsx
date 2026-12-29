@@ -28,7 +28,8 @@ export default function FocusedRequest({ request, onRespond, onShowCalendar }) {
   return (
     <div>
       <p className="mb-3 text-[15px] font-semibold text-[#00808f]">הבקשה שהגעת אליה מהקישור</p>
-      <AvailabilityRequestCard request={request} primary onRespond={onRespond} onShowCalendar={onShowCalendar} />
+      {!request.openDate && <p className="mb-3 text-[13.5px] text-muted-foreground">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>}
+      <AvailabilityRequestCard request={request} onRespond={onRespond} onShowCalendar={onShowCalendar} />
     </div>
   );
 }

@@ -31,7 +31,7 @@ function whatOf(n, lecturer) {
     case "assignment_at_risk":
       return { icon: AlertTriangle, tone: "danger", title: "שיבוץ בסיכון", reason: "המרצה ביטל" };
     case "no_lecturer_soon":
-      return { icon: CalendarClock, tone: "danger", title: "אין מרצה", reason: n.note ? `ההרצאה ב-${ddmm(n.note)}` : "ההרצאה בעוד 3 ימים" };
+      return { icon: CalendarClock, tone: "danger", title: "אין מרצה", reason: n.note ? `ההרצאה ב-${dayText(n.note)}` : "ההרצאה בעוד 3 ימים" };
     case "lecturer_answered":
       return { icon: UserCheck, tone: "success", title: "מרצה אישר", reason: lecturer ? `${lecturer} · אפשר לשבץ` : "אפשר לשבץ" };
     case "lecture_ended":
@@ -54,7 +54,7 @@ function whatOf(n, lecturer) {
 const dayOf = (at) => String(at).slice(0, 10);
 const shiftDay = (day, d) => new Date(Date.parse(`${day}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
 const hhmm = (at) => String(at).slice(11, 16);
-const ddmm = (at) => `${String(at).slice(8, 10)}/${String(at).slice(5, 7)}`;
+const dayText = (at) => `${String(at).slice(8, 10)}/${String(at).slice(5, 7)}/${String(at).slice(0, 4)}`;
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -203,7 +203,7 @@ export default function NotificationBell() {
                                 {[n.title, n.reason].filter(Boolean).join(" · ")}
                               </span>
                               <span dir="ltr" className={cn("shrink-0 text-[11.5px] tabular-nums text-muted-foreground", n.read && "group-hover:invisible group-focus-within:invisible")}>
-                                {s.label === "מוקדם יותר" ? ddmm(n.at) : hhmm(n.at)}
+                                {s.label === "מוקדם יותר" ? dayText(n.at) : hhmm(n.at)}
                               </span>
                             </span>
                             <span className={cn("mt-0.5 block truncate text-[15px] font-bold", n.read ? "text-muted-foreground" : "text-foreground")}>

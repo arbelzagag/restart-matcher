@@ -1,11 +1,12 @@
 // מעקב לקוחות: לשוניות מוכנות לפי מצב הטיפול, וטבלה שקטה — לקוח, שלב, עדכון אחרון, מעקב הבא.
 // כמו ״תצוגות שמורות״ בסיילספורס והאבספוט. ״לחזור מאוחר יותר״ — המאגר הקיים, כלשונית.
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import PageTabs from "@/components/PageTabs";
+import { Cell, Row, RowLink, Rows, RowsSkeleton } from "@/components/Rows";
+import { formatDate } from "@/lib/lecturer-format";
 import { ComeBackPool } from "@/components/admin/ComeBackPool";
 import { listTreatmentRows, listComeBack } from "@/lib/comeback-fns";
 import { BOARD_GROUPS } from "@/lib/board-groups";
@@ -24,7 +25,8 @@ const TABS = [
   { key: "later", label: "לחזור מאוחר יותר" },
 ];
 
-const ddmm = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}`;
+const day = (d) => formatDate(String(d).slice(0, 10));
+const COLS = "grid-cols-[minmax(0,1fr)_auto_16px] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.4fr)_170px_16px]";
 const ago = (iso) => {
   if (!iso) return "";
   const days = Math.floor((Date.now() - toDate(iso)) / 864e5);
@@ -33,7 +35,6 @@ const ago = (iso) => {
 
 export function TreatmentViews() {
   const [tab, setTab] = useState("no_answer");
-  const navigate = useNavigate();
   const listFn = useServerFn(listTreatmentRows);
   const laterFn = useServerFn(listComeBack);
   const { data: rows = [], isLoading } = useQuery({ queryKey: ["treatment-rows"], queryFn: () => listFn() });
@@ -47,79 +48,43 @@ export function TreatmentViews() {
     : [];
 
   return (
-    <PageShell title="מעקב לקוחות" subtitle="כל הפניות הפתוחות לפי מצב הטיפול">
-      <div className="mb-4 flex flex-wrap gap-1.5" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
-              tab === t.key ? "border-primary/40 bg-accent text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label} <span className="tabular-nums opacity-70">· {count(t)}</span>
-          </button>
-        ))}
-      </div>
+    <PageShell title="מעקב לקוחות">
+      <PageTabs tabs={TABS.map((t) => ({ ...t, count: isLoading ? null : count(t) }))} value={tab} onChange={setTab} label="מצב הטיפול" className="mb-4" />
 
       {tab === "later" ? (
         <ComeBackPool embedded />
       ) : isLoading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
+        <RowsSkeleton rows={6} size="lg" />
       ) : !shown.length ? (
         <p className="text-[14px] text-muted-foreground">{current.empty}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full min-w-[640px] text-[13.5px]">
-            <thead>
-              <tr className="text-right text-[12px] text-muted-foreground">
-                <th className="px-4 py-2 font-medium">לקוח</th>
-                <th className="px-4 py-2 font-medium">שלב</th>
-                <th className="px-4 py-2 font-medium">עדכון אחרון</th>
-                <th className="px-4 py-2 font-medium">מעקב הבא</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const late = r.followupAt && r.followupAt.slice(0, 19) <= now;
-                return (
-                  <tr
-                    key={r.id}
-                    onClick={() => navigate({ to: "/inquiries/$id", params: { id: r.id }, hash: "treatment-heading" })}
-                    className="cursor-pointer border-t border-border transition-colors hover:bg-accent/50"
-                  >
-                    <td className="px-4 py-2.5">
-                      <p className="font-semibold text-foreground">{r.name}</p>
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{LANE.get(r.status) || r.status}</td>
-                    <td className="max-w-[260px] px-4 py-2.5">
-                      {r.lastAt ? (
-                        <>
-                          <p className="text-[12px] text-muted-foreground">{ago(r.lastAt)}</p>
-                          <p className="truncate text-foreground/85">{r.lastText}</p>
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground">אין עדכון</span>
-                      )}
-                    </td>
-                    <td className={cn("px-4 py-2.5 tabular-nums", late ? "font-semibold text-destructive" : "text-foreground")}>
-                      {r.followupAt ? (
-                        <>
-                          {late && "באיחור · "}
-                          <span dir="ltr">{late ? ddmm(r.followupAt) : `${ddmm(r.followupAt)} · ${r.followupAt.slice(11, 16)}`}</span>
-                        </>
-                      ) : "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Rows label={current.label} cols={COLS} head={["לקוח", "שלב", "עדכון אחרון", "מעקב הבא", ""]}>
+          {shown.map((r) => {
+            const late = r.followupAt && r.followupAt.slice(0, 19) <= now;
+            return (
+              <Row key={r.id} cols={COLS} size="lg">
+                <Cell>
+                  <RowLink to="/inquiries/$id" params={{ id: r.id }} hash="treatment-heading">{r.name}</RowLink>
+                  <span className="block truncate text-[12.5px] text-muted-foreground md:hidden">{LANE.get(r.status) || r.status}</span>
+                </Cell>
+                <Cell className="text-[13.5px] text-muted-foreground max-md:hidden">{LANE.get(r.status) || r.status}</Cell>
+                <Cell className="text-[13.5px] max-md:hidden">
+                  {r.lastAt ? (
+                    <>
+                      <p className="text-[12.5px] text-muted-foreground">{ago(r.lastAt)}</p>
+                      <p className="truncate">{r.lastText}</p>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">אין עדכון</span>
+                  )}
+                </Cell>
+                <Cell className={cn("whitespace-nowrap text-[13.5px] tabular-nums", late && "font-semibold text-destructive")}>
+                  {r.followupAt ? <>{late && "באיחור · "}<span dir="ltr">{late ? day(r.followupAt) : `${day(r.followupAt)} · ${r.followupAt.slice(11, 16)}`}</span></> : "–"}
+                </Cell>
+              </Row>
+            );
+          })}
+        </Rows>
       )}
     </PageShell>
   );

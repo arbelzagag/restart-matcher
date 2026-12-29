@@ -21,8 +21,8 @@ export default function CalendarViewTabs() {
             role="tab"
             aria-selected={on}
             className={cn(
-              "-mb-px border-b-2 pb-2.5 text-[15px] font-semibold transition-colors duration-200",
-              on ? "border-[#00707a] text-[#00707a]" : "border-transparent text-[#7a8d91] hover:text-[#25383D]"
+              "-mb-px border-b-2 pb-2.5 text-[14.5px] transition-colors duration-200",
+              on ? "border-primary font-bold text-foreground" : "border-transparent font-medium text-muted-foreground hover:text-foreground"
             )}
           >
             {label}

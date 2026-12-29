@@ -72,7 +72,7 @@ export function LecturerHistoryPanel({ lectures = [], showFee = false }) {
               />
             )}
             {f.label}
-            <span className="mr-1.5 opacity-70">{counts[f.key] || 0}</span>
+            <span className="mr-1.5">{counts[f.key] || 0}</span>
           </button>
         ))}
       </div>

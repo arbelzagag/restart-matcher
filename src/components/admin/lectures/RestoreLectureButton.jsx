@@ -1,3 +1,4 @@
+import { LinesSkeleton } from "@/components/Rows";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -170,9 +171,7 @@ export default function RestoreLectureButton({ opportunityId, org = "", kind = "
         )}
 
         {mode === "back" && preview.status === "loading" && (
-          <p role="status" className="flex items-center gap-2 text-[14px] text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" /> טוען את פרטי {noun}…
-          </p>
+          <LinesSkeleton />
         )}
         {mode === "back" && preview.status === "error" && (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-[14px] text-foreground">

@@ -1,8 +1,9 @@
-import { Loader2 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMyCalendar } from "@/lib/use-my-calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { CalendarSkeleton } from "@/components/lecturer/calendar/CalendarSkeleton";
+import { useLectureDetails } from "@/lib/lecture-details-context";
 import LectureCalendar from "@/components/lecturer/calendar/LectureCalendar";
 import { useBackToClose } from "@/lib/back-closes-overlay";
 
@@ -14,13 +15,18 @@ export default function CalendarOverlay({ focus, onClose }) {
   // ״חזור״ בטלפון סוגר את הלוח (ולא יוצא מהעמוד).
   useBackToClose(open, onClose);
 
+  // פרטי הרצאה מתוך הלוח: הלוח נסגר ואז נפתחים הפרטים — חלון אחד בכל רגע.
+  const openLecture = useLectureDetails();
+  const openEvent = (e) => {
+    onClose();
+    openLecture?.(e.opportunityId, e);
+  };
+
   const body =
     events === null ? (
-      <div className="flex items-center justify-center py-16 text-[#5d7378]">
-        <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
-      </div>
+      <CalendarSkeleton />
     ) : (
-      <LectureCalendar key={focus?.id} events={events} focusDate={focus?.date} highlightId={focus?.id} />
+      <LectureCalendar key={focus?.id} events={events} focusDate={focus?.date} highlightId={focus?.id} inline onOpenEvent={openEvent} />
     );
 
   if (isMobile)
@@ -35,7 +41,7 @@ export default function CalendarOverlay({ focus, onClose }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent dir="rtl" className="max-h-[90vh] max-w-[820px] overflow-y-auto rounded-[18px] bg-[#f7fafa] p-6">
+      <DialogContent dir="rtl" className="max-h-[90vh] max-w-[1000px] overflow-y-auto rounded-[18px] bg-[#f7fafa] p-6">
         <DialogTitle className="sr-only">לוח הרצאות</DialogTitle>
         {body}
       </DialogContent>

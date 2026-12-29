@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// שפת הצבע של אזור המרצים — צבע אחד לכל מצב, בפס שבצד, בכותרת ובתג הקטן על התמונה.
+// שפת הצבע של אזור המרצים — צבע אחד לכל מצב, בכותרת ובתג הקטן על התמונה.
 // ✓ ירוק = אישרו · ↔ כחול = מועד אחר · ? צהוב = מעוניינים · ◷ אפור = ממתינים · ✕ אדום רך = לא זמינים.
 export const BLOCKS = {
   approved: { title: "אישרו", icon: "✓", fg: "#166534", bg: "#f5faf6", solid: "#3f8f5a" },
@@ -30,7 +30,7 @@ export function BlockTitle({ kind, count, children }) {
 export function Block({ kind, count, extra, children }) {
   const b = BLOCKS[kind];
   return (
-    <section aria-label={b.title} className="rounded-[14px] border border-border/70 bg-card" style={{ borderInlineStart: `3px solid ${b.solid}` }}>
+    <section aria-label={b.title} className="rounded-[14px] border border-border/70 bg-card">
       <h3 className="flex flex-wrap items-center gap-2 rounded-t-[12px] px-4 py-2" style={{ background: b.bg }}>
         <BlockTitle kind={kind} count={count}>{extra}</BlockTitle>
       </h3>

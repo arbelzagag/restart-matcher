@@ -1,7 +1,8 @@
+import { LinesSkeleton } from "@/components/Rows";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowLeftRight, Loader2, Pencil, Plus, RotateCcw, Send, MessageCircle, Undo2, X } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Pencil, Plus, RotateCcw, Send, MessageCircle, Undo2, X } from "lucide-react";
 import { adminInquiryLog } from "@/lib/inquiry-log-fns";
 import { STAGES } from "@/lib/stages";
 
@@ -61,7 +62,7 @@ export default function ActivityLogPanel({ opportunityId, open, onOpenChange }) 
           </div>
           <div className="flex-1 overflow-y-auto px-5 pb-5">
             {error && <p className="pt-5 text-[13px] text-destructive">לא הצלחנו לטעון את היומן. נסו שוב בעוד רגע</p>}
-            {!data && !error && <p className="flex items-center gap-2 pt-5 text-[13px] text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> טוען…</p>}
+            {!data && !error && <LinesSkeleton className="pt-6" />}
             {data && !days.length && <p className="pt-5 text-[13px] text-muted-foreground">עוד אין פעילות רשומה</p>}
             {days.map((g) => (
               <section key={g.day}>

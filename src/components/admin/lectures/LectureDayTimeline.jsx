@@ -2,7 +2,7 @@ import InquiryNumber from "@/components/admin/InquiryNumber";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Clock, MapPin, User, Video } from "lucide-react";
-import { LECTURE_KINDS, byTime, lectureLabel } from "@/lib/lectures";
+import { byTime, lectureLabel } from "@/lib/lectures";
 import { cn } from "@/lib/utils";
 
 // ציר שעות ליום אחד בלוח ההרצאות של הניהול — כמו ביומן המרצה (CalendarDayTimeline): 24 שעות,
@@ -96,7 +96,6 @@ export default function LectureDayTimeline({ lectures, nameOf, onOpen }) {
 }
 
 function Block({ l, lecturerName, onOpen, full = false, narrow = false }) {
-  const kind = LECTURE_KINDS[l.kind];
   const virtual = l.format === "virtual";
   const place = virtual ? "הרצאה מקוונת" : String(l.location || "").trim();
   const label = [l.org || "הרצאה", l.number && `פנייה ${l.number}`, l.time, lectureLabel(l), lecturerName && `מרצה: ${lecturerName}`, place].filter(Boolean).join(", ");
@@ -109,17 +108,15 @@ function Block({ l, lecturerName, onOpen, full = false, narrow = false }) {
       aria-label={label}
       title={label}
       className={cn(
-        "flex flex-col gap-0.5 overflow-hidden rounded-lg border-s-4 px-2.5 py-1.5 shadow-sm transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-        kind.fill,
-        kind.bar,
+        "flex flex-col gap-0.5 overflow-hidden rounded-lg border border-border bg-card px-2.5 py-1.5 text-board-ink transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
         full && "h-full"
       )}
     >
       <span className="flex items-start justify-between gap-2">
         <span className="min-w-0 truncate text-[13.5px] font-bold leading-tight">{l.org || "הרצאה"}</span>
-        {!narrow && <span className="shrink-0 text-[11px] font-semibold opacity-80">{lectureLabel(l)}</span>}
+        {!narrow && <span className="shrink-0 text-[11.5px] text-board-muted">{lectureLabel(l)}</span>}
       </span>
-      <span className="flex min-w-0 flex-wrap gap-x-2.5 text-[11.5px] opacity-85">
+      <span className="flex min-w-0 flex-wrap gap-x-2.5 text-[11.5px] text-board-muted">
         {!narrow && <InquiryNumber number={l.number} />}
         {l.time && (
           <span className="inline-flex items-center gap-1">

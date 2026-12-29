@@ -30,8 +30,8 @@ export const KINDS = {
   past: {
     label: "הרצאה שעברה",
     icon: History,
-    chip: "bg-[#eef2f3] text-[#5d7378] border-[#d5e0e2]",
-    fill: "bg-[#e9eeef] text-[#5d7378]",
+    chip: "bg-[#eef2f3] text-[#51666b] border-[#d5e0e2]",
+    fill: "bg-[#e9eeef] text-[#51666b]",
     dot: "bg-[#8a9ca0]",
     bar: "border-r-[#a3b3b6]",
   },

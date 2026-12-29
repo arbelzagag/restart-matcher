@@ -35,7 +35,7 @@ function diffList(from, to) {
 
 const whenText = (iso) => {
   const d = new Date(iso);
-  return isNaN(d) ? "" : d.toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  return isNaN(d) ? "" : d.toLocaleString("he-IL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
 export default function LecturerChangesNotice({ lecturerId, onValuesChanged }) {

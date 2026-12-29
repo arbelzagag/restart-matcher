@@ -79,7 +79,7 @@ export function LecturesView({ lecturers, initialStatus }) {
 
   return (
     <div className="min-h-screen bg-board-page pb-10">
-      <div className="mx-auto max-w-[1100px] px-4 pt-4 lg:px-6 lg:pt-5">
+      <div className="mx-auto max-w-[1100px] px-5 pt-7 md:px-8 md:pt-8">
         <LecturesToolbar
           view={prefs.view}
           setView={setView}

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertCircle, ArrowDownUp, Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowDownUp, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination } from "@/components/Pagination";
 import { adminLecturesArchive } from "@/lib/lectures-fns";
 import { CLOSE_GROUPS, lossOptions } from "@/lib/close-reasons";
 import { DEFAULT_FILTERS } from "@/lib/lectures-prefs";
 import { cn } from "@/lib/utils";
+import { RowsSkeleton } from "@/components/Rows";
+import { Skeleton } from "@/components/ui/skeleton";
 import LecturesList from "./LecturesList";
 
 // גודל עמוד קבוע — 25 הרצאות. כל עמוד נטען מהשרת בנפרד (בלי מגבלת 500 ובלי לטעון את כל המאגר).
@@ -128,9 +130,7 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
 
       <p aria-live="polite" className="flex items-center gap-1.5 px-0.5 text-[13px] text-board-muted">
         {isLoading ? (
-          <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" /> טוען…
-          </>
+          <Skeleton className="my-1 h-3 w-16" />
         ) : isError ? (
           <>
             <AlertCircle className="h-3.5 w-3.5 text-signal-urgent" aria-hidden="true" /> לא הצלחנו לטעון את הרשימה.
@@ -142,12 +142,13 @@ export default function LecturesArchive({ tab, f, onChange, lecturerIds, nameOf,
           <>
             <span className="font-bold text-board-ink">{total}</span> {total === 1 ? noun.one : noun.many}
             {pageCount > 1 && ` · עמוד ${f.page} מתוך ${pageCount}`}
-            {isFetching && <Loader2 className="ms-1 h-3.5 w-3.5 animate-spin text-primary" aria-label="מעדכן" />}
           </>
         )}
       </p>
 
-      {!isLoading && !isError && total === 0 ? (
+      {isLoading ? (
+        <RowsSkeleton rows={8} size="lg" head={false} tail={1} />
+      ) : !isError && total === 0 ? (
         <div role="status" className="mx-auto mt-2 flex max-w-md flex-col items-center rounded-xl border border-board-line bg-card px-6 py-8 text-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-board-muted">
             <SearchX className="h-5 w-5" aria-hidden="true" />

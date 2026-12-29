@@ -1,5 +1,6 @@
 // מכולת עמוד אחידה לכל מסכי האפליקציה.
 // קובעת רוחב, padding, כותרת עמוד וריווח סקציות זהים בכל מקום.
+import PageHeader from "@/components/PageHeader";
 
 const WIDTHS = {
   narrow: "max-w-3xl",   // פרופיל, טפסים
@@ -7,20 +8,14 @@ const WIDTHS = {
   wide: "max-w-[1240px]",   // דשבורד עם טבלאות רחבות
 };
 
-export function PageShell({ title, subtitle, actions, width = "normal", headerAtEnd, children }) {
+export function PageShell({ title, count, subtitle, back, actions, width = "normal", children }) {
   const max = WIDTHS[width] || WIDTHS.normal;
   return (
+    <div className="page-cq">
     <div className={`mx-auto w-full ${max} px-5 py-7 md:px-8 md:py-8`}>
-      {(title || actions) && !headerAtEnd && (
-        <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            {title && <h1 className="text-[26px] font-bold leading-tight text-foreground">{title}</h1>}
-            {subtitle && <p className="mt-1.5 text-[15px] text-muted-foreground">{subtitle}</p>}
-          </div>
-          {actions && <div className="flex shrink-0 items-center gap-3">{actions}</div>}
-        </header>
-      )}
+      {(title || actions) && <PageHeader title={title} count={count} subtitle={subtitle} back={back} actions={actions} className="mb-5" />}
       {children}
+    </div>
     </div>
   );
 }

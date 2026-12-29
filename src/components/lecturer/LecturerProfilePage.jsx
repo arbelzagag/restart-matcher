@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2, Trash2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { CardSkeleton } from "@/components/Rows";
 import { base44 } from "@/api/base44Client";
 import { getMyLecturerSummary } from "@/lib/view-fns";
 import { useLecturerPhoto, saveLecturerPhoto } from "@/lib/lecturer-photo";
@@ -15,7 +16,7 @@ import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetails
 import { MyValues } from "@/components/lecturer/profile/MyValues";
 
 const TRIGGER =
-  "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
+  "rounded-none border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-1 text-[14.5px] font-medium text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none";
 
 export function LecturerProfilePage() {
   // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
@@ -127,13 +128,10 @@ export function LecturerProfilePage() {
       </div>
 
       {loading ? (
-        <div className="mt-6 flex items-center justify-center rounded-2xl border border-border bg-card p-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-          <span className="mr-2 text-sm">טוען את הפרטים שלך…</span>
-        </div>
+        <CardSkeleton lines={5} className="mt-6" />
       ) : (
         <Tabs defaultValue="personal" dir="rtl" className="mt-6">
-          <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+          <TabsList className="flex h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
             <TabsTrigger value="personal" className={TRIGGER}>
               פרטים אישיים
             </TabsTrigger>

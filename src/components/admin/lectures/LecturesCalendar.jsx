@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addMonths, endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from "date-fns";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import CalendarMonthHeader from "@/components/lecturer/calendar/CalendarMonthHeader";
 import CalendarGrid from "@/components/lecturer/calendar/CalendarGrid";
 import { adminLecturesRange } from "@/lib/lectures-fns";
 import { LECTURE_KINDS, byTime } from "@/lib/lectures";
 import { parseDate } from "@/lib/lecturer-format";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import LectureDayCell from "./LectureDayCell";
 import LectureDayPanel from "./LectureDayPanel";
 
@@ -59,9 +60,7 @@ export default function LecturesCalendar({ month, onMonthChange, status, lecture
         {/* סיכום החודש — מוכרז בכל מעבר חודש, כדי שגם מי שלא רואה את הרשת יידע מה יש בו. */}
         <p aria-live="polite" className="inline-flex items-center gap-1.5 text-[13px] text-board-muted">
           {isLoading ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" /> טוען את החודש…
-            </>
+            <Skeleton className="h-3 w-28" />
           ) : isError ? (
             <>
               <AlertCircle className="h-3.5 w-3.5 text-signal-urgent" aria-hidden="true" /> לא הצלחנו לטעון את החודש.

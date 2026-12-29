@@ -13,7 +13,6 @@ export function FeaturedLectureCard({ lecture }) {
   const onOpen = openLecture ? () => openLecture(lecture.id, lecture) : null;
   return (
     <LectureOpenable onOpen={onOpen} className="overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-sm">
-      <div className="h-1.5 w-full bg-primary" />
       <div className="p-6">
         <LectureCardHead item={lecture} size="lg">
           <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">ההרצאה הקרובה</span>

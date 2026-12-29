@@ -1,6 +1,6 @@
 import InquiryNumber from "@/components/admin/InquiryNumber";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Clock, Flag, MapPin, User, Users, Video } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Clock, Flag, MapPin, User, Users, Video } from "lucide-react";
 import SignalText from "@/components/SignalText";
 import { LECTURE_KINDS } from "@/lib/lectures";
 import { formatDateLong, parseDate } from "@/lib/lecturer-format";
@@ -15,12 +15,10 @@ const NONE = "טרם נקבע";
 // לא יצאה לפועל: הסיבה בעמודה קבועה, ולחיצה עליה מסננת לפיה; בשורת הפרטים — באיזה שלב נפלה. לצד הקישור (לא בתוכו: כפתור בתוך קישור אינו תקין)
 // כפתור ״החזרה״ (RestoreLectureButton).
 // from=lectures: כפתור החזרה בעמוד הפנייה מחזיר למסך ״הרצאות״, ולא ללוח הראשי.
-// המצב מוצג תמיד באייקון ובטקסט, לא בצבע בלבד; תוויות האייקונים קיימות לקורא מסך.
+// בלי תגית מצב: הלשונית כבר אומרת אותו, ותגית נשארת לחריג בלבד. תוויות האייקונים קיימות לקורא מסך.
 // l — מבנה ההרצאה מהשרת (lectureView ב-lectures.server.js).
 export default function LectureRow({ l, lecturerName, today, onOpen, reason, onReason }) {
   const fallen = l.kind === "cancelled";
-  const kind = LECTURE_KINDS[l.kind];
-  const BadgeIcon = kind.icon;
   const d = parseDate(l.day);
   const virtual = l.format === "virtual";
   const place = virtual ? "הרצאה מקוונת" : String(l.location || "").trim();
@@ -48,18 +46,12 @@ export default function LectureRow({ l, lecturerName, today, onOpen, reason, onR
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 truncate text-[15px] font-semibold leading-tight text-board-ink">{l.org || l.contact || "פנייה"}</span>
             <InquiryNumber number={l.number} className="shrink-0 text-[12.5px] font-semibold leading-none text-board-muted" />
-            {!fallen && (
-              <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold leading-none", kind.chip)}>
-                <BadgeIcon className="h-3 w-3" aria-hidden="true" />
-                {kind.label}
-              </span>
-            )}
             <ReturnedTag at={l.returnedAt} />
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[12.5px] text-board-muted">
             {fallen && <Meta icon={Flag} label="מתי נפלה">{l.fellAt ? `נפלה בשלב: ${l.fellAt}` : "ההרצאה לא התקיימה"}</Meta>}
             {(!fallen || l.lecturer) && <Meta icon={User} label="מרצה">{lecturerName || NONE}</Meta>}
-            {l.time && (
+            {fallen && l.time && (
               <Meta icon={Clock} label="שעה">
                 <span dir="ltr" className="tabular-nums">{l.time}</span>
               </Meta>
@@ -74,6 +66,12 @@ export default function LectureRow({ l, lecturerName, today, onOpen, reason, onR
             </SignalText>
           )}
         </span>
+        {!fallen && (
+          <span className="flex shrink-0 items-center gap-3 self-center text-board-muted">
+            {l.time && <span dir="ltr" className="text-[14px] tabular-nums"><span className="sr-only">שעה: </span>{l.time}</span>}
+            <ChevronLeft className="h-4 w-4 opacity-70" aria-hidden="true" />
+          </span>
+        )}
       </Link>
       {fallen && (
         <div className="flex w-[104px] shrink-0 items-center justify-center px-1.5 sm:w-[210px]">

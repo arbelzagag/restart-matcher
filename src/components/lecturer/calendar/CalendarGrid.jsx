@@ -15,7 +15,7 @@ export default function CalendarGrid({ month, byDate, today, selectedDate, highl
 
   return (
     <div>
-      <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[#7b8f93] md:gap-2">
+      <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-muted-foreground md:gap-2">
         {WEEKDAYS.map((w) => (
           <span key={w}>{w}</span>
         ))}

@@ -14,7 +14,7 @@ export const inDays = (n) => {
 };
 const DAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const dayName = (ymd) => DAYS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
-const ddmm = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+const dayText = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
 const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const QUICK = [
@@ -55,7 +55,7 @@ export default function ReminderButton({ value, onChange, trigger, compact = fal
             <button type="button" className="inline-flex items-center gap-1">
               <Bell className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{QUICK.find((q) => q.key === value.choice)?.label || "תזכורת"}</span>
-              <span dir="ltr" className="tabular-nums">{ddmm(when.date)} · {when.time}</span>
+              <span dir="ltr" className="tabular-nums">{dayText(when.date)} · {when.time}</span>
             </button>
           </PopoverTrigger>
           <button type="button" onClick={() => onChange({ ...value, choice: "none" })} aria-label="ביטול התזכורת" className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/10">
@@ -79,7 +79,7 @@ export default function ReminderButton({ value, onChange, trigger, compact = fal
                 <button key={q.key} type="button" role="menuitem" onClick={() => choose({ ...value, choice: q.key })}
                   className={cn("flex items-center justify-between gap-6 rounded-md px-2 py-1.5 text-[13px] hover:bg-accent", value.choice === q.key && "text-primary")}>
                   <span className="font-medium">{q.label}</span>
-                  <span className="text-[12px] text-muted-foreground">{dayName(d)} <span dir="ltr" className="tabular-nums">{ddmm(d)} · 09:00</span></span>
+                  <span className="text-[12px] text-muted-foreground">{dayName(d)} <span dir="ltr" className="tabular-nums">{dayText(d)} · 09:00</span></span>
                 </button>
               );
             })}

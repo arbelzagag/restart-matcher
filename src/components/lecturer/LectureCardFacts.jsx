@@ -30,7 +30,7 @@ export function FactRow({ icon: Icon, label, children }) {
     <div className="flex min-w-0 items-start gap-2 text-[14.5px] text-[#25383D]">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#00808f]" />
       <div className="min-w-0 flex-1">
-        <dt className="text-xs text-[#7b8f93]">{label}</dt>
+        <dt className="text-xs text-muted-foreground">{label}</dt>
         <dd className="m-0 break-words">{children}</dd>
       </div>
     </div>

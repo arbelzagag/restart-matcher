@@ -22,7 +22,7 @@ export default function CalendarDaySheet({ date, events, highlightId, onClose })
   // ״חזור״ בטלפון סוגר את חלונית היום (ולא יוצא מהעמוד).
   useBackToClose(open, onClose);
   const title = shown.date ? formatDateLong(shown.date) : "";
-  const description = shown.events.length ? `${shown.events.length} אירועים ביום הזה` : "אין הרצאות או פניות ביום הזה";
+  const description = shown.events.length === 1 ? "אירוע אחד ביום הזה" : shown.events.length ? `${shown.events.length} אירועים ביום הזה` : "אין הרצאות או פניות ביום הזה";
   const timeline = shown.date && <CalendarDayTimeline key={shown.date} events={shown.events} highlightId={highlightId} />;
 
   if (isMobile)

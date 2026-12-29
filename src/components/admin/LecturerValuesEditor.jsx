@@ -1,3 +1,4 @@
+import { LinesSkeleton } from "@/components/Rows";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Pencil } from "lucide-react";
@@ -46,7 +47,7 @@ export default function LecturerValuesEditor({ lecturerId, topics, onSaved }) {
   return (
     <div className="mt-6 max-w-md">
       {!options ? (
-        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <LinesSkeleton lines={2} />
       ) : (
         <>
           <MultiSelectDropdown id="lecturer-values" value={selected} items={options} onChange={setSelected} max={MAX_LECTURER_VALUES}

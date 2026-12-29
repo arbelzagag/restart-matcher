@@ -33,10 +33,11 @@ export function formatDate(value) {
   return `${day}/${month}/${d.getFullYear()}`;
 }
 
+// עם שם היום: ״יום שני, 18/01/2027״.
 export function formatDateLong(value) {
   const d = parseDate(value);
   if (!d) return "—";
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return `${WEEKDAYS[d.getDay()]}, ${formatDate(value)}`;
 }
 
 export function monthShort(value) {

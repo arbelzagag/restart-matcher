@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import { addMonths, format, startOfMonth } from "date-fns";
-import { parseDate } from "@/lib/lecturer-format";
+import { formatDateLong, parseDate } from "@/lib/lecturer-format";
 import CalendarMonthHeader from "@/components/lecturer/calendar/CalendarMonthHeader";
 import CalendarLegend from "@/components/lecturer/calendar/CalendarLegend";
 import CalendarGrid from "@/components/lecturer/calendar/CalendarGrid";
+import { CalendarDayList } from "@/components/lecturer/calendar/CalendarDayTimeline";
 import CalendarDaySheet from "@/components/lecturer/calendar/CalendarDaySheet";
 
 // לוח הרצאות חודשי — משמש גם כמסך מלא וגם בשכבה מתוך פנייה.
+// inline: היום שנבחר מוצג ליד הלוח, באותו חלון; אחרת הוא נפתח בחלונית צד.
 // focusDate: היום שנפתח ומודגש; highlightId: האירוע שממנו נפתח הלוח.
-export default function LectureCalendar({ events, focusDate, highlightId, wide = false, footer = null }) {
+export default function LectureCalendar({ events, focusDate, highlightId, inline = false, onOpenEvent }) {
   const today = format(new Date(), "yyyy-MM-dd");
   const [month, setMonth] = useState(() => startOfMonth(parseDate(focusDate) || new Date()));
   const [selected, setSelected] = useState(focusDate || today);
@@ -26,8 +28,8 @@ export default function LectureCalendar({ events, focusDate, highlightId, wide =
     setMonth(startOfMonth(parseDate(k)));
   };
 
-  return (
-    <div className="flex flex-col gap-4">
+  const calendar = (
+    <div className="flex min-w-0 flex-col gap-4">
       <CalendarMonthHeader
         month={month}
         onPrev={() => setMonth((m) => addMonths(m, -1))}
@@ -43,11 +45,27 @@ export default function LectureCalendar({ events, focusDate, highlightId, wide =
         highlightDate={focusDate}
         onSelect={(k) => {
           select(k);
-          setOpenDate(k);
+          if (!inline) setOpenDate(k);
         }}
       />
-      {footer}
-      <CalendarDaySheet date={openDate} events={byDate.get(openDate) || []} highlightId={highlightId} onClose={() => setOpenDate(null)} />
     </div>
+  );
+
+  if (inline)
+    return (
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_280px]">
+        {calendar}
+        <section aria-live="polite" className="min-w-0">
+          <h3 className="mb-3 text-[15px] font-bold text-foreground">{formatDateLong(selected)}</h3>
+          <CalendarDayList events={byDate.get(selected) || []} highlightId={highlightId} onOpen={onOpenEvent} />
+        </section>
+      </div>
+    );
+
+  return (
+    <>
+      {calendar}
+      <CalendarDaySheet date={openDate} events={byDate.get(openDate) || []} highlightId={highlightId} onClose={() => setOpenDate(null)} />
+    </>
   );
 }

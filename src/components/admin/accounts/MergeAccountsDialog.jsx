@@ -1,3 +1,4 @@
+import { LinesSkeleton } from "@/components/Rows";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -139,10 +140,7 @@ export function MergeAccountsDialog({ open, onClose, preselectedId }) {
         </DialogHeader>
 
         {loading && (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            <span className="mr-2 text-[15px] text-muted-foreground">טוען…</span>
-          </div>
+          <LinesSkeleton className="py-6" />
         )}
 
         {!loading && (

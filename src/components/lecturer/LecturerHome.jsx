@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarCheck, Loader2 } from "lucide-react";
+import { PageShell } from "@/components/PageShell";
+import { RowsSkeleton } from "@/components/Rows";
+import { formatDate } from "@/lib/lecturer-format";
 import { invitationErrorText } from "@/lib/invitation-errors";
-import { useLecturerProfile } from "@/lib/lecturer-record";
 import { AvailabilityRequestCard } from "@/components/lecturer/AvailabilityRequestCard";
 import { AnsweredRequestRow } from "@/components/lecturer/AnsweredRequestRow";
-import { RequestsHeader } from "@/components/lecturer/RequestsHeader";
+import RequestsSummary from "@/components/lecturer/RequestsSummary";
 import CollapsibleSection from "@/components/lecturer/CollapsibleSection";
 import AwaitingFilter from "@/components/lecturer/AwaitingFilter";
 import HistoryRow from "@/components/lecturer/HistoryRow";
-import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import FocusedRequest from "@/components/lecturer/FocusedRequest";
 import ClosureNotices from "@/components/lecturer/ClosureNotices";
@@ -23,17 +23,12 @@ import {
   dbStatusToAnswer,
 } from "@/lib/invitationService";
 
+// כרטיס שנענה יוצא מהרשימה; אין אנימציית כניסה.
 const ITEM = {
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, scale: 0.98 },
-  transition: { duration: 0.25, ease: "easeOut" },
+  transition: { duration: 0.2, ease: "easeOut" },
 };
-
-const SECTION = {
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
-};
+const scrollTo = (id) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
 export function LecturerHome({ focusId }) {
   const [dbInvitations, setDbInvitations] = useState([]);
@@ -41,8 +36,8 @@ export function LecturerHome({ focusId }) {
   const [responding, setResponding] = useState(false);
   const [awaitingFilter, setAwaitingFilter] = useState("all");
   const [calendarFocus, setCalendarFocus] = useState(null);
-  const photoUrl = useLecturerPhoto();
-  const { profile } = useLecturerProfile();
+  const [awaitingOpen, setAwaitingOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [notices, setNotices] = useState([]);
 
@@ -106,100 +101,66 @@ export function LecturerHome({ focusId }) {
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
 
+  const focusedPending = focused?.status === "pending" && !focused.outcome && !focused.locked;
+  const openPending = pending.filter((r) => !r.openDate).length > 0;
+  const awaitingNames = awaitingAssignment.slice(0, 2).map((r) => [r.org, r.date && formatDate(r.date)].filter(Boolean).join(", ")).filter(Boolean).join(" · ");
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#EEF4F4] px-5 py-8 md:px-10 md:py-10 lg:px-16">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-[#dcecee] to-[#EEF4F4]" />
+    <PageShell title="פניות אליי">
+      {!dbLoaded ? (
+        <RowsSkeleton rows={4} size="lg" head={false} tail={2} />
+      ) : (
+        <>
+          <RequestsSummary
+            pending={pending.length + (focusedPending ? 1 : 0)}
+            awaiting={awaitingAssignment.length}
+            onPending={() => scrollTo(focusedPending ? "request-focused" : "requests-pending")}
+            onAwaiting={() => { setAwaitingOpen(true); scrollTo("requests-awaiting"); }}
+          />
+          <ClosureNotices notices={notices} onDismiss={dismissNotice} />
+          {focused !== undefined && (
+            <div id="request-focused" className="mb-6 scroll-mt-20">
+              <FocusedRequest request={focused} onRespond={(p) => respond(focused, p)} onShowCalendar={() => setCalendarFocus(focused)} />
+            </div>
+          )}
 
-      <div className="relative mx-auto max-w-[1180px]">
-        <RequestsHeader
-          name={profile.name}
-          photoUrl={photoUrl}
-          pendingCount={pending.length}
-          awaitingCount={awaitingAssignment.length}
-        />
-
-        <div className="mx-auto max-w-[860px]">
-          <div>
-            <ClosureNotices notices={notices} onDismiss={dismissNotice} />
-            {!dbLoaded ? (
-              <div className="flex items-center justify-center py-20 text-[#5d7378]">
-                <Loader2 className="h-6 w-6 animate-spin text-[#00ACC1]" />
-                <span className="mr-3 text-[15px]">טוען פניות…</span>
-              </div>
-            ) : focused !== undefined && (
-              <div className="mb-11">
-                <FocusedRequest request={focused} onRespond={(p) => respond(focused, p)} onShowCalendar={() => setCalendarFocus(focused)} />
-              </div>
-            )}
-            {!dbLoaded ? null : allRequests.length === 0 ? (
-              <div className="mx-auto max-w-[420px] rounded-2xl border border-[#d5e2e4] bg-white px-8 py-16 text-center">
-                <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e0f4f7] text-[#00808f]">
-                  <CalendarCheck className="h-8 w-8" />
-                </span>
-                <p className="mt-6 text-2xl font-bold text-[#25383D]">אין פניות חדשות כרגע</p>
-                <p className="mt-2 text-[#5d7378]">נעדכן אותך כשתגיע פנייה חדשה</p>
-              </div>
-            ) : (
-              <>
-                {pending.length > 0 && (
-                  <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}>
-                  <CollapsibleSection title="ממתינות לאישור" count={pending.length} className="mb-11">
-                    <AnimatePresence initial={false} mode="popLayout">
-                      {pending.map((r, i) => (
-                        <motion.div key={r.id} layout {...ITEM}>
-                          <AvailabilityRequestCard
-                            request={r}
-                            primary={i === 0}
-                            onRespond={(p) => respond(r, p)}
-                            onShowCalendar={() => setCalendarFocus(r)}
-                          />
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-                  </CollapsibleSection>
+          {pending.length > 0 ? (
+            <section id="requests-pending" aria-label="ממתינות לזמינות" className="scroll-mt-20">
+              {openPending && <p className="mb-3 text-[13.5px] text-muted-foreground">אישור זמינות אינו שיבוץ סופי. ניר יעדכן אותך אם נבחרת להרצאה.</p>}
+              <AnimatePresence initial={false} mode="popLayout">
+                {pending.map((r) => (
+                  <motion.div key={r.id} layout {...ITEM}>
+                    <AvailabilityRequestCard request={r} onRespond={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
                   </motion.div>
-                )}
+                ))}
+              </AnimatePresence>
+            </section>
+          ) : !focused && (
+            <div className="rounded-xl border border-border bg-card px-6 py-10 text-center">
+              <p className="text-[16px] font-semibold text-foreground">אין פניות חדשות כרגע</p>
+              <p className="mt-1 text-[14px] text-muted-foreground">נעדכן אותך כשתגיע פנייה חדשה</p>
+            </div>
+          )}
 
-                {awaitingAssignment.length > 0 && (
-                  <motion.div {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.22 }}>
-                    <CollapsibleSection title="הרצאות מתוזמנות" count={awaitingAssignment.length} className="mb-11">
-                      <AwaitingFilter
-                        value={awaitingFilter}
-                        onChange={setAwaitingFilter}
-                        counts={{ all: awaitingAssignment.length, available: awaitingAvailable.length }}
-                      />
-                      {awaitingShown.length === 0 && (
-                        <p className="py-4 text-[15px] text-[#5d7378]">אין פניות שאישרת בהן זמינות</p>
-                      )}
-                      <AnimatePresence initial={false} mode="popLayout">
-                        {awaitingShown.map((r) => (
-                          <motion.div key={r.id} layout {...ITEM}>
-                            <AnsweredRequestRow request={r} answer={r.altDate ? { answer: "alternative", date: r.altDate, time: r.altTime, note: r.note } : dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-                    </CollapsibleSection>
-                  </motion.div>
-                )}
+          {awaitingAssignment.length > 0 && (
+            <CollapsibleSection id="requests-awaiting" title="ממתינות לשיבוץ" count={awaitingAssignment.length} summary={awaitingNames} open={awaitingOpen} onToggle={() => setAwaitingOpen((v) => !v)}>
+              <AwaitingFilter value={awaitingFilter} onChange={setAwaitingFilter} counts={{ all: awaitingAssignment.length, available: awaitingAvailable.length }} />
+              {awaitingShown.length === 0 && <p className="py-4 text-[15px] text-muted-foreground">אין פניות שאישרת בהן זמינות</p>}
+              {awaitingShown.map((r) => (
+                <AnsweredRequestRow key={r.id} request={r} answer={r.altDate ? { answer: "alternative", date: r.altDate, time: r.altTime, note: r.note } : dbStatusToAnswer(r.status) || {}} onChange={(p) => respond(r, p)} onShowCalendar={() => setCalendarFocus(r)} />
+              ))}
+            </CollapsibleSection>
+          )}
 
-                {history.length > 0 && (
-                  <motion.section {...SECTION} transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}>
-                    <CollapsibleSection title="היסטוריית פניות" count={history.length}>
-                      {history.map((r) => (
-                        <HistoryRow key={r.id} request={r} />
-                      ))}
-                    </CollapsibleSection>
-                  </motion.section>
-                )}
-              </>
-            )}
-          </div>
-
-        </div>
-      </div>
+          {history.length > 0 && (
+            <CollapsibleSection title="היסטוריית פניות" count={history.length} open={historyOpen} onToggle={() => setHistoryOpen((v) => !v)}>
+              {history.map((r) => <HistoryRow key={r.id} request={r} />)}
+            </CollapsibleSection>
+          )}
+        </>
+      )}
       <CalendarOverlay focus={calendarFocus} onClose={() => setCalendarFocus(null)} />
-    </div>
+    </PageShell>
   );
 }
 

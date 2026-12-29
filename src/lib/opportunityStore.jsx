@@ -1,11 +1,14 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { useRouterState } from "@tanstack/react-router";
+import AppLoading from "@/components/AppLoading";
 import { base44 } from "@/api/base44Client";
 import { adminLoadBoard, adminUpdateOpportunity } from "@/lib/view-fns";
 import { setLiveData } from "@/lib/live-data";
 
 const OpportunityStoreContext = createContext(null);
+// מסכים שמציגים בעצמם שורות טעינה (לא צריכים את נתוני הלוח כדי להופיע). בשאר — AppLoading: התפריט והכותרת מיד.
+const OWN_LOADING = /^\/(accounts(\/.*)?|lecturers|come-back)\/?$/;
 const FIELD_LABELS = { actual_attendees: "משתתפים בפועל" };
 
 // נתוני הלוח מגיעים מהשרת (Opportunity + Account + Contact + AvailabilityCheck), ומתרעננים בכל שינוי.
@@ -15,6 +18,7 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
   // שגיאה בטעינה הראשונה — מוצגת במפורש, כדי שלא תתפרש כ״אין פניות״.
   const [loadError, setLoadError] = useState(false);
   const timer = useRef(null);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const reload = useCallback(async () => {
     const data = await adminLoadBoard();
@@ -58,15 +62,6 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     return res;
   }, [reload]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        <span className="mr-3 text-[15px]">טוען נתונים…</span>
-      </div>
-    );
-  }
-
   if (loadError) {
     return (
       <div role="alert" className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
@@ -77,7 +72,10 @@ export function OpportunityStoreProvider({ isAdmin, children }) {
     );
   }
 
-  const value = { ...board, updateOpportunity, reload };
+  const value = { ...board, loading, updateOpportunity, reload };
+  if (loading && !OWN_LOADING.test(pathname)) {
+    return <OpportunityStoreContext.Provider value={value}><AppLoading pathname={pathname} /></OpportunityStoreContext.Provider>;
+  }
   return <OpportunityStoreContext.Provider value={value}>{children}</OpportunityStoreContext.Provider>;
 }
 

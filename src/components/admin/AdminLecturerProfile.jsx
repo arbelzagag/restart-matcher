@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
-import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
+import { Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { BackButton } from "@/components/PageHeader";
+import { PageShell } from "@/components/PageShell";
+import { CardSkeleton } from "@/components/Rows";
 import { useServerFn } from "@tanstack/react-start";
 import { lecturerById } from "@/lib/live-data";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
@@ -24,7 +26,6 @@ const BACK_LABELS = [["/inquiries", "חזרה לפנייה"], ["/accounts", "ח�
 const backLabel = (from) => (BACK_LABELS.find(([p]) => from.startsWith(p)) || [null, from === "/" ? "חזרה ללוח" : "חזרה"])[1];
 
 export function AdminLecturerProfile({ lecturerId, from }) {
-  const router = useRouter();
   // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
@@ -84,44 +85,19 @@ export function AdminLecturerProfile({ lecturerId, from }) {
   const photoUrl = useSignedPhoto(record?.profile_media_url || sample?.profile_media_url || "");
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-6 py-8 md:px-8 md:py-10">
-      {/* פס עליון — כותרת ופעולות */}
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-tight text-foreground">{displayName}</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {record && !editing && (
-            <button onClick={() => setEditing(true)} className="btn-secondary">
-              <Pencil className="h-4 w-4" /> עריכה
-            </button>
-          )}
-          {from ? (
-            // חזרה לעמוד שממנו הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד); בלי היסטוריה — מעבר לעמוד עצמו.
-            <Link
-              to={from}
-              onClick={(e) => {
-                if (!router.history.canGoBack()) return;
-                e.preventDefault();
-                router.history.back();
-              }}
-              className="btn-ghost"
-            >
-              <ArrowRight className="h-4 w-4" /> {backLabel(from)}
-            </Link>
-          ) : (
-            <Link to="/lecturers" className="btn-ghost">
-              <ArrowRight className="h-4 w-4" /> חזרה למאגר
-            </Link>
-          )}
-        </div>
-      </div>
-
+    <PageShell
+      title={displayName}
+      back={<BackButton from={from} to="/lecturers" label={from ? backLabel(from) : "חזרה למאגר"} />}
+      actions={record && !editing && (
+        <button type="button" onClick={() => setEditing(true)} className="btn-ghost">
+          <Pencil className="h-4 w-4" aria-hidden="true" /> עריכה
+        </button>
+      )}
+    >
       {loading ? (
-        <div className="lp-card flex items-center justify-center gap-3 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <span className="text-sm">טוען פרטים…</span>
+        <div className="space-y-4">
+          <CardSkeleton lines={2} />
+          <div className="grid gap-4 md:grid-cols-2"><CardSkeleton /><CardSkeleton /></div>
         </div>
       ) : editing ? (
         <LecturerProfileEdit
@@ -209,7 +185,7 @@ export function AdminLecturerProfile({ lecturerId, from }) {
           </button>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }
 

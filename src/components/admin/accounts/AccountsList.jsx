@@ -1,16 +1,18 @@
-// מאגר לקוחות — רשימת כרטיסים עם סיכום, מסנני פעילות, חיפוש וכפתור לקוח חדש.
+// לקוחות — טבלת שורות עם חיפוש, סינון ומיון.
 import { useState, useEffect, useMemo } from "react";
-import { UserPlus, Loader2 } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import AccountFilters from "./AccountFilters";
 import { optionsOf } from "@/lib/enum-labels";
 import { base44 } from "@/api/base44Client";
 import { PageShell } from "@/components/PageShell";
-import { AccountCard } from "./AccountCard";
+import { Rows, RowsSkeleton } from "@/components/Rows";
+import AccountRow, { ACCOUNT_COLS, ACCOUNT_HEAD } from "./AccountRow";
 import { NewAccountDialog } from "./NewAccountDialog";
 import { Pagination } from "@/components/Pagination";
 import { boardOf } from "@/lib/board";
 import { textMatch } from "@/lib/text-match";
 import { STAGES } from "@/lib/stages";
+import { nowIL } from "@/lib/il-time";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 // כל מסנן = רשימת ערכים שנבחרו (או בתוך אותו מאפיין, וגם בין מאפיינים). ריק = הכול.
@@ -21,6 +23,8 @@ const ENUM_FILTERS = [
   { key: "industry", label: "תעשייה" },
 ];
 const fieldMatch = (a, key, v) => (Array.isArray(a[key]) ? a[key].includes(v) : a[key] === v);
+
+const NO_STATS = { active: 0, completed: 0 };
 
 export function AccountsList() {
   const [accounts, setAccounts] = useState([]);
@@ -71,7 +75,7 @@ export function AccountsList() {
     return opps.filter((o) => o.account_id && accIds.has(o.account_id));
   }, [opps, accounts]);
 
-  // סטטיסטיקות הזדמנויות לפי account_id
+  // מספרי הפניות לפי account_id
   const statsByAccount = useMemo(() => {
     const m = {};
     validOpps.forEach((o) => {
@@ -92,7 +96,7 @@ export function AccountsList() {
     return m;
   }, [validOpps]);
 
-  // פעילות אחרונה — העדכון האחרון בהזדמנויות הלקוח, או בלקוח עצמו.
+  // פעילות אחרונה — העדכון האחרון בפניות הלקוח, או בלקוח עצמו.
   const lastActivityByAccount = useMemo(() => {
     const m = {};
     accounts.forEach((a) => { m[a.id] = a.updated_date || a.created_date || ""; });
@@ -103,7 +107,7 @@ export function AccountsList() {
     return m;
   }, [accounts, validOpps]);
 
-  // תווית השלב לכרטיס — השלב המתקדם ביותר מבין ההזדמנויות הפעילות
+  // תווית השלב לכרטיס — השלב המתקדם ביותר מבין הפניות הפעילות
   const stageInfoByAccount = useMemo(() => {
     const m = {};
     for (const [accId, stats] of Object.entries(statsByAccount)) {
@@ -121,18 +125,17 @@ export function AccountsList() {
     return m;
   }, [statsByAccount]);
 
-  // סיכום כללי
-  const summary = useMemo(() => {
-    const total = validOpps.length;
-    let active = 0, completed = 0, cancelled = 0;
+  // ההרצאה הבאה של כל לקוח — הרצאה משובצת, מהיום והלאה (כמו ״ההרצאה הבאה״ בלוח הראשי).
+  const nextByAccount = useMemo(() => {
+    const today = nowIL().slice(0, 10);
+    const m = {};
     validOpps.forEach((o) => {
-      const { boardState } = boardOf(o);
-      if (boardState === "open") active++;
-      else if (boardState === "done") completed++;
-      else if (boardState === "closed") cancelled++;
+      if (boardOf(o).stage !== "אושרה" || !o.assigned_lecturer_id) return;
+      const day = String(o.confirmed_datetime || o.requested_date || "").slice(0, 10);
+      if (day >= today && (!m[o.account_id] || day < m[o.account_id])) m[o.account_id] = day;
     });
-    return { accounts: accounts.length, total, active, completed, cancelled };
-  }, [validOpps, accounts]);
+    return m;
+  }, [validOpps]);
 
   // התאמת לקוח לערך במסנן אחד.
   const matchOne = (a, key, v) => {
@@ -153,7 +156,7 @@ export function AccountsList() {
   // קבוצות הסינון — הספירה לכל אפשרות לפי הסינון הנוכחי (שאר המסננים + חיפוש).
   const groups = useMemo(() => {
     const base = [
-      { key: "activity", label: "פעילות", options: [{ value: "active", label: "עם הזדמנות פעילה" }, { value: "inactive", label: "ללא פעילות" }] },
+      { key: "activity", label: "פעילות", options: [{ value: "active", label: "עם פנייה פעילה" }, { value: "inactive", label: "ללא פעילות" }] },
       { key: "stage", label: "שלב", options: STAGES.map((s) => ({ value: s.status, label: s.label })) },
       ...ENUM_FILTERS.map((f) => ({ ...f, options: optionsOf(f.key) })),
     ];
@@ -195,24 +198,14 @@ export function AccountsList() {
   const safePage = Math.min(page, pageCount);
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  const subtitle = `${summary.accounts} לקוחות · ${summary.total} הזדמנויות: ${summary.active} פעילות, ${summary.completed} התקיימו, ${summary.cancelled} בוטלו`;
-
-
   return (
     <PageShell
       title="לקוחות"
-      subtitle={subtitle}
-      width="wide"
+      count={loading ? null : accounts.length}
       actions={
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setNewOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ background: "#365866" }}
-          >
-            <UserPlus className="h-4 w-4" /> לקוח חדש
-          </button>
-        </div>
+        <button type="button" onClick={() => setNewOpen(true)} className="btn-primary">
+          <UserPlus className="h-4 w-4" aria-hidden="true" /> לקוח חדש
+        </button>
       }
     >
       <AccountFilters
@@ -229,28 +222,17 @@ export function AccountsList() {
         total={accounts.length}
       />
 
-      {/* רשימת כרטיסים */}
       {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <span className="mr-2 text-[15px] text-muted-foreground">טוען…</span>
-        </div>
+        <RowsSkeleton rows={10} tail={3} />
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border py-16 text-center">
           <p className="text-[16px] font-semibold text-foreground">לא נמצאו לקוחות מתאימים</p>
           <p className="mt-1 text-[14px] text-muted-foreground">אפשר לשנות את הסינון או לנקות אותו</p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {paged.map((a) => (
-            <AccountCard
-              key={a.id}
-              account={a}
-              stats={statsByAccount[a.id] || { active: 0, completed: 0, cancelled: 0, total: 0 }}
-              lastActivity={lastActivityByAccount[a.id]}
-            />
-          ))}
-        </div>
+        <Rows label="לקוחות" cols={ACCOUNT_COLS} head={ACCOUNT_HEAD}>
+          {paged.map((a) => <AccountRow key={a.id} account={a} stats={statsByAccount[a.id] || NO_STATS} next={nextByAccount[a.id]} />)}
+        </Rows>
       )}
 
       <Pagination

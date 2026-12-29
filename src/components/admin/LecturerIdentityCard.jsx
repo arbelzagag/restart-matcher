@@ -10,7 +10,7 @@ const DOT = {
   inactive: { bg: "#94a3a5", ring: "#e9eeee" },
 };
 
-// כרטיס זהות קומפקטי בעמוד המרצה — תמונה וסטטוס מתחתיה, שם ושורת פרטים, ערכים, ופעולות קשר משמאל.
+// כרטיס זהות קומפקטי בעמוד המרצה — תמונה וסטטוס מתחתיה, שורת פרטים (השם בכותרת העמוד), ערכים, ופעולות קשר משמאל.
 export default function LecturerIdentityCard({ name, stage, lecturesDone, phone, email, photoUrl, children }) {
   const phoneText = formatIlPhone(phone);
   const meta = [`${lecturesDone} הרצאות`, phoneText, email].filter(Boolean);
@@ -28,8 +28,7 @@ export default function LecturerIdentityCard({ name, stage, lecturesDone, phone,
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[22px] font-bold leading-tight text-foreground">{name}</h2>
-          <p className="mt-1 truncate text-[14px] text-muted-foreground">
+          <p className="truncate text-[14.5px] text-foreground">
             {meta.map((m, i) => (
               <span key={i}>
                 {i > 0 && <span className="mx-2 opacity-50">·</span>}
