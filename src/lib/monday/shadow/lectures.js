@@ -108,7 +108,7 @@ export const LECTURES_SPEC = {
     }),
     // המועד המאושר. בלי מועד מאושר (הרצאה ששוחזרה ועוד לא שובצה) — המועד המבוקש (החלטת רפאל, 27.12).
     dateField("confirmed_datetime", "תאריך ושעה", C.datetime,
-      (o) => base44Instant(o.confirmed_datetime) || base44DateTime(o.requested_date, o.requested_time), { direction: "to_monday" }),
+      (o) => base44Instant(o.confirmed_datetime) || base44DateTime(o.requested_date, o.requested_time), { direction: "to_monday", clearMonday: true }),
     // בדחיפה: הפריט בבורד המרצים שעמודת base44 שלו מצביעה על המרצה המשובץ (לפי מזהה, לא לפי שם).
     // clearMonday: מרצה ששוחרר (שחזור, שחרור שיבוץ) נמחק גם מהפריט — רק כשהערך ב-Monday הוא מה שהסנכרון ראה (החלטת רפאל, 27.12).
     relationField("assigned_lecturer", "מרצה (Duplicate of רשימת מרצים)", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id, ctx), {
@@ -116,7 +116,8 @@ export const LECTURES_SPEC = {
       pushValue: (o) => o.assigned_lecturer_id || null,
       clearMonday: true,
     }),
-    textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday" }),
+    // clearMonday (החלטה 21): שדות של ההרצאה עצמה. נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן.
+    textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday", clearMonday: true }),
     relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
       relationBoard: "customers",
       pushValue: (o) => o.account_id || null,
@@ -124,14 +125,14 @@ export const LECTURES_SPEC = {
     textField("requester_name", "איש קשר", C.contactName, contactName, { direction: "to_monday" }),
     phoneField("requester_phone", "מספר איש קשר", C.phone, contactPhone, { direction: "to_monday" }),
     emailField("requester_email", "מייל איש קשר", C.email, contactEmail, { direction: "to_monday" }),
-    textField("audience_description", "קהל היעד", C.audience, (o) => o.audience_description, { direction: "to_monday" }),
+    textField("audience_description", "קהל היעד", C.audience, (o) => o.audience_description, { direction: "to_monday", clearMonday: true }),
     boolField("invitation_sent", "האם נשלח זימון", C.invitation, (o) => o.invitation_sent, "v", null, { direction: "to_monday" }),
     boolField("is_accessible", "נגישות", C.accessible, (o) => o.is_accessible, "נגיש", "לא נגיש", { direction: "to_monday" }),
     boolField("is_volunteer", "הרצאה בהתנדבות", C.volunteer, (o) => o.is_volunteer, "בהתנדבות", "בתשלום", { direction: "to_monday", nullAs: false }),
-    numberField("quoted_amount", "עלות הרצאה", C.price, (o) => o.quoted_amount, { direction: "to_monday" }),
-    numberField("lecturer_fee", "שכר מרצה", C.fee, (o) => o.lecturer_fee, { direction: "to_monday" }),
-    numberField("actual_attendees", "כמות משתתפים", C.attendees, (o) => o.actual_attendees),
-    enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { direction: "to_monday" }),
+    numberField("quoted_amount", "עלות הרצאה", C.price, (o) => o.quoted_amount, { direction: "to_monday", clearMonday: true }),
+    numberField("lecturer_fee", "שכר מרצה", C.fee, (o) => o.lecturer_fee, { direction: "to_monday", clearMonday: true }),
+    numberField("actual_attendees", "כמות משתתפים", C.attendees, (o) => o.actual_attendees, { clearMonday: true }),
+    enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { direction: "to_monday", clearMonday: true }),
     // "פרויקט": פריט ש-Base44 יוצר מקבל "עצמאי ריסטארט". בפריט קיים לא מושווה.
     statusField("project", "פרויקט", C.project, () => ["עצמאי ריסטארט"], {
       direction: "create_only",

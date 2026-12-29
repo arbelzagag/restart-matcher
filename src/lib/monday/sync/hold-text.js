@@ -2,8 +2,8 @@
 // משמש את התצוגה המקדימה בכרטיס הסנכרון ואת כפתור הסנכרון שבראש המסכים.
 export const HOLD_TEXT = {
   both_changed: "השתנה בשני הצדדים מאז הסנכרון האחרון",
-  monday_cleared: "נמחק ב-Monday (מחיקה לא עוברת בשלב הזה)",
-  base44_cleared: "נמחק ב-Base44 (מחיקה לא עוברת בשלב הזה)",
+  monday_cleared: "נמחק ב-Monday (מחיקה ב-Monday לא עוברת ל-Base44)",
+  base44_cleared: "נמחק ב-Base44, והערך ב-Monday לא נמחק (השתנה שם, או שהשדה לא נמחק ב-Monday)",
   no_memory: "שונה בשני הצדדים, ואין זיכרון של הסנכרון הקודם",
   memory_unavailable: "שונה בשני הצדדים, וזיכרון הסנכרון לא זמין",
   not_pullable: "השתנה ב-Monday, והשדה עוד לא נמשך ל-Base44",

@@ -4,11 +4,15 @@
 //   שני הצדדים (both)        — לפי הזיכרון: השתנה רק ב-Monday ← נמשך ל-Base44; השתנה רק ב-Base44 ← נדחף ל-Monday;
 //                               השתנה בשניהם, או אין זיכרון לשדה ושני הצדדים מלאים ← הצד שבכלל ההתנגשות מכריע (ברירת מחדל: Base44).
 //                               זיכרון לא זמין (תקלה) ← רק ממלאים צד ריק, ושדה מלא ושונה מוחזק.
-//   התרוקן בצד אחד           — מוחזק (מחיקה לא עוברת בשלב הזה).
+//   התרוקן בצד אחד           — מוחזק. חריג (שלב 2, כלל 3, החלטה 21): שדה עם clearMonday שהתרוקן ב-Base44 נמחק גם ב-Monday,
+//                               רק כשהערך ב-Monday הוא מה שהסנכרון ראה (לא השתנה מאז). התרוקן ב-Monday ← הערך של Base44 חוזר (revert).
 //   חריג: שדה Base44 קובע עם clearMonday (המרצה בבורד ההרצאות) — כשהתרוקן ב-Base44, נמחק גם ב-Monday, אבל רק כשהערך
 //   ב-Monday הוא עדיין מה שהסנכרון ראה בפעם האחרונה (לפי הזיכרון). ערך ש-Monday שינה, או בלי זיכרון — מוחזק כמו קודם.
 //   חריג: שדה Base44 קובע עם enforce (פרטי הבנק) — Monday תמיד כמו Base44: ערך שונה נדרס, וריק ב-Base44 נמחק
 //   ב-Monday (גם אם נערך שם). בלי זיכרון: ההשוואה היא של התוכן בשני הצדדים (טביעות, בשרת בלבד).
+// החלטה 4 (שלב 2, כלל 2): עריכה ב-Monday ש-Base44 לא מקבל (revert, מההגדרות) — הערך של Base44 נכתב חזרה ל-Monday
+//   ונחשב "מסונכרן": ערך לא תקין ב-Monday, תווית בלי ערך ב-Base44, סוג ערך שלא נקרא, וערך שכללי Base44 דוחים.
+//   רק כשיש ערך ב-Base44. בלעדיו — מוחזק כמו קודם.
 // העברת קבוצה (groups, לבורד עם moveByStatus): פריט מקושר שהקבוצה שלו לא תואמת את הסטטוס עובר לקבוצה של הסטטוס.
 //   נרשם כ"דחיפה" של השדה GROUP_FIELD. רק בין הקבוצות שבהגדרות; פריט בקבוצה אחרת לא זז.
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
@@ -17,6 +21,7 @@ import { blank } from "@/lib/monday/shadow/values";
 import { signature } from "@/lib/monday/push/plan";
 import { fieldValue } from "@/lib/monday/push/values";
 import { enumKeyOf } from "@/lib/monday/pull/plan";
+import { MONDAY_SYNC } from "@/lib/monday/sync/config";
 
 // ערך ← צורה קבועה (רשימה ממוינת, מפתחות ממוינים), ואז טביעה של 6 תווים. ריק ← "".
 const canon = (v) => {
@@ -182,7 +187,8 @@ const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.
 // התוכנית. report: דוח הצל (לזוגות המקושרים); items/records: המקור שהדוח נבנה ממנו; memory: Map מ-decodeMemory, או null אם אין זיכרון זמין.
 // conflict: מי מכריע בהתנגשות — "base44" (ברירת המחדל) או "monday". מההגדרות (sync/config).
 // groups: העברת קבוצות לפי סטטוס (groupMoves ב-push/config), או null.
-export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null }) {
+// revert: הסיבות שבהן עריכה ב-Monday מוחזרת לערך של Base44 (החלטה 4). מההגדרות (sync/config).
+export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null, revert = new Set(target.revert || MONDAY_SYNC.revert || []) }) {
   const itemById = new Map((items || []).map((i) => [String(i.id), i]));
   const titleOf = new Map((items || []).filter((i) => i.group?.id != null).map((i) => [String(i.group.id), i.group.title || String(i.group.id)]));
   const recById = new Map((records || []).map((r) => [String(r.id), r]));
@@ -219,21 +225,28 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         else if (invalidForMonday(f, record, ctx)) hold.push({ ...out, reason: "base44_invalid" });
         else push.push({ ...out, ...extra });
       };
+      // החלטה 4: ערך ש-Base44 לא מקבל — הערך של Base44 חוזר ל-Monday (כשיש כזה). אחרת — מוחזק.
+      const canRevert = (reason) => !bBlank && revert.has(reason) && f.push !== false;
+      const rejectedEdit = (reason) => (canRevert(reason) ? toMonday({ reverted: reason }) : hold.push({ ...out, reason }));
       const toBase44 = (extra = {}) => {
         const def = target.pull?.[f.field];
         const v = def ? syncPullValue(def, s.monday.value) : { skip: "not_pullable" };
-        if (v.skip) return hold.push({ ...out, reason: v.skip });
+        if (v.skip) return rejectedEdit(v.skip);
         // כתובת בטקסט כשיש לפנייה קואורדינטות: הן היו נשארות של הכתובת הקודמת. מוחזק עד שיש בחירת כתובת עם מיקום.
         if (def.unlessCoords && hasCoords(record)) return hold.push({ ...out, reason: "has_coordinates" });
         const dest = destOf(def, target, record, r.base44Id, ctx);
         if (dest.reason) return hold.push({ ...out, reason: dest.reason });
         const data = v.data && dest.field === def.field ? v.data : { [dest.field]: v.value };
-        pull.push({ ...out, ...extra, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data });
+        // revertible: אם כללי Base44 ידחו את הערך (בבדיקה היבשה) — אפשר להחזיר את הערך של Base44 ל-Monday (holdRejected).
+        const revertible = canRevert("base44_rule") && !invalidForMonday(f, record, ctx);
+        pull.push({ ...out, ...extra, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data, ...(revertible ? { revertible } : {}) });
       };
       if (f.direction === "create_only") continue;
       // ערך לא תקין ב-Monday (למשל טלפון) נקרא כריק: לא נחשב מחיקה ולא נדרס — מוחזק עד שמתקנים.
+      // החלטה 4: כשהערך ב-Monday לא נקרא בכלל (לא תקין, תווית לא מוכרת) והוא מלא ב-Base44 — מוחזר.
       if (s.monday.problems?.length && f.direction !== "to_monday") {
-        hold.push({ ...out, reason: "monday_invalid" });
+        if (mBlank) rejectedEdit("monday_invalid");
+        else hold.push({ ...out, reason: "monday_invalid" });
         continue;
       }
       if (f.direction === "undecided") {
@@ -252,7 +265,7 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       // התנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): הצד שבכלל (conflict) מכריע, וערכו עובר לצד השני.
       // ערך ריק בצד המכריע לא מוחק — מוחזק (מחיקה לא עוברת בשלב הזה).
       const resolve = (why) => {
-        if (conflict === "monday") return mBlank ? hold.push({ ...out, reason: "monday_cleared" }) : toBase44({ conflict: why });
+        if (conflict === "monday") return mBlank ? rejectedEdit("monday_cleared") : toBase44({ conflict: why });
         return bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday({ conflict: why });
       };
       const snap = known?.[f.field];
@@ -267,8 +280,9 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       const mChanged = fingerprint(s.monday.value) !== snap[0];
       const bChanged = fingerprint(s.base44.value) !== snap[1];
       if (mChanged && bChanged) resolve("both_changed");
-      else if (mChanged) mBlank ? hold.push({ ...out, reason: "monday_cleared" }) : toBase44();
-      else if (bChanged) bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday();
+      else if (mChanged) mBlank ? rejectedEdit("monday_cleared") : toBase44();
+      // התרוקן ב-Base44, וב-Monday עדיין הערך שסונכרן: נמחק גם ב-Monday (clearMonday). אחרת — מוחזק.
+      else if (bChanged) bBlank ? (f.clearMonday ? toMonday({ clear: true }) : hold.push({ ...out, reason: "base44_cleared" })) : toMonday();
       else resolve("no_memory");
     }
     const move = groups ? groupMove(groups, item, list, push, titleOf) : null;
@@ -309,17 +323,24 @@ export function pushOnly(plan) {
   return finishPlan(rows, plan.states, plan.summary.notLinked);
 }
 
-// כתיבות שהבדיקה היבשה ב-Base44 דחתה (כללי הישות, למשל "משתתפים בפועל רק אחרי שההרצאה התקיימה"):
-// השדות האלה עוברים ל"מוחזק", עם ההודעה, ולא נוסים בסנכרון. rejected: Map("ישות:מזהה" ← הודעה).
+// כתיבות שהבדיקה היבשה ב-Base44 דחתה (כללי הישות, למשל "משתתפים בפועל רק אחרי שההרצאה התקיימה"). rejected: Map("ישות:מזהה" ← הודעה).
+// החלטה 4: שדה שאפשר להחזיר (revertible) — הערך של Base44 נכתב חזרה ל-Monday. רק כשזה השדה היחיד שנכתב לאותה רשומה,
+// כי הדחייה היא של כל הכתיבה לרשומה, ואסור להחזיר שינוי תקין שנכתב יחד איתו. אחרת — מוחזק, עם ההודעה, ולא ננסה בסנכרון.
 export function holdRejected(plan, rejected) {
   if (!rejected?.size) return plan;
+  const keyOf = (p) => `${p.entity}:${p.id}`;
+  const perTarget = new Map();
+  for (const row of plan.rows) for (const p of row.pull) perTarget.set(keyOf(p), (perTarget.get(keyOf(p)) || 0) + 1);
   const rows = plan.rows.map((row) => {
-    const bad = row.pull.filter((p) => rejected.has(`${p.entity}:${p.id}`));
+    const bad = row.pull.filter((p) => rejected.has(keyOf(p)));
     if (!bad.length) return row;
+    const back = bad.filter((p) => p.revertible && perTarget.get(keyOf(p)) === 1);
+    const held = bad.filter((p) => !back.includes(p));
     return {
       ...row,
-      pull: row.pull.filter((p) => !rejected.has(`${p.entity}:${p.id}`)),
-      hold: [...row.hold, ...bad.map(({ field, label, monday, base44, entity, id }) => ({ field, label, monday, base44, reason: "base44_rule", message: rejected.get(`${entity}:${id}`) }))],
+      pull: row.pull.filter((p) => !rejected.has(keyOf(p))),
+      push: [...row.push, ...back.map(({ field, label, monday, base44, entity, id }) => ({ field, label, monday, base44, reverted: "base44_rule", message: rejected.get(`${entity}:${id}`) }))],
+      hold: [...row.hold, ...held.map(({ field, label, monday, base44, entity, id }) => ({ field, label, monday, base44, reason: "base44_rule", message: rejected.get(`${entity}:${id}`) }))],
     };
   });
   return finishPlan(rows, plan.states, plan.summary.notLinked);

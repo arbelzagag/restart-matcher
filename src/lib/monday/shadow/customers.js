@@ -54,7 +54,9 @@ export const CUSTOMERS_SPEC = {
   nameOf: (a) => a.account_name,
   fields: [
     nameField("account_name", "שם", (a) => a.account_name),
+    // clearMonday (החלטה 21): שדות של הלקוח עצמו. נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן.
     textField("registration_number", "ח.פ", C.registration, (a) => a.registration_number, {
+      clearMonday: true,
       same: (x, y) => registrationKey(x) === registrationKey(y),
     }),
     // החלטה 6 (שלב 2): "פרטי / חברה" ו"תחום עיסוק" — Base44 קובע, עריכה ב-Monday מוחזרת.
@@ -65,7 +67,7 @@ export const CUSTOMERS_SPEC = {
     }),
     // תוויות נוספות ב-Monday (שאין להן ערך ב-Base44) מותרות, ולא נחשבות הבדל.
     multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY, { direction: "to_monday" }),
-    textField("address", "כתובת", C.address, (a) => a.address),
+    textField("address", "כתובת", C.address, (a) => a.address, { clearMonday: true }),
     textField("contact_name", "שם מלא (איש קשר ראשי)", C.contactName, (a, ctx) => primaryOf(a, ctx)?.full_name),
     phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone || a.phone),
     emailField("contact_email", "מייל", C.email, (a, ctx) => primaryOf(a, ctx)?.email || a.email),

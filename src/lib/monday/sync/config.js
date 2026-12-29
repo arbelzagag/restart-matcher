@@ -11,7 +11,8 @@
 //   split: "date_time" + timeField — תאריך ושעה ב-Monday ← שדה תאריך ושדה שעה.
 //   unlessCoords — לא נמשך לפנייה שיש לה קואורדינטות (הן היו נשארות של הכתובת הקודמת).
 // ערך לא תקין (למשל טלפון) לא עובר בשום כיוון: מוחזק עד שמתקנים אותו.
-// מחיקה לא עוברת בשום כיוון בשלב הזה: שדה שהתרוקן בצד אחד מוחזק להחלטה.
+// מחיקה (החלטה 21): מחיקה ב-Base44 מוחקת גם ב-Monday — רק בשדות עם clearMonday (שדות של הרשומה עצמה), ורק ערך שסונכרן.
+// מחיקה ב-Monday לא עוברת ל-Base44: הערך של Base44 נכתב חזרה (revert).
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
 
@@ -20,6 +21,11 @@ export const MONDAY_SYNC = {
   // הוחלט 24.12: Base44, כי העבודה השוטפת נעשית בו. אפשר לקבוע אחרת לבורד מסוים (conflict בבורד).
   // "monday": ערך מ-Monday נכתב רק בשדות שיש להם pull, ורק אם Base44 מקבל אותו. אחרת — מוחזק.
   conflict: "base44",
+  // החלטה 4 (שלב 2, כלל 2): עריכה ב-Monday ש-Base44 לא מקבל — הערך של Base44 נכתב חזרה ל-Monday (כשיש כזה), ולא מוחזקת.
+  // monday_invalid: ערך שלא נקרא (טלפון לא תקין, תווית לא מוכרת). label_unknown: תווית בלי ערך ב-Base44.
+  // unsupported: סוג ערך שלא נקרא. base44_rule: כללי Base44 דוחים (בבדיקה היבשה). אפשר לקבוע אחרת לבורד (revert בבורד).
+  // monday_cleared (החלטה 21): מחיקה ב-Monday לא עוברת ל-Base44 — הערך של Base44 נכתב חזרה.
+  revert: ["monday_invalid", "label_unknown", "unsupported", "base44_rule", "monday_cleared"],
   // גודל מקסימלי לחלק של זיכרון (שורה בטבלה). ב-24.12 נשמרו 16,899 תווים, ו-35,537 נדחו ("exceeds the maximum allowed size").
   memoryPartChars: 12000,
   timeBudgetMs: 20000,

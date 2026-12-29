@@ -135,6 +135,8 @@ export const SALES_SPEC = {
   nameOf: (o) => o.opportunity_title,
   // שלב 2 (29.12): שדות שיש להם לוגיקה ב-Base44 (ששת השדות) והשדות של החלטה 6 — Base44 קובע (to_monday).
   // שינוי שלהם ב-Monday לא נמשך, ומוחזר בסנכרון הבא לערך של Base44.
+  // clearMonday (החלטה 21): שדות של הפנייה עצמה. נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן.
+  // לא בשדות שמגיעים מרשומה קשורה (איש קשר, לקוח, ערכים): ריק שם יכול להיות רק קישור חסר.
   fields: [
     // שם הפריט (הוחלט, (א)): שם הלקוח. נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.
     // לקוח בלי שם — שם הפנייה.
@@ -148,29 +150,30 @@ export const SALES_SPEC = {
     emailField("requester_email", "מייל", C.email, contactEmail),
     enumField("job_title", "תפקיד בחברה", C.jobTitle, "job_title", (o, ctx) => contactOf(o, ctx)?.job_title),
     textField("registration_number", "חפ", C.registration, (o, ctx) => accountOf(o, ctx)?.registration_number),
-    dateField("requested_date", "תאריך מבוקש להרצאה", C.requestedDate, (o) => base44DateTime(o.requested_date, o.requested_time), { direction: "to_monday" }),
+    dateField("requested_date", "תאריך מבוקש להרצאה", C.requestedDate, (o) => base44DateTime(o.requested_date, o.requested_time), { direction: "to_monday", clearMonday: true }),
     // המיקום כטקסט: תמיד. המיקום במפה: רק בפנייה שיש לה קואורדינטות; בלעדיהן העמודה לא מושווית ולא נכתבת.
-    textField("requested_address", "כתובת (טקסט)", C.address, (o) => o.requested_location, { direction: "to_monday" }),
+    textField("requested_address", "כתובת (טקסט)", C.address, (o) => o.requested_location, { direction: "to_monday", clearMonday: true }),
     locationField("requested_location", "מיקום במפה", C.location, (o) => o.requested_location, {
       direction: "to_monday",
       when: hasCoords,
       pushValue: (o) => ({ address: o.requested_location, lat: o.requested_location_lat, lng: o.requested_location_lng }),
     }),
-    textField("event_purpose", "מטרת האירוע", C.purpose, (o) => o.event_purpose),
-    textField("audience_description", "קהל", C.audience, (o) => o.audience_description),
-    enumField("attendees_range", "כמות משתתפים", C.attendees, "attendees_range", (o) => o.attendees_range, { emptyLabel: "לא נקבע" }),
+    textField("event_purpose", "מטרת האירוע", C.purpose, (o) => o.event_purpose, { clearMonday: true }),
+    textField("audience_description", "קהל", C.audience, (o) => o.audience_description, { clearMonday: true }),
+    enumField("attendees_range", "כמות משתתפים", C.attendees, "attendees_range", (o) => o.attendees_range, { emptyLabel: "לא נקבע", clearMonday: true }),
     valuesField,
     // החלטה 10: עד האישור המחיר נדחף ל"מחיר פוטנציאלי". מהאישור הוא נדחף ל"עלות הרצאה" בבורד ההרצאות.
-    numberField("quoted_amount", "מחיר פוטנציאלי", C.price, (o) => o.quoted_amount, { direction: "to_monday", when: (o) => o.sales_status !== "approved" }),
-    enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source),
-    enumField("loss_reason", "סיבת הדחייה", C.lossReason, "loss_reason", (o) => o.loss_reason, { direction: "to_monday" }),
+    numberField("quoted_amount", "מחיר פוטנציאלי", C.price, (o) => o.quoted_amount, { direction: "to_monday", clearMonday: true, when: (o) => o.sales_status !== "approved" }),
+    enumField("lead_source", "מקור הליד", C.leadSource, "lead_source", (o) => o.lead_source, { clearMonday: true }),
+    enumField("loss_reason", "סיבת הדחייה", C.lossReason, "loss_reason", (o) => o.loss_reason, { direction: "to_monday", clearMonday: true }),
     boolField("is_volunteer", "הרצאה בהתנדבות", C.volunteer, (o) => o.is_volunteer, "בהתנדבות", "בתשלום", { direction: "to_monday", nullAs: false }),
     {
       ...dateField("next_followup_at", "תאריך לפולואפ", C.followup, (o) => dayOf(base44Instant(o.next_followup_at))),
       direction: "to_monday",
+      clearMonday: true,
       read: (m) => dateOnly(readDate(m.cols[C.followup])),
     },
-    textField("internal_notes", "הערות", C.notes, (o) => o.internal_notes, { type: "long_text" }),
+    textField("internal_notes", "הערות", C.notes, (o) => o.internal_notes, { type: "long_text", clearMonday: true }),
     // בדחיפה: הפריט בבורד הלקוחות שעמודת base44 שלו מצביעה על הלקוח של הפנייה (לפי מזהה, לא לפי שם).
     relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
       relationBoard: "customers",

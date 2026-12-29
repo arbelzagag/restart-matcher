@@ -26,11 +26,12 @@ export const CONTACTS_SPEC = {
   nameOf: (c) => c.full_name,
   fields: [
     nameField("full_name", "שם", (c) => c.full_name),
-    phoneField("phone", "טלפון", C.phone, (c) => c.phone),
-    emailField("email", "מייל", C.email, (c) => c.email),
-    enumField("job_title", "תפקיד בחברה", C.jobTitle, "job_title", (c) => c.job_title),
-    textField("department", "תפקיד (חופשי)", C.department, (c) => c.department),
-    enumField("contact_status", "סטטוס איש קשר", C.status, "contact_status", (c) => c.contact_status),
+    // clearMonday (החלטה 21): נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן.
+    phoneField("phone", "טלפון", C.phone, (c) => c.phone, { clearMonday: true }),
+    emailField("email", "מייל", C.email, (c) => c.email, { clearMonday: true }),
+    enumField("job_title", "תפקיד בחברה", C.jobTitle, "job_title", (c) => c.job_title, { clearMonday: true }),
+    textField("department", "תפקיד (חופשי)", C.department, (c) => c.department, { clearMonday: true }),
+    enumField("contact_status", "סטטוס איש קשר", C.status, "contact_status", (c) => c.contact_status, { clearMonday: true }),
     // בדחיפה: הפריט בבורד הלקוחות שעמודת base44 שלו מצביעה על הלקוח העכשווי (לפי מזהה, לא לפי שם).
     relationField("account", "לקוח", C.customer, accountName, {
       relationBoard: "customers",
