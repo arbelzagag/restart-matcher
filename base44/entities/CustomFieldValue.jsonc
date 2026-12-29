@@ -1,0 +1,32 @@
+{
+  "name": "CustomFieldValue",
+  "type": "object",
+  "properties": {
+    "field_id": {
+      "type": "string",
+      "description": "השדה (CustomField)"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "הרשומה שהערך שלה, למשל המרצה"
+    },
+    "value": {
+      "type": "string",
+      "description": "הערך כטקסט. תאריך: YYYY-MM-DD, כן/לא: true/false, ריק = לא מולא"
+    }
+  },
+  "required": [
+    "field_id",
+    "record_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

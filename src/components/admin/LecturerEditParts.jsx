@@ -13,10 +13,14 @@ export function EditSection({ title, children }) {
 }
 
 // שדה עם תווית והודעת שגיאה מהשרת מתחתיו.
-export function EditField({ label, error, children, full }) {
+// action: כפתור קטן ליד התווית (עריכת שדה שאדמין הוסיף).
+export function EditField({ label, error, children, full, action }) {
   return (
     <div className={full ? "sm:col-span-2" : ""}>
-      <label className="mb-1 block text-[13px] font-medium text-muted-foreground">{label}</label>
+      <div className="mb-1 flex items-center gap-1.5">
+        <label className="block text-[13px] font-medium text-muted-foreground">{label}</label>
+        {action}
+      </div>
       {children}
       {error && <p role="alert" className="mt-1 text-[12px] font-medium text-destructive">{error}</p>}
     </div>

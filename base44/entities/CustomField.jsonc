@@ -1,0 +1,53 @@
+{
+  "name": "CustomField",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "type": "string",
+      "description": "לאיזה כרטיס השדה שייך (lecturer = כרטיס מרצה)"
+    },
+    "section": {
+      "type": "string",
+      "description": "האזור בכרטיס (personal, professional)"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "ריק = השדה אצל כל המרצים. מזהה = השדה רק אצל המרצה הזה"
+    },
+    "label": {
+      "type": "string",
+      "description": "שם השדה כפי שמופיע בכרטיס"
+    },
+    "field_type": {
+      "type": "string",
+      "description": "סוג השדה (text, long_text, number, date, boolean, choice). לא משתנה אחרי היצירה"
+    },
+    "options": {
+      "type": "array",
+      "description": "האפשרויות בשדה של בחירה מרשימה",
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_hidden": {
+      "type": "boolean",
+      "description": "הוסתר מהכרטיס. מה שכבר מולא נשמר"
+    }
+  },
+  "required": [
+    "owner",
+    "section",
+    "label",
+    "field_type"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -9,6 +9,7 @@ import { PROCESS } from "@/lib/schema/process.server";
 import { AUTOFILL } from "@/lib/schema/autofill.server";
 import { AFTER } from "@/lib/schema/automation.server";
 import { logChange, logDelete } from "@/lib/schema/activity-log.server";
+import { deleteFieldValues } from "@/lib/custom-fields.server";
 import { takeInquiryNumber, settleInquiryNumber } from "@/lib/schema/inquiry-number.server";
 
 const BUILTIN = new Set(["id", "created_date", "updated_date", "created_by_id", "created_by", "is_sample"]);
@@ -104,6 +105,8 @@ export async function deleteRecord({ service, entity, id, actor = {} }) {
       return fail({ _form: `אי אפשר למחוק: יש רשומת ${ENTITY_LABELS[child]} שמקושרת לרשומה הזו` });
   }
   for (const [child, field] of CASCADE[entity] || []) await db.removeMany(child, { [field]: id });
+  // לא ב-CASCADE: לפני שהטבלה נוצרה במסד, מחיקת מרצה צריכה להמשיך לעבוד.
+  if (entity === "Lecturer") await deleteFieldValues(service, id).catch(() => null);
   await db.remove(entity, id);
   await logDelete({ db, entity, record: existing, actor });
   return { ok: true };

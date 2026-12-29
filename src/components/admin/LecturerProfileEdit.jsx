@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ChipSelect } from "@/components/lecturer/profile/ChipSelect";
 import { EditSection, EditField, SaveStatus, inputCls } from "@/components/admin/LecturerEditParts";
+import CustomFieldsEdit from "@/components/admin/custom-fields/CustomFieldsEdit";
 import AutoTextarea from "@/components/AutoTextarea";
 import { LECTURE_MODES, REGIONS, LANGUAGES, LECTURER_STAGES, toLabels, toKeysStrict } from "@/lib/lecturer-enums";
 import { digitsOnly, asciiOnly } from "@/lib/input-sanitize";
@@ -9,7 +10,7 @@ const labelsOf = (list) => list.map((o) => o.label);
 
 // טופס עריכת פרטי המרצה — אדמין בלבד, שמירה אוטומטית בדבאונס 800ms. השרת אוכף את כללי הסכמה.
 // פרטים אישיים ומקצועיים נשמרים מיד ומסונכרנים עם המרצה. פרטי בנק נשלחים כבקשה לאישור המרצה.
-export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
+export function LecturerProfileEdit({ record, sample, onSave, onCancel, custom }) {
   const [form, setForm] = useState(() => buildForm(record, sample));
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error
   const [errors, setErrors] = useState({});
@@ -57,6 +58,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
             {LECTURER_STAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </EditField>
+        {record?.id && <CustomFieldsEdit section="personal" recordId={record.id} custom={custom} />}
       </EditSection>
 
       <EditSection title="פרטים מקצועיים">
@@ -70,6 +72,7 @@ export function LecturerProfileEdit({ record, sample, onSave, onCancel }) {
         <EditField label="שפות" full error={errors.languages}>
           <ChipSelect options={labelsOf(LANGUAGES)} value={form.languages} onChange={(v) => set("languages", v)} />
         </EditField>
+        {record?.id && <CustomFieldsEdit section="professional" recordId={record.id} custom={custom} />}
       </EditSection>
 
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">

@@ -15,6 +15,8 @@ import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
 import LecturerChangesNotice from "@/components/admin/LecturerChangesNotice";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
+import { useCustomFields } from "@/components/admin/custom-fields/useCustomFields";
+import { displayValue } from "@/lib/custom-fields";
 import { formatIlPhone } from "@/lib/phone-format";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
@@ -67,6 +69,11 @@ export function AdminLecturerProfile({ lecturerId, from }) {
     });
     return () => { if (typeof unsubscribe === "function") unsubscribe(); };
   }, [lecturerId]);
+
+  const custom = useCustomFields(record?.id);
+  const customRows = (section) => custom.fields
+    .filter((f) => f.section === section && !f.hidden)
+    .map((f) => <Field key={f.id} label={f.recordId ? <>{f.label}<span className="block text-[12px]">רק אצל המרצה הזה</span></> : f.label} value={displayValue(f, custom.values[f.id])} />);
 
   const pendingBankRequest = bankRequests.find((r) => r.request_status === "pending");
 
@@ -129,6 +136,7 @@ export function AdminLecturerProfile({ lecturerId, from }) {
           sample={sample}
           onSave={handleSave}
           onCancel={() => setEditing(false)}
+          custom={custom}
         />
       ) : record ? (
         <div className="space-y-6">
@@ -165,12 +173,14 @@ export function AdminLecturerProfile({ lecturerId, from }) {
             <InfoCard icon={User} title="פרטים אישיים" delay="d1">
               <Field label="טלפון" value={formatIlPhone(record.phone)} />
               <Field label="אימייל" value={record.email} />
+              {customRows("personal")}
             </InfoCard>
             <InfoCard icon={Briefcase} title="פרטים מקצועיים" delay="d1">
               <Field label="ביו" value={record.bio} />
               <Field label="אופני הרצאה" value={toLabels(LECTURE_MODES, record.lecture_modes).join(" · ")} />
               <Field label="אזורים" value={toLabels(REGIONS, record.regions).join(" · ")} />
               <Field label="שפות" value={toLabels(LANGUAGES, record.languages).join(" · ")} />
+              {customRows("professional")}
             </InfoCard>
           </div>
 
