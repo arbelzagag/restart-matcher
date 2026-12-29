@@ -57,12 +57,14 @@ export const CUSTOMERS_SPEC = {
     textField("registration_number", "ח.פ", C.registration, (a) => a.registration_number, {
       same: (x, y) => registrationKey(x) === registrationKey(y),
     }),
+    // החלטה 6 (שלב 2): "פרטי / חברה" ו"תחום עיסוק" — Base44 קובע, עריכה ב-Monday מוחזרת.
     statusField("account_category", "פרטי / חברה", C.category, (a) => categoryLabels(a), {
+      direction: "to_monday",
       known: enumLabels("account_category"),
       shownOf: (a) => categoryLabels(a)[0] || (a.customer_type ? labelOf("customer_type", a.customer_type) : null),
     }),
     // תוויות נוספות ב-Monday (שאין להן ערך ב-Base44) מותרות, ולא נחשבות הבדל.
-    multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY),
+    multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY, { direction: "to_monday" }),
     textField("address", "כתובת", C.address, (a) => a.address),
     textField("contact_name", "שם מלא (איש קשר ראשי)", C.contactName, (a, ctx) => primaryOf(a, ctx)?.full_name),
     phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone || a.phone),

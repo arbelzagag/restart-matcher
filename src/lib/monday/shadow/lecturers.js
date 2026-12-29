@@ -36,9 +36,12 @@ export const LECTURERS_SPEC = {
   nameOf: (r) => nameKey(r.full_name),
   fields: [
     nameField("full_name", "שם", (r) => r.full_name),
-    emailField("email", "מייל", LECTURER_COLUMNS.email, (r) => r.email),
+    // החלטה 9: המייל קובע מי נכנס לפרופיל המרצה, ולכן משתנה רק ב-Base44. עריכה ב-Monday מוחזרת; בלי מייל ב-Base44 — לא נמחק ב-Monday.
+    emailField("email", "מייל", LECTURER_COLUMNS.email, (r) => r.email, { direction: "to_monday", keepMonday: true }),
     phoneField("phone", "טלפון", LECTURER_COLUMNS.phone, (r) => r.phone),
+    // שלב 2: לשלב יש לוגיקה ב-Base44 (סגירת בקשות, הרצאות בסיכון, מי ניתן לשיבוץ) — Base44 קובע, עריכה ב-Monday מוחזרת.
     statusField("lecturer_stage", "שלב", LECTURER_COLUMNS.stage, (r) => STAGE_LABELS[r.lecturer_stage] || [], {
+      direction: "to_monday",
       known: KNOWN,
       shownOf: (r) => STAGE_HE[r.lecturer_stage] || r.lecturer_stage || null,
     }),

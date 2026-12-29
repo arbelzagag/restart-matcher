@@ -14,9 +14,6 @@
 // מחיקה לא עוברת בשום כיוון בשלב הזה: שדה שהתרוקן בצד אחד מוחזק להחלטה.
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
-import { STAGE_LABELS } from "@/lib/monday/shadow/lecturers";
-
-const labelsToKey = (byKey) => Object.fromEntries(Object.entries(byKey).flatMap(([key, labels]) => labels.map((l) => [l, key])));
 
 export const MONDAY_SYNC = {
   // מי מכריע בהתנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): "base44" או "monday".
@@ -39,14 +36,13 @@ export const MONDAY_SYNC = {
       key: "lecturers",
       entity: "Lecturer",
       enabled: true,
+      // שלב 2 (29.12): "מייל" ו"שלב" — Base44 קובע (החלטה 9, ששת השדות), ולכן לא נמשכים.
       pull: {
         full_name: { field: "full_name" },
-        email: { field: "email" },
         phone: { field: "phone" },
-        lecturer_stage: { field: "lecturer_stage", labels: labelsToKey(STAGE_LABELS) },
       },
     },
-    // "פרטי / חברה" ו"תחום עיסוק" עוד לא נמשכים (תוויות שממופות לכמה שדות, ובחירה מרובה): כשהם משתנים ב-Monday — מוחזקים.
+    // "פרטי / חברה" ו"תחום עיסוק" — Base44 קובע (החלטה 6): לא נמשכים, ועריכה ב-Monday מוחזרת.
     {
       key: "customers",
       entity: "Account",
@@ -61,8 +57,9 @@ export const MONDAY_SYNC = {
         contact_email: { field: "email", to: "contact" },
       },
     },
-    // לא נמשכים עדיין, ומוחזקים כשהם משתנים ב-Monday: "סטטוס ליד" (שינוי שלב ב-Base44 עובר דרך כללי האפליקציה והאוטומציות),
-    // "סוג גוף" (כמו בלקוחות), "ערכים" (בחירה מרובה), "מיקום במפה", "תאריך לפולואפ" (ב-Monday בלי שעה), ושדה המרצה (בהחלטה).
+    // Base44 קובע, לא נמשכים, ועריכה ב-Monday מוחזרת (שלב 2, 29.12): "סטטוס ליד", "סוג גוף", "ערכים", "מיקום במפה" ו"תאריך לפולואפ"
+    // (החלטה 6), ושדות שיש להם לוגיקה ב-Base44: "תאריך מבוקש להרצאה", "כתובת (טקסט)", "מחיר פוטנציאלי", "סיבת הדחייה",
+    // "הרצאה בהתנדבות". שדה המרצה — בכלל "מרצה מבוקש".
     {
       key: "sales",
       entity: "Opportunity",
@@ -75,15 +72,10 @@ export const MONDAY_SYNC = {
         requester_email: { field: "email", to: "contact", orRecord: "requester_email" },
         job_title: { field: "job_title", to: "contact", enumName: "job_title" },
         registration_number: { field: "registration_number", to: "account" },
-        requested_date: { field: "requested_date", timeField: "requested_time", split: "date_time" },
-        requested_address: { field: "requested_location", unlessCoords: true },
         event_purpose: { field: "event_purpose" },
         audience_description: { field: "audience_description" },
         attendees_range: { field: "attendees_range", enumName: "attendees_range" },
-        quoted_amount: { field: "quoted_amount" },
         lead_source: { field: "lead_source", enumName: "lead_source" },
-        loss_reason: { field: "loss_reason", enumName: "loss_reason" },
-        is_volunteer: { field: "is_volunteer", labels: { בהתנדבות: true, בתשלום: false } },
         internal_notes: { field: "internal_notes" },
       },
     },
