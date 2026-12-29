@@ -50,7 +50,6 @@ export const MONDAY_PUSH = {
       group: "group_mkzynz9p",
       groupBy: { column: "color_mm4ejcfb", groups: { "נסגר ניצחון": "group_mm4rkzgr", "נסגר הפסד": "group_title" } },
       linkColumn: "link_mma998hp",
-      // "רשימת מרצים - הרצאות" (board_relation_mm30jj2k) לא ברשימה: עוד לא הוחלט אם זה המרצה המבוקש או המשובץ.
       columns: [
         "name",
         "color_mm4ejcfb",
@@ -76,6 +75,8 @@ export const MONDAY_PUSH = {
         "board_relation_mm839djy",
         // "מספר פניה" (26.12).
         "numeric_mmad2p92",
+        // "מרצה מבוקש" (שלב 2, כלל 5, החלטה 7): המרצה המבוקש, מ-Base44.
+        "board_relation_mm30jj2k",
         "link_mma998hp",
       ],
       enabled: true,

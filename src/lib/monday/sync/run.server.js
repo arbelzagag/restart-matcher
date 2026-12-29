@@ -375,7 +375,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
         else if (r.kind === "conflict") Object.assign(o, { status: "failed", itemId: r.mondayItemId, error: "כמה פריטים ב-Monday מתאימים לרשומה הזו" });
         else if (r.kind === "base44_only" && r.actions?.[0] === "hold_create") Object.assign(o, { status: "failed", error: "לא נוצר פריט: הרשומה נראית כפולה" });
         else if (r.kind === "base44_only" && lost.has(o.recordId))
-          Object.assign(o, { status: "failed", itemId: itemOf.get(o.recordId) || null, error: "הפריט ב-Monday נמחק או שהקישור שלו השתנה — לא נוצר פריט חדש" });
+          Object.assign(o, { status: "failed", itemId: itemOf.get(o.recordId) || null, error: "הפריט ב-Monday בארכיון, נמחק, או שהקישור שלו השתנה — לא נוצר פריט חדש. כשמשחזרים אותו ב-Monday, הסנכרון ממשיך" });
         else if (r.kind === "base44_only") o.status = creates ? "to_create" : "not_created";
       }
     }

@@ -162,10 +162,13 @@ export async function listShadowItems(boardId, columnIds) {
 
 // ── סנכרון של פריטים בודדים (בשמירה): הפריטים לפי מזהה, באותה צורה כמו listShadowItems. קריאה בלבד. ──
 // הבורד נבדק מול רשימת הקריאה, ופריט שחוזר מבורד אחר לא נכלל.
+// שלב 2, כלל 4 (החלטה 3): רק פריט פעיל. פריט בארכיון או שנמחק לא נכלל — הסנכרון לא כותב אליו, כמו בקריאת הבורד
+// (items_page מחזיר פריטים פעילים בלבד), והרשומה מסומנת לטיפול עד שמשחזרים אותו.
 const ITEM_IDS_MAX = 100;
 const itemsByIdsQuery = (extra) => `query ($ids: [ID!], $cols: [String!]) {
-  items(ids: $ids, limit: ${ITEM_IDS_MAX}) { id name board { id } group { id title } column_values(ids: $cols) { id type text value ${extra} } }
+  items(ids: $ids, limit: ${ITEM_IDS_MAX}) { id name state board { id } group { id title } column_values(ids: $cols) { id type text value ${extra} } }
 }`;
+const activeItem = (i) => !i?.state || i.state === "active";
 
 // יומן הפעילות: אילו פריטים השתנו בבורדים מאז from (ISO, UTC). קריאה אחת לכל הבורדים, קריאה בלבד.
 // מחזיר לכל בורד את מזהי הפריטים, ואילו בורדים הגיעו למגבלה (limit) — שם אי אפשר לדעת שלא פוספס שינוי.
@@ -225,7 +228,7 @@ export async function listShadowItemsByIds(boardId, itemIds, columnIds) {
   const run = async (extra) => {
     const data = await request(assertReadOnly(itemsByIdsQuery(extra)), { ids, cols });
     // רק פריטים מהבורד שביקשנו. השדה board לא חוזר בתוצאה, כמו ב-listShadowItems.
-    const items = (data?.items || []).filter((i) => String(i.board?.id ?? "") === board).map(({ board: _b, ...rest }) => rest);
+    const items = (data?.items || []).filter((i) => String(i.board?.id ?? "") === board && activeItem(i)).map(({ board: _b, state: _s, ...rest }) => rest);
     return { items, truncated: false };
   };
   try {

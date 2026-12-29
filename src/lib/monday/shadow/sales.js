@@ -179,11 +179,13 @@ export const SALES_SPEC = {
       relationBoard: "customers",
       pushValue: (o) => o.account_id || null,
     }),
-    // לא הוחלט אם העמודה היא המרצה המבוקש או המשובץ — רק מוצג.
-    relationField("lecturer", "רשימת מרצים - הרצאות", C.lecturer, (o, ctx) => lecturerName(o.assigned_lecturer_id || o.requested_lecturer_id, ctx), {
-      direction: "undecided",
-      push: false,
-      pushNote: "עוד לא הוחלט אם זה המרצה המבוקש או המשובץ.",
+    // שלב 2, כלל 5 (החלטה 7): "מרצה מבוקש" — המרצה המבוקש בפנייה, רק מ-Base44 (המשובץ מופיע בבורד ההרצאות).
+    // בדחיפה: הפריט בבורד המרצים שעמודת base44 שלו מצביעה על המרצה המבוקש (לפי מזהה). עריכה ב-Monday מוחזרת.
+    // clearMonday: מבוקש שהוסר ב-Base44 נמחק גם מהפריט — רק כשהערך ב-Monday הוא מה שהסנכרון ראה.
+    relationField("lecturer", "מרצה מבוקש", C.lecturer, (o, ctx) => lecturerName(o.requested_lecturer_id, ctx), {
+      relationBoard: "lecturers",
+      pushValue: (o) => o.requested_lecturer_id || null,
+      clearMonday: true,
     }),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור). שם הפריט מושווה גם לשם הפנייה וגם לשם הלקוח,
@@ -218,7 +220,7 @@ export const SALES_SPEC = {
   }),
   notes: [
     "\"סוג לקוח\" נשאר של Monday בלבד (החלטה 11), ולכן לא מושווה.",
-    "\"רשימת מרצים - הרצאות\": עוד לא הוחלט אם זה המרצה המבוקש או המשובץ. מוצג בלבד.",
+    "\"מרצה מבוקש\": המרצה המבוקש בפנייה, רק מ-Base44 (החלטה 7). המשובץ מופיע בבורד ההרצאות.",
     "\"הרצאות\" (הקישור לבורד ההרצאות) נגזר מהקישור בבורד ההרצאות, ולא מושווה כאן.",
     "קישור ללקוח ולמרצה מושווה לפי שם הפריט המקושר, כי הרשומות ב-Base44 מקושרות היום לעותק הקודם.",
     "שם הפריט הוא שם הלקוח. הוא נכתב רק כשנוצר פריט חדש ב-Monday, ובפריט קיים לא מסונכרן.",
