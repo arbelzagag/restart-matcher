@@ -333,6 +333,8 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     return () => { live = false; };
   }, [presetAccountId]); // eslint-disable-line react-hooks/exhaustive-deps
   const lecturerOf = (id) => lecturers.find((l) => l.id === id);
+  // המרצה המשובץ נמחק מהמערכת — רק אחרי שרשימת המרצים נטענה, כדי שלא יהבהב בזמן הטעינה.
+  const assignedRemoved = lecturers.length > 0 && !!opportunity?.lecturer && !lecturerOf(opportunity.lecturer);
   const nameOf = (id) => lecturerOf(id)?.name || "מרצה";
 
   // ---- קבוצות המידע: ברירת מחדל לפי שלב, פתיחה ידנית גוברת ----
@@ -492,7 +494,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
     ? {
         key: "assign", title: assignmentTitle(stageNum), tone: "ops",
         action: <EditDetailsButton onClick={() => editGroup("logistics")} />,
-        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
+        body: <PlannedLecture opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} lecturerRemoved={assignedRemoved} onEdit={editGroup} onReplace={replaceLecturer} scheduleDirty={scheduleDirty} />,
       }
     : {
         key: "assign", title: assignmentTitle(stageNum), tone: "match",
@@ -653,6 +655,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
           open={releasing}
           onClose={() => setReleasing(false)}
           lecturer={lecturerOf(opportunity.lecturer)}
+          removed={assignedRemoved}
           org={opportunity.org}
           date={form.date}
           onRelease={(payload) => actions.releaseAssignment(payload).then((res) => { if (res?.ok) setCelebration(null); return res; })}

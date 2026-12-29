@@ -12,8 +12,9 @@ const label = "mb-1.5 block text-[14px] font-semibold text-foreground";
 // ביטול שיבוץ / החלפת מרצה: ניר בוחר סיבה, רואה ועורך את ההודעה שתצא למרצה, ומחליט על מייל ביטול ליומן.
 // אחרי הביטול: רשימת המרצים שהבקשה שלהם נסגרה בשיבוץ הקודם — אפשר לבחור אותם לשליחה מחדש (שום דבר לא נשלח לבד).
 // onRelease(payload) → { ok, closed } · onPick(ids) — בחירת מרצים לשליחה מחדש.
-export default function ReleaseAssignmentDialog({ open, onClose, lecturer, org, date, onRelease, onPick }) {
-  const name = lecturer?.name || "המרצה";
+// removed — המרצה המשובץ נמחק מהמערכת: ההחלפה עובדת, אבל אין למי לשלוח הודעה.
+export default function ReleaseAssignmentDialog({ open, onClose, lecturer, removed = false, org, date, onRelease, onPick }) {
+  const name = removed ? "מרצה שנמחק מהמערכת" : lecturer?.name || "המרצה";
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [text, setText] = useState(() => defaultReleaseText(org, date));
@@ -80,7 +81,11 @@ export default function ReleaseAssignmentDialog({ open, onClose, lecturer, org, 
               </div>
               <DialogDescription asChild>
                 <ul className="list-disc space-y-1 pe-1 ps-5 text-[14.5px] leading-relaxed text-muted-foreground">
-                  <li>הבקשה של {name} תיסגר, וההרצאה תוסר מהלוח שלו. הוא יקבל במערכת את ההודעה שכאן למטה</li>
+                  {removed ? (
+                    <li className="font-semibold text-amber-800">המרצה המשובץ נמחק מהמערכת. הבקשה שלו תיסגר, ולא תישלח לו הודעה או מייל</li>
+                  ) : (
+                    <li>הבקשה של {name} תיסגר, וההרצאה תוסר מהלוח שלו. הוא יקבל במערכת את ההודעה שכאן למטה</li>
+                  )}
                   <li>הפנייה תחזור ל״ממתינה לשיבוץ״ אם מרצה אחר כבר אישר את המועד, ואחרת ל״ממתינה לתשובות מרצים״</li>
                   <li>למרצים אחרים לא נשלח שום דבר. אחרי הביטול אפשר לפנות אליהם שוב</li>
                 </ul>
@@ -98,6 +103,8 @@ export default function ReleaseAssignmentDialog({ open, onClose, lecturer, org, 
               <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={RELEASE_LIMITS.note} placeholder="פירוט (לא חובה) — נשמר בתיעוד הפנייה בלבד" className="mt-2 h-10 text-[14px]" />
             </div>
 
+            {/* מרצה שנמחק — אין למי לשלוח הודעה או מייל, אז לא מציגים אותם (הנוסח ברירת המחדל נשמר בתיעוד בלבד). */}
+            {!removed && (<>
             <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3.5">
               <div className="text-[14px] font-semibold text-foreground">ההודעה ל{name}</div>
               <Input value={text.title} onChange={(e) => setText((t) => ({ ...t, title: e.target.value }))} maxLength={RELEASE_LIMITS.title} className="h-10 bg-card text-[14px] font-semibold" aria-label="כותרת ההודעה" />
@@ -114,6 +121,7 @@ export default function ReleaseAssignmentDialog({ open, onClose, lecturer, org, 
                 </span>
               </span>
             </label>
+            </>)}
 
             <DialogFooter className="gap-2 border-t border-border pt-5 sm:justify-start">
               <button type="button" onClick={submit} disabled={!ready} className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-destructive px-4 text-[14px] font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-40">
