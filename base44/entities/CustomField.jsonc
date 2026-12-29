@@ -4,34 +4,34 @@
   "properties": {
     "owner": {
       "type": "string",
-      "description": "לאיזה כרטיס השדה שייך (lecturer = כרטיס מרצה)"
+      "description": "\u05dc\u05d0\u05d9\u05d6\u05d4 \u05db\u05e8\u05d8\u05d9\u05e1 \u05d4\u05e9\u05d3\u05d4 \u05e9\u05d9\u05d9\u05da (lecturer = \u05db\u05e8\u05d8\u05d9\u05e1 \u05de\u05e8\u05e6\u05d4)"
     },
     "section": {
       "type": "string",
-      "description": "האזור בכרטיס (personal, professional)"
+      "description": "\u05d4\u05d0\u05d6\u05d5\u05e8 \u05d1\u05db\u05e8\u05d8\u05d9\u05e1 (personal, professional)"
     },
     "record_id": {
       "type": "string",
-      "description": "ריק = השדה אצל כל המרצים. מזהה = השדה רק אצל המרצה הזה"
+      "description": "\u05e8\u05d9\u05e7 = \u05d4\u05e9\u05d3\u05d4 \u05d0\u05e6\u05dc \u05db\u05dc \u05d4\u05de\u05e8\u05e6\u05d9\u05dd. \u05de\u05d6\u05d4\u05d4 = \u05d4\u05e9\u05d3\u05d4 \u05e8\u05e7 \u05d0\u05e6\u05dc \u05d4\u05de\u05e8\u05e6\u05d4 \u05d4\u05d6\u05d4"
     },
     "label": {
       "type": "string",
-      "description": "שם השדה כפי שמופיע בכרטיס"
+      "description": "\u05e9\u05dd \u05d4\u05e9\u05d3\u05d4 \u05db\u05e4\u05d9 \u05e9\u05de\u05d5\u05e4\u05d9\u05e2 \u05d1\u05db\u05e8\u05d8\u05d9\u05e1"
     },
     "field_type": {
       "type": "string",
-      "description": "סוג השדה (text, long_text, number, date, boolean, choice). לא משתנה אחרי היצירה"
+      "description": "\u05e1\u05d5\u05d2 \u05d4\u05e9\u05d3\u05d4 (text, long_text, number, date, boolean, choice). \u05dc\u05d0 \u05de\u05e9\u05ea\u05e0\u05d4 \u05d0\u05d7\u05e8\u05d9 \u05d4\u05d9\u05e6\u05d9\u05e8\u05d4"
     },
     "options": {
       "type": "array",
-      "description": "האפשרויות בשדה של בחירה מרשימה",
+      "description": "\u05d4\u05d0\u05e4\u05e9\u05e8\u05d5\u05d9\u05d5\u05ea \u05d1\u05e9\u05d3\u05d4 \u05e9\u05dc \u05d1\u05d7\u05d9\u05e8\u05d4 \u05de\u05e8\u05e9\u05d9\u05de\u05d4",
       "items": {
         "type": "string"
       }
     },
     "is_hidden": {
       "type": "boolean",
-      "description": "הוסתר מהכרטיס. מה שכבר מולא נשמר"
+      "description": "\u05d4\u05d5\u05e1\u05ea\u05e8 \u05de\u05d4\u05db\u05e8\u05d8\u05d9\u05e1. \u05de\u05d4 \u05e9\u05db\u05d1\u05e8 \u05de\u05d5\u05dc\u05d0 \u05e0\u05e9\u05de\u05e8"
     }
   },
   "required": [
