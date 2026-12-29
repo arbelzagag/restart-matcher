@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, participantsRangeOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
 import { MAX_LECTURERS, MAX_VALUES } from "@/lib/contact-form-defaults";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
@@ -46,6 +46,7 @@ async function loadInquiry(service, id) {
 }
 
 const text = (n) => z.string().max(n);
+// ערכים: עד MAX_VALUES, כמו בעורך. מרצים מבוקשים: עד MAX_LECTURERS.
 const ids = (max) => z.array(z.string().min(1).max(64)).max(max);
 const formSchema = z.object({
   customerType: z.enum(["", "individual", "organization"]), valueIds: ids(MAX_VALUES), preferredIds: ids(MAX_LECTURERS),
@@ -142,6 +143,8 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     const verify = new Set(f.verify || []);
     const confirmedNow = FIELD_KEYS.filter((k) => isFilled(f, k) && (prior.has(k) || verify.has(k) || !same(beforeForm[k], f[k])));
     const next = { ...opportunityPatchOf(f, confirmedNow), requester_contact_id: contactId };
+    const range = participantsRangeOf(beforeForm.participants, f.participants);
+    if (range) next.attendees_range = range;
     // בלי איש קשר מקושר, הפרטים שבפנייה עצמה הם מה שניר רואה — עריכה שלהם נשמרת שם.
     if (!contactId) Object.assign(next, { requester_name: contactData.full_name, requester_phone: contactData.phone, requester_email: contactData.email });
     if (canon(next.requested_location) !== canon(opp.requested_location)) {

@@ -35,7 +35,7 @@ const orgAnswers = (over = {}) => ({
   lecturer: ["lec_active"],
   format: "פיזי",
   location: "תל אביב",
-  attendees: "50–100",
+  attendees: "50-99",
   audience: "צוות פיתוח",
   ...over,
 });

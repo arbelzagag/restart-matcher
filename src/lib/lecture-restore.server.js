@@ -95,6 +95,18 @@ function blockersOf(opp) {
   return [];
 }
 
+// שגיאת שמירה על שדה שלא מוצג במסך השחזור (למשל כלל תהליך) — עוברת להודעה הכללית במסך, כדי שהכפתור
+// לא ייראה כאילו לא קרה כלום.
+function shownErrors(res, keys) {
+  const errors = { ...(res.errors || {}) };
+  const hidden = Object.keys(errors).filter((k) => k !== "_form" && !keys.includes(k));
+  if (!hidden.length) return { ok: false, errors: Object.keys(errors).length ? errors : { _form: "השחזור נכשל" } };
+  const texts = hidden.map((k) => errors[k]);
+  hidden.forEach((k) => delete errors[k]);
+  errors._form = [errors._form, ...texts].filter(Boolean).join(" · ");
+  return { ok: false, errors };
+}
+
 async function load(service, id) {
   const E = service.entities;
   const opp = await E.Opportunity.get(id).catch(() => null);
@@ -155,7 +167,9 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
   const keys = keysFor(opp);
   const edits = Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, String(fields[k] ?? "").trim()]));
   const form = { ...formAtCancel(data), ...edits };
-  const errors = formatErrorsOf(form);
+  // בודקים רק את הפרטים שבמסך השחזור. הטלפון והאימייל של איש הקשר לא נשמרים בשחזור, ולכן ערך ישן ולא תקין
+  // שם לא חוסם אותו (קודם הוא חסם בלי שום הודעה במסך, כי השגיאה הייתה על שדה שלא מוצג).
+  const errors = Object.fromEntries(Object.entries(formatErrorsOf(form)).filter(([k]) => keys.includes(k)));
   if (form.date && !errors.date && form.date < todayIL()) errors.date = "המועד כבר עבר. יש לבחור מועד עתידי, או להשאיר ריק אם עוד לא נקבע";
   if (Object.keys(errors).length) return { ok: false, errors };
 
@@ -189,7 +203,7 @@ export async function restoreLecture(service, { id, fields = {}, note = "" }, us
 
   const actor = { userId: user.id, isAdmin: true };
   const res = await saveRecord({ service, entity: "Opportunity", id: opp.id, data: patch, actor });
-  if (!res.ok) return res;
+  if (!res.ok) return shownErrors(res, keys);
   // רק אחרי שהשחזור נשמר. כישלון במחיקה לא מבטל את השחזור — מוצגת אזהרה.
   const cleared = await clearLecturerNotices(service, opp.id);
   const unmarked = await dropFrozenMarks(service, opp.id, { system: true });

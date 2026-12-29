@@ -71,6 +71,12 @@ export async function handleWebhook(req, setup, config, deps) {
   } catch {
     return json(400, { error: "invalid_json" });
   }
+  return processPayload(payload, req.bodyText, setup.forwardUrl, config, deps);
+}
+
+// ההתראה אחרי הקריאה והאימות: אותו טיפול גם להתראה שהגיעה ישירות וגם להתראה שנמשכה מ-n8n.
+// text: ה-JSON כפי שהתקבל. forwardUrl: כתובת העברה (ריק = בלי העברה).
+export async function processPayload(payload, text, forwardUrl, config, deps) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return json(400, { error: "invalid_json" });
   const entry = (outcome, payloadText) => logEntry(payload, { outcome, payloadText, receivedAt: deps.now(), payloadChars: config.log.payloadChars });
 
@@ -94,14 +100,30 @@ export async function handleWebhook(req, setup, config, deps) {
 
   // פרטי בנק מוסתרים לפני השמירה ולפני ההעברה. בלי פרטי בנק — הטקסט עובר כמו שהתקבל.
   const { payload: out, changed } = redactPayload(payload, config.redact);
-  const text = changed ? JSON.stringify(out) : req.bodyText;
+  const saved = changed ? JSON.stringify(out) : text;
   try {
-    await deps.log(entry("logged", text));
+    await deps.log(entry("logged", saved));
   } catch {
     // לא נשמר: עונים בשגיאה, כדי ש-Monday ישלח שוב (פעם בדקה, עד 30 דקות).
     return json(500, { error: "log_failed" });
   }
   // ההעברה היא ערוץ צד (לבדיקות): כשל בה לא מכשיל את ההתראה.
-  const forwarded = isHttps(setup.forwardUrl) ? await Promise.resolve(deps.forward(setup.forwardUrl, text)).catch(() => false) : null;
+  const forwarded = isHttps(forwardUrl) ? await Promise.resolve(deps.forward(forwardUrl, saved)).catch(() => false) : null;
   return json(200, { ok: true, logged: true, forwarded });
 }
+
+// מפתח לזיהוי התראה כפולה: מזהה ההתראה של Monday (triggerUuid) יחד עם הבורד, הפריט, העמודה והסוג.
+// שליחה חוזרת של Monday נושאת את אותו מזהה. בלי מזהה התראה אין מפתח, וההתראה לא נחשבת כפולה.
+function eventKeyOf(trigger, board, item, column, type) {
+  const t = idText(trigger);
+  if (!t) return null;
+  return [t, idText(board), idText(item), idText(column), idText(type)].map((v) => v ?? "").join("|");
+}
+
+export function payloadKey(payload) {
+  const e = payload?.event && typeof payload.event === "object" ? payload.event : null;
+  return e ? eventKeyOf(e.triggerUuid, e.boardId, e.pulseId ?? e.itemId, e.columnId, e.type) : null;
+}
+
+// אותו מפתח, משורה שכבר נשמרה ביומן.
+export const entryKey = (row) => eventKeyOf(row?.trigger_uuid, row?.board_id, row?.item_id, row?.column_id, row?.event_type);

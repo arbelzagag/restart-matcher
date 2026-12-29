@@ -24,7 +24,7 @@ const seed = (fields) => ({
 });
 const answers = {
   full_name: "רונית ישראלי", customer_type: "לקוח פרטי", email: "ronit@example.test", phone: "+972501234567",
-  values: ["val_1"], format: "פיזי", location: "תל אביב", attendees: "50–100", audience: "הורים",
+  values: ["val_1"], format: "פיזי", location: "תל אביב", attendees: "50-99", audience: "הורים",
 };
 
 describe("טופס ההזמנה: עדכון השדות", () => {

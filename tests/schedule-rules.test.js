@@ -86,7 +86,7 @@ describe("טופס הפנייה הציבורי", () => {
     const answers = {
       full_name: "רונית ישראלי", customer_type: "לקוח פרטי", email: "ronit@example.test", phone: "+972501234567",
       values: ["val_1"], date: "2020-03-10", time: "10:00", lecturer: ["lec_active"],
-      format: "פיזי", location: "תל אביב", attendees: "50–100", audience: "משפחה",
+      format: "פיזי", location: "תל אביב", attendees: "50-99", audience: "משפחה",
     };
     const res = await submitContactForm({ data: { answers }, context: { getBase44: () => ({ asServiceRole: fake.service }) } });
     expect(res.ok).toBe(false);

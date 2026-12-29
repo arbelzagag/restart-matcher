@@ -79,9 +79,11 @@ const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.ma
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
-export default function InquiryWorkspace({ opportunity, presetAccountId }) {
+// prefill + monday: פנייה חדשה מפריט ב-Monday ("צור באפליקציה", החלטה 18) — הטופס מלא מהפריט, ובשמירה הפריט מקושר אליה.
+// presetAccountId: פנייה חדשה מכרטיס לקוח (הזמנה חוזרת).
+export default function InquiryWorkspace({ opportunity, presetAccountId, prefill = null, monday = null }) {
   const isNew = !opportunity;
-  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : EMPTY_INQUIRY));
+  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : { ...EMPTY_INQUIRY, ...(prefill || {}) }));
   const [confirmed, setConfirmed] = useState(() => opportunity?.confirmedFields || []);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
@@ -116,6 +118,7 @@ export default function InquiryWorkspace({ opportunity, presetAccountId }) {
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
     match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
+    monday: isNew ? monday : null,
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
       const key = [...FIELD_KEYS, "valueIds"].find((k) => errs[k]);

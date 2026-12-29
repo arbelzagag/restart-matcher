@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import RecordMenu from "@/components/admin/RecordMenu";
+import MondaySyncTag from "@/components/admin/MondaySyncTag";
 import { AccountDossier } from "./AccountDossier";
 import { OpportunitiesLedger } from "./OpportunitiesLedger";
 import { AccountEditDialog } from "./AccountEditDialog";
@@ -71,16 +73,24 @@ export function AccountDetail({ accountId, from }) {
       <div className="mx-auto max-w-[1400px]">
         {/* כותרת עליונה */}
         <div className="rise-anim" style={{ animationDelay: "0.05s" }}>
-          <button
-            onClick={goBack}
-            className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
-          >
-            <ArrowRight className="h-5 w-5" /> {from ? backLabel(from) : "חזרה ללקוחות"}
-          </button>
+          {/* החזרה, ובצד השני תפריט הפעולות (פתיחה ב-Monday). */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={goBack}
+              className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
+            >
+              <ArrowRight className="h-5 w-5" /> {from ? backLabel(from) : "חזרה ללקוחות"}
+            </button>
+            <RecordMenu entity="Account" id={account.id} />
+          </div>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
-              <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+              {/* בעיה בסנכרון עם Monday — רק כשיש (החלטה 28.12). */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+                <MondaySyncTag entity="Account" id={account.id} size="lg" />
+              </div>
             </div>
             {/* הזמנה חוזרת — לקוח פרטי וארגון באותו אופן: פנייה חדשה שנשמרת בכרטיס הזה. */}
             <button

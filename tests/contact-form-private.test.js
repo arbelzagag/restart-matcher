@@ -7,7 +7,7 @@ const ctx = (fake) => ({ getBase44: () => ({ asServiceRole: fake.service }) });
 const answers = {
   full_name: "רונית ישראלי", customer_type: "לקוח פרטי", email: "ronit@example.test", phone: "+972501234567",
   topic: "חוסן", values: ["val_1"], date: "2027-03-10", time: "10:00", lecturer: ["lec_active"],
-  format: "פיזי", location: "תל אביב", attendees: "50–100", audience: "משפחה",
+  format: "פיזי", location: "תל אביב", attendees: "50-99", audience: "משפחה",
 };
 const seed = (extra = {}) => ({
   Lecturer: [{ id: "lec_active", full_name: "דנה כהן", lecturer_stage: "active" }],

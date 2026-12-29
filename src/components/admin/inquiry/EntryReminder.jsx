@@ -6,6 +6,7 @@ import { adminSetActivityFollowup, adminClearActivityFollowup } from "@/lib/acti
 import { fmtNaive } from "@/lib/customer-activity";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import ReminderButton, { followupDate } from "./ReminderButton";
+import { actionErrorText } from "@/lib/action-error";
 
 const NONE = { choice: "none", date: "", time: "09:00" };
 
@@ -18,7 +19,7 @@ export default function EntryReminder({ activity, opportunityId, trigger }) {
   const { reload } = useOpportunityStore();
 
   const save = async (when, replace = false) => {
-    const res = await setFn({ data: { activityId: activity.id, ...when, ...(replace ? { replace } : {}) } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
+    const res = await setFn({ data: { activityId: activity.id, ...when, ...(replace ? { replace } : {}) } }).catch((e) => ({ ok: false, errors: { _form: actionErrorText(e) } }));
     if (res?.conflict) {
       toast(`כבר יש תזכורת פעילה · ${fmtNaive(res.conflict.at)}`, { action: { label: "להחליף", onClick: () => save(when, true) } });
       return;
@@ -44,7 +45,7 @@ export function useRemoveReminder(opportunityId) {
   const qc = useQueryClient();
   const { reload } = useOpportunityStore();
   return async (activity) => {
-    const res = await clearFn({ data: { activityId: activity.id } }).catch((e) => ({ ok: false, errors: { _form: e.message } }));
+    const res = await clearFn({ data: { activityId: activity.id } }).catch((e) => ({ ok: false, errors: { _form: actionErrorText(e) } }));
     if (!res?.ok) { toast.error(Object.values(res?.errors || {})[0] || "התזכורת לא הוסרה"); return false; }
     await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
     reload?.();

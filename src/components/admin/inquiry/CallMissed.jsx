@@ -9,6 +9,7 @@ import { nowIL } from "@/lib/il-time";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
 import { inDays } from "./ReminderButton";
+import { actionErrorText } from "@/lib/action-error";
 
 // ההצעה לניסיון הבא: מחר ב־10:00. הטקסט נשמר בהיסטוריית הטיפול ובתזכורת.
 const MODES = {
@@ -59,7 +60,7 @@ export default function CallMissed({ opportunityId }) {
       toast.success(how === "keep" ? "נרשם. התזכורת הקיימת נשארה" : m.done);
       close();
     } catch (e) {
-      setError(e.message || "השמירה נכשלה");
+      setError(actionErrorText(e, "השמירה נכשלה"));
     } finally {
       setBusy(false);
     }

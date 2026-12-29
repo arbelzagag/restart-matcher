@@ -11,6 +11,7 @@ import CancelReasonSelect from "@/components/admin/CancelReasonSelect";
 import OutcomeChips from "./OutcomeChips";
 import ReminderButton, { followupDate } from "./ReminderButton";
 import FollowupReplaceConfirm from "./FollowupReplaceConfirm";
+import { actionErrorText } from "@/lib/action-error";
 
 const NO_FOLLOWUP = { choice: "none", date: "", time: "09:00" };
 
@@ -81,7 +82,7 @@ export default function ActivityForm({ opportunityId, activeFollowup, stage = 1,
       toast.success("העדכון נשמר");
       close();
     } catch (e) {
-      setError(e.message || "השמירה נכשלה");
+      setError(actionErrorText(e, "השמירה נכשלה"));
     } finally {
       setBusy(false);
     }
