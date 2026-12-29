@@ -4,7 +4,8 @@
 import { PAYMENT_FIELDS } from "@/lib/lecturer-change-fields";
 
 export const ADMIN_PERMISSIONS = {
-  editActivity: false, // עריכת תיעוד קשר עם הלקוח
+  editActivity: true, // עריכת עדכון שאדמין כתב בהיסטוריית הטיפול (הערות אוטומטיות לא נערכות)
+  writeActivityDirectly: false, // שינוי תיעוד דרך השמירה הכללית (כולל הערות אוטומטיות ושם הכותב)
   changeActivityReminder: true, // קביעה והסרה של תזכורת על תיעוד קיים (התוכן לא משתנה)
   deleteRecords: false, // מחיקת רשומות
   importRecords: false, // ייבוא נתונים מרוכז
@@ -22,6 +23,7 @@ export const adminBlocked = (message) => ({ ok: false, errors: { _form: message 
 
 export const BLOCKED_MESSAGES = {
   editActivity: "עריכת תיעוד חסומה. אפשר להוסיף תיעוד חדש",
+  writeActivityDirectly: "תיעוד עורכים רק מהיסטוריית הטיפול",
   changeActivityReminder: "שינוי תזכורת על תיעוד קיים חסום",
   deleteRecords: "מחיקת רשומות חסומה",
   importRecords: "ייבוא נתונים חסום",
@@ -37,7 +39,7 @@ const ANSWER_FIELDS = ["answered_by", "answer_channel", "responded_at", "respons
 // השמירה הכללית (adminSaveRecord): מחזיר את ההרשאה החסרה, או null כשמותר.
 // פרטי תשלום וחשבון מקושר נבדקים בשכבת השמירה עצמה (process.server), לפי מה שהשתנה בפועל.
 function missingForSave(entity, id, data) {
-  if (entity === "CustomerActivity" && id) return "editActivity";
+  if (entity === "CustomerActivity" && id) return "writeActivityDirectly";
   if (entity === "BankUpdateRequest") return "writeBankRequests";
   if (entity === "LecturerNotification") return "writeLecturerNotifications";
   if (entity === "AvailabilityCheck") {

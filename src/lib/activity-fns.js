@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { nowIL } from "@/lib/il-time";
 import { toDate } from "@/lib/treatment-history";
-import { isSystemNote } from "@/lib/system-notes";
+import { isSystemNote, isAutoNote } from "@/lib/system-notes";
 import { LOSS_REASONS } from "@/lib/close-reasons";
 import { adminCan, adminBlocked, BLOCKED_MESSAGES } from "@/lib/admin-policy";
 
@@ -172,6 +172,7 @@ export const adminEditActivity = createServerFn({ method: "POST" })
     const { service, save } = adminCtx(context);
     if (!adminCan("editActivity")) return adminBlocked(BLOCKED_MESSAGES.editActivity);
     const a = await service.entities.CustomerActivity.get(data.activityId);
+    if (isAutoNote(a)) return adminBlocked("זו הערה אוטומטית, ואי אפשר לערוך אותה");
     const wasClosing = CLOSING.includes(a.outcome) && a.activity_type !== "internal_note";
     if (wasClosing && (data.outcome !== a.outcome || data.activity_type === "internal_note")) {
       return { ok: false, errors: { outcome: "הפנייה נסגרה או נדחתה בתיעוד הזה. כדי להחזיר אותה — ״החזרת הפנייה״ או ״החזרה ללוח״" } };

@@ -10,6 +10,7 @@ import ActivityForm from "./ActivityForm";
 import ActivityEditor from "./ActivityEditor";
 import EntryReminder, { useRemoveReminder } from "./EntryReminder";
 import { adminCan } from "@/lib/admin-policy";
+import { isAutoNote } from "@/lib/system-notes";
 
 // תיעוד שתוקן אחרי שנשמר — יותר מדקה בין היצירה לעדכון האחרון.
 const wasEdited = (a) => toDate(a.updated_date) - toDate(a.created_date) > 60_000;
@@ -34,6 +35,7 @@ const activityEvent = (a) => {
     editedBy: a.edited?.by || "",
     editedMine: !!a.edited?.mine,
     activity: a,
+    editable: !isAutoNote(a),
     detail: a.summary,
     // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
     followup: a.followup_at ? `תזכורת · ${fmtNaive(a.followup_at)}` : "",
