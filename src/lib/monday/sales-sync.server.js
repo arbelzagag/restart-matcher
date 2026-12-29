@@ -6,13 +6,14 @@
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findOrgAccount } from "@/lib/client-match.server";
 import { stuckEntry } from "@/lib/monday/stuck";
+import { mismatchEntry } from "@/lib/monday/lecturer-mismatch";
 import { SALES_BOARD_ID } from "@/lib/monday/boards";
 import {
   getBoardMeta, listBoardItemsFull, getBoardItem, createBoardItem, updateBoardItem, moveItemToGroup, postItemUpdate, latestItemUpdate,
 } from "@/lib/monday/client.server";
 import {
   columnsFromOpportunity, stagePatchFor, itemStageLabel, fieldPatchFromItem, newInquiryFromItem, lossReasonFromItem,
-  normName, importStageFor,
+  normName, importStageFor, lecturerMismatchOf, cellsOf, COL,
 } from "@/lib/monday/sales-map";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -178,7 +179,8 @@ function matchUnlinked(item, meta, unlinked, accounts) {
 async function loadState(service) {
   const opps = rowsOf(await service.entities.Opportunity.filter({}, { limit: 2000 }));
   const accounts = new Map(rowsOf(await service.entities.Account.filter({}, { limit: 2000 })).map((a) => [a.id, a]));
-  return { opps, accounts };
+  const lecturers = rowsOf(await service.entities.Lecturer.filter({}, { limit: 2000 }));
+  return { opps, accounts, lecturers };
 }
 
 // סנכרון מלא. dryRun — רק סופרים מה היה קורה, בלי לכתוב לשום מקום (תצוגה מקדימה לפני ההרצה הראשונה).
@@ -186,11 +188,14 @@ async function loadState(service) {
 export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = true, notify = false } = {}) {
   const meta = await boardMeta();
   const items = await listBoardItemsFull(SALES_BOARD_ID);
-  const { opps, accounts } = await loadState(service);
+  const { opps, accounts, lecturers } = await loadState(service);
+  const lecturerById = new Map(lecturers.map((l) => [l.id, l]));
+  const lecturerByItem = new Map(lecturers.filter((l) => l.monday_item_id).map((l) => [String(l.monday_item_id), l]));
   const byItem = new Map(opps.filter((o) => o.monday_item_id).map((o) => [String(o.monday_item_id), o]));
   const unlinked = opps.filter((o) => !o.monday_item_id);
   const lookup = dryRun || !pushUnlinked ? makeLookup(service) : await preloadLookup(service);
-  const stats = { created: 0, linked: 0, updated: 0, skipped: 0, rejected: [], failed: [], pushed: 0 };
+  // lecturerMismatch: פניות שבמאנדי בחרו להן מרצה אחר מזה שבמערכת (השיבוץ נעשה רק במערכת — רק מתריעים).
+  const stats = { created: 0, linked: 0, updated: 0, skipped: 0, rejected: [], failed: [], pushed: 0, lecturerMismatch: [] };
 
   for (const item of items) {
     if (!String(item.name || "").trim()) continue;
@@ -215,6 +220,13 @@ export async function syncSalesBoard(service, { dryRun = false, pushUnlinked = t
         const res = await createFromItem(service, item, meta, "status");
         if (!res.ok) { stats.created -= 1; stats.failed.push(stuckEntry({ board: "sales", item, record: res.record, errors: res.errors, message: res.message })); }
         continue;
+      }
+      const diff = lecturerMismatchOf(item, meta, opp, lecturerById.get(opp.assigned_lecturer_id || opp.requested_lecturer_id) || null);
+      if (diff) {
+        // שמות ממאנדי חסרים (רק מזהים) — משלימים מבורד המרצים שאצלנו.
+        const ids = cellsOf(item, meta)(COL.lecturer)?.linked_item_ids || [];
+        const names = diff.mondayNames.length ? diff.mondayNames : ids.map((id) => lecturerByItem.get(String(id))?.full_name).filter(Boolean);
+        stats.lecturerMismatch.push(mismatchEntry({ item, opp, diff, mondayNames: names }));
       }
       const res = await applyItem(service, opp, item, meta, { dryRun, notify });
       if (res.status === "updated") stats.updated += 1;

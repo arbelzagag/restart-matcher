@@ -311,3 +311,32 @@ export function newInquiryFromItem(item, meta) {
 // הפסד שסומן במאנדי — סיבת הדחייה נקראת מאותו פריט.
 export const lossReasonFromItem = (item, meta) => lossReasonOf(textOf(cellsOf(item, meta)(COL.lossReason)));
 export const normName = norm;
+
+// ── מרצה שונה במאנדי ─────────────────────────────────────────────────
+// השיבוץ נעשה רק במערכת (הוא שולח הודעות וקובע תשלום), ולכן עמודת המרצים במאנדי לא נקראת לתוך הפנייה.
+// כשמישהו בחר במאנדי מרצה אחר מזה שבמערכת — מתריעים, כדי שיעשו את השיבוץ במערכת.
+const lecturerNameKey = (v) => norm(String(v ?? "").split(" - ")[0]);
+function linkedLecturers(cell) {
+  const ids = (cell?.linked_item_ids || []).map(String);
+  const shown = String(cell?.display_value || cell?.text || "").trim();
+  const names = shown ? shown.split(",").map((n) => n.trim()).filter(Boolean) : [];
+  return { ids, names };
+}
+
+// lecturer — הרשומה של המרצה שבמערכת (משובץ, ואם אין — המבוקש), או null. מחזיר null כשאין פער.
+export function lecturerMismatchOf(item, meta, opp, lecturer) {
+  if (isCancelled(opp)) return null;
+  const cell = cellsOf(item, meta)(COL.lecturer);
+  const { ids, names } = linkedLecturers(cell);
+  if (!ids.length && !names.length) return null; // עמודה ריקה במאנדי — אין מה להשוות.
+  const systemId = opp.assigned_lecturer_id || opp.requested_lecturer_id || null;
+  const role = !systemId ? "none" : !lecturer ? "deleted" : opp.assigned_lecturer_id ? "assigned" : "requested";
+  // אותו מרצה: מרצה אחד במאנדי, לפי מזהה הפריט בבורד המרצים כשיש, ואחרת לפי השם.
+  if (lecturer && (ids.length || names.length) === 1) {
+    const same = lecturer.monday_item_id && ids.length
+      ? ids[0] === String(lecturer.monday_item_id)
+      : names.length === 1 && lecturerNameKey(names[0]) === lecturerNameKey(lecturer.full_name);
+    if (same) return null;
+  }
+  return { mondayNames: names, systemName: lecturer?.full_name || "", role };
+}
