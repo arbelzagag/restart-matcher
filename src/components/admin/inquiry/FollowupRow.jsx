@@ -5,6 +5,7 @@ import { Bell, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { adminClearFollowup } from "@/lib/activity-fns";
 import { fmtNaive } from "@/lib/customer-activity";
+import { actionErrorText } from "@/lib/action-error";
 
 // סיום המעקב הפעיל של הפנייה — משותף לשורת המעקב ולרשימת "דורש תשומת לב" בכותרת.
 export function useClearFollowup(opportunityId) {
@@ -19,7 +20,7 @@ export function useClearFollowup(opportunityId) {
       if (!res.ok) return toast.error("סימון המעקב כבוצע נכשל", { description: Object.values(res.errors || {})[0] });
       await qc.invalidateQueries({ queryKey: ["inquiry-activities", opportunityId] });
     } catch (error) {
-      toast.error("סיום המעקב נכשל", { description: String(error?.message || "") });
+      toast.error("סיום המעקב נכשל", { description: actionErrorText(error) });
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mail, Phone, Plus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { adminListContacts, adminAddContact, adminSetPrimaryContact, adminRemoveContact } from "@/lib/contacts-fns";
+import { actionErrorText } from "@/lib/action-error";
 
 const INPUT = "h-8 w-full rounded-md border border-border bg-background/60 px-2.5 text-[13px] text-foreground focus:border-primary focus:outline-none";
 const errOf = (res) => Object.values(res?.errors || {})[0] || "הפעולה נכשלה, נסו שוב";
@@ -25,7 +26,7 @@ export default function ContactsList({ opportunityId, onChanged }) {
 
   const run = async (key, fn, okText, after) => {
     setBusy(key);
-    const res = await fn().catch((e) => ({ ok: false, errors: { _form: e.message } }));
+    const res = await fn().catch((e) => ({ ok: false, errors: { _form: actionErrorText(e) } }));
     setBusy("");
     if (res?.ok === false) return toast.error(errOf(res));
     setContacts(res.contacts);

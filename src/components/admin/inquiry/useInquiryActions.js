@@ -9,6 +9,7 @@ import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
+import { actionErrorText } from "@/lib/action-error";
 
 const firstError = (errors) => Object.values(errors || {})[0];
 
@@ -26,7 +27,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const run = async (key, fn) => {
     setBusy(key);
     try { return await fn(); }
-    catch (e) { toast.error("הפעולה נכשלה", { description: e.message }); return false; }
+    catch (e) { toast.error("הפעולה נכשלה", { description: actionErrorText(e) }); return false; }
     finally { setBusy(null); }
   };
 

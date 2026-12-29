@@ -6,6 +6,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { adminCancelLecture } from "@/lib/inquiry-fns";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import CancelReasonPicker from "@/components/admin/CancelReasonPicker";
+import { actionErrorText } from "@/lib/action-error";
 
 // ביטול בכל שלב — עם אישור. לפני שיבוץ: ״ביטול הפנייה״; אחרי שיבוץ: ״ביטול ההרצאה״.
 // מה קורה בפועל: הפנייה יוצאת מהלוח ונשמרת עם סיבת הביטול, בקשות הזמינות הפתוחות נסגרות,
@@ -30,7 +31,7 @@ export default function CancelLectureButton({ opportunityId, invitedCount = 0, a
       await reload();
       navigate({ to: "/" });
     } catch (e) {
-      toast.error("הביטול נכשל", { description: e.message });
+      toast.error("הביטול נכשל", { description: actionErrorText(e) });
     } finally {
       setBusy(false);
     }
