@@ -8,6 +8,7 @@ import { entryKey } from "@/lib/monday/webhook/handle";
 import { processPolledRows } from "@/lib/monday/webhook/poll";
 import { trimWebhookLog } from "@/lib/monday/webhook/route.server";
 import { actOnEvents, outcomeOk } from "@/lib/monday/webhook/act.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const rowsOf = (res) => (Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : []);
 const fail = (message) => Object.assign(new Error(message), { status: 502 });
@@ -87,9 +88,10 @@ const actionOut = (o, facts, at) => ({
 // כשל בדיווח לא מכשיל את המשיכה: השורות נשארות ב-n8n כנקראו בלי תוצאה, ואפשר לראות אותן שם.
 // כשל בסנכרון לא מכשיל את המשיכה: ההתראות כבר ביומן, והכשל נרשם בתוצאה של כל התראה.
 export async function pollWebhookEvents(
-  service,
+  service0,
   { config = MONDAY_WEBHOOK, poll = MONDAY_WEBHOOK_POLL, fetchRows = fetchPolledRows, sendResults = sendPollResults, act = actOnEvents, now = () => new Date().toISOString() } = {},
 ) {
+  const service = steadyService(service0);
   const setup = pollSetup(poll);
   if (!setup.url || !setup.key) return { configured: false, urlSet: setup.urlSet, urlValid: Boolean(setup.url), keySet: Boolean(setup.key) };
   const E = service.entities.MondayWebhookEvent;

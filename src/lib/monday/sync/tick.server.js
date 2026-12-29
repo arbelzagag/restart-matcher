@@ -4,14 +4,16 @@
 // 2. לכל בורד: הרשומות של הפריטים האלה (לפי הזיכרון, ואם אין — לפי עמודת הקישור), ורשומות עם שגיאה שהגיע זמנן לניסיון חוזר.
 //    הן מסונכרנות בשני הכיוונים, לפי אותם כללים של הכפתור (syncRecords). בורד עם יותר מדי שינויים — קריאת הבורד כולו (syncBoard).
 // 3. מה שנכתב ל-Base44 עובר בדחיפה לבורדים האחרים (כמו שמירה בממשק, בלי יצירת פריטים).
+// 4. רשת ביטחון: רשומות שנשמרו ב-Base44 מאז הריצה הקודמת מסונכרנות שוב לפי כללי השמירה (recentSaves).
 // פריט חדש או לא מקושר ב-Monday לא נוצר ב-Base44 (החלטה פתוחה) — רק נספר.
 // הסימן של הריצה: שורה ב-MondaySyncItem עם board_key "_tick" — מתי התחילה הריצה האחרונה, עד מתי נקרא היומן בהצלחה, ומה יצא.
 import { listChangedItems, listShadowItemsByIds } from "@/lib/monday/client.server";
 import { recordIdFromLink } from "@/lib/monday/shadow/values";
-import { runEvents } from "@/lib/monday/sync/auto.server";
+import { WATCHED, runEvents } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { syncBoard, syncRecords, syncSetup, syncUnlinkedItems } from "@/lib/monday/sync/run.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 export const TICK_KEY = "_tick";
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -147,7 +149,30 @@ function boardSummary(out, res) {
   }
 }
 
-export async function runTick(service, { now = Date.now(), config = MONDAY_TICK, auto = MONDAY_AUTO } = {}) {
+// ── רשת ביטחון לסנכרון בשמירה (דוח החריגות, 29.12). ──
+// הסנכרון בשמירה רץ ברקע. אם הוא נעצר באמצע (מגבלת קצב של Base44, זמן) — לא נשאר סימן, ושום דבר לא מנסה שוב.
+// כאן: רשומות שנשמרו ב-Base44 בחלון [fromMs, toMs] ← אירועים כמו בשמירה. רשומה שכבר מסונכרנת נקראת בלי כתיבה.
+export async function recentSaves(service, fromMs, toMs, config = MONDAY_TICK.saves) {
+  const events = [];
+  let capped = false;
+  for (const entity of config.entities) {
+    const page = await service.entities[entity].filter({}, { sort: "-updated_date", limit: config.perEntity });
+    const rows = rowsOf(page)
+      .map((r) => ({ r, at: Date.parse(r.updated_date || "") || 0 }))
+      .sort((a, b) => b.at - a.at);
+    const inWindow = rows.filter(({ at }) => at >= fromMs && at <= toMs);
+    // הדף מלא וגם הרשומה הישנה בו עדיין בחלון: ייתכן שיש עוד. נרשם בסיכום.
+    if (rows.length >= config.perEntity && rows.length && rows[rows.length - 1].at >= fromMs) capped = true;
+    for (const { r } of inWindow) {
+      const id = String(r.id);
+      events.push({ entity, id, record: { ...r, id }, before: {}, isCreate: false, touched: WATCHED[entity].filter((f) => f !== "id") });
+    }
+  }
+  return { events, capped };
+}
+
+export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK, auto = MONDAY_AUTO } = {}) {
+  const service = steadyService(service0);
   if (!config.enabled) return { status: "off" };
   const E = service.entities[MONDAY_SYNC.itemEntity];
   const row = await tickRow(E);
@@ -223,9 +248,38 @@ export async function runTick(service, { now = Date.now(), config = MONDAY_TICK,
     }
   }
 
+  // 4. רשת הביטחון: מה שנשמר ב-Base44 בחלון ← סנכרון לפי כללי השמירה (כולל יצירת פריט).
+  let saves = null;
+  if (config.saves?.enabled) {
+    const sv = config.saves;
+    const toMs = now - sv.settleMs;
+    const fromMs = Math.max(from - sv.settleMs, now - sv.maxWindowMs);
+    saves = { from: iso(fromMs), to: iso(toMs), records: 0, synced: 0, created: 0, failed: 0, capped: false };
+    try {
+      const recent = await recentSaves(service, fromMs, toMs, sv);
+      saves.records = recent.events.length;
+      saves.capped = recent.capped;
+      if (recent.events.length) {
+        const res = await runEvents(service, recent.events, auto);
+        for (const r of res) {
+          for (const x of r.records || []) {
+            if (x.status === "synced") saves.synced += 1;
+            if (x.status === "created") saves.created += 1;
+            if (x.status === "failed") saves.failed += 1;
+          }
+          if (r.error) problems.push(`${r.board}: ${r.error}`);
+        }
+      }
+    } catch (error) {
+      // החלון לא נבדק — הזמן לא מתקדם, והריצה הבאה תבדוק אותו שוב.
+      advance = false;
+      problems.push(`שמירות ב-Base44: ${errText(error)}`);
+    }
+  }
+
   const status = problems.length ? (advance ? "partial" : "failed") : "ok";
-  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, boards: summary } };
+  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, saves, boards: summary } };
   const patch = { memory: JSON.stringify(next), last_error: problems.length ? problems.join(" · ").slice(0, 1000) : null, error_at: problems.length ? startedAt : null };
   if (markerId) await E.update(markerId, patch).catch(() => null);
-  return { status, from: iso(from), capped, events, propagated, boards: summary, problems };
+  return { status, from: iso(from), capped, events, propagated, saves, boards: summary, problems };
 }

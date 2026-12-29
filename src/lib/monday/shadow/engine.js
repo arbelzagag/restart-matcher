@@ -196,11 +196,42 @@ export function runShadow({ spec, items, records, ctx = {} }) {
   // רשומה שהיא אחת מכמה שמתאימות לאותו פריט (כפילות) — לא נוצרת, כי הפריט כבר קיים ב-Monday.
   const claimed = new Set(Object.keys(claims));
   const heldBy = new Map(candidates.filter((c) => !c.hit && c.m.ambiguous).flatMap((c) => c.m.ambiguous.ids.map((id) => [id, c.m.id])));
+  // createGuard (דוח החריגות, 29.12; החלטה בעמ' 30): רשומה עם אותו מפתח (למשל אותו שם לקוח) כמו רשומה שכבר יש לה פריט
+  // נראית כפולה — לא נוצר לה פריט, והיא מוצגת לטיפול. רק במפתחות שבהגדרות הבורד.
+  const guards = (spec.matchers || []).filter((t) => (spec.createGuard || []).includes(t.key));
+  const recById = new Map(records.map((r) => [String(r.id), r]));
+  const pairedKeys = guards.map((t) => {
+    const map = new Map();
+    for (const pid of new Set([...used, ...claimed])) for (const k of keyList(recById.get(pid) ? t.record(recById.get(pid), ctx) : null)) if (!map.has(k)) map.set(k, pid);
+    return map;
+  });
+  // כמה רשומות בלי פריט עם אותו מפתח: נוצר פריט רק לראשונה שנוצרה ב-Base44, והשאר נראות כפולות שלה.
+  const waiting = guards.length
+    ? records
+        .filter((r) => !used.has(String(r.id)) && !claimed.has(String(r.id)) && (!spec.onBoard || spec.onBoard(r, ctx)))
+        .sort((a, b) => String(a.created_date || "").localeCompare(String(b.created_date || "")) || String(a.id).localeCompare(String(b.id)))
+    : [];
+  const firstKeys = guards.map((t) => {
+    const map = new Map();
+    for (const r of waiting) for (const k of keyList(t.record(r, ctx))) if (!map.has(k)) map.set(k, String(r.id));
+    return map;
+  });
+  const dupOf = (rec) => {
+    const own = String(rec.id);
+    for (let i = 0; i < guards.length; i++) {
+      for (const k of keyList(guards[i].record(rec, ctx))) {
+        if (pairedKeys[i].has(k) && pairedKeys[i].get(k) !== own) return pairedKeys[i].get(k);
+        if (firstKeys[i].has(k) && firstKeys[i].get(k) !== own) return firstKeys[i].get(k);
+      }
+    }
+    return null;
+  };
   for (const rec of records) {
     const id = String(rec.id);
     if (used.has(id) || claimed.has(id) || (spec.onBoard && !spec.onBoard(rec, ctx))) continue;
-    const held = heldBy.get(id);
-    const problems = held ? [{ code: "ambiguous_record", mondayItemId: held }] : [];
+    const dup = guards.length ? dupOf(rec) : null;
+    const held = heldBy.get(id) || (dup ? "duplicate" : null);
+    const problems = heldBy.get(id) ? [{ code: "ambiguous_record", mondayItemId: heldBy.get(id) }] : dup ? [{ code: "duplicate_record", base44Id: dup }] : [];
     if (spec.mondayIdMatch !== false && rec.monday_item_id && !itemIds.has(String(rec.monday_item_id))) problems.push({ code: "previous_copy" });
     const fields = [];
     for (const f of spec.fields) {

@@ -15,12 +15,13 @@ import { ROUTINE_HOLDS } from "@/lib/monday/sync/hold-text";
 import { MONDAY_CREATE_FROM_ITEM } from "@/lib/monday/sync/config";
 import { claimItem, itemDraft, unlinkedItems } from "@/lib/monday/sync/from-item.server";
 import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 
 function adminService(context) {
   if (context.user.role !== "admin") throw fail("Forbidden", 403);
-  return context.getBase44().asServiceRole;
+  return steadyService(context.getBase44().asServiceRole);
 }
 
 // סיכום קצר לתצוגה: בלי ערכים מהרשומות, רק שמות, שדות וסיבות.

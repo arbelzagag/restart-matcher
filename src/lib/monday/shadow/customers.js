@@ -86,6 +86,8 @@ export const CUSTOMERS_SPEC = {
       : []),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך ח.פ (ייחודי), ואז שם ייחודי (הצעה לקישור, צריך אישור).
+  // לקוח עם אותו ח.פ או אותו שם (רווחים לא נספרים) כמו לקוח שכבר יש לו פריט — לא נוצר לו פריט (דוח החריגות, 29.12).
+  createGuard: ["registration", "name"],
   matchers: [
     { key: "registration", strong: true, item: (m) => registrationKey(m.values.registration_number?.value), record: (a) => registrationKey(a.registration_number) },
     { key: "name", strong: false, item: (m) => m.name, record: (a) => nameKey(a.account_name) || null },

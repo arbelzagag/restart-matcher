@@ -39,6 +39,8 @@ const FIELDS = {
   Account: [
     "id", "monday_item_id", "account_name", "customer_type", "account_category", "industry", "registration_number",
     "address", "phone", "email", "primary_contact_id",
+    // מי נוצר ראשון, כשכמה לקוחות חדשים נראים כפולים (createGuard): רק לראשון נוצר פריט.
+    "created_date",
   ],
   Contact: ["id", "full_name", "email", "phone", "job_title", "department", "contact_status"],
   // שיוך אנשי קשר ללקוחות: איש הקשר המועדף (בורד הלקוחות) והלקוח של איש קשר (בורד אנשי הקשר).
@@ -80,7 +82,8 @@ async function readEntities(service, names, cache = null) {
     const derived = Object.entries(DERIVED[n] || {});
     data[n] = rows.map((r) => ({ ...pick(r, FIELDS[n]), ...Object.fromEntries(derived.map(([k, fn]) => [k, fn(r)])) }));
     for (const [k, fn] of Object.entries(SERVER_ONLY[n] || {})) server[k] = new Map(rows.map((r) => [String(r.id), fn(r)]));
-    if (rows.length >= LIMITS[n]) truncated.push(n);
+    // has_more: השרת החזיר דף אחד מתוך כמה (גם כשהדף קטן מהמגבלה שביקשנו) — הקריאה לא מלאה.
+    if (rows.length >= LIMITS[n] || lists[i]?.has_more === true) truncated.push(n);
   });
   return { data, truncated, server };
 }

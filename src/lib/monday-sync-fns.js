@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, conflictOf } from "@/lib/monday/sync/config";
 import { openItemStore, storeOut } from "@/lib/monday/sync/items.server";
 import { planSync, syncBoard, syncSetup } from "@/lib/monday/sync/run.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
@@ -25,7 +26,7 @@ export const previewMondaySync = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     adminOnly(context);
     const t = syncSetup(data.board);
-    const service = context.getBase44().asServiceRole;
+    const service = steadyService(context.getBase44().asServiceRole);
     const store = await openItemStore(service, t.key);
     const { board, plan, truncated } = await planSync(service, t, store.memory, { ttlMs: MONDAY_AUTO.structureCacheMs });
     return { readAt: new Date().toISOString(), board: boardOut(board), route: t.push.route, conflict: conflictOf(t.target), memory: storeOut(store), ...planOut(plan), truncated };
@@ -37,5 +38,5 @@ export const runMondaySync = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const started = Date.now();
     adminOnly(context);
-    return syncBoard(context.getBase44().asServiceRole, data.board, { sig: data.sig || null, started });
+    return syncBoard(steadyService(context.getBase44().asServiceRole), data.board, { sig: data.sig || null, started });
   });

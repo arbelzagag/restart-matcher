@@ -29,6 +29,9 @@ export const MONDAY_SYNC = {
   // גודל מקסימלי לחלק של זיכרון (שורה בטבלה). ב-24.12 נשמרו 16,899 תווים, ו-35,537 נדחו ("exceeds the maximum allowed size").
   memoryPartChars: 12000,
   timeBudgetMs: 20000,
+  // סנכרון בורד (כפתור): ליצירת פריטים יש לפחות הזמן הזה, גם כשהקריאה והעדכונים השתמשו בכל timeBudgetMs
+  // (דוח החריגות, 29.12: נוצר פריט אחד בלחיצה; הוחלט עד 20 — createsPerRun).
+  createBudgetMs: 12000,
   verifyBeforeMs: 25000,
   // הזיכרון הישן: שורות לכל בורד (בחלקים). נקרא רק לזוגות שעוד אין להם שורה ב-itemEntity, ונכתב רק כש-itemEntity לא קיימת.
   // אם שתי הישויות לא קיימות, הסנכרון רץ בלי זיכרון: ממלא רק שדות ריקים, ומחזיק כל שדה שמלא ושונה.
@@ -188,6 +191,10 @@ export const MONDAY_TICK = {
   retryMax: 20,
   ignoreOwnEvents: true,
   keySecret: "MondaySyncTickKey",
+  // רשת ביטחון לסנכרון בשמירה (דוח החריגות, 29.12): רשומות שנשמרו ב-Base44 בחלון של הריצה מסונכרנות שוב,
+  // לפי כללי השמירה (כולל יצירת פריט). saves.settleMs — שמירה מהדקות האחרונות נשארת לסנכרון בשמירה שעוד רץ,
+  // ונבדקת בריצה הבאה. saves.maxWindowMs — לכל היותר כמה אחורה. saves.perEntity — רשומות לכל ישות בכל ריצה.
+  saves: { enabled: true, entities: ["Lecturer", "Account", "Contact", "Opportunity"], settleMs: 2 * 60 * 1000, maxWindowMs: 60 * 60 * 1000, perEntity: 50 },
 };
 
 // התראות מ-Monday (28.12): כל התראה היא "פעמון" — הפריט נקרא מחדש מ-Monday ומסונכרן לפי אותם כללים של הכפתור

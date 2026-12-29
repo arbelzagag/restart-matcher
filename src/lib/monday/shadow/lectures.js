@@ -117,7 +117,8 @@ export const LECTURES_SPEC = {
       clearMonday: true,
     }),
     // clearMonday (החלטה 21): שדות של ההרצאה עצמה. נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן.
-    textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location, { direction: "to_monday", clearMonday: true }),
+    // הכתובת המאושרת. בלי כתובת מאושרת — הכתובת המבוקשת, כמו בתאריך (דוח החריגות, 29.12: הכתובת נשארה ריקה).
+    textField("confirmed_location", "כתובת", C.address, (o) => o.confirmed_location || o.requested_location, { direction: "to_monday", clearMonday: true }),
     relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
       relationBoard: "customers",
       pushValue: (o) => o.account_id || null,

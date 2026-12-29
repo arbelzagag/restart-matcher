@@ -6,11 +6,12 @@ import { MONDAY_BACKGROUND } from "@/lib/monday/background";
 import { claimPoll } from "@/lib/monday/background.server";
 import { pollWebhookEvents } from "@/lib/monday/webhook/poll.server";
 import { runTick } from "@/lib/monday/sync/tick.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const adminService = (context) => {
   if (context.user.role !== "admin") throw forbidden();
-  return context.getBase44().asServiceRole;
+  return steadyService(context.getBase44().asServiceRole);
 };
 
 // משיכה אחת מ-n8n, אם אף אחד לא משך זה עתה.

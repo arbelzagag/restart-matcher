@@ -22,8 +22,10 @@ import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, s
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
 import { GROUP_FIELD, STATUS_FIELD, copiesOf, unlinkedStatus, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { labelSets } from "@/lib/monday/shadow/values";
+import { FIELD_LABELS } from "@/lib/monday/shadow/report";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, contacts: CONTACTS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
 const LABEL_TYPES = new Set(["status", "dropdown"]);
@@ -31,9 +33,17 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const errText = (error) => String(error?.message || error).slice(0, 300);
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
-const errorsText = (errors) =>
+// שם השדה לתצוגה (דוח החריגות: בהודעה הופיע שם טכני). לפי הכותרת בהגדרות הבורדים, ואם אין — FIELD_LABELS.
+const labelOfField = (k) => {
+  for (const spec of Object.values(SYNC_SPECS)) {
+    const f = spec.fields.find((x) => x.field === k);
+    if (f?.label) return f.label;
+  }
+  return FIELD_LABELS[k] || k;
+};
+export const errorsText = (errors) =>
   Object.entries(errors || {})
-    .map(([k, v]) => (k === "_form" ? v : `${k}: ${v}`))
+    .map(([k, v]) => (k === "_form" ? v : `${labelOfField(k)}: ${v}`))
     .join("; ");
 
 // הבורד פתוח לסנכרון שוטף ולדחיפה. אחרת — שגיאה (400).
@@ -86,7 +96,8 @@ async function writeUnlinked(t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun)
 }
 
 // פעמון: פריטים לא מקושרים שהשתנו ב-Monday ← "סטטוס סנכרון" שלהם (ממתין להשלמת פרטים / לא מקושר). רק הפריטים האלה נקראים.
-export async function syncUnlinkedItems(service, key, itemIds) {
+export async function syncUnlinkedItems(service0, key, itemIds) {
+  const service = steadyService(service0);
   const t = syncSetup(key);
   const ids = [...new Set((itemIds || []).map(String))].filter((id) => /^\d{1,20}$/.test(id));
   if (!ids.length || !MONDAY_SYNC_STATUS.enabled || !t.push.statusColumn) return { results: [], waiting: 0 };
@@ -328,7 +339,8 @@ function memoryEntries(spec, states, previous, onlyItems = null) {
 
 // ── סנכרון של בורד שלם: הכרטיס בעמוד הניהול והכפתור בראש המסך. ──
 // sig: חתימת התצוגה המקדימה (בכרטיס). אם התוכנית השתנתה — לא נכתב כלום. creates: גם יצירת פריטים לרשומות שאין להן.
-export async function syncBoard(service, key, { sig = null, creates = false, origin = null, started = Date.now() } = {}) {
+export async function syncBoard(service0, key, { sig = null, creates = false, origin = null, started = Date.now() } = {}) {
+  const service = steadyService(service0);
   const t = syncSetup(key);
   const store = await openItemStore(service, key);
   const memory = store.memory;
@@ -351,7 +363,8 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
       // רשומה שהייתה מקושרת (יש לה זיכרון) ואין לה עכשיו פריט — לא נוצרת מחדש.
       const linkedNow = new Set([...plan.states.values()].map((s) => s.recordId));
       const exclude = new Set([...(memory?.values() || [])].map((m) => m.r).filter((r) => !linkedNow.has(r)));
-      created = await createMissing(service, t, report, ctx, { origin, deadline, ttlMs, exclude });
+      const createDeadline = Math.max(deadline, Date.now() + (MONDAY_SYNC.createBudgetMs || 0));
+      created = await createMissing(service, t, report, ctx, { origin, deadline: createDeadline, ttlMs, exclude });
     } catch (error) {
       created = { results: [], waiting: 0, error: errText(error) };
     }
@@ -413,7 +426,10 @@ export async function syncBoard(service, key, { sig = null, creates = false, ori
 // שגיאה נשמרת בשורת הזיכרון של הרשומה, ומוצגת ליד הכפתור. הכפתור (והריצה המתוזמנת בהמשך) מנסה שוב.
 // items: פריטים ב-Monday שהפעילו את הסנכרון (פעמון, ריצה מתוזמנת). נקראים יחד עם הפריטים שבזיכרון, כדי שהעתק של פריט
 // מקושר (החלטה 2) יזוהה ויתנתק גם בלי קריאת הבורד כולו.
-export async function syncRecords(service, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [] } = {}) {
+export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [] } = {}) {
+  const service = steadyService(service0);
+  // קריאות Base44 של הריצה הזו: משותפות לקריאה הצרה, לקריאת הבורד כולו ולאימות (כשלא נמשך כלום ל-Base44).
+  const reads = cache || new Map();
   const t = syncSetup(key);
   const ids = [...new Set((recordIds || []).map(String).filter(Boolean))];
   const outcome = new Map(ids.map((id) => [id, { recordId: id, status: "unchanged", itemId: null, pushed: [], pulled: [], held: [] }]));
@@ -437,7 +453,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   const known = ids.filter((id) => itemOf.has(id));
   if (known.length) {
     const extra = (items || []).map(String).filter((id) => /^\d{1,20}$/.test(id));
-    const narrow = await planSync(service, t, memory, { itemIds: [...new Set([...known.map((id) => itemOf.get(id)), ...extra])], cache, ttlMs, pull, fixCopies: true });
+    const narrow = await planSync(service, t, memory, { itemIds: [...new Set([...known.map((id) => itemOf.get(id)), ...extra])], cache: reads, ttlMs, pull, fixCopies: true });
     copies.push(...(narrow.copies || []));
     // רק זוג שעדיין מקושר לאותו פריט. אחרת (הקישור השתנה, הפריט נמחק) — קריאת הבורד כולו.
     const linked = new Map((narrow.report.rows || []).filter((r) => r.kind === "pair" && r.match === "link").map((r) => [r.base44Id, r.mondayItemId]));
@@ -455,7 +471,7 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   }
   let wideRead = null;
   if (wide.length) {
-    wideRead = await planSync(service, t, memory, { cache, ttlMs, pull, onlyRecords: new Set(wide), fixCopies: true });
+    wideRead = await planSync(service, t, memory, { cache: reads, ttlMs, pull, onlyRecords: new Set(wide), fixCopies: true });
     copies.push(...(wideRead.copies || []));
     if (wideRead.truncated?.monday || wideRead.truncated?.base44) {
       for (const id of wide) Object.assign(outcome.get(id), { status: "failed", error: "הקריאה נעצרה במגבלה" });
@@ -512,7 +528,9 @@ export async function syncRecords(service, key, recordIds, { pull = false, creat
   let saved = { saved: false, reason: "nothing" };
   if (wrote && touched.size) {
     try {
-      const again = await planSync(service, t, memory, { itemIds: [...touched], ttlMs, pull: false });
+      // Base44 נקרא מחדש רק אם הריצה כתבה אליו (משיכה). אחרת — אותן קריאות, וחוסכים קריאות רשימה (מגבלת הקצב).
+      const pulledAny = [...outcome.values()].some((o) => (o.pulled || []).length);
+      const again = await planSync(service, t, memory, { itemIds: [...touched], ttlMs, pull: false, cache: pulledAny ? null : reads });
       states = new Map([...again.plan.states].filter(([, s]) => outcome.has(s.recordId)));
     } catch (error) {
       states = null;

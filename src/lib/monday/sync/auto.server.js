@@ -10,6 +10,7 @@ import { BANK_TEXT } from "@/lib/monday/sync/bank-text";
 import { SYNC_READ_FIELDS } from "@/lib/monday/shadow/reports.server";
 import { openItemStore, saveItemError } from "@/lib/monday/sync/items.server";
 import { syncRecords } from "@/lib/monday/sync/run.server";
+import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,7 +82,8 @@ async function recordFailure(service, key, ids, error) {
 
 // אירועים ← סנכרון לפי סדר הבורדים. מחזיר את התוצאות לכל בורד.
 // relinkAfterCreate: נוצר פריט בבורד ← הבורדים שכבר רצו ומקשרים אליו מסונכרנים שוב (בלי יצירה), לאותן רשומות.
-export async function runEvents(service, events, config = MONDAY_AUTO) {
+export async function runEvents(service0, events, config = MONDAY_AUTO) {
+  const service = steadyService(service0);
   const targets = await targetsOf(service, events, config);
   const cache = new Map();
   const results = [];
@@ -161,7 +163,7 @@ export async function queueMondaySync(service, event, config = MONDAY_AUTO) {
     return failed.length ? `נשמר, אבל העדכון ב-Monday נכשל: ${failed[0]}` : null;
   }
   Q.events.push(...events);
-  Q.service = service;
+  Q.service = steadyService(service);
   const running = kick(config);
   try {
     waitUntil(running);
