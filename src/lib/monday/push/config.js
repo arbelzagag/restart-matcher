@@ -6,6 +6,8 @@ import { CONTACTS_BOARD, CONTACTS_ON, CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON }
 // group: הקבוצה שבה נוצר פריט חדש. groupBy (לא חובה): הקבוצה לפי התווית שנכתבת בעמודת סטטוס; בלי התאמה — group.
 // moveByStatus (לא חובה): גם פריט קיים עובר לקבוצה של הסטטוס שלו (לפי groupBy), אחרי כל סנכרון. רק בין הקבוצות
 // שבהגדרות (group ו-groupBy): פריט שמישהו העביר לקבוצה אחרת לא זז.
+// statusColumn (שלב 2, כלל 6): עמודת "סטטוס סנכרון". רק הסנכרון כותב בה (MONDAY_SYNC_STATUS ב-sync/config).
+//   לא ב-columns, כי היא לא חובה: בורד בלי העמודה (או בלי התווית) — פשוט לא נכתבת, והכתיבה האחרת לא נחסמת.
 export const MONDAY_PUSH = {
   maxPerRun: 100,
   // זמנים בהרצה אחת, מתחילת הבקשה (כולל קריאת התוכנית לפני הכתיבה). התשובה צריכה לחזור לפני שהפלטפורמה מנתקת
@@ -22,6 +24,7 @@ export const MONDAY_PUSH = {
       route: "lecturers",
       group: "topics",
       linkColumn: "link_mma9y5ft",
+      statusColumn: "color_mmaf78v9",
       columns: ["name", "color_mm1ag645", "email_mm15yz7y", "phonevwhqmkrh", "text_mm15z74", "link_mma9y5ft"],
       enabled: true,
     },
@@ -32,6 +35,7 @@ export const MONDAY_PUSH = {
       route: "accounts",
       group: "topics",
       linkColumn: "link_mma97cwe",
+      statusColumn: "color_mmaf882k",
       // הכתובת: עמודת הטקסט "כתובת (טקסט חופשי)". עמודת המיקום (location_mknytdr5) לא ברשימה.
       // "איש קשר מועדף" (25.12): נכנס לרשימה רק כשבורד אנשי הקשר והעמודה ידועים (contacts-board).
       columns: [
@@ -50,6 +54,7 @@ export const MONDAY_PUSH = {
       group: "group_mkzynz9p",
       groupBy: { column: "color_mm4ejcfb", groups: { "נסגר ניצחון": "group_mm4rkzgr", "נסגר הפסד": "group_title" } },
       linkColumn: "link_mma998hp",
+      statusColumn: "color_mmafnz67",
       columns: [
         "name",
         "color_mm4ejcfb",
@@ -92,6 +97,7 @@ export const MONDAY_PUSH = {
       // החלטת רפאל, 27.12: הרצאה ששוחזרה או שובצה מחדש חוזרת מ"הרצאות שבוטלו" ל"הרצאות עתידיות" — הסנכרון מעביר.
       moveByStatus: true,
       linkColumn: "link_mma92g6a",
+      statusColumn: "color_mmafyyyt",
       // "מכירת הרצאות" ו"פרויקטי גביה" (עמודות קשר) ועמודות הגבייה לא ברשימה: לא מסונכרנות בשלב הזה.
       columns: [
         "name",
@@ -128,6 +134,7 @@ export const MONDAY_PUSH = {
             route: "contacts",
             group: CONTACTS_BOARD.group,
             linkColumn: CONTACTS_BOARD.columns.link,
+            statusColumn: "color_mmaf94zt",
             columns: ["name", ...Object.values(CONTACTS_BOARD.columns)],
             enabled: true,
           },
@@ -155,9 +162,9 @@ export function groupFor(board, values) {
 export const PUSH_BOARD_KEYS = MONDAY_PUSH.boards.map((b) => b.key);
 export const pushTarget = (key, config = MONDAY_PUSH) => config.boards.find((b) => b.key === key) || null;
 
-// כל העמודות שנשלחות חייבות להיות ברשימה של בורד פתוח.
+// כל העמודות שנשלחות חייבות להיות ברשימה של בורד פתוח (או עמודת "סטטוס סנכרון" שלו).
 export function isPushTarget(boardId, columnIds, config = MONDAY_PUSH) {
   const board = config.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
   const list = [...(columnIds || [])].map(String);
-  return Boolean(board) && list.length > 0 && list.every((c) => board.columns.includes(c));
+  return Boolean(board) && list.length > 0 && list.every((c) => board.columns.includes(c) || (board.statusColumn && c === board.statusColumn));
 }

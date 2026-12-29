@@ -15,9 +15,12 @@
 //   רק כשיש ערך ב-Base44. בלעדיו — מוחזק כמו קודם.
 // העברת קבוצה (groups, לבורד עם moveByStatus): פריט מקושר שהקבוצה שלו לא תואמת את הסטטוס עובר לקבוצה של הסטטוס.
 //   נרשם כ"דחיפה" של השדה GROUP_FIELD. רק בין הקבוצות שבהגדרות; פריט בקבוצה אחרת לא זז.
+// "סטטוס סנכרון" (status, שלב 2, כלל 6): "מסונכרן", או "שגיאת סנכרון" כששדה לא נכתב ל-Monday מסיבה שבהגדרות (errorReasons).
+//   נרשם כ"דחיפה" של STATUS_FIELD, רק כשהעמודה נקראה בפריט, הערך בה שונה, והתווית פעילה. בכתיבה: ערך שלא נכתב (למשל
+//   פריט מקושר שלא נמצא) הופך אותו ל"שגיאת סנכרון" (executeRows).
 // הזיכרון: לכל זוג, טביעה של הערך בכל צד כשהיו זהים בסנכרון האחרון. טביעה בלבד, בלי הערכים.
 import { pairStates } from "@/lib/monday/shadow/engine";
-import { blank } from "@/lib/monday/shadow/values";
+import { blank, nameKey } from "@/lib/monday/shadow/values";
 import { signature } from "@/lib/monday/push/plan";
 import { fieldValue } from "@/lib/monday/push/values";
 import { enumKeyOf } from "@/lib/monday/pull/plan";
@@ -119,6 +122,20 @@ export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === 
 
 // העברת קבוצה נרשמת בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
 export const GROUP_FIELD = "_group";
+// "סטטוס סנכרון" נרשם בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
+export const STATUS_FIELD = "_sync_status";
+
+// "סטטוס סנכרון" של זוג מקושר, או null כשאין מה לכתוב. status: { column, label, labels, active (Set), errorReasons (Set) }.
+// errors: סיבות שבגללן שדה לא ייכתב ל-Monday (מוחזק, או ייפסל בכתיבה).
+function statusPush(status, item, errors) {
+  const cell = (item.column_values || []).find((c) => c.id === status.column);
+  if (!cell) return null;
+  const now = nameKey(cell.text) || null;
+  const errorLabel = status.active.has(status.labels.error) ? status.labels.error : null;
+  const want = errors.some((r) => status.errorReasons.has(r)) ? status.labels.error : status.labels.synced;
+  if (now === want || !status.active.has(want)) return null;
+  return { field: STATUS_FIELD, label: status.label, monday: now, base44: want, status: want, synced: status.labels.synced, errorLabel };
+}
 const firstLabel = (v) => {
   const x = Array.isArray(v) ? v[0] : v;
   return blank(x) ? null : String(x);
@@ -188,7 +205,8 @@ const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.
 // conflict: מי מכריע בהתנגשות — "base44" (ברירת המחדל) או "monday". מההגדרות (sync/config).
 // groups: העברת קבוצות לפי סטטוס (groupMoves ב-push/config), או null.
 // revert: הסיבות שבהן עריכה ב-Monday מוחזרת לערך של Base44 (החלטה 4). מההגדרות (sync/config).
-export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null, revert = new Set(target.revert || MONDAY_SYNC.revert || []) }) {
+// status: עמודת "סטטוס סנכרון" (statusPush), או null.
+export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null, revert = new Set(target.revert || MONDAY_SYNC.revert || []), status = null }) {
   const itemById = new Map((items || []).map((i) => [String(i.id), i]));
   const titleOf = new Map((items || []).filter((i) => i.group?.id != null).map((i) => [String(i.group.id), i.group.title || String(i.group.id)]));
   const recById = new Map((records || []).map((r) => [String(r.id), r]));
@@ -211,6 +229,8 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
     const push = [];
     const pull = [];
     const hold = [];
+    // סיבות שבגללן ערך לא ייכתב ל-Monday בכתיבה עצמה (למשל תווית שלא קיימת ב-Monday), ל"סטטוס סנכרון".
+    const writeErrors = [];
     for (const s of list) {
       if (s.same) continue;
       const f = s.f;
@@ -223,7 +243,13 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       const toMonday = (extra = {}) => {
         if (f.push === false) hold.push({ ...out, reason: "not_pushed" });
         else if (invalidForMonday(f, record, ctx)) hold.push({ ...out, reason: "base44_invalid" });
-        else push.push({ ...out, ...extra });
+        else {
+          push.push({ ...out, ...extra });
+          if (status && !extra.clear && !f.pushValue && f.type !== "board_relation") {
+            const skip = fieldValue(f, record, ctx).skip;
+            if (skip) writeErrors.push(skip);
+          }
+        }
       };
       // החלטה 4: ערך ש-Base44 לא מקבל — הערך של Base44 חוזר ל-Monday (כשיש כזה). אחרת — מוחזק.
       const canRevert = (reason) => !bBlank && revert.has(reason) && f.push !== false;
@@ -287,6 +313,8 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
     }
     const move = groups ? groupMove(groups, item, list, push, titleOf) : null;
     if (move) push.push(move);
+    const st = status ? statusPush(status, item, [...hold.map((h) => h.reason), ...writeErrors]) : null;
+    if (st) push.push(st);
     if (!push.length && !pull.length && !hold.length) continue;
     rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold });
   }

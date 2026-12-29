@@ -16,6 +16,8 @@ import { PAYMENT_COLUMN_IDS, PAYMENT_LABEL_COLUMNS, paymentsShadow } from "@/lib
 import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday/shadow/sales";
 import { blank, columnsOf, labelSets, readText } from "@/lib/monday/shadow/values";
 import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
+import { pushTarget } from "@/lib/monday/push/config";
+import { MONDAY_SYNC_STATUS } from "@/lib/monday/sync/config";
 import { bankSig, bankText, textSig } from "@/lib/monday/sync/bank-text";
 import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
@@ -111,7 +113,15 @@ const groupBy = (rows, keyOf) => {
 };
 
 // opts.itemIds: רק הפריטים האלה מ-Monday (סנכרון של רשומות בודדות). opts.cache: קריאות Base44 משותפות. opts.ttlMs: מבנה מזיכרון.
-const readItems = (board, columns, opts) => (opts.itemIds ? listShadowItemsByIds(board.id, opts.itemIds, columns) : listShadowItems(board.id, columns));
+// גם עמודת "סטטוס סנכרון" של הבורד (שלב 2, כלל 6), כדי שהסנכרון ידע מה כתוב בה. הדוח עצמו לא משתמש בה.
+const withStatus = (board, columns) => {
+  const col = MONDAY_SYNC_STATUS.enabled ? pushTarget(board.key)?.statusColumn : null;
+  return col && !columns.includes(col) ? [...columns, col] : columns;
+};
+const readItems = (board, columns, opts) => {
+  const cols = withStatus(board, columns);
+  return opts.itemIds ? listShadowItemsByIds(board.id, opts.itemIds, cols) : listShadowItems(board.id, cols);
+};
 
 async function lecturersReport(service, board, opts = {}) {
   const [structure, monday, base44] = await Promise.all([

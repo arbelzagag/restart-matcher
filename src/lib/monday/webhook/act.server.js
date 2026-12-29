@@ -5,7 +5,7 @@
 // מה שחוזר: לכל התראה — מה נעשה (סטטוס, שמות השדות, סיבה), בלי ערכים ובלי שמות של אנשים. הרשומות שנכתבו לא יוצאות מכאן.
 import { getKeyUser } from "@/lib/monday/client.server";
 import { propagateWrites } from "@/lib/monday/sync/auto.server";
-import { MONDAY_AUTO, MONDAY_EVENTS, MONDAY_TICK } from "@/lib/monday/sync/config";
+import { MONDAY_AUTO, MONDAY_EVENTS, MONDAY_SYNC_STATUS, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { holdText } from "@/lib/monday/sync/hold-text";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { GROUP_FIELD } from "@/lib/monday/sync/plan";
@@ -26,7 +26,7 @@ export function eventBoards(config = MONDAY_EVENTS, order = MONDAY_AUTO.order) {
     } catch {
       continue;
     }
-    out.set(String(t.push.boardId), { key, t, columns: syncedColumns(t.spec, t.push.linkColumn) });
+    out.set(String(t.push.boardId), { key, t, columns: syncedColumns(t.spec, t.push.linkColumn, [MONDAY_SYNC_STATUS.enabled && t.push.statusColumn]) });
   }
   return out;
 }

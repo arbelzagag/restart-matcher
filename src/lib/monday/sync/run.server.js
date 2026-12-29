@@ -18,9 +18,10 @@ import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
-import { MONDAY_AUTO, MONDAY_SYNC, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
+import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
-import { GROUP_FIELD, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { GROUP_FIELD, STATUS_FIELD, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
+import { labelSets } from "@/lib/monday/shadow/values";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 
@@ -53,6 +54,16 @@ async function dryRunPulls(service, rows) {
   return rejected;
 }
 
+// עמודת "סטטוס סנכרון" (שלב 2, כלל 6) לתוכנית, או null: רק כשהיא מוגדרת לבורד ונקראה בפריטים. התוויות — ממבנה הבורד.
+async function statusSetup(t, items, ttlMs) {
+  const column = MONDAY_SYNC_STATUS.enabled ? t.push.statusColumn : null;
+  if (!column || !(items || []).some((i) => (i.column_values || []).some((c) => c.id === column))) return null;
+  const labels = await readLabels(t.push.boardId, [column], ttlMs);
+  const active = labels.get(column)?.active;
+  if (!active?.size) return null;
+  return { column, label: MONDAY_SYNC_STATUS.label, labels: MONDAY_SYNC_STATUS.labels, active, errorReasons: new Set(MONDAY_SYNC_STATUS.errorReasons) };
+}
+
 // הדוח, ההקשר שהוא חושב לפיו, והתוכנית. memory: Map, או null כשאין זיכרון זמין.
 // itemIds: רק הפריטים האלה נקראים מ-Monday. pull: false — בלי משיכה ל-Base44 (סנכרון בשמירה).
 // onlyRecords (Set): רק השורות של הרשומות האלה בתוכנית (המצבים של כל הזוגות נשארים, לזיכרון).
@@ -62,7 +73,8 @@ export async function planSync(service, t, memory, { itemIds = null, cache = nul
   const base = server?.ctx || { labels: labelCols.length ? await readLabels(t.push.boardId, labelCols, ttlMs) : new Map() };
   // ערכים שהדוח מעביר לשרת בלבד (למשל טביעת פרטי הבנק של מרצה): להשוואה, לא יוצאים מהשרת.
   const ctx = server?.extra ? { ...base, ...server.extra } : base;
-  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push) });
+  const status = await statusSetup(t, report.source?.mondayItems, ttlMs);
+  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push), status });
   if (onlyRecords) raw = { ...raw, rows: raw.rows.filter((r) => onlyRecords.has(r.recordId)) };
   const plan = pull ? holdRejected(raw, await dryRunPulls(service, raw.rows)) : pushOnly(raw);
   return { board, report, ctx, plan, truncated: report.truncated };
@@ -127,8 +139,9 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
       if (row.push.length) {
         const record = full.get(row.recordId);
         if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
-        const fields = row.push.filter((f) => f.field !== GROUP_FIELD);
+        const fields = row.push.filter((f) => f.field !== GROUP_FIELD && f.field !== STATUS_FIELD);
         const move = row.push.find((f) => f.field === GROUP_FIELD);
+        const st = row.push.find((f) => f.field === STATUS_FIELD);
         const current = Object.fromEntries(fields.map((f) => [f.field, f.monday]));
         const { name, values, skipped } = itemValues(fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
         // ריקון (clear): רק אם השדה עדיין ריק ב-Base44 גם עכשיו (דילוג "empty"). ערך שנוסף בינתיים נכתב כרגיל.
@@ -139,6 +152,15 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
           skipped.splice(i, 1);
         }
         if (name !== null) values.name = name;
+        // "סטטוס סנכרון": ערך שלא נכתב עכשיו מסיבה שבהגדרות (למשל פריט מקושר שלא נמצא) ← "שגיאת סנכרון". רק כשהוא שונה ממה שיש.
+        if (st) {
+          const errors = new Set(MONDAY_SYNC_STATUS.errorReasons);
+          const label = st.errorLabel && skipped.some((x) => errors.has(x.reason)) ? st.errorLabel : st.status;
+          if (label !== st.monday) {
+            values[t.push.statusColumn] = { label };
+            out.status = label;
+          }
+        }
         if (Object.keys(values).length) await pushUpdateItem(t.push.boardId, row.itemId, values);
         // העברת קבוצה: אחרי הכתיבה. אם הסטטוס שקבע את הקבוצה לא נכתב — הפריט נשאר בקבוצה שלו.
         if (move) {
@@ -146,7 +168,8 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
           else await pushMoveItem(t.push.boardId, row.itemId, move.group);
         }
         out.skipped = skipped;
-        out.pushed = row.push.map((f) => f.field).filter((f) => !skipped.some((s) => s.field === f));
+        // "סטטוס סנכרון" לא נספר כשדה שנדחף (הוא ב-status), כדי שלא יופיע ברשימת השדות שעברו.
+        out.pushed = row.push.map((f) => f.field).filter((f) => f !== STATUS_FIELD && !skipped.some((s) => s.field === f));
       }
       results.push({ ...out, status: "written" });
     } catch (error) {
@@ -211,6 +234,10 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   const { boards } = await getBoardsStructureCached([t.push.boardId], ttlMs);
   const problems = checkBoard({ target: t.push, spec: t.spec, board: (boards || []).find((b) => String(b.id) === t.push.boardId) || null });
   if (problems.length) throw fail(`מבנה הבורד לא מתאים, ולכן לא נוצר פריט: ${problems.map(boardProblemText).join("; ")}`, 409);
+  // "סטטוס סנכרון" (שלב 2, כלל 6): פריט חדש נוצר "מסונכרן" — רק כשהעמודה והתווית קיימות ופעילות בבורד.
+  const statusCol = MONDAY_SYNC_STATUS.enabled ? t.push.statusColumn : null;
+  const statusColumn = statusCol ? ((boards || []).find((b) => String(b.id) === t.push.boardId)?.columns || []).find((c) => c.id === statusCol) : null;
+  const statusLabel = statusColumn && !statusColumn.archived && labelSets(statusColumn).active.has(MONDAY_SYNC_STATUS.labels.synced) ? MONDAY_SYNC_STATUS.labels.synced : null;
   const { full, fieldsOf, writeCtx } = await writeContext(service, t, ctx, rows.map((r) => r.recordId), rows.flatMap((r) => r.fields.map((f) => f.field)));
   const results = [];
   for (const row of rows) {
@@ -226,6 +253,7 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
       const { name, values } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
       if (!name) throw new Error("אין שם לפריט החדש");
       values[t.push.linkColumn] = linkValue(base, t.push, row.recordId, MONDAY_LINK.text);
+      if (statusLabel) values[t.push.statusColumn] = { label: statusLabel };
       out.itemId = await pushCreateItem(t.push.boardId, groupFor(t.push, values), name, values);
       results.push({ ...out, status: "created" });
     } catch (error) {

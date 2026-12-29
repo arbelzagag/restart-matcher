@@ -19,9 +19,10 @@ export function eventFacts(payload) {
 
 // העמודות שהסנכרון קורא בבורד: עמודת הקישור, וכל שדה שמשתתף בסנכרון. create_only (נכתב רק ביצירת פריט)
 // ו-undecided (עוד לא הוחלט מי קובע) לא משתתפים, ולכן שינוי בהם לא מפעיל סנכרון.
+// extra: עמודות נוספות — "סטטוס סנכרון" (שלב 2, כלל 6), כדי שעריכה ידנית בה תוחזר.
 const QUIET = new Set(["create_only", "undecided"]);
-export function syncedColumns(spec, linkColumn) {
-  const cols = new Set(linkColumn ? [String(linkColumn)] : []);
+export function syncedColumns(spec, linkColumn, extra = []) {
+  const cols = new Set([linkColumn, ...extra].filter(Boolean).map(String));
   for (const f of spec?.fields || []) if (f.col && !QUIET.has(f.direction)) cols.add(String(f.col));
   return cols;
 }
