@@ -74,8 +74,11 @@ export async function reconfirmAssignedDate({ record, changed, db, save, actor }
   const checks = (await db.find("AvailabilityCheck", { opportunity_id: record.id, lecturer_id: record.assigned_lecturer_id, availability_request_status: { $in: ["available", "pending", "unavailable"] } }, 5))
     .filter((c) => String(c.proposed_datetime || "").slice(0, 16) !== when.slice(0, 16));
   for (const c of checks) {
+    const waiting = c.availability_request_status === "pending";
     await save({ entity: "AvailabilityCheck", id: c.id, data: {
-      availability_request_status: "pending", previous_answer: c.availability_request_status === "pending" ? (c.previous_answer || "available") : c.availability_request_status,
+      availability_request_status: "pending", previous_answer: waiting ? (c.previous_answer || "available") : c.availability_request_status,
+      // המועד שאליו ניתנה התשובה הקודמת — בלעדיו המרצה רואה ״ההרצאה חזרה לחיפוש מרצה״ במקום ״המועד עודכן״.
+      previous_proposed_datetime: (waiting && c.previous_proposed_datetime) || c.proposed_datetime || null,
       proposed_datetime: when, alt_datetime: null, response_note: null, responded_at: null,
       sent_at: new Date().toISOString(),
     } }).catch(() => null);
