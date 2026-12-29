@@ -2,10 +2,13 @@
 // אדום: הסנכרון נכשל. כתום: שינוי שלא עבר. לחיצה פותחת חלון: מתי סונכרן לאחרונה, הבעיות,
 // "סנכרון עכשיו" (ננעל לדקה אחרי לחיצה) ו"פתיחה ב-Monday" של הבורד שיש בו בעיה. אין בעיה — אין תגית.
 // הכללים: lib/monday/sync-problem. הנתונים והנעילה: useMondaySyncProblem.
+// לתקופת הבדיקות (MONDAY_UI.recordSyncButton, 29.12): מיד אחרי התגית גם כפתור "סנכרון עם Monday", תמיד, בלי נעילה.
 import { useState } from "react";
 import { ExternalLink, Loader2, RefreshCw, RefreshCwOff } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMondaySyncProblem } from "@/components/admin/useMondaySyncProblem";
+import { useMondayRecordSync } from "@/components/admin/useMondayRecordSync";
+import { MONDAY_UI } from "@/lib/monday/sync/config";
 import { cn } from "@/lib/utils";
 
 const TONES = {
@@ -13,8 +16,39 @@ const TONES = {
   amber: "bg-amber-50 text-amber-700 hover:bg-amber-100",
 };
 
+// כפתור הבדיקות: סנכרון של הרשומה (כמו "סנכרון עכשיו"), והתוצאה בהודעה קופצת עם שורה לכל בורד.
+// מסגרת מקווקוות — כלי זמני. אחרי הסנכרון התגית מתעדכנת לבד (מצב הסנכרון נטען מחדש).
+function SyncTestButton({ entity, id, big }) {
+  const { start, busy } = useMondayRecordSync({ entity, id });
+  return (
+    <button
+      type="button"
+      onClick={start}
+      disabled={busy}
+      title="לתקופת הבדיקות"
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border border-dashed border-border bg-background px-2 py-0.5 text-[11.5px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+        big && "px-2.5 py-1 text-[13px]",
+      )}
+    >
+      {busy ? <Loader2 className={cn("animate-spin", big ? "h-3.5 w-3.5" : "h-3 w-3")} aria-hidden="true" /> : <RefreshCw className={big ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden="true" />}
+      {busy ? "מסנכרן…" : "סנכרון עם Monday"}
+    </button>
+  );
+}
+
 // size: "sm" — בשורה שמתחת לכותרת הפנייה ובכרטיס מרצה; "lg" — בכרטיס לקוח, ליד הכותרת הגדולה.
-export default function MondaySyncTag({ entity, id, size = "sm", className }) {
+export default function MondaySyncTag(props) {
+  if (!MONDAY_UI.recordSyncButton || !props.id) return <ProblemTag {...props} />;
+  return (
+    <>
+      <ProblemTag {...props} />
+      <SyncTestButton entity={props.entity} id={props.id} big={props.size === "lg"} />
+    </>
+  );
+}
+
+function ProblemTag({ entity, id, size = "sm", className }) {
   const [open, setOpen] = useState(false);
   const { problem, start, busy, lockLeft } = useMondaySyncProblem({ entity, id });
   if (!problem) return null;
