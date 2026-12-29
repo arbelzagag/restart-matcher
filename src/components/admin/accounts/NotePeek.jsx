@@ -18,6 +18,7 @@ export default function NotePeek({ note, name }) {
       </PopoverAnchor>
       <PopoverContent align="start" sideOffset={4} collisionPadding={12} dir="rtl" aria-label="על הלקוח" className="w-72 p-3.5 duration-200" {...hover}
         onOpenAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => button.current?.contains(e.target) && e.preventDefault()}
         onCloseAutoFocus={(e) => { e.preventDefault(); if (clicked.current) button.current?.focus(); }}>
         <div className="text-[12.5px] text-muted-foreground">על הלקוח</div>
         <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-line break-words text-[14px] leading-relaxed text-foreground">{note}</p>

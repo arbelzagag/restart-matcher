@@ -77,6 +77,7 @@ export default function ContactValue({ kind, value, name, onSave, className }) {
         className="w-64 p-3 pb-2 duration-200"
         {...hover}
         onOpenAutoFocus={(e) => !clicked.current && e.preventDefault()}
+        onInteractOutside={(e) => button.current?.contains(e.target) && e.preventDefault()}
         onCloseAutoFocus={(e) => { e.preventDefault(); if (clicked.current) button.current?.focus(); }}
         onClick={stop}
         onKeyDown={stop}

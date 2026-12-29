@@ -77,7 +77,7 @@ export const listAccountActivities = createServerFn({ method: "GET" })
     return {
       activities: rows.filter((a) => !isSystemNote(a)).map((a) => ({
         id: a.id, opportunityId: a.opportunity_id, number: numbers.get(a.opportunity_id) || null,
-        activity_type: a.activity_type, summary: a.summary || "", author_name: a.author_name || "", created_date: a.created_date,
+        activity_type: a.activity_type, summary: String(a.summary || "").replaceAll("**", ""), author_name: a.author_name || "", created_date: a.created_date,
       })),
     };
   });
