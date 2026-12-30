@@ -9,6 +9,7 @@ import { listShadowItemsByIds, writeLinkColumn } from "@/lib/monday/client.serve
 import { readItem } from "@/lib/monday/shadow/engine";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
 import { MONDAY_AUTO, MONDAY_CREATE_FROM_ITEM, MONDAY_SYNC_STATUS } from "@/lib/monday/sync/config";
+import { reserveItem } from "@/lib/monday/sync/claims.server";
 import { syncRecords, syncSetup } from "@/lib/monday/sync/run.server";
 
 const LABEL_TYPES = new Set(["status", "dropdown"]);
@@ -114,14 +115,20 @@ export async function claimItem(service, key, recordId, itemId, origin) {
   if (!ITEM_ID.test(id)) return { ok: false, error: "מזהה פריט לא תקין" };
   const base = linkBase(MONDAY_LINK, origin);
   if (!base) return { ok: false, error: "אין כתובת בסיס לקישור" };
+  // נרשם לפני הקישור: סנכרון מקביל של אותה פנייה (למשל משמירת הלקוח) לא ייצור פריט נוסף בזמן הזה.
+  const hold = await reserveItem(service, key, recordId, id).catch(() => null);
+  const refuse = async (error) => {
+    await hold?.release();
+    return { ok: false, error };
+  };
   try {
     const one = await readOne(t, id);
-    if (!one) return { ok: false, error: "הפריט לא נמצא ב-Monday (נמחק, בארכיון, או בבורד אחר)" };
+    if (!one) return refuse("הפריט לא נמצא ב-Monday (נמחק, בארכיון, או בבורד אחר)");
     const cell = (one.item.column_values || []).find((c) => c.id === t.push.linkColumn);
-    if (!linkCellEmpty(cell)) return { ok: false, error: "הפריט כבר מקושר לרשומה אחרת" };
+    if (!linkCellEmpty(cell)) return refuse("הפריט כבר מקושר לרשומה אחרת");
     await writeLinkColumn(t.push.boardId, id, t.push.linkColumn, linkValue(base, t.push, str(recordId), MONDAY_LINK.text));
   } catch (error) {
-    return { ok: false, error: errText(error) };
+    return refuse(errText(error));
   }
   // הסנכרון הראשון של הזוג. כשל כאן לא מבטל את הקישור: הסנכרון הבא ישלים.
   try {
@@ -130,5 +137,7 @@ export async function claimItem(service, key, recordId, itemId, origin) {
     return { ok: true, itemId: id, synced: r.status, error: r.status === "failed" ? r.error : null };
   } catch (error) {
     return { ok: true, itemId: id, synced: "failed", error: errText(error) };
+  } finally {
+    await hold?.finish();
   }
 }

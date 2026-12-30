@@ -88,6 +88,8 @@ export async function runEvents(service0, events, config = MONDAY_AUTO) {
   const cache = new Map();
   const results = [];
   const done = new Set();
+  // בורדים שקישור בהם לא נכתב, כי הפריט המקושר עוד לא היה קיים.
+  const missing = new Set();
   const runBoard = async (key, ids, creates) => {
     try {
       const res = await syncRecords(service, key, ids, { pull: false, creates, cache });
@@ -104,8 +106,11 @@ export async function runEvents(service0, events, config = MONDAY_AUTO) {
     if (!ids.length || !config.onSave[key]) continue;
     const res = await runBoard(key, ids, config.createsOnSave);
     done.add(key);
-    if (!res?.records?.some((r) => r.status === "created")) continue;
+    if (res?.records?.some((r) => r.missingLink)) missing.add(key);
+    // createdElsewhere / missing: הפריט נוצר בסנכרון אחר במקביל (בקשה אחרת של אותו טופס) — גם אז משלימים את הקישור.
+    const createdNow = res?.records?.some((r) => r.status === "created" || r.createdElsewhere);
     for (const back of config.relinkAfterCreate?.[key] || []) {
+      if (!createdNow && !missing.has(back)) continue;
       const again = [...(targets.get(back) || [])];
       if (again.length && done.has(back) && config.onSave[back]) await runBoard(back, again, false);
     }

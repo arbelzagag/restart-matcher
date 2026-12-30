@@ -2,7 +2,8 @@
 // תצוגה מקדימה (קריאה בלבד): מה ייכתב לכל פריט מקושר, ואילו רשומות ייווצרו ב-Monday.
 // כתיבה: השרת בונה את התוכנית מחדש רגע לפני, ובודק שכל שורה שנבחרה לא השתנתה. אם משהו השתנה — לא נכתב כלום.
 // הערכים מחושבים בשרת מהרשומה המלאה ב-Base44. פרטי בנק נכתבים ל-Monday ולא חוזרים לדפדפן.
-// נכתבות רק העמודות שברשימה של הבורד (push/config), ורק בבורדי test_sync שנפתחו לדחיפה. ב-Base44 לא נכתב כלום.
+// נכתבות רק העמודות שברשימה של הבורד (push/config), ורק בבורדי test_sync שנפתחו לדחיפה. ב-Base44 לא נכתב כלום,
+// חוץ משורת תפיסה לפני יצירת פריט (sync/claims.server), כדי שלא ייווצר פריט כפול.
 // הכתיבה לפי הסדר, ועוצרת בשגיאה הראשונה. אחריה: קריאה חוזרת של הבורד ובדיקה שהשינויים נקלטו.
 // לפני הכתיבה (וכבר בתצוגה המקדימה) נקרא מבנה הבורד: עמודה חסרה, בארכיון או מסוג אחר חוסמת את הכתיבה (push/board-check).
 import { createServerFn } from "@tanstack/react-start";
@@ -17,6 +18,7 @@ import { checkPush, pushPlan } from "@/lib/monday/push/plan";
 import { itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
 import { readLinkedItems } from "@/lib/monday/push/linked.server";
+import { claimCreates } from "@/lib/monday/sync/claims.server";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
@@ -129,6 +131,9 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const linkedItems = await readLinkedItems(spec, chosenFields);
     const writeCtx = Object.keys(linkedItems).length ? { ...ctx, linkedItems } : ctx;
 
+    // תפיסה לפני יצירה: פריט שהסנכרון בשמירה יוצר עכשיו לא נוצר גם מכאן.
+    const createIds = accepted.filter((r) => r.kind !== "update").map((r) => r.recordId);
+    const claim = createIds.length ? await claimCreates(service, target.key, createIds) : null;
     const results = [];
     let stopped = false;
     // השורה הראשונה תמיד נכתבת; משם, שורה חדשה מתחילה רק בתוך זמן הכתיבה (מתחילת הבקשה).
@@ -162,8 +167,13 @@ export const applyMondayPush = createServerFn({ method: "POST" })
           await pushUpdateItem(target.boardId, row.itemId, values);
         } else {
           if (!name) throw new Error("אין שם לפריט החדש");
+          if (!claim.mine.has(String(row.recordId))) {
+            results.push({ ...out, status: "not_attempted", reason: "created_elsewhere" });
+            continue;
+          }
           values[target.linkColumn] = linkValue(base, target, row.recordId, MONDAY_LINK.text);
           out.itemId = await pushCreateItem(target.boardId, groupFor(target, values), name, values);
+          await claim.created(row.recordId, out.itemId);
         }
         results.push({ ...out, status: "written" });
       } catch (error) {
@@ -171,6 +181,8 @@ export const applyMondayPush = createServerFn({ method: "POST" })
         stopped = true;
       }
     }
+    for (const id of createIds) await claim.release(id);
+    await claim?.finish();
     const writeMs = Date.now() - started - planMs;
     const verify = Date.now() - started < MONDAY_PUSH.verifyBeforeMs ? await verifyPush(context, target, results) : { skipped: "time" };
     // הזמנים נשמרים בקובץ התוצאה, כדי לכוון את זמן הכתיבה לפי מה שקורה בפועל.

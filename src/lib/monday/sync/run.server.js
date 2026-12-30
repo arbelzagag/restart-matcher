@@ -20,6 +20,7 @@ import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
+import { claimCreates, waitForCreates } from "@/lib/monday/sync/claims.server";
 import { GROUP_FIELD, STATUS_FIELD, copiesOf, unlinkedStatus, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { labelSets } from "@/lib/monday/shadow/values";
 import { FIELD_LABELS } from "@/lib/monday/shadow/report";
@@ -32,6 +33,8 @@ const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const errText = (error) => String(error?.message || error).slice(0, 300);
+// קישור לבורד אחר שלא נכתב, כי הפריט שם עוד לא נמצא (למשל איש קשר שנשמר באותו רגע).
+const linkMissing = (skipped) => (skipped || []).some((s) => s.reason === "no_linked_item");
 const boardOut = (board) => ({ key: board.key, id: board.id, name: board.name });
 // שם השדה לתצוגה (דוח החריגות: בהודעה הופיע שם טכני). לפי הכותרת בהגדרות הבורדים, ואם אין — FIELD_LABELS.
 const labelOfField = (k) => {
@@ -286,16 +289,19 @@ async function otherBoardBase(key) {
 
 // רשומות שאין להן פריט: יצירת פריט עם קישור, לפי שלב הדחיפה (חלק 2). רק שורות "מוכנות" (לא כפילות ולא מוחזקות).
 // recordIds: רק הרשומות האלה (Set). max: כמה לכל היותר. מחזיר גם כמה מחכות (waiting).
+// lock: תפיסה לפני היצירה (claims.server). רשומה שסנכרון אחר יוצר עכשיו חוזרת כ-elsewhere, ולא נוצרת.
+//   finish — לקרוא אחרי שהזיכרון נשמר, כדי שמי שמחכה ימשיך. false — רק כשישות הזיכרון לא קיימת.
 // exclude (Set): רשומות שהיה להן פריט (בזיכרון) והוא כבר לא מקושר — לא נוצר להן פריט חדש (אולי נמחק ב-Monday בכוונה).
-export async function createMissing(service, t, report, ctx, { recordIds = null, exclude = null, origin = null, max = MONDAY_AUTO.createsPerRun, deadline = Infinity, ttlMs = 0 } = {}) {
+export async function createMissing(service, t, report, ctx, { recordIds = null, exclude = null, origin = null, max = MONDAY_AUTO.createsPerRun, deadline = Infinity, ttlMs = 0, lock = true } = {}) {
   const plan = pushPlan({ report, spec: t.spec });
   let rows = plan.rows.filter((r) => r.kind === "create" && r.status === "ready");
   if (recordIds) rows = rows.filter((r) => recordIds.has(r.recordId));
   const excluded = exclude ? rows.filter((r) => exclude.has(r.recordId)).length : 0;
   if (exclude) rows = rows.filter((r) => !exclude.has(r.recordId));
-  const waiting = rows.length;
+  let waiting = rows.length;
   rows = rows.slice(0, Math.max(0, max));
-  if (!rows.length) return { results: [], waiting, excluded };
+  const noop = async () => {};
+  if (!rows.length) return { results: [], waiting, excluded, elsewhere: [], finish: noop };
   const base = createBase(origin, report.source?.mondayItems, t.push.linkColumn) || (await otherBoardBase(t.key));
   if (!base) throw fail("אין כתובת בסיס לקישור בפריט חדש (https)", 400);
   // מבנה הבורד לפני כתיבה: עמודה חסרה, בארכיון או מסוג אחר חוסמת.
@@ -306,11 +312,25 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   const statusCol = MONDAY_SYNC_STATUS.enabled ? t.push.statusColumn : null;
   const statusColumn = statusCol ? ((boards || []).find((b) => String(b.id) === t.push.boardId)?.columns || []).find((c) => c.id === statusCol) : null;
   const statusLabel = statusColumn && !statusColumn.archived && labelSets(statusColumn).active.has(MONDAY_SYNC_STATUS.labels.synced) ? MONDAY_SYNC_STATUS.labels.synced : null;
-  const { full, fieldsOf, writeCtx } = await writeContext(service, t, ctx, rows.map((r) => r.recordId), rows.flatMap((r) => r.fields.map((f) => f.field)));
+  // התפיסה לפני קריאת הרשומה המלאה, כדי שהפריט ייווצר מהערכים העדכניים.
+  const claim = lock ? await claimCreates(service, t.key, rows.map((r) => r.recordId)) : null;
+  const elsewhere = claim ? rows.filter((r) => !claim.mine.has(r.recordId)).map((r) => r.recordId) : [];
+  waiting -= elsewhere.length;
+  if (claim) rows = rows.filter((r) => claim.mine.has(r.recordId));
+  if (!rows.length) return { results: [], waiting, excluded, elsewhere, finish: noop };
+  let context;
+  try {
+    context = await writeContext(service, t, ctx, rows.map((r) => r.recordId), rows.flatMap((r) => r.fields.map((f) => f.field)));
+  } catch (error) {
+    for (const row of rows) await claim?.release(row.recordId);
+    throw error;
+  }
+  const { full, fieldsOf, writeCtx } = context;
   const results = [];
   for (const row of rows) {
     const out = { recordId: row.recordId, name: row.name, itemId: null };
     if (results.length > 0 && Date.now() >= deadline) {
+      await claim?.release(row.recordId);
       results.push({ ...out, status: "not_attempted", reason: "time_budget" });
       continue;
     }
@@ -318,17 +338,19 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
       const record = full.get(row.recordId);
       if (!record) throw new Error("הרשומה לא נמצאה ב-Base44");
       const current = Object.fromEntries(row.fields.map((f) => [f.field, f.from]));
-      const { name, values } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
+      const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
       if (!name) throw new Error("אין שם לפריט החדש");
       values[t.push.linkColumn] = linkValue(base, t.push, row.recordId, MONDAY_LINK.text);
       if (statusLabel) values[t.push.statusColumn] = { label: statusLabel };
       out.itemId = await pushCreateItem(t.push.boardId, groupFor(t.push, values), name, values);
-      results.push({ ...out, status: "created" });
+      await claim?.created(row.recordId, out.itemId);
+      results.push({ ...out, status: "created", missingLink: linkMissing(skipped) });
     } catch (error) {
+      await claim?.release(row.recordId);
       results.push({ ...out, status: "failed", error: errText(error) });
     }
   }
-  return { results, waiting, excluded };
+  return { results, waiting, excluded, elsewhere, finish: claim ? claim.finish : noop };
 }
 
 // הזיכרון לזוגות שנקראו, לשמירה בשורות: [{ itemId, recordId, f }].
@@ -364,7 +386,7 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
       const linkedNow = new Set([...plan.states.values()].map((s) => s.recordId));
       const exclude = new Set([...(memory?.values() || [])].map((m) => m.r).filter((r) => !linkedNow.has(r)));
       const createDeadline = Math.max(deadline, Date.now() + (MONDAY_SYNC.createBudgetMs || 0));
-      created = await createMissing(service, t, report, ctx, { origin, deadline: createDeadline, ttlMs, exclude });
+      created = await createMissing(service, t, report, ctx, { origin, deadline: createDeadline, ttlMs, exclude, lock: store.ready });
     } catch (error) {
       created = { results: [], waiting: 0, error: errText(error) };
     }
@@ -401,6 +423,9 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
   } else if (after && store.legacyOnly) {
     saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
+  await created?.finish?.();
+  // finish היא פונקציה, והתוצאה עוברת לדפדפן.
+  if (created) delete created.finish;
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
   // השדות שלא עברו לאף צד: שם הפריט, השדה והסיבה בלבד (בלי הערכים).
   const held = plan.rows.flatMap((r) => r.hold.map((h) => ({ name: r.name, label: h.label, reason: h.reason, message: h.message || null })));
@@ -420,13 +445,27 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
   };
 }
 
+// רשומות שסנכרון אחר יוצר להן פריט עכשיו: מחכים שיסיים, ואז מסנכרנים את הפריט שנוצר — כדי שמה שנשמר בינתיים יעבור גם הוא.
+// לא נוצר פריט (הסנכרון האחר נכשל, או לא סיים בזמן) — לא נוסה; הוא רושם את השגיאה שלו, והריצה המתוזמנת מנסה שוב.
+async function syncElsewhere(service, key, ids, outcome, { pull, origin }) {
+  let records = [];
+  try {
+    const found = await waitForCreates(service, key, ids);
+    if (found.size) ({ records } = await syncRecords(service, key, [...found.keys()], { pull, origin, creates: false, itemHints: found }));
+  } catch (error) {
+    records = ids.map((id) => ({ recordId: id, status: "not_attempted", error: errText(error) }));
+  }
+  for (const id of ids) Object.assign(outcome.get(id), { status: "not_attempted" }, records.find((r) => r.recordId === id), { createdElsewhere: true });
+}
+
 // ── סנכרון של רשומות מסוימות בבורד אחד: בשמירה (pull: false) ובכפתור בעמוד רשומה (pull: true). ──
 // לכל רשומה: הפריט שלה לפי הזיכרון ← קריאה של הפריטים האלה בלבד. רשומה בלי זיכרון, או שהקישור שלה השתנה ← קריאת הבורד כולו:
 //   זוג מקושר — מסונכרן; רשומה בלי פריט — נוצר פריט (creates); התאמה בלי קישור, כפילות — שגיאה לטיפול בכרטיסי הניהול.
 // שגיאה נשמרת בשורת הזיכרון של הרשומה, ומוצגת ליד הכפתור. הכפתור (והריצה המתוזמנת בהמשך) מנסה שוב.
 // items: פריטים ב-Monday שהפעילו את הסנכרון (פעמון, ריצה מתוזמנת). נקראים יחד עם הפריטים שבזיכרון, כדי שהעתק של פריט
 // מקושר (החלטה 2) יזוהה ויתנתק גם בלי קריאת הבורד כולו.
-export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [] } = {}) {
+// itemHints: Map(רשומה ← פריט) — פריטים שסנכרון אחר יצר זה עתה, כשהזיכרון שלהם עוד לא נשמר.
+export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null } = {}) {
   const service = steadyService(service0);
   // קריאות Base44 של הריצה הזו: משותפות לקריאה הצרה, לקריאת הבורד כולו ולאימות (כשלא נמשך כלום ל-Base44).
   const reads = cache || new Map();
@@ -443,6 +482,8 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
   const itemOf = new Map();
   for (const [item, row] of store.byItem) itemOf.set(String(row.record_id), item);
   if (store.legacy?.available) for (const [item, m] of store.legacy.memory) if (outcome.has(m.r) && !itemOf.has(m.r)) itemOf.set(m.r, item);
+
+  for (const [id, item] of itemHints || []) if (outcome.has(id) && !itemOf.has(id)) itemOf.set(id, item);
 
   let wide = ids.filter((id) => !itemOf.has(id));
   // העתקים שהתנתקו (החלטה 2) בקריאות של הריצה הזו.
@@ -506,15 +547,16 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
     const { results } = await executeRows(service, t, rows, part.ctx, { deadline, stopOnError: false });
     for (const res of results) {
       const o = outcome.get(res.recordId);
-      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, writes: res.writes || [], error: res.error || null });
+      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, writes: res.writes || [], error: res.error || null, ...(linkMissing(res.skipped) && { missingLink: true }) });
     }
   }
   const createIds = new Set([...outcome.values()].filter((o) => o.status === "to_create").map((o) => o.recordId));
+  let made = null;
   if (createIds.size && wideRead) {
     try {
-      const { results } = await createMissing(service, t, wideRead.report, wideRead.ctx, { recordIds: createIds, origin, max: createIds.size, deadline, ttlMs });
-      for (const res of results) {
-        Object.assign(outcome.get(res.recordId), { status: res.status, itemId: res.itemId, error: res.error || null });
+      made = await createMissing(service, t, wideRead.report, wideRead.ctx, { recordIds: createIds, origin, max: createIds.size, deadline, ttlMs, lock: store.ready });
+      for (const res of made.results) {
+        Object.assign(outcome.get(res.recordId), { status: res.status, itemId: res.itemId, error: res.error || null, ...(res.missingLink && { missingLink: true }) });
         if (res.itemId) touched.add(res.itemId);
       }
     } catch (error) {
@@ -542,6 +584,8 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
     const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memory);
     if (entries.length) saved = await saveItemMemory(service, store, entries);
   }
+  await made?.finish();
+  if (made?.elsewhere.length) await syncElsewhere(service, key, made.elsewhere, outcome, { pull, origin });
   for (const o of outcome.values()) if (o.status === "failed") await saveItemError(service, store, { recordId: o.recordId, itemId: o.itemId, error: o.error });
   return { board: key, records: [...outcome.values()], memorySaved: saved, memory: storeOut(store), copies };
 }
