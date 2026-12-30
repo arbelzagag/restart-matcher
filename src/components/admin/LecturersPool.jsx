@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { LecturerPoolCard } from "@/components/admin/LecturerPoolCard";
 import { AddLecturerDialog } from "@/components/admin/AddLecturerDialog";
-import MondaySyncButton from "@/components/admin/MondaySyncButton";
 import PoolFilters from "@/components/admin/PoolFilters";
 import PoolStatusTabs from "@/components/admin/PoolStatusTabs";
 import PoolSort from "@/components/admin/PoolSort";
@@ -94,7 +93,6 @@ export function LecturersPool() {
             className="flex flex-wrap items-center gap-2"
             style={{ animation: "lpRise .7s .1s cubic-bezier(.2,.8,.2,1) both" }}
           >
-            <MondaySyncButton />
             <button onClick={() => setAddOpen(true)} className="btn-primary">
               <UserPlus className="h-4 w-4" />
               הוספת מרצה

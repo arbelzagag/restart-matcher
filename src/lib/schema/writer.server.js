@@ -108,7 +108,8 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
     record = await db.update(entity, id, patch);
   }
 
-  if (mode === "app" && entity === "Opportunity") await logInquiryChange({ ...ctx, record });
+  // שינוי מ-Monday נשמר כייבוא (בלי כללי תהליך), אבל נרשם ביומן הפנייה (החלטה 28.12).
+  if (entity === "Opportunity" && (mode === "app" || actor?.source === "monday_sync")) await logInquiryChange({ ...ctx, record });
 
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
   let warnings = null;

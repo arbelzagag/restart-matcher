@@ -35,6 +35,13 @@ const FIELDS = {
   close_note: ["הערת סגירה"],
   not_held_reason: ["סיבה שההרצאה לא התקיימה", (v) => labelOf("not_held_reason", v)],
 };
+// שינוי שמגיע מ-Monday (החלטה 28.12): נרשם בשם "Monday". שדות שנמשכים מבורד המכירות ואינם ברשימה למעלה — נרשמים רק כשהשינוי מ-Monday.
+export const MONDAY_ACTOR = "Monday";
+const MONDAY_FIELDS = {
+  event_purpose: ["מטרת האירוע"],
+  attendees_range: ["כמות משתתפים", (v) => labelOf("attendees_range", v)],
+  lead_source: ["מקור הליד", (v) => labelOf("lead_source", v)],
+};
 // הנוסח משמש גם לזיהוי פנייה שהוחזרה (returned.server.js).
 export const REOPENED_TEXT = "הפנייה נפתחה מחדש";
 const NOTE_ONLY = { internal_notes: "ההערות עודכנו", client_notes: "בקשות הלקוח עודכנו" };
@@ -55,6 +62,8 @@ export async function logInquiryChange({ db, isCreate, before, rec, patch, chang
     const opportunity_id = record?.id || rec.id;
     if (!opportunity_id) return;
     const rows = [];
+    const fromMonday = actor?.source === "monday_sync";
+    const fields = fromMonday ? { ...FIELDS, ...MONDAY_FIELDS } : FIELDS;
     if (isCreate) {
       rows.push({ kind: "created", text: `הפנייה נפתחה ${SOURCE[rec.inquiry_source] || ""}`.trim() });
     } else {
@@ -66,14 +75,14 @@ export async function logInquiryChange({ db, isCreate, before, rec, patch, chang
         const [a, b] = await Promise.all([db.get("Lecturer", before.assigned_lecturer_id), db.get("Lecturer", rec.assigned_lecturer_id)]);
         rows.push({ kind: "field", text: b ? `שיבוץ: ${b.full_name}${a ? ` (במקום ${a.full_name})` : ""}` : `השיבוץ של ${a?.full_name || "המרצה"} בוטל` });
       }
-      for (const [f, [label, fmt]] of Object.entries(FIELDS)) {
+      for (const [f, [label, fmt]] of Object.entries(fields)) {
         if (f in patch && changed(f)) rows.push({ kind: "field", text: `${label}: ${show(fmt, before[f])} ← ${show(fmt, rec[f])}` });
       }
       for (const [f, text] of Object.entries(NOTE_ONLY)) if (f in patch && changed(f)) rows.push({ kind: "field", text });
     }
     if (!rows.length) return;
     const user = actor?.userId ? await db.get("User", actor.userId).catch(() => null) : null;
-    const who = { actor_id: actor?.userId || null, actor_name: user?.full_name || user?.email || "" };
+    const who = { actor_id: actor?.userId || null, actor_name: fromMonday ? MONDAY_ACTOR : user?.full_name || user?.email || "" };
     const event_at = nowIL();
     for (const r of rows) await db.create("InquiryLog", { opportunity_id, event_at, ...who, ...r });
   } catch (e) {
