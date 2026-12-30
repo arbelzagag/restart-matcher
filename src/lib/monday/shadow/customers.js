@@ -4,6 +4,7 @@ import { labelOf } from "@/lib/enum-labels";
 import {
   emailField,
   enumLabels,
+  linkField,
   multiField,
   nameField,
   phoneField,
@@ -28,6 +29,10 @@ export const CUSTOMER_COLUMNS = {
   email: "email_mm841gj3",
   registration: "text_mkpa4e2r",
   paying: "color_mma9kks6",
+  // כלל 8 (אושר 28.12): פרטי הארגון עצמו (Account), רק מ-Base44.
+  orgPhone: "phone_mmafktwh",
+  orgEmail: "email_mmaftctg",
+  website: "link_mmaf4rvq",
   link: "link_mma97cwe",
   // "איש קשר מועדף" (25.12): רק כשבורד אנשי הקשר והעמודה ידועים (contacts-board).
   ...(PREFERRED_ON ? { preferred: CUSTOMERS_PREFERRED_COLUMN } : {}),
@@ -69,8 +74,12 @@ export const CUSTOMERS_SPEC = {
     multiField("industry", "תחום עיסוק", C.industry, (a) => (a.industry || []).map((k) => labelOf("industry", k)), () => INDUSTRY, { direction: "to_monday" }),
     textField("address", "כתובת", C.address, (a) => a.address, { clearMonday: true }),
     textField("contact_name", "שם מלא (איש קשר ראשי)", C.contactName, (a, ctx) => primaryOf(a, ctx)?.full_name),
-    phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone || a.phone),
-    emailField("contact_email", "מייל", C.email, (a, ctx) => primaryOf(a, ctx)?.email || a.email),
+    // "טלפון" ו"מייל": של איש הקשר בלבד. הטלפון והמייל של הארגון — בעמודות שלהם (כלל 8; דוח החריגות 29.12: מייל הארגון נכתב ל"מייל").
+    phoneField("contact_phone", "טלפון", C.phone, (a, ctx) => primaryOf(a, ctx)?.phone),
+    emailField("contact_email", "מייל", C.email, (a, ctx) => primaryOf(a, ctx)?.email),
+    phoneField("org_phone", "טלפון הארגון", C.orgPhone, (a) => a.phone, { direction: "to_monday", clearMonday: true }),
+    emailField("org_email", "מייל הארגון", C.orgEmail, (a) => a.email, { direction: "to_monday", clearMonday: true }),
+    linkField("website_domain", "אתר", C.website, (a) => a.website_domain, { direction: "to_monday", clearMonday: true }),
     statusField("paying", "לקוח משלם", C.paying, (a, ctx) => [isPaying(a, ctx) ? "משלם" : "לא משלם"], {
       direction: "to_monday",
       known: new Set(["משלם", "לא משלם"]),

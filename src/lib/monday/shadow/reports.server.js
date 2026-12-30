@@ -27,7 +27,8 @@ const byId = (rows) => new Map(rows.map((r) => [String(r.id), r]));
 
 // השדות שהסנכרון משתמש בהם, לכל ישות. שאר השדות (למשל פרטי בנק) לא יוצאים מהשרת.
 const FIELDS = {
-  Lecturer: ["id", "full_name", "email", "phone", "lecturer_stage", "monday_item_id"],
+  // כלל 8: פרטי חשבונית, אופני הרצאה, שפות ואזורים.
+  Lecturer: ["id", "full_name", "email", "phone", "lecturer_stage", "monday_item_id", "invoice_type", "invoice_name", "business_id", "lecture_modes", "languages", "regions"],
   Opportunity: [
     "id", "monday_item_id", "inquiry_number", "account_id", "requester_contact_id", "opportunity_title", "sales_status", "operational_status",
     "requested_date", "requested_time", "requested_location", "requested_location_lat", "requested_location_lng", "event_purpose", "audience_description", "attendees_range",
@@ -35,10 +36,12 @@ const FIELDS = {
     "internal_notes", "requested_lecturer_id", "assigned_lecturer_id", "confirmed_datetime", "confirmed_location",
     "lecturer_fee", "actual_attendees", "no_client_charge", "requester_name", "requester_email", "requester_phone",
     "client_payment_status", "lecturer_payment_status",
+    // כלל 8.
+    "lecture_format", "close_note", "not_held_reason", "client_payment_amount", "client_payment_note", "created_date",
   ],
   Account: [
     "id", "monday_item_id", "account_name", "customer_type", "account_category", "industry", "registration_number",
-    "address", "phone", "email", "primary_contact_id",
+    "address", "phone", "email", "website_domain", "primary_contact_id",
     // מי נוצר ראשון, כשכמה לקוחות חדשים נראים כפולים (createGuard): רק לראשון נוצר פריט.
     "created_date",
   ],
@@ -134,7 +137,7 @@ async function lecturersReport(service, board, opts = {}) {
   ]);
   const columns = structure.boards?.[0]?.columns || [];
   const lecturers = base44.data.Lecturer;
-  const report = lecturersShadow({ items: monday.items, lecturers, stageColumn: columns.find((c) => c.id === LECTURER_COLUMNS.stage) });
+  const report = lecturersShadow({ items: monday.items, lecturers, columns });
   return {
     ...report,
     source: { mondayItems: redact(monday.items, [LECTURER_COLUMNS.bank]), base44Records: lecturers },
@@ -246,7 +249,7 @@ async function paymentsReport(service, board) {
   ]);
   const cols = columnsByBoard(structure);
   const d = base44.data;
-  const source = lecturersShadow({ items: linked.items, lecturers: d.Lecturer, stageColumn: (cols.get(lect.id) || []).find((c) => c.id === LECTURER_COLUMNS.stage) });
+  const source = lecturersShadow({ items: linked.items, lecturers: d.Lecturer, columns: cols.get(lect.id) || [] });
   const labels = labelsFrom(cols.get(board.id), PAYMENT_LABEL_COLUMNS);
   const { checks, brokenMirrors } = structureChecks(board.id, cols);
   const ctx = { labels, checks, brokenMirrors, lecturerPairs: pairInfo(source), lecturers: byId(d.Lecturer), opportunityList: d.Opportunity, sourceItems: byId(linked.items) };

@@ -1,7 +1,9 @@
 // ── כלי פיתוח: דוח צל לבורד המרצים. קריאה בלבד — מחשב מה הסנכרון היה עושה, בלי לכתוב. ──
 // הכללים הם ההחלטות במסמך: שלב מרצה לפי החלטה 3, שדות חובה ליצירה ב-Base44 (שם ומייל),
 // Base44 קובע כשיש סתירה, ותווית מושבתת נקראת כריקה.
-import { emailField, nameField, phoneField, statusField } from "@/lib/monday/shadow/columns";
+import { emailField, multiField, nameField, phoneField, statusField, textField } from "@/lib/monday/shadow/columns";
+import { labelOf, valuesOf } from "@/lib/enum-labels";
+import { LANGUAGES } from "@/lib/lecturer-enums";
 import { runShadow } from "@/lib/monday/shadow/engine";
 import { emailKey, labelSets, nameKey, readText, toE164 } from "@/lib/monday/shadow/values";
 import { bankText } from "@/lib/monday/sync/bank-text";
@@ -12,7 +14,13 @@ export const LECTURER_COLUMNS = {
   phone: "phonevwhqmkrh",
   link: "link_mma9y5ft",
   bank: "text_mm15z74",
+  // כלל 8 (אושר 28.12): עמודות חדשות, רק מ-Base44.
+  invoice: "text_mmaf3yv7",
+  modes: "dropdown_mmaf2ddk",
+  languages: "dropdown_mmaf6dgg",
+  regions: "dropdown_mmafp88m",
 };
+export const LECTURER_LABEL_COLUMNS = [LECTURER_COLUMNS.stage, LECTURER_COLUMNS.modes, LECTURER_COLUMNS.languages, LECTURER_COLUMNS.regions];
 export const LECTURER_COLUMN_IDS = Object.values(LECTURER_COLUMNS);
 
 // החלטה 3: שלב ב-Base44 ← התוויות שמתאימות לו. הראשונה נכתבת ב-Monday.
@@ -22,6 +30,13 @@ export const STAGE_LABELS = {
   onboarding: ["מחכה לקליטת מרצים", "עובדים על מצגת + הרחבת הרצאה"],
   inactive: ["לא פעיל"],
 };
+// "פרטי חשבונית": סוג עוסק · שם לחשבונית · מספר עוסק, מפרופיל המרצה. בלי אף אחד מהם — ריק.
+export const invoiceText = (r) => {
+  const parts = [r.invoice_type ? labelOf("invoice_type", r.invoice_type) : null, r.invoice_name, r.business_id].map((x) => String(x ?? "").trim()).filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+};
+const enumSet = (name) => () => new Set(valuesOf(name).map((v) => labelOf(name, v)));
+const LANG_LABEL = Object.fromEntries(LANGUAGES.map((l) => [l.value, l.label]));
 const STAGE_HE = { active: "פעיל", onboarding: "בקליטה", inactive: "לא פעיל" };
 const KNOWN = new Set(Object.values(STAGE_LABELS).flat());
 
@@ -63,6 +78,12 @@ export const LECTURERS_SPEC = {
       read: (m, ctx) => (readText(m.cols[LECTURER_COLUMNS.bank]).value ? { value: ctx?.mondayBankSigs?.get(m.id) || "מולא", shown: "מולא" } : { value: null, shown: null }),
       base44: (r, ctx) => (r.bank_filled ? { value: ctx?.bankSigs?.get(String(r.id)) || "מולא", shown: "מולא" } : { value: null, shown: null }),
     },
+    // כלל 8: "פרטי חשבונית" — כמו הבנק, Base44 גובר תמיד: עריכה ב-Monday מוחזרת, וכש-Base44 ריק העמודה מתרוקנת.
+    { ...textField("invoice_details", "פרטי חשבונית", LECTURER_COLUMNS.invoice, invoiceText), direction: "to_monday", enforce: true },
+    // כלל 8: אזורים, שפות ואופני הרצאה — רק מ-Base44. עריכה ב-Monday מוחזרת; מחיקה ב-Base44 מוחקת (רק ערך שסונכרן).
+    multiField("lecture_modes", "אופני ההרצאה", LECTURER_COLUMNS.modes, (r) => (r.lecture_modes || []).map((k) => labelOf("lecture_mode", k)), enumSet("lecture_mode"), { direction: "to_monday", clearMonday: true }),
+    multiField("languages", "שפות", LECTURER_COLUMNS.languages, (r) => (r.languages || []).map((k) => LANG_LABEL[k] || k), () => new Set(Object.values(LANG_LABEL)), { direction: "to_monday", clearMonday: true }),
+    multiField("regions", "אזורים", LECTURER_COLUMNS.regions, (r) => (r.regions || []).map((k) => labelOf("region", k)), enumSet("region"), { direction: "to_monday", clearMonday: true }),
   ],
   // סדר ההתאמה אחרי עמודת base44 ומזהה Monday: מייל, טלפון, שם ייחודי.
   matchers: [
@@ -74,8 +95,10 @@ export const LECTURERS_SPEC = {
   createRule: (m) => ({ missing: [!m.name && "full_name", !m.values.email?.value && "email"].filter(Boolean) }),
 };
 
-export function lecturersShadow({ items, lecturers, stageColumn }) {
-  const labels = new Map(stageColumn ? [[LECTURER_COLUMNS.stage, labelSets(stageColumn)]] : []);
+// columns (לא חובה): עמודות הבורד מהמבנה — התוויות של השלב ושל עמודות ה-dropdown. stageColumn: הדרך הישנה, רק השלב.
+export function lecturersShadow({ items, lecturers, stageColumn, columns = null }) {
+  const cols = columns || (stageColumn ? [stageColumn] : []);
+  const labels = new Map(cols.filter((c) => LECTURER_LABEL_COLUMNS.includes(c.id)).map((c) => [c.id, labelSets(c)]));
   const report = runShadow({ spec: LECTURERS_SPEC, items, records: lecturers, ctx: { labels } });
   const stage = labels.get(LECTURER_COLUMNS.stage);
   return { ...report, stageLabels: stage ? { active: [...stage.active], inactive: [...stage.inactive] } : null };

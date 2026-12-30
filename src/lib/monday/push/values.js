@@ -61,6 +61,13 @@ export function fieldValue(field, record, ctx = {}, current = null) {
       const keep = known ? [current].flat().filter((x) => x && !known.has(x)) : [];
       return { column, value: { labels: [...new Set([...r.names, ...keep])] } };
     }
+    case "link": {
+      // כתובת בלי פרוטוקול (למשל example.co.il) נכתבת עם https://, כי Monday דורש כתובת מלאה.
+      const text = String(raw).trim();
+      if (!text || /\s/.test(text)) return { column, skip: "invalid_url" };
+      const url = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+      return { column, value: { url, text } };
+    }
     case "long_text": {
       const text = String(raw).trim();
       return text ? { column, value: { text } } : { column, skip: "empty" };

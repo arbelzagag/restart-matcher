@@ -38,6 +38,33 @@ export const textField = (field, label, col, get, opts = {}) => ({
   ...opts,
 });
 
+// עמודת קישור (link): הכתובת. ההשוואה בלי פרוטוקול, www ו-/ בסוף (כלל 8: "אתר" בבורד הלקוחות).
+export const urlKey = (v) => (blank(v) ? null : String(v).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "") || null);
+export const linkField = (field, label, col, get, opts = {}) => ({
+  field,
+  label,
+  col,
+  type: "link",
+  direction: "both",
+  read: (m) => {
+    const cv = m.cols[col];
+    let url = null;
+    try { url = JSON.parse(cv?.value || "null")?.url || null; } catch { url = null; }
+    return plain(url);
+  },
+  base44: (r, ctx) => plain(get(r, ctx)),
+  same: (a, b) => urlKey(a) === urlKey(b),
+  ...opts,
+});
+
+// "אופן ההרצאה" (כלל 8): lecture_format ← התווית ב-Monday.
+export const FORMAT_LABELS = { physical: "פיזי", virtual: "וירטואלי" };
+export const formatField = (col, opts = {}) =>
+  statusField("lecture_format", "אופן ההרצאה", col, (o) => (FORMAT_LABELS[o.lecture_format] ? [FORMAT_LABELS[o.lecture_format]] : []), {
+    known: new Set(Object.values(FORMAT_LABELS)),
+    ...opts,
+  });
+
 // שם הפריט (עמודת name).
 export const nameField = (field, label, get, opts = {}) => ({
   ...textField(field, label, "name", get, opts),

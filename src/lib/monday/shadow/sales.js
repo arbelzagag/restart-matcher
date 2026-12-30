@@ -6,6 +6,7 @@ import {
   emailField,
   enumField,
   enumLabels,
+  formatField,
   locationField,
   nameField,
   numberField,
@@ -60,6 +61,10 @@ export const SALES_COLUMNS = {
   volunteer: "color_mma9dpvb",
   // "מספר פניה" (26.12, עמודת Numbers): מספר הפנייה הקבוע של Base44.
   inquiry: "numeric_mmad2p92",
+  // כלל 8 (אושר 28.12): עמודות חדשות, רק מ-Base44. "תאריך כניסת הליד" (קיימת) — רק ביצירת הפריט.
+  closeNote: "long_text_mmafvmzk",
+  format: "color_mmafpywv",
+  leadDate: "date_mm403ggc",
 };
 export const SALES_COLUMN_IDS = Object.values(SALES_COLUMNS);
 // עמודות שהתוויות שלהן נקראות מהמבנה (מושבתות, לא מוכרות, שמות תוויות ב-dropdown).
@@ -72,6 +77,7 @@ export const SALES_LABEL_COLUMNS = [
   SALES_COLUMNS.leadSource,
   SALES_COLUMNS.lossReason,
   SALES_COLUMNS.volunteer,
+  SALES_COLUMNS.format,
 ];
 
 // החלטה 3: "סטטוס ליד" ← התוויות שמתאימות לשלב ב-Base44. הראשונה נכתבת ב-Monday.
@@ -174,6 +180,10 @@ export const SALES_SPEC = {
       read: (m) => dateOnly(readDate(m.cols[C.followup])),
     },
     textField("internal_notes", "הערות", C.notes, (o) => o.internal_notes, { type: "long_text", clearMonday: true }),
+    // כלל 8: "הערת סגירה" ו"אופן ההרצאה" — רק מ-Base44. "תאריך כניסת הליד": יום יצירת הפנייה, רק כשנוצר הפריט.
+    textField("close_note", "הערת סגירה", C.closeNote, (o) => o.close_note, { type: "long_text", direction: "to_monday", clearMonday: true }),
+    formatField(C.format, { direction: "to_monday", clearMonday: true }),
+    dateField("lead_date", "תאריך כניסת הליד", C.leadDate, (o) => dayOf(base44Instant(o.created_date)), { direction: "create_only" }),
     // בדחיפה: הפריט בבורד הלקוחות שעמודת base44 שלו מצביעה על הלקוח של הפנייה (לפי מזהה, לא לפי שם).
     relationField("account", "לקוח (Duplicate of לקוחות משלמים)", C.customer, (o, ctx) => accountOf(o, ctx)?.account_name, {
       relationBoard: "customers",

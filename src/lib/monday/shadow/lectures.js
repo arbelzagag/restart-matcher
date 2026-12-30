@@ -7,6 +7,7 @@ import {
   dateField,
   emailField,
   enumField,
+  formatField,
   nameField,
   numberField,
   phoneField,
@@ -50,6 +51,11 @@ export const LECTURE_COLUMNS = {
   link: "link_mma92g6a",
   // "מספר פנייה" (26.12, עמודת Numbers): מספר הפנייה הקבוע של Base44.
   inquiry: "numeric_mmadh611",
+  // כלל 8 (אושר 28.12): עמודות חדשות, רק מ-Base44.
+  format: "color_mmafv13w",
+  notHeld: "color_mmafgz9n",
+  received: "numeric_mmafhseq",
+  paymentNote: "text_mmafsqg5",
 };
 export const LECTURE_COLUMN_IDS = Object.values(LECTURE_COLUMNS);
 export const LECTURE_LABEL_COLUMNS = [
@@ -59,6 +65,8 @@ export const LECTURE_LABEL_COLUMNS = [
   LECTURE_COLUMNS.volunteer,
   LECTURE_COLUMNS.leadSource,
   LECTURE_COLUMNS.project,
+  LECTURE_COLUMNS.format,
+  LECTURE_COLUMNS.notHeld,
 ];
 
 // "סטטוס" ← לפי מצב ההרצאה ב-Base44. "שיחה ראשונית" ו"עוד לא קורה בוודאות" מושבתות ונקראות כריקות.
@@ -139,6 +147,11 @@ export const LECTURES_SPEC = {
       direction: "create_only",
       known: new Set(["עצמאי ריסטארט", "מוקד חינוך", "בית ברל", "יד לבנים"]),
     }),
+    // כלל 8 (אושר 28.12): רק מ-Base44. עריכה ב-Monday מוחזרת; מחיקה ב-Base44 מוחקת (רק ערך שסונכרן).
+    formatField(C.format, { direction: "to_monday", clearMonday: true }),
+    enumField("not_held_reason", "סיבה שלא התקיימה", C.notHeld, "not_held_reason", (o) => o.not_held_reason, { direction: "to_monday", clearMonday: true }),
+    numberField("client_payment_amount", "סכום שהתקבל", C.received, (o) => o.client_payment_amount, { direction: "to_monday", clearMonday: true }),
+    textField("client_payment_note", "הערת תשלום", C.paymentNote, (o) => o.client_payment_note, { direction: "to_monday", clearMonday: true }),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם (פנייה או לקוח) + יום, או מייל איש הקשר.
   matchers: [
