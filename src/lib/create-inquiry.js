@@ -26,6 +26,15 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
     contactId = (await base44.entities.Account.get(accountId)).primary_contact_id || null;
     isCurrent = !!contactId;
   } else {
+    // לקוח קיים בלי סוג לקוח (נוצר ב"לקוח חדש", מ-Monday או מייבוא): הסוג שנבחר בטופס נשמר בלקוח.
+    // אחרת פתיחת הפנייה נחסמת ב"יש לבחור סוג לקוח", למרות שבטופס נבחר "ארגון / חברה" (באג 30.12).
+    if (accountId) {
+      const existing = await base44.entities.Account.get(accountId).catch(() => null);
+      if (existing && !existing.customer_type) {
+        const res = await adminSaveRecord({ data: { entity: "Account", id: accountId, data: { customer_type: "organization" } } });
+        if (!res.ok) return fail("סוג הלקוח לא נשמר", res);
+      }
+    }
     if (!accountId) {
       const res = await save("Account", { account_name: form.orgName.trim(), customer_type: "organization" });
       if (!res.ok) return fail("הלקוח לא נוצר", res);
