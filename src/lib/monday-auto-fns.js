@@ -8,6 +8,7 @@ import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS, SYNC
 import { propagateWrites } from "@/lib/monday/sync/auto.server";
 import { relatedRecordIds } from "@/lib/monday/sync/related.server";
 import { openErrors } from "@/lib/monday/sync/items.server";
+import { listSyncProblems } from "@/lib/monday/sync/problems.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 import { mondayLinks } from "@/lib/monday/open.server";
@@ -132,6 +133,11 @@ export const mondaySyncErrors = createServerFn({ method: "POST" })
     const [errors, tick] = await Promise.all([openErrors(service, data.boards), tickStatus(service).catch(() => null)]);
     return { ...errors, _tick: tick };
   });
+
+// כל בעיות הסנכרון הפתוחות, בכל הבורדים (לפאנל עתידי). למנהל בלבד, קריאה בלבד.
+export const mondaySyncProblems = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => listSyncProblems(adminService(context)));
 
 // "פתיחה ב-Monday" בתפריט של עמוד רשומה: קישור לפריט בכל בורד (או ריק, אם הרשומה לא מקושרת). למנהל בלבד.
 export const mondayRecordLinks = createServerFn({ method: "POST" })
