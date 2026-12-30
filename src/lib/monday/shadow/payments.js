@@ -10,7 +10,8 @@ import { blank, emailKey, nameKey, readDate, readDropdown, readEmail, readNumber
 
 export const PAYMENT_COLUMNS = {
   lecturer: "board_relation_mm196kcx",
-  phone: "lookup_mm197jt9",
+  // "מספר טלפון" (30.12): מחליפה את המראה הישן "טלפון" (lookup_mm197jt9), שמציג עמודה שכבר לא קיימת בבורד המרצים.
+  phone: "lookup_mmahmfyt",
   email: "lookup_mm19rzt0",
   bank: "lookup_mm19fysh",
   docDate: "date4",
