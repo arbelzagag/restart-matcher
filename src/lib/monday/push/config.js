@@ -128,6 +128,8 @@ export const MONDAY_PUSH = {
         "numeric_mmadh611",
         // כלל 8: אופן ההרצאה, סיבה שלא התקיימה, סכום שהתקבל, הערת תשלום.
         "color_mmafv13w", "color_mmafgz9n", "numeric_mmafhseq", "text_mmafsqg5",
+        // כלל 7.
+        "color_mknyd9vf", "date_mm6bze36",
         "link_mma92g6a",
       ],
       enabled: true,

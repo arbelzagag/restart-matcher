@@ -56,6 +56,9 @@ export const LECTURE_COLUMNS = {
   notHeld: "color_mmafgz9n",
   received: "numeric_mmafhseq",
   paymentNote: "text_mmafsqg5",
+  // כלל 7 (אושר 30.12): עמודות קיימות, רק מ-Base44.
+  collection: "color_mknyd9vf",
+  collectionDate: "date_mm6bze36",
 };
 export const LECTURE_COLUMN_IDS = Object.values(LECTURE_COLUMNS);
 export const LECTURE_LABEL_COLUMNS = [
@@ -67,6 +70,7 @@ export const LECTURE_LABEL_COLUMNS = [
   LECTURE_COLUMNS.project,
   LECTURE_COLUMNS.format,
   LECTURE_COLUMNS.notHeld,
+  LECTURE_COLUMNS.collection,
 ];
 
 // "סטטוס" ← לפי מצב ההרצאה ב-Base44. "שיחה ראשונית" ו"עוד לא קורה בוודאות" מושבתות ונקראות כריקות.
@@ -152,6 +156,9 @@ export const LECTURES_SPEC = {
     enumField("not_held_reason", "סיבה שלא התקיימה", C.notHeld, "not_held_reason", (o) => o.not_held_reason, { direction: "to_monday", clearMonday: true }),
     numberField("client_payment_amount", "סכום שהתקבל", C.received, (o) => o.client_payment_amount, { direction: "to_monday", clearMonday: true }),
     textField("client_payment_note", "הערת תשלום", C.paymentNote, (o) => o.client_payment_note, { direction: "to_monday", clearMonday: true }),
+    // כלל 7 (אושר 30.12): Base44 קובע. תוויות ישנות ומושבתות ב-Monday נשארות עד ש-Base44 קובע ערך.
+    enumField("client_payment_status", "סטטוס גבייה", C.collection, "payment_status", (o) => o.client_payment_status, { direction: "to_monday", clearMonday: true }),
+    dateField("client_payment_date", "תאריך גבייה", C.collectionDate, (o) => o.client_payment_date, { direction: "to_monday", clearMonday: true }),
   ],
   // עמודת base44 ומזהה Monday קודם. אחר כך הצעה לקישור (צריך אישור): לקוח + יום, שם (פנייה או לקוח) + יום, או מייל איש הקשר.
   matchers: [

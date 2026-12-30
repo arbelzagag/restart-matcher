@@ -38,6 +38,8 @@ const FIELDS = {
     "client_payment_status", "lecturer_payment_status",
     // כלל 8.
     "lecture_format", "close_note", "not_held_reason", "client_payment_amount", "client_payment_note", "created_date",
+    // כלל 7.
+    "client_payment_date",
   ],
   Account: [
     "id", "monday_item_id", "account_name", "customer_type", "account_category", "industry", "registration_number",
