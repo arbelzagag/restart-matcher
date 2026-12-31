@@ -9,6 +9,8 @@ import TreatmentTimeline from "./TreatmentTimeline";
 import ActivityForm from "./ActivityForm";
 import ActivityEditor from "./ActivityEditor";
 import EntryReminder, { useRemoveReminder } from "./EntryReminder";
+import { adminCan } from "@/lib/admin-policy";
+import { isAutoNote } from "@/lib/system-notes";
 
 // תיעוד שתוקן אחרי שנשמר — יותר מדקה בין היצירה לעדכון האחרון.
 const wasEdited = (a) => toDate(a.updated_date) - toDate(a.created_date) > 60_000;
@@ -33,6 +35,7 @@ const activityEvent = (a) => {
     editedBy: a.edited?.by || "",
     editedMine: !!a.edited?.mine,
     activity: a,
+    editable: !isAutoNote(a),
     detail: a.summary,
     // מעקב שתיאורו הוא העדכון עצמו — מציגים רק את המועד.
     followup: a.followup_at ? `תזכורת · ${fmtNaive(a.followup_at)}` : "",
@@ -68,10 +71,10 @@ export default function CustomerTreatment({ opportunityId, stage = 1, events = [
         <TreatmentTimeline
           events={timeline}
           editingKey={editingKey}
-          onEdit={setEditingKey}
+          onEdit={adminCan("editActivity") ? setEditingKey : undefined}
           renderEditor={(e) => <ActivityEditor activity={e.activity} opportunityId={opportunityId} onDone={() => setEditingKey(null)} ended={stage >= 6} />}
-          renderReminder={(e, trigger) => <EntryReminder activity={e.activity} opportunityId={opportunityId} trigger={trigger} />}
-          onRemoveReminder={(e) => removeReminder(e.activity)}
+          renderReminder={adminCan("changeActivityReminder") ? (e, trigger) => <EntryReminder activity={e.activity} opportunityId={opportunityId} trigger={trigger} /> : undefined}
+          onRemoveReminder={adminCan("changeActivityReminder") ? (e) => removeReminder(e.activity) : undefined}
         />
       </div>
 

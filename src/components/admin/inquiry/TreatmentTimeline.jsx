@@ -34,7 +34,7 @@ export default function TreatmentTimeline({ events, editingKey, onEdit, renderEd
                       <Bell className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   ))}
-                  {onEdit && (
+                  {onEdit && e.editable !== false && (
                     <button type="button" onClick={() => onEdit(e.key)} aria-label="עריכת התיעוד" title="עריכה"
                       className="grid h-6 w-6 place-items-center rounded-md border border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary">
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />

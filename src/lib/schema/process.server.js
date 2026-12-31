@@ -3,6 +3,8 @@ import { ANSWERED, ELIGIBLE_STAGES } from "@/lib/schema/enums";
 import { isEmpty, emailError, normalizePhone } from "@/lib/schema/fields";
 import { phoneError } from "@/lib/phone-countries";
 import { sendBlockersOf, directEntryBlockers } from "@/lib/availability-rule";
+import { adminCan, BLOCKED_MESSAGES } from "@/lib/admin-policy";
+import { PAYMENT_FIELDS } from "@/lib/lecturer-change-fields";
 
 const HELD = ["assigned", "completed", "not_held"];
 const PRE_ASSIGN = ["not_started", "awaiting_assignment", "coordinating", "availability_received"];
@@ -146,14 +148,18 @@ export const PROCESS = {
   },
 
   // פרטי תשלום בכרטיס מרצה — ניתנים לעריכה רק על ידי המרצה עצמו (actor.lecturerId === id) או מערכת.
-  // האדמין יכול לצפות אך לא לשנות אותם.
-  async Lecturer({ err, changed, id, actor }) {
-    const PAYMENT = [
-      "account_holder", "bank_name", "bank_branch", "bank_branch_name",
-      "bank_account_number", "invoice_type", "invoice_name", "business_id",
-    ];
-    if (anyChanged(changed, PAYMENT) && !actor.system && actor.lecturerId !== id)
-      err("account_holder", "פרטי תשלום ניתנים לעריכה רק על ידי המרצה עצמו");
+  // האדמין יכול לצפות אך לא לשנות אותם (admin-policy).
+  async Lecturer({ rec, before, err, changed, id, actor }) {
+    // החשבון המקושר קובע מי נכנס לכרטיס (כולל פרטי הבנק). הוא נקבע רק בשיוך הראשון לפי מייל מאומת,
+    // על ידי המשתמש עצמו. מנהל לא משנה ולא מנתק אותו מהאפליקציה (admin-policy) — רק בלוח הבקרה של Base44.
+    const selfLink = !actor.isAdmin && actor.lecturerId === id && rec.user_id === actor.userId && isEmpty(before.user_id);
+    if (changed("user_id") && !selfLink && !(actor.isAdmin && adminCan("changeLinkedAccount")))
+      err("user_id", BLOCKED_MESSAGES.changeLinkedAccount);
+
+    // ביצירה אין id — אסור שזה ייחשב ״המרצה עצמו״.
+    const own = !!id && actor.lecturerId === id;
+    if (anyChanged(changed, PAYMENT_FIELDS) && !actor.system && !own && !(actor.isAdmin && adminCan("writePaymentDetails")))
+      err("account_holder", BLOCKED_MESSAGES.writePaymentDetails);
   },
 
   // לכל מרצה עד 3 תגיות ערכים פעילות — לשמירה על אחידות.
