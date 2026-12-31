@@ -123,19 +123,29 @@ function topicOf(o, oppValues, valueName) {
   return [o.requested_topic, ...names].filter(Boolean).join(" · ");
 }
 
+const feedbackCard = (f) =>
+  f
+    ? { state: f.submitted_at ? (f.read_at ? "read" : "received") : f.sent_at ? "sent" : "none", rating: f.rating ?? null, sentAt: f.sent_at || null, channel: f.send_channel || "" }
+    : { state: "none" };
+
 // 3+4: הזדמנויות עם שם הלקוח ואיש הקשר (נשלפים), והמרצים שהוזמנו (מ-AvailabilityCheck).
 export async function listOpportunityViews(service, query = {}) {
   const E = service.entities;
   const opps = await all(E.Opportunity, query, 500);
   if (!opps.length) return [];
   const ids = opps.map((o) => o.id);
-  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
+  const heldIds = opps.filter((o) => o.operational_status === "completed").map((o) => o.id);
+  const [accounts, contacts, checks, oppValues, values, feedbacks] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
     all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
     all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
     all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
     all(E.Value),
+    // משוב הלקוח: רק להרצאות שהתקיימו. כשל בטעינה לא מפיל את הלוח.
+    heldIds.length ? all(E.LectureFeedback, { opportunity_id: { $in: heldIds } }, 2000).catch(() => []) : [],
   ]);
+  // כמה בקשות לאותה הרצאה (נדיר): האחרונה קובעת.
+  const feedbackOf = new Map([...feedbacks].sort((a, b) => String(a.created_date || "").localeCompare(String(b.created_date || ""))).map((f) => [f.opportunity_id, f]));
   const acc = byId(accounts);
   const con = byId(contacts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
@@ -225,6 +235,8 @@ export async function listOpportunityViews(service, query = {}) {
       notHeldReason: o.not_held_reason || "",
       closeNote: o.close_note || "",
       opStatus: o.operational_status,
+      // מצב המשוב בלוח: none · sent (ממתין ללקוח) · received (חדש, עוד לא נקרא) · read.
+      feedback: feedbackCard(feedbackOf.get(o.id)),
       lecturer: o.assigned_lecturer_id || "",
       preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
       fromWebsiteForm: o.inquiry_source === "website" && (o.preferred_lecturer_ids?.length || 0) > 0,

@@ -32,6 +32,7 @@ import MissingFieldsHint from "./MissingFieldsHint";
 import ClientPayment from "./ClientPayment";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
+import FeedbackSection from "./FeedbackSection";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
 import LecturerSection from "./LecturerSection";
@@ -491,6 +492,11 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     key: "held",
     body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} celebrate={justHeld === opportunity.id} />,
   };
+  // המשוב על הרצאה שהתקיימה: שליחת הטופס ללקוח, וקריאת התשובות.
+  const feedbackArea = completed && !closed && opportunity.opStatus === "completed" && {
+    key: "feedback", title: "משוב הלקוח", tone: "ops",
+    body: <FeedbackSection key={opportunity.id} opportunityId={opportunity.id} />,
+  };
   // שלב 1: מה לברר בשיחה עם הלקוח — מעל המרצים המתאימים.
   const callArea = !isNew && !closed && stageNum === 1 && {
     key: "call",
@@ -520,7 +526,7 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     isNew || stageNum <= 2
       ? [orderArea, callArea, lecturersArea]
       : completed
-      ? [heldArea, orderArea, historyArea]
+      ? [heldArea, feedbackArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 

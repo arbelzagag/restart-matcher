@@ -26,9 +26,15 @@ export const WATCHED = {
   ContactAccount: ["contact_id", "account_id", "contact_account_status"],
   Opportunity: SYNC_READ_FIELDS.Opportunity,
   OpportunityValue: ["opportunity_id", "value_id"],
+  // משוב (31.12) נשמר מהטופס הציבורי ולא דרך saveRecord, ולכן הטופס שולח את האירוע בעצמו (feedbackEvent).
+  LectureFeedback: SYNC_READ_FIELDS.LectureFeedback,
 };
+// משוב שהלקוח שלח ← אירוע לתור.
+export const feedbackEvent = (f) => ({ entity: "LectureFeedback", id: String(f.id), record: { id: String(f.id), opportunity_id: f.opportunity_id }, before: {}, isCreate: false, touched: ["submitted_at"] });
 // שינוי בפנייה שמשנה את "לקוח משלם" בבורד הלקוחות (החלטה 6).
 const PAYING_FIELDS = ["account_id", "sales_status", "is_volunteer", "no_client_charge"];
+// שינוי בפנייה שמשנה את "לקוח" או "מרצה" במשוב שלה.
+const FEEDBACK_FIELDS = ["account_id", "assigned_lecturer_id"];
 
 // שמירה ← אירוע לתור, או null כשאין שדה שמשפיע על Monday. רק נתונים (לא פונקציות), כי האירוע מטופל אחרי השמירה.
 export function saveEvent({ entity, record, before = {}, isCreate = false, changed, deleted = false }) {
@@ -68,7 +74,12 @@ export async function targetsOf(service, events, config = MONDAY_AUTO) {
         add("customers", r.account_id);
         if (e.before?.account_id && e.before.account_id !== r.account_id) add("customers", e.before.account_id);
       }
+      // רק להרצאה שהתקיימה יש משוב, ולכן בשמירות אחרות אין קריאה נוספת.
+      if (config.onSave.feedback && r.operational_status === "completed" && e.touched.some((f) => FEEDBACK_FIELDS.includes(f))) {
+        for (const f of await find("LectureFeedback", { opportunity_id: e.id })) if (f.submitted_at) add("feedback", f.id);
+      }
     } else if (e.entity === "OpportunityValue") add("sales", r.opportunity_id);
+    else if (e.entity === "LectureFeedback") add("feedback", e.id);
   }
   return out;
 }

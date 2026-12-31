@@ -1,4 +1,5 @@
 import { CONTACTS_BOARD, CONTACTS_ON } from "@/lib/monday/contacts-board";
+import { FEEDBACK_BOARD, FEEDBACK_ON } from "@/lib/monday/feedback-board";
 
 // ── שלב הקישור הראשוני: הגדרות. ──
 // הקישור נכתב רק בצד של Monday, בעמודת "base44" של הפריט: כתובת לרשומה ב-Base44.
@@ -20,6 +21,10 @@ export const MONDAY_LINK = {
     // אנשי קשר (25.12): רק כשכל המזהים ידועים (contacts-board).
     ...(CONTACTS_ON
       ? [{ key: "contacts", boardId: String(CONTACTS_BOARD.id), column: CONTACTS_BOARD.columns.link, route: "contacts", nameField: "full_name", detailField: "email", enabled: true }]
+      : []),
+    // משובים (31.12): רק כשכל המזהים ידועים (feedback-board).
+    ...(FEEDBACK_ON
+      ? [{ key: "feedback", boardId: String(FEEDBACK_BOARD.id), column: FEEDBACK_BOARD.columns.link, route: "feedbacks", nameField: "org_name", detailField: "lecture_date", enabled: true }]
       : []),
   ],
 };

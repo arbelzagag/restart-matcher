@@ -1,4 +1,5 @@
 import { CONTACTS_BOARD, CONTACTS_ON, CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON } from "@/lib/monday/contacts-board";
+import { FEEDBACK_BOARD, FEEDBACK_ON } from "@/lib/monday/feedback-board";
 
 // ── שלב הדחיפה מ-Base44 ל-Monday: ההגדרות כנתונים, כדי שאפשר יהיה לנהל אותן בהמשך מפאנל שליטה. ──
 // רק בורדי test_sync. בורד נפתח לדחיפה (enabled) אחרי שהבורד הקודם נבדק.
@@ -8,6 +9,8 @@ import { CONTACTS_BOARD, CONTACTS_ON, CUSTOMERS_PREFERRED_COLUMN, PREFERRED_ON }
 // שבהגדרות (group ו-groupBy): פריט שמישהו העביר לקבוצה אחרת לא זז.
 // statusColumn (שלב 2, כלל 6): עמודת "סטטוס סנכרון". רק הסנכרון כותב בה (MONDAY_SYNC_STATUS ב-sync/config).
 //   לא ב-columns, כי היא לא חובה: בורד בלי העמודה (או בלי התווית) — פשוט לא נכתבת, והכתיבה האחרת לא נחסמת.
+// fileColumn (לא חובה): עמודת קבצים שמותר להעלות אליה (pushFileToItem). לא ב-columns: קובץ לא נכתב כמו ערך רגיל.
+// notes: true — מותר לכתוב עדכון (update) על פריט בבורד (pushItemNote). רק בבורד ההרצאות, להודעה שהתקבל משוב.
 export const MONDAY_PUSH = {
   maxPerRun: 100,
   // זמנים בהרצה אחת, מתחילת הבקשה (כולל קריאת התוכנית לפני הכתיבה). התשובה צריכה לחזור לפני שהפלטפורמה מנתקת
@@ -102,6 +105,7 @@ export const MONDAY_PUSH = {
       groupBy: { column: "color_mknyjkac", groups: { "התקיימה": "group_title", "בוטל": "group_mkp0nrwc", "לא התקיימה": "group_mkp0nrwc" } },
       // החלטת רפאל, 27.12: הרצאה ששוחזרה או שובצה מחדש חוזרת מ"הרצאות שבוטלו" ל"הרצאות עתידיות" — הסנכרון מעביר.
       moveByStatus: true,
+      notes: true,
       linkColumn: "link_mma92g6a",
       statusColumn: "color_mmafyyyt",
       // "מכירת הרצאות" ו"פרויקטי גביה" (עמודות קשר) ועמודות הגבייה לא ברשימה: לא מסונכרנות בשלב הזה.
@@ -146,6 +150,23 @@ export const MONDAY_PUSH = {
             linkColumn: CONTACTS_BOARD.columns.link,
             statusColumn: "color_mmaf94zt",
             columns: ["name", ...Object.values(CONTACTS_BOARD.columns)],
+            enabled: true,
+          },
+        ]
+      : []),
+    // משובים (31.12): רק כשכל המזהים ידועים (feedback-board). עמודת הקבצים בנפרד (fileColumn).
+    ...(FEEDBACK_ON
+      ? [
+          {
+            key: "feedback",
+            boardId: String(FEEDBACK_BOARD.id),
+            entity: "LectureFeedback",
+            route: "feedbacks",
+            group: FEEDBACK_BOARD.group,
+            linkColumn: FEEDBACK_BOARD.columns.link,
+            statusColumn: FEEDBACK_BOARD.status,
+            fileColumn: FEEDBACK_BOARD.columns.files,
+            columns: ["name", ...Object.entries(FEEDBACK_BOARD.columns).filter(([key, id]) => id && key !== "files").map(([, id]) => id)],
             enabled: true,
           },
         ]

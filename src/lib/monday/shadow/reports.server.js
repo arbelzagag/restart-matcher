@@ -8,7 +8,7 @@ import { CONTACT_COLUMN_IDS, CONTACT_LABEL_COLUMNS, contactsShadow } from "@/lib
 import { contactLinkIndex, preferredContactOf } from "@/lib/monday/shadow/contact-links";
 import { COLLECTION_COLUMN_IDS, COLLECTION_LABEL_COLUMNS, LECTURE_COLLECTION_STATUS, collectionShadow } from "@/lib/monday/shadow/collection";
 import { CUSTOMER_COLUMN_IDS, CUSTOMER_LABEL_COLUMNS, customersShadow } from "@/lib/monday/shadow/customers";
-import { FEEDBACK_COLUMN_IDS, FEEDBACK_LABEL_COLUMNS, feedbackShadow } from "@/lib/monday/shadow/feedback";
+import { FEEDBACK_COLUMN_IDS, feedbackShadow } from "@/lib/monday/shadow/feedback";
 import { LECTURE_COLUMN_IDS, LECTURE_LABEL_COLUMNS, lecturesShadow } from "@/lib/monday/shadow/lectures";
 import { LECTURER_COLUMNS, LECTURER_COLUMN_IDS, lecturersShadow } from "@/lib/monday/shadow/lecturers";
 import { pairInfo, structureChecks } from "@/lib/monday/shadow/linked";
@@ -17,7 +17,7 @@ import { SALES_COLUMN_IDS, SALES_LABEL_COLUMNS, salesShadow } from "@/lib/monday
 import { blank, columnsOf, labelSets, readText } from "@/lib/monday/shadow/values";
 import { LABEL_COLUMNS } from "@/lib/monday/sync/label-columns";
 import { pushTarget } from "@/lib/monday/push/config";
-import { MONDAY_SYNC_STATUS } from "@/lib/monday/sync/config";
+import { MONDAY_SYNC, MONDAY_SYNC_STATUS } from "@/lib/monday/sync/config";
 import { bankSig, bankText, textSig } from "@/lib/monday/sync/bank-text";
 import { base44LabelIndex } from "@/lib/monday/sync/labels";
 
@@ -52,10 +52,15 @@ const FIELDS = {
   ContactAccount: ["id", "contact_id", "account_id", "contact_account_status", "created_date"],
   Value: ["id", "value_name", "monday_label_id"],
   OpportunityValue: ["opportunity_id", "value_id"],
+  // משובים (31.12). comment: עותק התשובות, לטבלה שעוד אין בה עמודה לכל שאלה. בלי הקישור האישי ובלי פרטי הקשר.
+  LectureFeedback: [
+    "id", "opportunity_id", "org_name", "filler_name", "lecture_date", "rating", "attendees_count",
+    "recommend_text", "takeaway_text", "hear_more_text", "keep_text", "improve_text", "comment", "submitted_at",
+  ],
 };
 // לסנכרון בשמירה: שינוי בשדה שלא ברשימה לא משפיע על Monday, ולכן לא מסונכרן.
 export const SYNC_READ_FIELDS = FIELDS;
-const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, ContactAccount: 2000, Value: 500, OpportunityValue: 2000 };
+const LIMITS = { Lecturer: 500, Opportunity: 500, Account: 500, Contact: 1000, ContactAccount: 2000, Value: 500, OpportunityValue: 2000, LectureFeedback: 500 };
 // שדות מחושבים בשרת, במקום שדות רגישים: רק אם מולאו פרטי בנק (החלטה 7), בלי התוכן.
 const DERIVED = {
   // מולא = יש שורה לכתוב ל-Monday (אותה הגדרה שהסנכרון יכתוב לפיה). התוכן עצמו לא יוצא מהשרת.
@@ -238,7 +243,7 @@ async function contactsReport(service, board, opts = {}) {
   };
 }
 
-// ── בורדים של Monday (תשלומים, גבייה) ובורד שבצד (משובים): קישורים ומראות בלבד. ──
+// ── בורדים של Monday (תשלומים, גבייה): קישורים ומראות בלבד. ──
 // הקישורים נפתרים דרך הדוח של בורד המקור (מרצים / הרצאות), כדי לדעת לאיזו רשומה ב-Base44 כל פריט מקושר שייך.
 
 async function paymentsReport(service, board) {
@@ -289,19 +294,31 @@ async function collectionReport(service, board) {
   };
 }
 
-async function feedbackReport(service, board) {
-  const [labels, monday, base44] = await Promise.all([
-    readLabels(board.id, FEEDBACK_LABEL_COLUMNS),
-    listShadowItems(board.id, FEEDBACK_COLUMN_IDS),
-    readEntities(service, ["Lecturer", "Opportunity", "Account"]),
+// הפריט של כל הרצאה בבורד ההרצאות, מזיכרון הסנכרון (בלי קריאה ל-Monday): Map(פנייה ← פריט).
+async function lectureItemsOf(service, opportunityIds) {
+  const ids = [...new Set(opportunityIds.filter(Boolean).map(String))];
+  if (!ids.length) return new Map();
+  const rows = rowsOf(await service.entities[MONDAY_SYNC.itemEntity].filter({ board_key: "lectures", record_id: { $in: ids } }, { limit: MONDAY_SYNC.itemRowsMax }));
+  const linked = rows.filter((r) => r.item_id && r.synced_at).sort((a, b) => String(a.synced_at).localeCompare(String(b.synced_at)));
+  return new Map(linked.map((r) => [String(r.record_id), String(r.item_id)]));
+}
+
+// משובים (31.12): כל משוב שהלקוח מילא מול פריט, עם ההרצאה, הלקוח והמרצה של הפנייה.
+async function feedbackReport(service, board, opts = {}) {
+  const [monday, base44] = await Promise.all([
+    readItems(board, FEEDBACK_COLUMN_IDS, opts),
+    readEntities(service, ["LectureFeedback", "Opportunity", "Account", "Lecturer"], opts.cache),
   ]);
   const d = base44.data;
-  const ctx = { labels, lecturers: byId(d.Lecturer), accounts: byId(d.Account), opportunities: byId(d.Opportunity), opportunityList: d.Opportunity };
+  const lectureItems = await lectureItemsOf(service, d.LectureFeedback.filter((f) => f.submitted_at).map((f) => f.opportunity_id));
+  const ctx = { labels: new Map(), opportunities: byId(d.Opportunity), accounts: byId(d.Account), lecturers: byId(d.Lecturer), lectureItems };
   return {
-    ...feedbackShadow({ items: monday.items, ctx }),
-    columnLabels: labelsOut(labels),
-    source: { mondayItems: monday.items, base44Records: d.Opportunity, base44Related: { Lecturer: d.Lecturer, Account: d.Account } },
-    truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated },
+    ...feedbackShadow({ items: monday.items, feedbacks: d.LectureFeedback, ctx }),
+    // לשרת בלבד (שלב הדחיפה): אותו הקשר שהדוח חושב לפיו. לא חוזר לדפדפן.
+    __server: { ctx },
+    columnLabels: {},
+    source: { mondayItems: monday.items, base44Records: d.LectureFeedback, base44Related: { Opportunity: d.Opportunity, Account: d.Account, Lecturer: d.Lecturer } },
+    truncated: { monday: monday.truncated, base44: base44.truncated.length > 0, base44Entities: base44.truncated, relationsBasic: !!monday.basic },
   };
 }
 
@@ -317,7 +334,7 @@ export const REPORTS = {
 };
 
 // בניית הדוח לבורד לפי המפתח שלו. בורד שעוד לא נכנס לדוח נדחה.
-// opts (לא חובה, ארבעת הבורדים של הסנכרון בלבד): itemIds — רק הפריטים האלה מ-Monday; cache; ttlMs. ראו readItems.
+// opts (לא חובה, הבורדים של הסנכרון בלבד): itemIds — רק הפריטים האלה מ-Monday; cache; ttlMs. ראו readItems.
 export async function buildShadowReport(service, key, opts = {}) {
   const board = shadowBoard(key);
   const build = REPORTS[board?.key];

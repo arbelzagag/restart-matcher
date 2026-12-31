@@ -10,7 +10,7 @@
 import { listChangedItems, listShadowItemsByIds } from "@/lib/monday/client.server";
 import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { WATCHED, runEvents } from "@/lib/monday/sync/auto.server";
-import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
+import { MONDAY_AUTO, MONDAY_FEEDBACK, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { syncBoard, syncRecords, syncSetup, syncUnlinkedItems } from "@/lib/monday/sync/run.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
@@ -130,10 +130,11 @@ export async function syncChangedItems(service, t, store, itemIds, { full = fals
   return { out, res, writes, byItem, unlinkedStatus };
 }
 
-// רשומות עם שגיאה פתוחה, שהניסיון האחרון שלהן ישן מ-retryAfterMs.
+// רשומות עם שגיאה פתוחה, שהניסיון האחרון שלהן ישן מ-retryAfterMs. משוב שנשארו לו קבצים להעלות — ממשיך בכל ריצה.
+const goesOn = (r) => String(r.last_error).startsWith(MONDAY_FEEDBACK.moreText);
 function retryRecords(store, now, config) {
   const due = store.rows
-    .filter((r) => r.last_error && (Date.parse(r.error_at || "") || 0) <= now - config.retryAfterMs)
+    .filter((r) => r.last_error && (goesOn(r) || (Date.parse(r.error_at || "") || 0) <= now - config.retryAfterMs))
     .map((r) => String(r.record_id));
   return [...new Set(due)].slice(0, config.retryMax);
 }
@@ -142,7 +143,7 @@ function boardSummary(out, res) {
   for (const r of res.records || res.results || []) {
     const status = r.status === "written" ? "synced" : r.status;
     if (status === "synced" || status === "created") out.synced += 1;
-    if (status === "failed") out.failed += 1;
+    if (status === "failed" || r.extraError) out.failed += 1;
     if (status === "not_attempted") out.notAttempted += 1;
     out.toBase44 += (r.pulled || []).length;
     out.toMonday += (r.pushed || []).length;
@@ -265,7 +266,7 @@ export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK
           for (const x of r.records || []) {
             if (x.status === "synced") saves.synced += 1;
             if (x.status === "created") saves.created += 1;
-            if (x.status === "failed") saves.failed += 1;
+            if (x.status === "failed" || x.extraError) saves.failed += 1;
           }
           if (r.error) problems.push(`${r.board}: ${r.error}`);
         }

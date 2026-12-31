@@ -4,6 +4,7 @@
 // הרשימה הזו נפרדת בכוונה מהרשימה המורשית (boards.js), שדרכה עוברת גם כתיבה:
 // הבורדים האלה לא נוספו לשם, ולכן אין בבראנץ' הזה שום דרך לכתוב אליהם — רק לקרוא את המבנה.
 import { CONTACTS_BOARD } from "@/lib/monday/contacts-board";
+import { FEEDBACK_BOARD } from "@/lib/monday/feedback-board";
 
 export const STRUCTURE_BOARDS = [
   { id: "18445214468", name: "מכירת הרצאות test_sync" },
@@ -15,6 +16,8 @@ export const STRUCTURE_BOARDS = [
   // בורד אנשי הקשר (25.12): נכנס לרשימה רק כשהמזהה שלו ידוע (contacts-board).
   // 27.12: בורד המשובים (18445214495) הוסב לבורד אנשי הקשר, ולכן הוא כבר לא ברשימה בשם המשובים.
   ...(CONTACTS_BOARD.id ? [{ id: String(CONTACTS_BOARD.id), name: CONTACTS_BOARD.name }] : []),
+  // בורד המשובים החדש (31.12): נכנס לרשימה רק כשהמזהה שלו ידוע (feedback-board).
+  ...(FEEDBACK_BOARD.id ? [{ id: String(FEEDBACK_BOARD.id), name: FEEDBACK_BOARD.name }] : []),
 ];
 
 export const STRUCTURE_BOARD_IDS = STRUCTURE_BOARDS.map((b) => b.id);

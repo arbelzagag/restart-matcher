@@ -9,7 +9,7 @@ import { openItemStore } from "@/lib/monday/sync/items.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
-const nameOf = (r) => r?.opportunity_title || r?.account_name || r?.full_name || null;
+const nameOf = (r) => r?.opportunity_title || r?.account_name || r?.full_name || r?.org_name || null;
 const newestFirst = (a, b) => String(b.at || "").localeCompare(String(a.at || ""));
 
 async function boardProblems(service, key, max) {

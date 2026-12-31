@@ -22,6 +22,7 @@ import { extraLabels, itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
 import { CONTACTS_SPEC } from "@/lib/monday/shadow/contacts";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
+import { FEEDBACK_SPEC } from "@/lib/monday/shadow/feedback";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
@@ -30,6 +31,7 @@ import { columnSettings } from "@/lib/monday/sync/columns.server";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
 import { claimCreates, waitForCreates } from "@/lib/monday/sync/claims.server";
+import { feedbackExtras } from "@/lib/monday/sync/feedback-extras.server";
 import { GROUP_FIELD, STATUS_FIELD, copiesOf, unlinkedStatus, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { labelSets } from "@/lib/monday/shadow/values";
 import { FIELD_LABELS } from "@/lib/monday/shadow/report";
@@ -37,7 +39,20 @@ import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
 
-export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, contacts: CONTACTS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC };
+export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, contacts: CONTACTS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC, feedback: FEEDBACK_SPEC };
+// מה שנוסף על הסנכרון הרגיל של פריט, אחרי שהוא סונכרן ונשמר בזיכרון: (service, [{ recordId, itemId }]) ← Map(רשומה ← שגיאה).
+const SYNC_EXTRAS = { feedback: feedbackExtras };
+// כשל כאן לא מבטל את הסנכרון של הפריט: השגיאה נרשמת לרשומה, מוצגת כמו כל בעיית סנכרון, ומנוסה שוב.
+async function runExtras(service, store, key, pairs) {
+  if (!SYNC_EXTRAS[key] || !store.ready || !pairs.length) return new Map();
+  const errors = await SYNC_EXTRAS[key](service, pairs).catch((error) => new Map(pairs.map((p) => [p.recordId, errText(error)])));
+  if (!errors.size) return errors;
+  const itemOf = new Map(pairs.map((p) => [p.recordId, p.itemId]));
+  // קריאה חוזרת: השורה של פריט שנוצר עכשיו לא קיימת במה שנקרא בתחילת הריצה.
+  const fresh = await openItemStore(service, key, { recordIds: [...errors.keys()] });
+  for (const [recordId, error] of errors) await saveItemError(service, fresh, { recordId, itemId: itemOf.get(recordId), error });
+  return errors;
+}
 const LABEL_TYPES = new Set(["status", "dropdown"]);
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -456,6 +471,11 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
     saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
   await created?.finish?.();
+  // רק זוגות שסונכרנו: הזיכרון שלהם נשמר, ושום שורה לא נכשלה.
+  const bad = new Set(results.filter((r) => r.status !== "written").map((r) => String(r.recordId)));
+  const extraErrors = saved.saved && !sig
+    ? await runExtras(service, store, key, [...after.plan.states].filter(([, s]) => !bad.has(s.recordId)).map(([itemId, s]) => ({ recordId: s.recordId, itemId })))
+    : new Map();
   // finish היא פונקציה, והתוצאה עוברת לדפדפן.
   if (created) delete created.finish;
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
@@ -470,6 +490,7 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
     created,
     verify,
     outOfTime,
+    extraErrors: [...extraErrors].map(([recordId, error]) => ({ recordId, error })),
     unlinked: unlinkedOut,
     timeBudgetMs: MONDAY_SYNC.timeBudgetMs,
     memorySaved: saved,
@@ -619,6 +640,11 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
   }
   await made?.finish();
   if (made?.elsewhere.length) await syncElsewhere(service, key, made.elsewhere, outcome, { pull, origin });
+  if (saved.saved) {
+    const done = [...outcome.values()].filter((o) => o.itemId && ["unchanged", "synced", "created"].includes(o.status) && !o.createdElsewhere);
+    const errors = await runExtras(service, store, key, done.map((o) => ({ recordId: o.recordId, itemId: o.itemId })));
+    for (const [id, error] of errors) if (outcome.has(id)) outcome.get(id).extraError = error;
+  }
   for (const o of outcome.values()) if (o.status === "failed") await saveItemError(service, store, { recordId: o.recordId, itemId: o.itemId, error: o.error });
   return { board: key, records: [...outcome.values()], memorySaved: saved, memory: storeOut(store), copies };
 }

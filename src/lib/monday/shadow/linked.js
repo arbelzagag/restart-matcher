@@ -1,4 +1,4 @@
-// ── כלי פיתוח: דוח צל לבורדים שבבעלות Monday (תשלומים, גבייה) ולבורד שבצד (משובים). קריאה בלבד. ──
+// ── כלי פיתוח: דוח צל לבורדים שבבעלות Monday (תשלומים, גבייה). קריאה בלבד. ──
 // בבורדים האלה לא נוצר כלום ב-Base44, והסנכרון לא כותב בהם (המסמך: "תשלומים, גבייה, משובים — לא נוצר כלום").
 // מה שהדוח בודק: לאיזה פריט בבורד אחר כל פריט מקושר, והאם לפריט הזה יש רשומה ב-Base44.
 // במראה (עמודה שמציגה ערך מבורד אחר): מה הוא מציג היום, ומה יציג אחרי שבורד המקור יתעדכן לפי Base44.
@@ -85,12 +85,6 @@ function readLinks(spec, m, ctx) {
       else if (p.confirm) problems.push({ code: "link_needs_confirmation", label: l.label, mondayItemId: itemId, mondayBoardId: l.board });
     });
     if (l.single && rel.ids.length > 1) problems.push({ code: "many_links", label: l.label });
-  }
-  // בורד בלי עמודת קישור (משובים): הצעה לקישור לפי ערכים בפריט.
-  if (spec.suggest) {
-    const s = spec.suggest(m, ctx);
-    if (s?.link) links.push({ ...s.link, confirm: true });
-    problems.push(...(s?.problems || []));
   }
   return { links, problems };
 }

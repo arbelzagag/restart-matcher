@@ -44,7 +44,7 @@ export const ACTION_LABELS = {
   hold_create: "לא ייווצר ב-Monday עד שהכפילות תתברר",
   undecided: "עוד לא הוחלט איך מסנכרנים",
   none: "ללא שינוי",
-  // בורדים של Monday ובורד שבצד (linked.js)
+  // בורדים של Monday (linked.js)
   monday_board: "הבורד של Monday: הסנכרון לא כותב בו",
   aside: "בצד בשלב הראשון (החלטה 8): הסנכרון לא נוגע",
   monday_owned: "של Monday, ללא שינוי",
@@ -72,19 +72,16 @@ export const PROBLEM_LABELS = {
   status_needs_base44: "הסטטוס תלוי בלוגיקה של Base44, ולכן לא נפתחת ממנו רשומה",
   status_not_pre_assignment: "נפתחת פנייה רק מפריט בסטטוס \"ממתין\"",
   contact_needs_base44: "איש קשר נפתח רק ב-Base44 (עם השיוך ללקוח), ולכן לא נפתחת ממנו רשומה",
+  feedback_needs_base44: "משוב נפתח רק מהקישור האישי שנשלח ללקוח, ולכן לא נפתחת ממנו רשומה",
   previous_copy: "מקושר היום לפריט שלא נמצא בבורד הזה (עותק קודם, או פריט בבורד אחר)",
   ambiguous_match: "מתאים לכמה רשומות ב-Base44 (כנראה כפילות), ולכן לא קושר ולא נפתחת רשומה חדשה",
   ambiguous_record: "אחת מכמה רשומות שמתאימות לאותו פריט ב-Monday (כנראה כפילות), ולכן לא נוצר לה פריט",
-  // בורדים של Monday ובורד שבצד (linked.js)
+  // בורדים של Monday (linked.js)
   no_link: "אין פריט מקושר",
   many_links: "מקושרים כמה פריטים, וצפוי אחד",
   link_unmatched: "הפריט המקושר לא הותאם לרשומה ב-Base44",
   link_needs_confirmation: "הפריט המקושר הותאם ל-Base44 רק כהצעה, שמישהו צריך לאשר",
   link_conflict: "הפריט המקושר הוא אחד מכמה פריטים שמתאימים לאותה רשומה ב-Base44, ולכן לא קושר",
-  label_no_lecturer: "אין ב-Base44 מרצה בשם הזה",
-  label_many_lecturers: "יש ב-Base44 כמה מרצים בשם הזה",
-  feedback_no_lecture: "לא נמצאה ב-Base44 הרצאה לפי המרצה והתאריך, או לפי שם המוסד והתאריך",
-  feedback_many_lectures: "נמצאו ב-Base44 כמה הרצאות מתאימות, ולכן אין הצעה",
 };
 
 export const problemText = (p) => {

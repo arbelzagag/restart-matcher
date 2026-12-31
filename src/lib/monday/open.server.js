@@ -5,9 +5,10 @@
 // אין פריט (עוד לא סונכרן, או פנייה שעוד אין לה הרצאה בבורד ההרצאות) — url ריק, והתפריט מציג "לא מקושר ב-Monday".
 // איש הקשר (27.12): בפנייה ובלקוח — גם הפריט של איש הקשר בבורד אנשי הקשר. רק כשהבורד פתוח (contacts-board).
 //   איזה איש קשר — לפי contactKey של בורד הרשומה בהגדרות הסנכרון: בפנייה המבקש; בלקוח איש הקשר המועדף (כמו בסנכרון).
-import { SYNC_RECORD_BOARDS, syncTarget } from "@/lib/monday/sync/config";
+import { SYNC_RECORD_AFTER, SYNC_RECORD_BOARDS, syncTarget } from "@/lib/monday/sync/config";
 import { pushTarget } from "@/lib/monday/push/config";
 import { openItemStore } from "@/lib/monday/sync/items.server";
+import { submittedFeedback } from "@/lib/monday/sync/related.server";
 import { mondayItemUrl } from "@/lib/monday/shadow/boards";
 import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
 import { contactLinkIndex, preferredContactOf } from "@/lib/monday/shadow/contact-links";
@@ -78,6 +79,17 @@ async function contactLink(service, entity, id) {
   }
 }
 
+// המשוב של הפנייה (31.12): שורה רק כשהלקוח מילא משוב. מחזיר רשימה, כי בלי משוב אין שורה בכלל.
+async function feedbackLinks(service, id) {
+  const label = MONDAY_BOARD_LABELS.feedback;
+  try {
+    const feedback = await submittedFeedback(service, id);
+    return feedback ? [{ key: "feedback", label, ...(await linkOf(service, "feedback", feedback.id)) }] : [];
+  } catch {
+    return [{ key: "feedback", label, url: null, error: true }];
+  }
+}
+
 // [{ key, label, url }] לכל בורד פתוח של הישות, ואחריהם איש הקשר (כשבורד אנשי הקשר פתוח). קריאה שנכשלה — url ריק ו-error.
 export async function mondayLinks(service, entity, id) {
   const keys = (SYNC_RECORD_BOARDS[entity] || []).filter(boardOn);
@@ -90,5 +102,10 @@ export async function mondayLinks(service, entity, id) {
       return { key, label, url: null, error: true };
     }
   });
-  return Promise.all(withContact ? [...own, contactLink(service, entity, String(id))] : own);
+  const withFeedback = (SYNC_RECORD_AFTER[entity] || []).includes("feedback") && boardOn("feedback");
+  const [links, feedback] = await Promise.all([
+    Promise.all(withContact ? [...own, contactLink(service, entity, String(id))] : own),
+    withFeedback ? feedbackLinks(service, id) : [],
+  ]);
+  return [...links, ...feedback];
 }

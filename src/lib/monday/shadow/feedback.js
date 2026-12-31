@@ -1,145 +1,81 @@
-// ── כלי פיתוח: דוח צל לבורד "משובים והרצאות test_sync". קריאה בלבד. ──
-// החלטה 8: המשובים בצד בשלב הראשון — הסנכרון לא קורא ולא כותב בבורד הזה.
-// הדוח בודק אם אפשר יהיה לחבר משוב להרצאה ב-Base44: אין בבורד עמודת קישור, ולכן ההצעה לפי המרצה והתאריך,
-// או לפי שם המוסד והתאריך. וגם: תוויות "שם המרצה" מול המרצים ב-Base44.
-import { accountOf, confirmedDay, dayOf, lecturerName } from "@/lib/monday/shadow/opportunity";
-import { linkedRecords, runLinked } from "@/lib/monday/shadow/linked";
-import { blank, nameKey, readDate, readNumber, readStatus } from "@/lib/monday/shadow/values";
+// ── בורד "משובים test_sync" מול המשובים ב-Base44 (31.12). ──
+// כל משוב שהלקוח מילא — פריט אחד. Base44 קובע בכל העמודות. פריט שקיים רק ב-Monday לא פותח משוב.
+// המזהים: feedback-board. הקבצים והעדכון על פריט ההרצאה: sync/feedback-extras.server.
+import { FEEDBACK_BOARD } from "@/lib/monday/feedback-board";
+import { withCommentAnswers } from "@/lib/feedback-questions";
+import { dateField, nameField, numberField, ratingField, relationField, textField } from "@/lib/monday/shadow/columns";
+import { runShadow } from "@/lib/monday/shadow/engine";
+import { readRelation } from "@/lib/monday/shadow/values";
 
-export const FEEDBACK_COLUMNS = {
-  lecturer: "single_selectv23buhf",
-  date: "dateznhek8xk",
-  rating: "ratingnvqg2gyf",
-  attendees: "number2zxldp6e",
+export const FEEDBACK_COLUMNS = FEEDBACK_BOARD.columns;
+const C = FEEDBACK_COLUMNS;
+// עמודת הקבצים לא נקראת: אין מה להשוות בה, והקבצים שהועלו נרשמים בזיכרון הסנכרון.
+export const FEEDBACK_COLUMN_IDS = Object.entries(C).filter(([key, id]) => id && key !== "files").map(([, id]) => id);
+export const FEEDBACK_NO_NAME = "משוב ללא שם מוסד";
+
+const opportunityOf = (f, ctx) => ctx?.opportunities?.get(String(f.opportunity_id)) || null;
+const accountOf = (f, ctx) => ctx?.accounts?.get(String(opportunityOf(f, ctx)?.account_id)) || null;
+const lecturerOf = (f, ctx) => ctx?.lecturers?.get(String(opportunityOf(f, ctx)?.assigned_lecturer_id)) || null;
+// תשובה של הלקוח, גם כשהיא שמורה רק בעותק שבהערה (טבלה שעוד אין בה את שמונת השדות).
+const answer = (key) => (f) => withCommentAnswers(f)?.[key] ?? null;
+// נמחק ב-Base44 ← נמחק גם ב-Monday, רק ערך שסונכרן (החלטה 21).
+const own = { direction: "to_monday", clearMonday: true };
+const text = (field, label, col, type) => col && textField(field, label, col, answer(field), { ...own, type });
+
+// ההרצאה מושווית לפי הפריט המקושר ולא לפי השם: ללקוח אחד יכולות להיות כמה הרצאות, ולכולן אותו שם פריט.
+// ctx.lectureItems: פנייה ← הפריט שלה בבורד ההרצאות (מזיכרון הסנכרון). פריט לא ידוע ← סימן, כדי שהקישור ייכתב.
+const lectureField = {
+  ...relationField("lecture", "הרצאה", C.lecture, () => null, { direction: "to_monday", relationBoard: "lectures", pushValue: (f) => f.opportunity_id || null }),
+  read: (m) => {
+    const rel = readRelation(m.cols[C.lecture]);
+    return { value: rel.ids.length ? rel.ids : null, shown: rel.shown || (rel.ids.length ? rel.ids.join(", ") : null), ids: rel.ids };
+  },
+  base44: (f, ctx) => {
+    if (!f.opportunity_id) return { value: null, shown: null };
+    const id = String(f.opportunity_id);
+    return { value: [ctx?.lectureItems?.get(id) || `opportunity:${id}`], shown: accountOf(f, ctx)?.account_name || opportunityOf(f, ctx)?.opportunity_title || id };
+  },
 };
-const F = FEEDBACK_COLUMNS;
-// בלי שם ממלא הטופס, התשובות הפתוחות והקבצים.
-export const FEEDBACK_COLUMN_IDS = Object.values(F);
-export const FEEDBACK_LABEL_COLUMNS = [F.lecturer];
-
-const lectureOf = (row, ctx) => linkedRecords(row, "lecture", ctx.opportunities || new Map())?.[0] || null;
-const linkFor = (o, by, ctx) => ({
-  key: "lecture",
-  label: "הרצאה ב-Base44",
-  mondayBoardId: null,
-  mondayItemId: null,
-  mondayName: null,
-  base44Id: String(o.id),
-  base44Url: `/opportunities/${o.id}`,
-  base44Name: o.opportunity_title || accountOf(o, ctx)?.account_name || null,
-  match: by,
-});
-
-// הצעת הרצאה: המרצה (לפי שם התווית) והיום. אם אין — שם המוסד (שם הלקוח) והיום.
-export function suggestLecture(m, ctx) {
-  const label = readStatus(m.cols[F.lecturer], ctx.labels?.get(F.lecturer)).value;
-  const day = dayOf(readDate(m.cols[F.date]).value);
-  const problems = [];
-  const lecturers = label ? ctx.lecturersByName?.get(nameKey(label)) || [] : [];
-  if (label && !lecturers.length) problems.push({ code: "label_no_lecturer", field: "lecturer", label: "שם המרצה" });
-  if (lecturers.length > 1) problems.push({ code: "label_many_lecturers", field: "lecturer", label: "שם המרצה" });
-  const opps = (ctx.opportunityList || []).filter((o) => day && confirmedDay(o) === day);
-  let by = "lecturer_date";
-  let found = lecturers.length === 1 ? opps.filter((o) => String(o.assigned_lecturer_id) === String(lecturers[0].id)) : [];
-  if (!found.length && m.name) {
-    by = "account_date";
-    found = opps.filter((o) => nameKey(accountOf(o, ctx)?.account_name) === m.name);
-  }
-  if (found.length > 1) return { problems: [...problems, { code: "feedback_many_lectures", ids: found.map((o) => String(o.id)), urls: found.map((o) => `/opportunities/${o.id}`) }] };
-  if (!found.length) return { problems: [...problems, { code: "feedback_no_lecture" }] };
-  return { link: linkFor(found[0], by, ctx), problems };
-}
 
 export const FEEDBACK_SPEC = {
   key: "feedback",
-  owner: "aside",
-  suggest: suggestLecture,
+  route: "feedbacks",
+  linkColumn: C.link,
+  mondayIdMatch: false,
+  nameOf: (f) => f.org_name || FEEDBACK_NO_NAME,
+  // רק משוב שהלקוח שלח. קישור שנשלח ועוד לא מולא — לא בבורד.
+  onBoard: (f) => Boolean(f.submitted_at),
   fields: [
-    {
-      field: "lecturer",
-      label: "שם המרצה",
-      kind: "info",
-      read: (m, ctx) => readStatus(m.cols[F.lecturer], ctx.labels?.get(F.lecturer)),
-      base44: (m, ctx, row) => {
-        const o = lectureOf(row, ctx);
-        if (!o) return { unresolved: true, value: null, shown: null };
-        const name = lecturerName(o.assigned_lecturer_id, ctx);
-        return { value: nameKey(name) || null, shown: name || null };
-      },
-      same: (a, b) => nameKey(a) === nameKey(b),
-    },
-    {
-      field: "institution",
-      label: "שם המוסד המזמין",
-      kind: "info",
-      read: (m) => ({ value: m.name, shown: m.name }),
-      base44: (m, ctx, row) => {
-        const o = lectureOf(row, ctx);
-        if (!o) return { unresolved: true, value: null, shown: null };
-        const name = accountOf(o, ctx)?.account_name || null;
-        return { value: nameKey(name) || null, shown: name };
-      },
-      same: (a, b) => nameKey(a) === nameKey(b),
-    },
-    {
-      field: "date",
-      label: "תאריך ההרצאה",
-      kind: "info",
-      read: (m) => readDate(m.cols[F.date]),
-      base44: (m, ctx, row) => {
-        const o = lectureOf(row, ctx);
-        if (!o) return { unresolved: true, value: null, shown: null };
-        return { value: confirmedDay(o), shown: confirmedDay(o) };
-      },
-      same: (a, b) => dayOf(a) === dayOf(b),
-    },
-    {
-      field: "attendees",
-      label: "מספר האנשים שנכחו",
-      kind: "info",
-      read: (m) => readNumber(m.cols[F.attendees]),
-      base44: (m, ctx, row) => {
-        const o = lectureOf(row, ctx);
-        if (!o) return { unresolved: true, value: null, shown: null };
-        return { value: blank(o.actual_attendees) ? null : Number(o.actual_attendees), shown: blank(o.actual_attendees) ? null : String(o.actual_attendees) };
-      },
-      same: (a, b) => (blank(a) && blank(b)) || Number(a) === Number(b),
-    },
-    { field: "rating", label: "דירוג", kind: "monday", read: (m) => readNumber(m.cols[F.rating]) },
-  ],
+    nameField("org_name", "שם (מוסד מזמין)", (f, ctx) => f.org_name || accountOf(f, ctx)?.account_name || FEEDBACK_NO_NAME, { direction: "to_monday" }),
+    dateField("lecture_date", "תאריך ההרצאה", C.date, (f) => (f.lecture_date ? String(f.lecture_date).slice(0, 10) : null), own),
+    text("filler_name", "שם ממלא הטופס", C.filler, "text"),
+    ratingField("rating", "דירוג", C.rating, (f) => f.rating, own),
+    numberField("attendees_count", "מספר הנוכחים", C.attendees, answer("attendees_count"), own),
+    text("keep_text", "מה לשמר", C.keep, "long_text"),
+    text("improve_text", "במה לשפר", C.improve, "long_text"),
+    text("recommend_text", "מה לומר למי ששוקל להזמין", C.recommend, "long_text"),
+    text("takeaway_text", "מה לקחת מההרצאה", C.takeaway, "long_text"),
+    text("hear_more_text", "על מה לשמוע עוד", C.hearMore, "text"),
+    lectureField,
+    // לקוח ומרצה: לפי הפנייה, ולא לפי מה שהלקוח כתב בטופס. הפריט נמצא לפי עמודת base44 בבורד שלו.
+    relationField("account", "לקוח", C.customer, (f, ctx) => accountOf(f, ctx)?.account_name, {
+      direction: "to_monday",
+      relationBoard: "customers",
+      pushValue: (f, ctx) => opportunityOf(f, ctx)?.account_id || null,
+    }),
+    relationField("lecturer", "מרצה", C.lecturer, (f, ctx) => lecturerOf(f, ctx)?.full_name, {
+      direction: "to_monday",
+      relationBoard: "lecturers",
+      pushValue: (f, ctx) => opportunityOf(f, ctx)?.assigned_lecturer_id || null,
+    }),
+  ].filter(Boolean),
+  // רק עמודת base44: שם מוסד ותאריך לא מזהים משוב בוודאות.
+  matchers: [],
+  createRule: () => ({ missing: [], blocked: "feedback_needs_base44" }),
   notes: [
-    "החלטה 8: המשובים בצד בשלב הראשון. הסנכרון לא קורא ולא כותב בבורד הזה.",
-    "אין בבורד עמודת קישור. הדוח מציע הרצאה ב-Base44 לפי המרצה והתאריך, או לפי שם המוסד והתאריך, כדי לבדוק אם אפשר יהיה לחבר בעתיד.",
-    "שם ממלא הטופס, התשובות הפתוחות והקבצים לא נקראים.",
+    "הרצאה, לקוח ומרצה נקבעים לפי הפנייה שהמשוב שייך לה.",
+    "פריט שקיים רק ב-Monday לא פותח משוב: משוב נפתח רק מהקישור האישי שנשלח ללקוח.",
   ],
 };
 
-// בדיקות על תוויות "שם המרצה": תווית בלי מרצה ב-Base44, ומרצה (לא "לא פעיל") בלי תווית — אי אפשר לבחור בו בטופס.
-export function feedbackLabelChecks(labels, lecturers) {
-  const names = new Set(lecturers.map((l) => nameKey(l.full_name)).filter(Boolean));
-  const active = [...(labels?.active || [])];
-  const orphan = active.filter((l) => !names.has(nameKey(l)));
-  const labelSet = new Set(active.map(nameKey));
-  const missing = lecturers.filter((l) => l.lecturer_stage !== "inactive" && nameKey(l.full_name) && !labelSet.has(nameKey(l.full_name)));
-  const checks = [];
-  if (orphan.length) {
-    const count = orphan.length === 1 ? "תווית אחת" : `${orphan.length} תוויות`;
-    checks.push({ code: "label_no_lecturer", text: `${count} ב"שם המרצה" בלי מרצה ב-Base44 באותו שם: ${orphan.join(", ")}` });
-  }
-  if (missing.length) {
-    const count = missing.length === 1 ? "מרצה אחד" : `${missing.length} מרצים`;
-    checks.push({ code: "lecturer_no_label", text: `${count} ב-Base44 (לא "לא פעיל") בלי תווית ב"שם המרצה", ולכן אי אפשר לבחור אותם בטופס המשוב: ${missing.map((l) => nameKey(l.full_name)).join(", ")}` });
-  }
-  return checks;
-}
-
-export function feedbackShadow({ items, ctx }) {
-  const lecturers = [...(ctx.lecturers?.values() || [])];
-  const lecturersByName = new Map();
-  for (const l of lecturers) {
-    const k = nameKey(l.full_name);
-    if (k) lecturersByName.set(k, [...(lecturersByName.get(k) || []), l]);
-  }
-  const labelChecks = feedbackLabelChecks(ctx.labels?.get(F.lecturer), lecturers);
-  return runLinked({ spec: FEEDBACK_SPEC, items, ctx: { ...ctx, lecturersByName, checks: [...(ctx.checks || []), ...labelChecks] } });
-}
+export const feedbackShadow = ({ items, feedbacks, ctx }) => runShadow({ spec: FEEDBACK_SPEC, items, records: feedbacks, ctx });

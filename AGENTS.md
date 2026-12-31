@@ -134,6 +134,7 @@ const { messages, sendMessage, isLoading } = useChat({
 
 - Only one Monday sync module may run in this app. It lives in `src/lib/monday/sync/` (runner: `run.server.js`; it hooks into saves through `src/lib/schema/writer.server.js`).
 - Before merging a branch that carries another module writing to or reading from the same Monday boards (for example `sales-sync.server.js`, `lecturer-sync.server.js` or `feedback-sync.server.js` hooked in `src/lib/schema/automation.server.js`), choose one and remove the other's hooks. Never leave both active: they overwrite each other's values, create duplicate items and bypass the column settings. Nothing in the code blocks this, so tell the user before merging.
+- Lecture feedback: the public form (`src/lib/feedback-fns.js`) came from another branch without its `feedback-sync.server.js`. Submitted feedback goes to Monday only through this module; board and column ids live in `src/lib/monday/feedback-board.js`, and while they are empty nothing is sent. When merging a branch that still has the old feedback sync, keep this version of the form and drop the old sync.
 - Base44 decides in every column. Only the columns listed in `src/lib/monday/sync/columns.js` may be opened for editing in Monday, by an admin at `/settings/monday`; every other column drives app logic and stays locked. Don't change a field's direction anywhere else.
 
 ## Working Notes

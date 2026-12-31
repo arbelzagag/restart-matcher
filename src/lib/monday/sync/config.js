@@ -18,6 +18,7 @@
 // מחיקה ב-Monday לא עוברת ל-Base44: הערך של Base44 נכתב חזרה (revert). חריג: עמודה פתוחה שהמתג "לאפשר גם מחיקה" דלוק בה.
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
+import { FEEDBACK_ON } from "@/lib/monday/feedback-board";
 
 export const MONDAY_SYNC = {
   // מי מכריע בהתנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): "base44" או "monday".
@@ -115,6 +116,8 @@ export const MONDAY_SYNC = {
           },
         ]
       : []),
+    // משובים (31.12): רק מ-Base44 ל-Monday, ולכן אין משיכה. רק כשכל המזהים ידועים (feedback-board).
+    ...(FEEDBACK_ON ? [{ key: "feedback", entity: "LectureFeedback", enabled: true, pull: {} }] : []),
   ],
 };
 
@@ -152,6 +155,14 @@ export const MONDAY_SYNC_STATUS = {
   ],
 };
 
+// ── משובים (31.12): מה שנוסף על הסנכרון הרגיל של הפריט, פעם אחת לכל משוב (feedback-extras.server). ──
+//   files — התמונות והסרטונים שהלקוח העלה עולים לעמודת הקבצים של פריט המשוב, אחד אחד.
+//   note  — עדכון עם הדירוג וקישור למשוב, על פריט ההרצאה בבורד ההרצאות (לא במכירות).
+//   budgetMs — כמה זמן מעלים קבצים בסנכרון אחד (קובץ אחד לפחות). השאר — בריצות המתוזמנות הבאות, בלי לחכות ל-retryAfterMs.
+//   maxCuts  — כמה פעמים מנסים קובץ שהתהליך נעצר באמצע ההעלאה שלו, לפני שמוותרים.
+//   moreText — ההודעה כשנשארו קבצים. לפיה הריצה המתוזמנת יודעת להמשיך מיד.
+export const MONDAY_FEEDBACK = { files: true, note: true, budgetMs: 15000, maxCuts: 3, moreText: "הקבצים של המשוב עוד עולים ל-Monday" };
+
 // ── סנכרון אוטומטי (24.12): בכל שמירה בממשק, ובכפתור בראש כל מסך. בהמשך: ריצה מתוזמנת ו-webhook, על אותה לוגיקה. ──
 // onSave: לכל בורד — האם שמירה בממשק מעדכנת את Monday (Base44 → Monday בלבד, כולל יצירת פריט לרשומה חדשה).
 //   מה ש-Monday שינה לא נמשך בשמירה: הכפתור (ובהמשך הריצה המתוזמנת) מושך אותו, לפי אותם כללים.
@@ -161,7 +172,7 @@ export const MONDAY_SYNC_STATUS = {
 // structureCacheMs: כמה זמן משתמשים במבנה בורד (תוויות) שכבר נקרא, כדי לחסוך קריאות ל-Monday.
 // fanOutMax: כמה פניות של לקוח או של איש קשר מסונכרנות כשהלקוח או איש הקשר משתנים.
 export const MONDAY_AUTO = {
-  onSave: { lecturers: true, customers: true, contacts: CONTACTS_ON, sales: true, lectures: true },
+  onSave: { lecturers: true, customers: true, contacts: CONTACTS_ON, sales: true, lectures: true, feedback: FEEDBACK_ON },
   background: true,
   debounceMs: 800,
   createsOnSave: true,
@@ -169,7 +180,8 @@ export const MONDAY_AUTO = {
   structureCacheMs: 120000,
   fanOutMax: 50,
   // הסדר: בורד שאחרים מקשרים אליו (לקוחות, מרצים) קודם, כדי שפריט שנוצר יהיה קיים כשמקשרים אליו.
-  order: ["lecturers", "customers", "contacts", "sales", "lectures"],
+  // משובים אחרונים: הם מקשרים להרצאה, ללקוח ולמרצה.
+  order: ["lecturers", "customers", "contacts", "sales", "lectures", "feedback"],
   // לקוחות ואנשי קשר מקשרים זה לזה ("איש קשר מועדף" ו"לקוח"): כשנוצר פריט באנשי קשר, הלקוחות של אותה שמירה מסונכרנים שוב,
   // כדי שהקישור לפריט החדש ייכתב (בסיבוב הראשון הפריט עוד לא היה קיים). בלי עמודת "איש קשר מועדף" — אין מה לקשר.
   relinkAfterCreate: PREFERRED_ON ? { contacts: ["customers"] } : {},
@@ -188,7 +200,7 @@ export const MONDAY_AUTO = {
 //   keySecret — אם הסוד מוגדר, הקריאה חייבת לשלוח אותו בכותרת x-api-key.
 export const MONDAY_TICK = {
   enabled: true,
-  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true },
+  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true, feedback: FEEDBACK_ON },
   minIntervalMs: 4 * 60 * 1000,
   overlapMs: 2 * 60 * 1000,
   firstWindowMs: 15 * 60 * 1000,
@@ -202,7 +214,7 @@ export const MONDAY_TICK = {
   // רשת ביטחון לסנכרון בשמירה (דוח החריגות, 29.12): רשומות שנשמרו ב-Base44 בחלון של הריצה מסונכרנות שוב,
   // לפי כללי השמירה (כולל יצירת פריט). saves.settleMs — שמירה מהדקות האחרונות נשארת לסנכרון בשמירה שעוד רץ,
   // ונבדקת בריצה הבאה. saves.maxWindowMs — לכל היותר כמה אחורה. saves.perEntity — רשומות לכל ישות בכל ריצה.
-  saves: { enabled: true, entities: ["Lecturer", "Account", "Contact", "Opportunity"], settleMs: 2 * 60 * 1000, maxWindowMs: 60 * 60 * 1000, perEntity: 50 },
+  saves: { enabled: true, entities: ["Lecturer", "Account", "Contact", "Opportunity", ...(FEEDBACK_ON ? ["LectureFeedback"] : [])], settleMs: 2 * 60 * 1000, maxWindowMs: 60 * 60 * 1000, perEntity: 50 },
 };
 
 // רשימת בעיות הסנכרון (30.12, problems.server): מקור אחד לפאנל עתידי ולפעמון ההתראות. כרגע אין מסך ואין שליחה.
@@ -223,7 +235,7 @@ export const MONDAY_PROBLEMS = { bell: false, bellAfterMs: 60 * 60 * 1000, max: 
 //   keyUserCacheMs  — כמה זמן זוכרים מי משתמש מפתח ה-API, כדי לא לשאול את Monday בכל משיכה.
 export const MONDAY_EVENTS = {
   enabled: true,
-  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true },
+  boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true, feedback: FEEDBACK_ON },
   types: {
     update_column_value: "columns",
     update_name: "columns",
@@ -254,8 +266,10 @@ export const SYNC_RECORD_BOARDS ={ Lecturer: ["lecturers"], Account: ["customers
 // הכפתור בעמוד רשומה, לפני הבורדים של הרשומה עצמה: הרשומות הקשורות בבורדים אחרים, כדי ששינוי שנעשה בהן ב-Monday ייקלט
 // ויעבור משם הלאה. אנשי קשר (רק כשהבורד פתוח): של לקוח — השיוכים העכשוויים והראשי; של פנייה — המבקש/ת.
 export const SYNC_RECORD_RELATED = { Lecturer: [], Account: CONTACTS_ON ? ["contacts"] : [], Opportunity: CONTACTS_ON ? ["contacts"] : [] };
-// הכפתור בלוח הפניות: גם בורד אנשי הקשר, כי פרטי המבקש/ת בפנייה הם של איש הקשר.
-export const DASHBOARD_SYNC_BOARDS = CONTACTS_ON ? ["sales", "lectures", "contacts"] : ["sales", "lectures"];
+// אחרי הבורדים של הרשומה: המשוב שהלקוח מילא על ההרצאה (מקשר לפריט ההרצאה, ולכן אחריו).
+export const SYNC_RECORD_AFTER = { Lecturer: [], Account: [], Opportunity: FEEDBACK_ON ? ["feedback"] : [] };
+// הכפתור בלוח הפניות: גם בורד אנשי הקשר, כי פרטי המבקש/ת בפנייה הם של איש הקשר, ובורד המשובים (אחרי ההרצאות).
+export const DASHBOARD_SYNC_BOARDS = ["sales", "lectures", ...(CONTACTS_ON ? ["contacts"] : []), ...(FEEDBACK_ON ? ["feedback"] : [])];
 // הבורדים של כפתור הסנכרון במסך הלקוחות. אנשי קשר — רק כשהבורד פתוח.
 export const ACCOUNTS_SYNC_BOARDS = CONTACTS_ON ? ["customers", "contacts"] : ["customers"];
 

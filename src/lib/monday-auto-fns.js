@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS, SYNC_RECORD_RELATED } from "@/lib/monday/sync/config";
 import { propagateWrites } from "@/lib/monday/sync/auto.server";
-import { relatedRecordIds } from "@/lib/monday/sync/related.server";
+import { afterRecordIds, relatedRecordIds } from "@/lib/monday/sync/related.server";
 import { openErrors } from "@/lib/monday/sync/items.server";
 import { listSyncProblems } from "@/lib/monday/sync/problems.server";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
@@ -32,6 +32,8 @@ function boardSummary(key, res) {
   const failed = [
     ...results.filter((r) => r.status === "failed").map((r) => ({ name: r.name, error: r.error })),
     ...created.filter((r) => r.status === "failed").map((r) => ({ name: r.name, error: r.error })),
+    // הפריט סונכרן, אבל מה שנוסף עליו (קבצים ועדכון של משוב) לא הושלם.
+    ...(res.extraErrors || []).map((r) => ({ name: null, error: r.error })),
   ];
   return {
     board: key,
@@ -61,7 +63,9 @@ function boardSummary(key, res) {
 
 // כמה רשומות באותו בורד (למשל כל אנשי הקשר של לקוח) ← שורה אחת: הסטטוס החשוב ביותר, וכל מה שעבר.
 const STATUS_ORDER = ["failed", "not_attempted", "created", "synced", "not_created", "not_on_board", "unchanged"];
-function recordsSummary(key, records = []) {
+function recordsSummary(key, list = []) {
+  // extraError: הפריט סונכרן, אבל מה שנוסף עליו (קבצים ועדכון של משוב) לא הושלם.
+  const records = list.map((r) => (r.extraError ? { ...r, status: "failed", error: r.extraError } : r));
   const statuses = records.map((r) => r.status);
   const status = STATUS_ORDER.find((s) => statuses.includes(s)) || statuses[0] || "unchanged";
   const held = records.flatMap((r) => r.held || []);
@@ -110,7 +114,8 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
     const writes = [];
     // קודם הרשומות הקשורות (למשל אנשי הקשר של הלקוח), ואז הרשומה עצמה.
     const related = SYNC_RECORD_RELATED[data.entity]?.length ? await relatedRecordIds(service, data.entity, data.id) : new Map();
-    const runs = [...[...related].filter(([, ids]) => ids.length), ...RECORD_BOARDS[data.entity].map((key) => [key, [data.id]])];
+    const after = await afterRecordIds(service, data.entity, data.id);
+    const runs = [...[...related].filter(([, ids]) => ids.length), ...RECORD_BOARDS[data.entity].map((key) => [key, [data.id]]), ...after];
     for (const [key, ids] of runs) {
       try {
         const res = await syncRecords(service, key, ids, { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });

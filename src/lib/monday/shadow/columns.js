@@ -115,6 +115,9 @@ export const numberField = (field, label, col, get, opts = {}) => ({
   ...opts,
 });
 
+// עמודת דירוג (rating): מספר שלם מ-1 עד 5.
+export const ratingField = (field, label, col, get, opts = {}) => ({ ...numberField(field, label, col, get, opts), type: "rating" });
+
 // תאריך: get מחזיר מחרוזת "YYYY-MM-DD HH:MM" או "YYYY-MM-DD" בשעון ישראל (values.js).
 export const dateField = (field, label, col, get, opts = {}) => ({
   field,

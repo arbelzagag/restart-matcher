@@ -402,6 +402,45 @@ export async function pushMoveItem(boardId, itemId, groupId) {
   return item;
 }
 
+// ── משובים (31.12): קובץ לעמודת הקבצים של פריט, ועדכון (update) על פריט. ──
+// לשתי המוטציות אין מזהה בורד, ולכן קודם בודקים שהפריט באמת בבורד הזה — ורק אז כותבים.
+async function assertItemOn(boardId, itemId, extra = "") {
+  const item = String(itemId ?? "");
+  if (!/^\d{1,20}$/.test(item)) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  const found = (await request(assertReadOnly(`query ($ids: [ID!]) { items(ids: $ids) { id board { id } ${extra} } }`), { ids: [item] }))?.items?.[0];
+  if (String(found?.board?.id ?? "") !== String(boardId)) throw Object.assign(new Error("הפריט לא נמצא בבורד הזה"), { status: 403 });
+  return { item, found };
+}
+
+// קובץ אחד לעמודת הקבצים של הבורד (fileColumn ב-push/config). הקובץ מתווסף לקבצים שכבר בעמודה.
+// לפי התיעוד של Monday: בקשת multipart לכתובת /v2/file, והקובץ בשדה variables[file].
+export async function pushFileToItem(boardId, itemId, columnId, file, fileName) {
+  const board = MONDAY_PUSH.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
+  if (!board?.fileColumn || board.fileColumn !== String(columnId ?? "") || !COLUMN_ID.test(board.fileColumn)) throw Object.assign(new Error("אסור להעלות קובץ לבורד או לעמודה האלה"), { status: 403 });
+  const { item } = await assertItemOn(board.boardId, itemId);
+  const form = new FormData();
+  form.append("query", `mutation ($file: File!) { add_file_to_column(item_id: ${item}, column_id: ${JSON.stringify(board.fileColumn)}, file: $file) { id } }`);
+  form.append("variables[file]", file, fileName || "file");
+  const res = await fetch(`${API_URL}/file`, { method: "POST", headers: { Authorization: token(), "API-Version": API_VERSION }, body: form });
+  const json = await res.json().catch(() => ({}));
+  const message = json?.errors?.[0]?.message || json?.error_message;
+  const id = String(json?.data?.add_file_to_column?.id ?? "");
+  if (!res.ok || message || !id) throw new Error(message || `Monday לא אישר את העלאת הקובץ (${res.status})`);
+  return id;
+}
+
+// עדכון על פריט, רק בבורד עם notes. mark: טקסט שמזהה את העדכון — אם הוא כבר מופיע בעדכונים של הפריט, לא נכתב שוב.
+export async function pushItemNote(boardId, itemId, body, mark) {
+  const board = MONDAY_PUSH.boards.find((b) => b.enabled && b.boardId === String(boardId ?? ""));
+  if (!board?.notes) throw Object.assign(new Error("אסור לכתוב עדכון בבורד הזה"), { status: 403 });
+  if (!String(body ?? "").trim() || !mark) throw Object.assign(new Error("חסר טקסט לעדכון"), { status: 400 });
+  const { item, found } = await assertItemOn(board.boardId, itemId, "updates(limit: 50) { body text_body }");
+  if ((found.updates || []).some((u) => `${u.body || ""} ${u.text_body || ""}`.includes(mark))) return { already: true };
+  const data = await request("mutation ($item: ID!, $body: String!) { create_update(item_id: $item, body: $body) { id } }", { item, body: String(body) });
+  if (!data?.create_update?.id) throw new Error("Monday לא אישר את כתיבת העדכון");
+  return { already: false };
+}
+
 export async function pushCreateItem(boardId, groupId, name, values) {
   const board = pushBoard(boardId, ["name", ...Object.keys(values || {})]);
   if (!pushGroups(board).includes(String(groupId))) throw Object.assign(new Error("קבוצה לא מורשית"), { status: 403 });

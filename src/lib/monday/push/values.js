@@ -83,6 +83,10 @@ export function fieldValue(field, record, ctx = {}, current = null) {
       const n = Number(raw);
       return Number.isFinite(n) ? { column, value: String(n) } : { column, skip: "invalid_number" };
     }
+    case "rating": {
+      const n = Number(raw);
+      return Number.isInteger(n) && n >= 1 && n <= 5 ? { column, value: { rating: n } } : { column, skip: "invalid_number" };
+    }
     case "date": {
       // תאריך בלבד נכתב כמו שהוא. תאריך עם שעה (שעון ישראל) נכתב ב-UTC.
       const text = String(raw).trim();
