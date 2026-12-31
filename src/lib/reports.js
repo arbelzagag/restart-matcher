@@ -540,6 +540,38 @@ const csvCell = (v) => {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
+// ייצוא של הדוח שפתוח על המסך: הכותרת והתשובה, הטבלה שמאחורי הגרף (שורה לכל עמודה / פס),
+// מה שבצד, ובסוף כל הפניות שמאחורי המספרים.
+export function viewCsv(report, lecturers, { title, range = "", answer = "", byLabel = "", visual = {}, side = null }) {
+  const out = [["דוח", title], ["תקופה", range], ["תשובה", answer], []];
+  const ids = new Set();
+  if (visual.steps) {
+    out.push(["שלב", "כמה"]);
+    for (const s of visual.steps) { out.push([s.label, s.value]); (s.ids || []).forEach((i) => ids.add(i)); }
+  } else if (visual.groups?.length) {
+    const labels = (visual.legend?.length ? visual.legend : visual.groups[0].parts).map((l) => l.label);
+    const many = labels.length > 1;
+    out.push([byLabel || "", ...labels, ...(many ? ["סה״כ"] : [])]);
+    for (const g of visual.groups) {
+      const vals = labels.map((l) => g.parts.find((p) => p.label === l)?.value ?? 0);
+      out.push([g.label, ...vals, ...(many ? [vals.reduce((t, v) => t + (Number(v) || 0), 0)] : [])]);
+      g.parts.forEach((p) => (p.ids || []).forEach((i) => ids.add(i)));
+    }
+  }
+  if (side) {
+    const list = side.rows?.length ? side.rows.map((r) => [r.label, r.value ?? ""])
+      : side.cancelled?.map((r) => [r.label, r.day, r.lecturer, r.reason])
+      || side.missing?.map((r) => [r.label, r.day, r.lecturer, r.reason])
+      || side.groups?.flatMap((g) => g.rows.map((r) => [g.label, r.label])) || [];
+    if (list.length) out.push([], [side.title || ""], ...list);
+    if (side.missing?.length) out.push([], [side.missingTitle || ""], ...side.missing.map((r) => [r.label, r.day, r.lecturer, r.reason]));
+    if (side.declined?.length) out.push([], [side.title || ""], ...side.declined.flatMap((L) => L.items.map((it) => [L.name, it.org || it.title, it.day, it.answer, it.reason])));
+  }
+  const rows = drillRows(report, [...ids], lecturers);
+  if (rows.length) out.push([], ["הפניות שמאחורי המספרים"], ["פנייה", "לקוח", "מרצה", "תאריך הרצאה", "נפתחה", "סטטוס", "סכום"], ...rows.map((r) => [r.title, r.org, r.lecturer, r.lectureDay, r.createdDay, r.status, r.amount ?? ""]));
+  return "\uFEFF" + out.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+
 export function statusLabel(o) {
   return o.sales_status === "approved" ? labelOf("operational_status", o.operational_status) : labelOf("sales_status", o.sales_status);
 }

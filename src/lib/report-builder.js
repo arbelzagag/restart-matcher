@@ -21,6 +21,7 @@ export const CATALOG = [
     { id: "closedOfNew", label: "מהן נסגרו (מהפניות שנכנסו בתקופה)", dims: OPP },
     { id: "closed", label: "פניות שנסגרו בתקופה (לפי יום האישור)", dims: OPP },
     { id: "lost", label: "פניות שלא יצאו לפועל", dims: [...OPP, "lossReason"] },
+    { id: "daysToApprove", label: "ימים בממוצע מפנייה לאישור", show: "avg", dims: OPP },
     { id: "openNow", label: "פניות שעדיין פתוחות (מאלה שנפתחו בתקופה)", dims: ["oppStage", ...OPP] },
   ] },
   { title: "מרצים", items: [

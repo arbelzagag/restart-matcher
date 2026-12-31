@@ -117,6 +117,10 @@ export const METRICS = {
   // מהפניות שנפתחו בתקופה — אלה שנסגרו (כמו המשפך בכרטיס ״כמה פניות נסגרו, ומתוך כמה״). נספר ביום הפנייה.
   closedOfNew: { label: "מהן נסגרו", group: "inquiries", events: (fd) => fd.opportunities.filter((o) => o.sales_status === "approved").map((o) => oppEvent(o, dayOf(o.created_date))) },
   closed: { label: "פניות שנסגרו (אושרו)", group: "inquiries", events: (fd) => fd.opportunities.filter((o) => o.sales_status === "approved" && o.approved_at).map((o) => oppEvent(o, dayOf(o.approved_at))) },
+  // כמה ימים עברו מהפנייה ועד שהלקוח אישר — לכל פנייה שאושרה, ביום האישור.
+  daysToApprove: { label: "ימים מפנייה לאישור", group: "inquiries", agg: "avg", events: (fd) => fd.opportunities
+    .filter((o) => o.sales_status === "approved" && o.approved_at && o.created_date)
+    .map((o) => ({ ...oppEvent(o, dayOf(o.approved_at)), amount: Math.max(0, (Date.parse(o.approved_at) - Date.parse(o.created_date)) / 86400e3) })) },
   lost: { label: "פניות שלא יצאו לפועל", group: "inquiries", events: (fd) => fd.opportunities.filter(isLost).map((o) => oppEvent(o, dayOf(o.updated_date))) },
   asked: { label: "בקשות זמינות שנשלחו", group: "lecturers", events: (fd) => sentChecks(fd).map(checkEvent) },
   available: { label: "סימנו שיכולים", group: "lecturers", events: (fd) => sentChecks(fd).filter((c) => c.availability_request_status === "available").map(checkEvent) },

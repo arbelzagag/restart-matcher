@@ -24,8 +24,8 @@ export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: 
 
 // עמודות / פסים: כל קבוצה (חודש, מרצה...) עם חלקים צבעוניים, ולכל חלק הרשומות שמאחוריו.
 
-function grouped(ctx, period, series, by, { grain, yearStart, money, all = false } = {}) {
-  const val = (x) => (money ? x.sum : x.value);
+function grouped(ctx, period, series, by, { grain, yearStart, money, avg, all = false } = {}) {
+  const val = (x) => (money ? x.sum : avg ? (x.value ? Math.round((x.sum / x.value) * 10) / 10 : 0) : x.value);
   if (by === "time") {
     return measureSeries(ctx, series.map((s) => s.metric), period, grain, yearStart).map((b) => ({
       key: b.start,
@@ -324,7 +324,38 @@ const joined = {
   },
 };
 
-export const QUESTIONS = [lectures, inquiries, lecturers, cancels, dates, declines, pay, feedback, joined];
+const APPROVAL_BUCKETS = [["עד שבוע", 0, 7], ["שבוע עד שבועיים", 7, 14], ["שבועיים עד חודש", 14, 30], ["יותר מחודש", 30, Infinity]];
+const days1 = (v) => (Math.round(v * 10) / 10).toLocaleString("he-IL");
+
+const approval = {
+  id: "approval",
+  title: "כמה זמן מפנייה לאישור?",
+  bys: ["time", "category", "lecturer"],
+  kinds: ["columns", "rows"],
+  avg: true,
+  info: "לכל פנייה שהלקוח אישר בתקופה: כמה ימים עברו מהרגע שנפתחה ועד האישור. הגרף מראה ממוצע בימים.",
+  answer(ctx, period) {
+    const m = measure(ctx, "daysToApprove", period);
+    if (!m.value) return "לא אושרו פניות בתקופה הזו";
+    const sorted = m.events.map((e) => e.amount).sort((a, b) => a - b);
+    const mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+    return `בממוצע ${days1(m.sum / m.value)} ימים מפנייה לאישור (חציון ${days1(mid)}), ב־${plural(m.value, "פנייה אחת שאושרה", "פניות שאושרו")}`;
+  },
+  series: [{ metric: "daysToApprove", label: "ימים בממוצע", color: COLORS.done }],
+  side(ctx, period) {
+    const evs = measure(ctx, "daysToApprove", period).events || [];
+    return {
+      title: "כמה זמן לקח",
+      rows: APPROVAL_BUCKETS.map(([label, lo, hi]) => {
+        const inB = evs.filter((e) => e.amount >= lo && e.amount < hi);
+        return { label, value: n(inB.length), ids: inB.map((e) => e.oppId) };
+      }),
+      empty: "לא אושרו פניות",
+    };
+  },
+};
+
+export const QUESTIONS = [lectures, inquiries, approval, lecturers, cancels, dates, declines, pay, feedback, joined];
 export const QUESTION_BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
 
 // התשובה המלאה לשאלה: משפט, תמונה (לפי "הצג לפי" וסוג הגרף), מקרא וצד.
@@ -337,7 +368,7 @@ export function answerOf(ctx, period, { id, by, kind, grain = "auto", yearStart 
   const series = q.seriesFor ? q.seriesFor(useBy) : q.series;
   const visual = useKind === "funnel"
     ? { kind: "funnel", steps: q.funnel(ctx, period) }
-    : { kind: useKind, groups: withTotals(grouped(ctx, period, series, useBy, { grain, yearStart, money: q.money, all: !!q.allGroups })), legend: series.map((s) => ({ label: s.label, color: s.color })) };
+    : { kind: useKind, groups: withTotals(grouped(ctx, period, series, useBy, { grain, yearStart, money: q.money, avg: q.avg, all: !!q.allGroups })), legend: series.map((s) => ({ label: s.label, color: s.color })) };
   return {
     id, title: q.title, info: q.info, money: !!q.money, noDrill: !!q.noDrill,
     answer: q.answer(ctx, period),
