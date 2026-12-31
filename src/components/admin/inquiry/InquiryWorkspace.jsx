@@ -312,6 +312,8 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     setAccountId(a.id);
     if (a.customer_type) set("customerType", a.customer_type);
     if (c?.full_name) set("contactName", c.full_name);
+    // לקוח פרטי בלי איש קשר: שם הלקוח הוא שם איש הקשר.
+    else if (a.customer_type === "individual") set("contactName", a.account_name || "");
     if (c?.phone || a.phone) set("phone", c?.phone || a.phone);
     if (c?.email || a.email) set("email", c?.email || a.email);
   };
