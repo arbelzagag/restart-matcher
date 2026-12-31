@@ -6,12 +6,12 @@ import { Link } from "@tanstack/react-router";
 import { Loader2, RefreshCw, Download, Printer, SlidersHorizontal, ArrowRight, Info, Star, X, AlertTriangle, ChevronRight, ChevronLeft, Plus, LayoutGrid } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { adminLoadReportData } from "@/lib/report-fns";
-import { buildReport, periodFromPreset, customPeriod, shiftPeriod, comparePeriod, applyFilters, addDays, daysBetween, drillRows, toCsv, todayOf, PRESETS, EMPTY_FILTERS } from "@/lib/reports";
-import { READY_REPORTS, EMPTY_SPEC } from "@/lib/report-builder";
+import { buildReport, periodFromPreset, customPeriod, shiftPeriod, comparePeriod, applyFilters, addDays, daysBetween, drillRows, toCsv, viewCsv, todayOf, PRESETS, EMPTY_FILTERS } from "@/lib/reports";
+import { READY_REPORTS, EMPTY_SPEC, buildCustom, sanitizeSpec, DIM_LABEL } from "@/lib/report-builder";
 import CustomReportView from "./CustomReportView";
 import { metricContext, measureSeries } from "@/lib/report-metrics";
 import { tiersFromStored } from "@/lib/payment-split";
-import { peopleDrill, answerDrill, QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
+import { peopleDrill, answerDrill, QUESTIONS, QUESTION_BY_ID, COLORS, answerOf, BY_LABELS } from "@/lib/report-questions";
 import { DEFAULT_PREFS, readReportPrefs, writeReportPrefs } from "@/lib/report-prefs";
 import FilterBar from "./FilterBar";
 import DrillSheet from "./DrillSheet";
@@ -392,13 +392,30 @@ export default function ReportsScreen() {
   const save = (name, a) => patch({ saved: [...prefs.saved, { id: `s${Date.now()}`, name: name.trim().slice(0, 60), q: a.id, by: a.by, kind: a.kind }] });
   const removeSaved = (id) => patch({ saved: prefs.saved.filter((x) => x.id !== id) });
 
+  // מייצא את מה שפתוח על המסך: שאלה, דוח משלך, או הסיכום הכללי במסך הראשי.
   const exportCsv = () => {
-    const blob = new Blob([toCsv(report, data.lecturers)], { type: "text/csv;charset=utf-8" });
+    const range = `${report.label.title}${report.label.range ? ` (${report.label.range})` : ""}`;
+    let csv, name = "דוח";
+    if (view?.q) {
+      const a = answerOf(ctx, period, { id: view.q, by: view.by, kind: view.kind, yearStart: prefs.yearStart });
+      csv = viewCsv(report, data.lecturers, { title: a.title, range, answer: a.answer, byLabel: BY_LABELS[a.by] || "", visual: a.visual, side: a.side });
+      name = a.title.replace(/[?״"]/g, "");
+    } else if (view?.custom) {
+      const spec = sanitizeSpec(view.custom);
+      const r = buildCustom(ctxFor(spec), period, spec, { prev: prevForCustom, yearStart: prefs.yearStart });
+      csv = viewCsv(report, data.lecturers, { title: view.name || "דוח משלך", range, byLabel: DIM_LABEL(spec.by), visual: r.visual, side: r.side });
+      name = view.name || "דוח משלך";
+    } else {
+      csv = toCsv(report, data.lecturers);
+    }
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `דוח-${period.start}-${period.end}.csv`;
+    a.download = `${name.trim()}-${period.start}-${period.end}.csv`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 

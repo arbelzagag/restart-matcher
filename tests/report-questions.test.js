@@ -220,3 +220,34 @@ describe("data connection fixes", () => {
     expect(a.visual.groups.map((g) => g.label)).toEqual(["דנה", "בלי מרצה"]);
   });
 });
+
+describe("time from inquiry to approval", () => {
+  const data = () => ({
+    accounts: [{ id: "a1", account_category: "municipality", account_name: "עירייה" }, { id: "a2", account_category: "school", account_name: "בית ספר" }],
+    lecturers: [{ id: "L1", full_name: "דנה" }], checks: [], feedback: [], logs: [],
+    opportunities: [
+      opp({ id: "p1", account_id: "a1", sales_status: "approved", created_date: "2026-12-01T08:00:00", approved_at: "2026-12-05T08:00:00", assigned_lecturer_id: "L1" }),
+      opp({ id: "p2", account_id: "a2", sales_status: "approved", created_date: "2026-11-01T08:00:00", approved_at: "2026-12-11T08:00:00" }),
+      opp({ id: "p3", account_id: "a1", sales_status: "approved", created_date: "2026-12-02T08:00:00", approved_at: "2026-12-12T08:00:00" }),
+      opp({ id: "p4", sales_status: "new" }),
+    ],
+  });
+  const c = () => metricContext(applyFilters(data()), data().lecturers);
+
+  it("answers with the average and median days, over approved inquiries", () => {
+    const a = answerOf(c(), DEC, { id: "approval" });
+    expect(a.answer).toBe("בממוצע 18 ימים מפנייה לאישור (חציון 10), ב־3 פניות שאושרו");
+  });
+
+  it("breaks down by customer type and lecturer as averages", () => {
+    const byCat = answerOf(c(), DEC, { id: "approval", by: "category" }).visual.groups;
+    expect(Object.fromEntries(byCat.map((g) => [g.key, g.parts[0].value]))).toEqual({ municipality: 7, school: 40 });
+    const byLect = answerOf(c(), DEC, { id: "approval", by: "lecturer" }).visual.groups;
+    expect(byLect.map((g) => [g.label, g.parts[0].value])).toEqual([["דנה", 4], ["בלי מרצה", 25]]);
+  });
+
+  it("side shows how long it took, in buckets", () => {
+    const side = answerOf(c(), DEC, { id: "approval" }).side;
+    expect(side.rows.map((r) => [r.label, r.value])).toEqual([["עד שבוע", "1"], ["שבוע עד שבועיים", "1"], ["שבועיים עד חודש", "0"], ["יותר מחודש", "1"]]);
+  });
+});
