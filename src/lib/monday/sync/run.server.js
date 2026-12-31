@@ -1,4 +1,11 @@
 // ── סנכרון שוטף עם Monday: הלוגיקה המשותפת. רץ רק בשרת, ורק על בורדי test_sync שנפתחו (push/config, sync/config). ──
+//
+// !! מודול סנכרון אחד בלבד !!
+// באפליקציה יכול לפעול רק מודול אחד שמסנכרן עם Monday. זה המודול (src/lib/monday/sync).
+// אם ממזגים לכאן קוד שיש בו מודול סנכרון נוסף (למשל sales-sync, lecturer-sync או feedback-sync, שנקראים מ-automation.server בשמירה) —
+// חובה לבחור אחד ולבטל את השני לפני המיזוג. שני מודולים שפועלים יחד דורסים זה את הערכים של זה, יוצרים פריטים כפולים,
+// ועוקפים את הגדרות העמודות (sync/columns). זו הערה בלבד: אין בקוד חסימה שמונעת את זה. ראו גם AGENTS.md.
+//
 // משמש את "סנכרון עכשיו" בכרטיס הניהול, את הכפתור בראש כל מסך, ואת הסנכרון בשמירה (auto.server). בהמשך — גם ריצה מתוזמנת ו-webhook.
 // syncBoard   — כל הזוגות המקושרים בבורד, בשני הכיוונים (sync/plan), ויצירת פריטים לרשומות שאין להן (לא חובה).
 // syncRecords — רשומות מסוימות: רק הפריטים שלהן נקראים מ-Monday (לפי הזיכרון). רשומה בלי זיכרון — קריאת הבורד כולו.
@@ -11,13 +18,15 @@ import { boardProblemText, checkBoard } from "@/lib/monday/push/board-check";
 import { MONDAY_PUSH, groupFor, groupMoves, pushTarget } from "@/lib/monday/push/config";
 import { readLinkedItems } from "@/lib/monday/push/linked.server";
 import { pushPlan } from "@/lib/monday/push/plan";
-import { itemValues } from "@/lib/monday/push/values";
+import { extraLabels, itemValues } from "@/lib/monday/push/values";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
 import { CONTACTS_SPEC } from "@/lib/monday/shadow/contacts";
 import { CUSTOMERS_SPEC } from "@/lib/monday/shadow/customers";
 import { LECTURERS_SPEC } from "@/lib/monday/shadow/lecturers";
 import { LECTURES_SPEC } from "@/lib/monday/shadow/lectures";
 import { SALES_SPEC } from "@/lib/monday/shadow/sales";
+import { withColumns } from "@/lib/monday/sync/columns";
+import { columnSettings } from "@/lib/monday/sync/columns.server";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
 import { claimCreates, waitForCreates } from "@/lib/monday/sync/claims.server";
@@ -49,12 +58,17 @@ export const errorsText = (errors) =>
     .map(([k, v]) => (k === "_form" ? v : `${labelOfField(k)}: ${v}`))
     .join("; ");
 
-// הבורד פתוח לסנכרון שוטף ולדחיפה. אחרת — שגיאה (400).
+// הבורד פתוח לסנכרון שוטף ולדחיפה. אחרת — שגיאה (400). בלי הגדרות העמודות: למזהים, שמות ועמודות בלבד.
 export function syncSetup(key) {
   const target = syncTarget(key);
   const push = pushTarget(key);
   if (!target?.enabled || !SYNC_SPECS[key] || !push?.enabled) throw fail("הבורד הזה עוד לא פתוח לסנכרון שוטף", 400);
   return { key, target, push, spec: SYNC_SPECS[key] };
+}
+
+// הגדרות הבורד לסנכרון, עם הגדרות העמודות של המנהל (sync/columns). כל תוכנית נבנית רק מכאן (planSync בודק).
+export async function columnSetup(service, key, options = {}) {
+  return withColumns(syncSetup(key), await columnSettings(service), options);
 }
 
 // בדיקה יבשה של כל כתיבה ל-Base44 (כל כללי הישות, בלי לכתוב). מה שנדחה — מוחזק עם ההודעה, ולא עוצר את הסנכרון.
@@ -101,7 +115,7 @@ async function writeUnlinked(t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun)
 // פעמון: פריטים לא מקושרים שהשתנו ב-Monday ← "סטטוס סנכרון" שלהם (ממתין להשלמת פרטים / לא מקושר). רק הפריטים האלה נקראים.
 export async function syncUnlinkedItems(service0, key, itemIds) {
   const service = steadyService(service0);
-  const t = syncSetup(key);
+  const t = await columnSetup(service, key);
   const ids = [...new Set((itemIds || []).map(String))].filter((id) => /^\d{1,20}$/.test(id));
   if (!ids.length || !MONDAY_SYNC_STATUS.enabled || !t.push.statusColumn) return { results: [], waiting: 0 };
   const { unlinked, truncated } = await planSync(service, t, null, { itemIds: ids, ttlMs: MONDAY_AUTO.structureCacheMs, pull: false });
@@ -131,6 +145,7 @@ async function unlinkCopies(t, copies, ttlMs) {
 // onlyRecords (Set): רק השורות של הרשומות האלה בתוכנית (המצבים של כל הזוגות נשארים, לזיכרון).
 // fixCopies: העתקים של פריט מקושר (החלטה 2) מתנתקים, והדוח נקרא שוב. רק בסנכרון שכותב (לא בתצוגה מקדימה).
 export async function planSync(service, t, memory, { itemIds = null, cache = null, ttlMs = 0, pull = true, onlyRecords = null, fixCopies = false } = {}) {
+  if (!t.columns) throw fail("הסנכרון נקרא בלי הגדרות העמודות", 500);
   let { board, report, server } = await buildShadowReport(service, t.key, { itemIds, cache, ttlMs });
   let copies = [];
   const found = fixCopies && memory ? copiesOf(report, memory) : [];
@@ -143,7 +158,7 @@ export async function planSync(service, t, memory, { itemIds = null, cache = nul
   // ערכים שהדוח מעביר לשרת בלבד (למשל טביעת פרטי הבנק של מרצה): להשוואה, לא יוצאים מהשרת.
   const ctx = server?.extra ? { ...base, ...server.extra } : base;
   const status = await statusSetup(t, report.source?.mondayItems, ttlMs);
-  let raw = syncPlan({ spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push), status });
+  let raw = syncPlan({ fill: t.columns.fill, spec: t.spec, target: t.target, report, items: report.source?.mondayItems, records: report.source?.base44Records, ctx, memory, conflict: conflictOf(t.target), groups: groupMoves(t.push), status });
   if (onlyRecords) raw = { ...raw, rows: raw.rows.filter((r) => onlyRecords.has(r.recordId)) };
   const plan = pull ? holdRejected(raw, await dryRunPulls(service, raw.rows)) : pushOnly(raw);
   // פריטים לא מקושרים שה"סטטוס סנכרון" שלהם צריך להשתנות (החלטה 18). לא חלק מהתוכנית — נכתבים בנפרד.
@@ -219,7 +234,9 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
         for (const p of fields.filter((f) => f.clear)) {
           const i = skipped.findIndex((x) => x.field === p.field && x.reason === "empty");
           if (i < 0) continue;
-          values[fieldsOf.get(p.field).col] = null;
+          const f = fieldsOf.get(p.field);
+          const keep = extraLabels(f, writeCtx, p.monday);
+          values[f.col] = keep.length ? { labels: keep } : null;
           skipped.splice(i, 1);
         }
         if (name !== null) values.name = name;
@@ -359,11 +376,26 @@ function memoryEntries(spec, states, previous, onlyItems = null) {
   return [...next].filter(([itemId]) => !onlyItems || onlyItems.has(itemId)).map(([itemId, { r, f }]) => ({ itemId, recordId: r, f }));
 }
 
+// נקודת המוצא של בורד, לפני שפותחים בו עמודה לעריכה: קריאה בלבד מ-Monday, ושמירת הזיכרון של מה שזהה עכשיו בשני הצדדים.
+// בלי זה, העריכה הראשונה ב-Monday אחרי הפתיחה נראית כמו "שונה בלי זיכרון", ו-Base44 היה דורס אותה.
+export async function rememberBoard(service0, key) {
+  const service = steadyService(service0);
+  const since = new Date().toISOString();
+  const t = await columnSetup(service, key);
+  const store = await openItemStore(service, key);
+  if (!store.ready) throw fail("זיכרון הסנכרון לא זמין, ולכן אי אפשר לפתוח עמודה כרגע", 503);
+  const { plan, truncated } = await planSync(service, t, store.memory, { ttlMs: MONDAY_AUTO.structureCacheMs, pull: false });
+  if (truncated?.monday || truncated?.base44) throw fail("הקריאה מ-Monday נעצרה במגבלה, ולכן העמודה לא נפתחה", 409);
+  const saved = await saveItemMemory(service, store, memoryEntries(t.spec, plan.states, store.memory), { skipSince: since });
+  if (!saved.saved) throw fail(`זיכרון הסנכרון לא נשמר, ולכן העמודה לא נפתחה (${saved.error || saved.reason})`, 503);
+  return { pairs: plan.summary.pairs };
+}
+
 // ── סנכרון של בורד שלם: הכרטיס בעמוד הניהול והכפתור בראש המסך. ──
 // sig: חתימת התצוגה המקדימה (בכרטיס). אם התוכנית השתנתה — לא נכתב כלום. creates: גם יצירת פריטים לרשומות שאין להן.
 export async function syncBoard(service0, key, { sig = null, creates = false, origin = null, started = Date.now() } = {}) {
   const service = steadyService(service0);
-  const t = syncSetup(key);
+  const t = await columnSetup(service, key);
   const store = await openItemStore(service, key);
   const memory = store.memory;
   const ttlMs = MONDAY_AUTO.structureCacheMs;
@@ -464,12 +496,13 @@ async function syncElsewhere(service, key, ids, outcome, { pull, origin }) {
 // שגיאה נשמרת בשורת הזיכרון של הרשומה, ומוצגת ליד הכפתור. הכפתור (והריצה המתוזמנת בהמשך) מנסה שוב.
 // items: פריטים ב-Monday שהפעילו את הסנכרון (פעמון, ריצה מתוזמנת). נקראים יחד עם הפריטים שבזיכרון, כדי שהעתק של פריט
 // מקושר (החלטה 2) יזוהה ויתנתק גם בלי קריאת הבורד כולו.
+// fill: השלמה חד-פעמית מהפריט לרשומה שנפתחה ממנו (from-item), גם בעמודות חסומות.
 // itemHints: Map(רשומה ← פריט) — פריטים שסנכרון אחר יצר זה עתה, כשהזיכרון שלהם עוד לא נשמר.
-export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null } = {}) {
+export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null, fill = false } = {}) {
   const service = steadyService(service0);
   // קריאות Base44 של הריצה הזו: משותפות לקריאה הצרה, לקריאת הבורד כולו ולאימות (כשלא נמשך כלום ל-Base44).
   const reads = cache || new Map();
-  const t = syncSetup(key);
+  const t = await columnSetup(service, key, { fill });
   const ids = [...new Set((recordIds || []).map(String).filter(Boolean))];
   const outcome = new Map(ids.map((id) => [id, { recordId: id, status: "unchanged", itemId: null, pushed: [], pulled: [], held: [] }]));
   if (!ids.length) return { board: key, records: [] };

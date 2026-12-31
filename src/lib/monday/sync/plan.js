@@ -1,16 +1,18 @@
 // ── חלק 4, סנכרון שוטף: מה עובר לאן, בזוגות המקושרים. טהור: לא קורא ולא כותב. ──
+// מי קובע בכל עמודה — sync/columns (ברירת המחדל: Base44; רק עמודות שנפתחו בעמוד הניהול עוברות גם מ-Monday).
 // לכל שדה ששונה בין הצדדים:
-//   Base44 קובע (to_monday)  — נדחף ל-Monday, כמו בחלק 2. ריק ב-Base44 — לא נוגעים (חלק 3 משלים).
-//   שני הצדדים (both)        — לפי הזיכרון: השתנה רק ב-Monday ← נמשך ל-Base44; השתנה רק ב-Base44 ← נדחף ל-Monday;
+//   Base44 קובע (to_monday)  — הערך של Base44 נכתב ל-Monday, ועריכה ב-Monday מוחזרת. ריק ב-Base44:
+//                               • עריכה חדשה ב-Monday (השתנה מאז הסנכרון האחרון) — נמחקת שם.
+//                               • נמחק ב-Base44 (clearMonday, החלטה 21) — נמחק גם ב-Monday.
+//                               • אין זיכרון לשדה — מידע שהיה ב-Monday לפני הסנכרון: לא נמחק, ומוחזק (משלימים ביישור, חלק 3).
+//   עמודה פתוחה (both)       — לפי הזיכרון: השתנה רק ב-Monday ← נמשך ל-Base44; השתנה רק ב-Base44 ← נדחף ל-Monday;
 //                               השתנה בשניהם, או אין זיכרון לשדה ושני הצדדים מלאים ← הצד שבכלל ההתנגשות מכריע (ברירת מחדל: Base44).
 //                               זיכרון לא זמין (תקלה) ← רק ממלאים צד ריק, ושדה מלא ושונה מוחזק.
-//   התרוקן בצד אחד           — מוחזק. חריג (שלב 2, כלל 3, החלטה 21): שדה עם clearMonday שהתרוקן ב-Base44 נמחק גם ב-Monday,
-//                               רק כשהערך ב-Monday הוא מה שהסנכרון ראה (לא השתנה מאז). התרוקן ב-Monday ← הערך של Base44 חוזר (revert).
-//   חריג: שדה Base44 קובע עם clearMonday (המרצה בבורד ההרצאות) — כשהתרוקן ב-Base44, נמחק גם ב-Monday, אבל רק כשהערך
-//   ב-Monday הוא עדיין מה שהסנכרון ראה בפעם האחרונה (לפי הזיכרון). ערך ש-Monday שינה, או בלי זיכרון — מוחזק כמו קודם.
+//                               התרוקן ב-Monday ← הערך של Base44 חוזר, או נמחק ב-Base44 כשהמתג "לאפשר גם מחיקה" דלוק (pullClear).
+//   הגדרות העמודות לא נקראו (paused) — עמודה שאפשר לפתוח מוחזקת, ואף צד לא נדרס.
 //   חריג: שדה Base44 קובע עם enforce (פרטי הבנק) — Monday תמיד כמו Base44: ערך שונה נדרס, וריק ב-Base44 נמחק
 //   ב-Monday (גם אם נערך שם). בלי זיכרון: ההשוואה היא של התוכן בשני הצדדים (טביעות, בשרת בלבד).
-// החלטה 4 (שלב 2, כלל 2): עריכה ב-Monday ש-Base44 לא מקבל (revert, מההגדרות) — הערך של Base44 נכתב חזרה ל-Monday
+// החלטה 4 (שלב 2, כלל 2): עריכה בעמודה פתוחה ש-Base44 לא מקבל (revert, מההגדרות) — הערך של Base44 נכתב חזרה ל-Monday
 //   ונחשב "מסונכרן": ערך לא תקין ב-Monday, תווית בלי ערך ב-Base44, סוג ערך שלא נקרא, וערך שכללי Base44 דוחים.
 //   רק כשיש ערך ב-Base44. בלעדיו — מוחזק כמו קודם.
 // העברת קבוצה (groups, לבורד עם moveByStatus): פריט מקושר שהקבוצה שלו לא תואמת את הסטטוס עובר לקבוצה של הסטטוס.
@@ -115,10 +117,26 @@ export function memoryFromRows(rows) {
   return { ok: true, memory, syncedAt: complete[0].syncedAt || null, parts: complete[0].of };
 }
 
-export const bothFields = (spec) => spec.fields.filter((f) => f.direction === "both").map((f) => f.field);
-// השדות שנשמרים בזיכרון: שני הצדדים עורכים, ושדות Base44 עם clearMonday (כדי לדעת שהערך ב-Monday הוא מה שהסנכרון ראה).
+// השדות שנשמרים בזיכרון: כל שדה שהסנכרון השוטף משווה. כך יודעים שערך ב-Monday הוא עריכה חדשה (ולא מידע ישן),
+// ולעמודה שנפתחת לעריכה כבר יש נקודת מוצא. פרטי בנק וחשבונית (enforce) לא נשמרים: Base44 גובר בהם תמיד, בלי זיכרון.
 // הזיכרון נשמר לפי שם שדה, ולכן שדה שנוסף כאן לא משבש זיכרון קיים — פשוט אין לו עדיין טביעה.
-export const memoryFields = (spec) => spec.fields.filter((f) => f.direction === "both" || f.clearMonday).map((f) => f.field);
+const UNTRACKED = new Set(["create_only", "undecided"]);
+export const memoryFields = (spec) => spec.fields.filter((f) => !UNTRACKED.has(f.direction) && !f.enforce).map((f) => f.field);
+
+// ערך ב-Monday שלא נקרא (טלפון לא תקין, תווית בלי ערך ב-Base44): הערך עצמו ריק, אבל בעמודה יש משהו.
+const unreadable = (m) => !m.defaulted && blank(m.value) && Boolean(m.problems?.length) && !blank(m.shown);
+// הטביעה של צד Monday. תווית ברירת מחדל (לא נבחרה) היא ריק. ערך שלא נקרא — לפי מה שמוצג, כדי לזהות שהוא נוסף.
+const mondayPrint = (m) => (m.defaulted ? "" : unreadable(m) ? fingerprint(`!${m.shown}`) : fingerprint(m.value));
+// סימן בזיכרון של זוג: ערכים שלא נקראו נשמרים בו לפי מה שמוצג. בזיכרון ישן יותר הם נשמרו כריק, ולכן אין לפיהם "חדש".
+const SHOWN_MARK = "_shown";
+// נערך ב-Monday מאז הסנכרון האחרון. בלי זיכרון לשדה — לא ידוע, ולכן נחשב מידע ישן.
+const editedInMonday = (s, known) => {
+  const snap = known?.[s.f.field];
+  if (!snap || (unreadable(s.monday) && !known[SHOWN_MARK])) return false;
+  return mondayPrint(s.monday) !== snap[0];
+};
+// ערך שלא נקרא, שנוסף ב-Monday בעמודה חסומה כש-Base44 ריק. ההשוואה רואה "ריק מול ריק", אבל זו עריכה, והיא מוחזרת.
+const strayEdit = (s, known) => s.f.direction === "to_monday" && blank(s.base44.value) && unreadable(s.monday) && editedInMonday(s, known);
 
 // העברת קבוצה נרשמת בתוכנית כדחיפה של השדה הזה (אין שדה כזה ב-spec).
 export const GROUP_FIELD = "_group";
@@ -197,6 +215,11 @@ function groupMove(groups, item, list, push, titleOf) {
 // ערך מ-Monday ← ערך לשדה ב-Base44, לפי הגדרת המשיכה (sync/config).
 export function syncPullValue(def, value) {
   if (blank(value)) return { skip: "empty" };
+  // כמה תוויות: רק אלה שיש להן ערך ב-Base44. לא נשארה אף אחת — כמו ריק.
+  if (def.many) {
+    const keys = [value].flat().map((x) => enumKeyOf(def.enumName, String(x).trim())).filter(Boolean);
+    return keys.length ? { value: [...new Set(keys)] } : { skip: "empty" };
+  }
   // תווית: labels (תווית ← ערך, גם true/false) או enumName (תווית ← מפתח ברשימה של Base44). רק התאמה אחת בדיוק.
   if (def.labels || def.enumName) {
     const list = Array.isArray(value) ? value : [value];
@@ -246,7 +269,8 @@ const shownOf = (side) => side.shown ?? (blank(side.value) ? null : String(side.
 // groups: העברת קבוצות לפי סטטוס (groupMoves ב-push/config), או null.
 // revert: הסיבות שבהן עריכה ב-Monday מוחזרת לערך של Base44 (החלטה 4). מההגדרות (sync/config).
 // status: עמודת "סטטוס סנכרון" (statusPush), או null.
-export function syncPlan({ spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null, revert = new Set(target.revert || MONDAY_SYNC.revert || []), status = null }) {
+// fill: השלמה חד-פעמית בקישור פריט לרשומה שנפתחה ממנו — שדה ריק ב-Base44 מקבל את הערך של Monday, גם בעמודה חסומה.
+export function syncPlan({ fill = false, spec, target, report, items, records, ctx = {}, memory, conflict = target.conflict || "base44", groups = null, revert = new Set(target.revert || MONDAY_SYNC.revert || []), status = null }) {
   const itemById = new Map((items || []).map((i) => [String(i.id), i]));
   const titleOf = new Map((items || []).filter((i) => i.group?.id != null).map((i) => [String(i.group.id), i.group.title || String(i.group.id)]));
   const recById = new Map((records || []).map((r) => [String(r.id), r]));
@@ -272,9 +296,9 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
     // סיבות שבגללן ערך לא ייכתב ל-Monday בכתיבה עצמה (למשל תווית שלא קיימת ב-Monday), ל"סטטוס סנכרון".
     const writeErrors = [];
     for (const s of list) {
-      if (s.same) continue;
+      if (s.same && !strayEdit(s, known)) continue;
       const f = s.f;
-      const mBlank = blank(s.monday.value);
+      const mBlank = blank(s.monday.value) || Boolean(s.monday.defaulted);
       const bBlank = blank(s.base44.value);
       const out = { field: f.field, label: f.label, monday: shownOf(s.monday), base44: shownOf(s.base44) };
       // enforce (פרטי בנק): התוכן לא מוצג, ולכן כשמולא בשני הצדדים מסמנים שהטקסט ב-Monday שונה (אחרת "מולא ← מולא").
@@ -296,7 +320,8 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       const rejectedEdit = (reason) => (canRevert(reason) ? toMonday({ reverted: reason }) : hold.push({ ...out, reason }));
       const toBase44 = (extra = {}) => {
         const def = target.pull?.[f.field];
-        const v = def ? syncPullValue(def, s.monday.value) : { skip: "not_pullable" };
+        const v = !def ? { skip: "not_pullable" } : extra.clear ? { value: def.many ? [] : null } : syncPullValue(def, s.monday.value);
+        if (v.skip === "empty") return clearedInMonday();
         if (v.skip) return rejectedEdit(v.skip);
         // כתובת בטקסט כשיש לפנייה קואורדינטות: הן היו נשארות של הכתובת הקודמת. מוחזק עד שיש בחירת כתובת עם מיקום.
         if (def.unlessCoords && hasCoords(record)) return hold.push({ ...out, reason: "has_coordinates" });
@@ -307,7 +332,14 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         const revertible = canRevert("base44_rule") && !invalidForMonday(f, record, ctx);
         pull.push({ ...out, ...extra, value: v.value, entity: dest.entity, id: dest.id, to: dest.field, data, ...(revertible ? { revertible } : {}) });
       };
+      // נמחק ב-Monday: עובר ל-Base44 רק בעמודה פתוחה שהמתג "לאפשר גם מחיקה" דלוק בה. אחרת הערך של Base44 חוזר.
+      const clearedInMonday = () => (f.pullClear ? toBase44({ clear: true }) : rejectedEdit("monday_cleared"));
       if (f.direction === "create_only") continue;
+      // הגדרות העמודות לא נקראו: לא ידוע אם העמודה פתוחה, ולכן לא דורסים אף צד.
+      if (f.direction === "paused") {
+        hold.push({ ...out, reason: "settings_unavailable" });
+        continue;
+      }
       // ערך לא תקין ב-Monday (למשל טלפון) נקרא כריק: לא נחשב מחיקה ולא נדרס — מוחזק עד שמתקנים.
       // החלטה 4: כשהערך ב-Monday לא נקרא בכלל (לא תקין, תווית לא מוכרת) והוא מלא ב-Base44 — מוחזר.
       if (s.monday.problems?.length && f.direction !== "to_monday") {
@@ -320,10 +352,17 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         continue;
       }
       if (f.direction === "to_monday") {
+        const snap = known?.[f.field];
+        // Base44 ריק, ויש זיכרון לשדה: ערך שסונכרן ונמחק ב-Base44 (clearMonday), או עריכה חדשה ב-Monday — נמחק ב-Monday.
+        // בלי clearMonday (למשל פרטי איש קשר) — רק כשהשדה היה ריק ב-Base44 גם בסנכרון האחרון: ריק שהופיע מאז יכול להיות קישור שחסר.
+        // שם הפריט לא מתרוקן אף פעם (Monday לא מקבל פריט בלי שם).
+        const clears = snap && f.type !== "name" && (f.clearMonday || (snap[1] === "" && editedInMonday(s, known)));
         if (!bBlank) toMonday();
         // enforce (פרטי הבנק): ריק ב-Base44 ← נמחק ב-Monday, גם כשהערך שם נערך ידנית.
         else if (f.enforce && !mBlank) toMonday({ clear: true });
-        else if (f.clearMonday && !mBlank && known?.[f.field] && fingerprint(s.monday.value) === known[f.field][0]) toMonday({ clear: true });
+        else if (clears) toMonday({ clear: true });
+        else if (fill && !mBlank && !snap && target.pull?.[f.field]) toBase44();
+        // בלי זיכרון: מידע שהיה ב-Monday לפני הסנכרון. לא נמחק; כש-Base44 יקבל ערך, הוא יחליף אותו.
         else if (!f.keepMonday) hold.push({ ...out, reason: "base44_empty" });
         continue;
       }
@@ -331,11 +370,12 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
       // התנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): הצד שבכלל (conflict) מכריע, וערכו עובר לצד השני.
       // ערך ריק בצד המכריע לא מוחק — מוחזק (מחיקה לא עוברת בשלב הזה).
       const resolve = (why) => {
-        if (conflict === "monday") return mBlank ? rejectedEdit("monday_cleared") : toBase44({ conflict: why });
+        if (conflict === "monday") return mBlank ? clearedInMonday() : toBase44({ conflict: why });
         return bBlank ? hold.push({ ...out, reason: "base44_cleared" }) : toMonday({ conflict: why });
       };
       const snap = known?.[f.field];
       if (!snap) {
+        // שדה ריק ב-Base44 מתמלא מ-Monday: אין מה לדרוס, ובלי זה ערך ישן בעמודה שנפתחה לא היה עובר גם כשעורכים אותו.
         if (bBlank) toBase44();
         else if (mBlank) toMonday();
         // זיכרון לא זמין (תקלה, למשל הטבלה חסרה): לא מכריעים ולא דורסים — מוחזק.
@@ -343,10 +383,10 @@ export function syncPlan({ spec, target, report, items, records, ctx = {}, memor
         else resolve("no_memory");
         continue;
       }
-      const mChanged = fingerprint(s.monday.value) !== snap[0];
+      const mChanged = editedInMonday(s, known);
       const bChanged = fingerprint(s.base44.value) !== snap[1];
       if (mChanged && bChanged) resolve("both_changed");
-      else if (mChanged) mBlank ? rejectedEdit("monday_cleared") : toBase44();
+      else if (mChanged) mBlank ? clearedInMonday() : toBase44();
       // התרוקן ב-Base44, וב-Monday עדיין הערך שסונכרן: נמחק גם ב-Monday (clearMonday). אחרת — מוחזק.
       else if (bChanged) bBlank ? (f.clearMonday ? toMonday({ clear: true }) : hold.push({ ...out, reason: "base44_cleared" })) : toMonday();
       else resolve("no_memory");
@@ -434,10 +474,11 @@ export function nextMemory({ spec, states, previous }) {
   for (const [itemId, { recordId, list }] of states) {
     const old = previous?.get(itemId);
     const keep = old && old.r === recordId ? old.f : {};
-    const f = {};
+    const f = { [SHOWN_MARK]: ["1", ""] };
     for (const s of list) {
       if (!fields.has(s.f.field)) continue;
-      if (s.same) f[s.f.field] = [fingerprint(s.monday.value), fingerprint(s.base44.value)];
+      // עריכה שעוד לא הוחזרה (strayEdit) לא נרשמת כ"סונכרנה", כדי שהסנכרון הבא ינסה שוב.
+      if (s.same && !strayEdit(s, keep)) f[s.f.field] = [mondayPrint(s.monday), fingerprint(s.base44.value)];
       else if (keep[s.f.field]) f[s.f.field] = keep[s.f.field];
     }
     out.set(itemId, { r: recordId, f });

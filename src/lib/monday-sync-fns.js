@@ -8,7 +8,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, conflictOf } from "@/lib/monday/sync/config";
 import { openItemStore, storeOut } from "@/lib/monday/sync/items.server";
-import { planSync, syncBoard, syncSetup } from "@/lib/monday/sync/run.server";
+import { columnSetup, planSync, syncBoard } from "@/lib/monday/sync/run.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -25,8 +25,8 @@ export const previewMondaySync = createServerFn({ method: "POST" })
   .validator(z.object({ board: z.enum(SYNC_BOARD_KEYS) }))
   .handler(async ({ context, data }) => {
     adminOnly(context);
-    const t = syncSetup(data.board);
     const service = steadyService(context.getBase44().asServiceRole);
+    const t = await columnSetup(service, data.board);
     const store = await openItemStore(service, t.key);
     const { board, plan, truncated } = await planSync(service, t, store.memory, { ttlMs: MONDAY_AUTO.structureCacheMs });
     return { readAt: new Date().toISOString(), board: boardOut(board), route: t.push.route, conflict: conflictOf(t.target), memory: storeOut(store), ...planOut(plan), truncated };

@@ -10,7 +10,7 @@ export const HOLD_TEXT = {
   label_unknown: "השתנה ב-Monday לתווית שאין לה ערך ב-Base44",
   unsupported: "השתנה ב-Monday, וסוג העמודה עוד לא נמשך",
   not_pushed: "השתנה ב-Base44, והשדה לא נדחף בשלב הזה",
-  base44_empty: "ריק ב-Base44 (משלימים ביישור, חלק 3)",
+  base44_empty: "ריק ב-Base44, והערך הישן ב-Monday נשאר (משלימים ביישור, חלק 3)",
   undecided: "עוד לא הוחלט מי קובע בשדה הזה",
   base44_invalid: "הערך ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
   monday_invalid: "הערך ב-Monday לא תקין. מתקנים ב-Monday",
@@ -21,6 +21,7 @@ export const HOLD_TEXT = {
   account_missing: "הלקוח המקושר לא נמצא ב-Base44",
   has_coordinates: "לפנייה יש מיקום במפה, והכתובת החדשה לא תתאים לו. מעדכנים ב-Base44",
   empty: "התרוקן ב-Monday",
+  settings_unavailable: "הגדרות העמודות לא נקראו, ולכן השדה לא עבר. הסנכרון הבא ישלים",
 };
 
 // סיבות שגרתיות (צפויות בכל ריצה): מוצגות אחרונות, כדי שסיבה חריגה תופיע קודם.

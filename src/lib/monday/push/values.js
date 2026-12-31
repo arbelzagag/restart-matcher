@@ -2,7 +2,7 @@
 // הערך מחושב מהרשומה המלאה ב-Base44 (בשרת), ולא מהדוח: למשל פרטי בנק, שבדוח מופיעים רק כ"מולא".
 // סוג שעוד לא נתמך לא נכתב, ומסומן (skip), כדי שלא ייכתב ערך בפורמט שגוי.
 // current: הערך שיש היום ב-Monday (מהדוח), למשל כדי לשמור תוויות נוספות בעמודת dropdown.
-import { blank, israelParts, toE164 } from "@/lib/monday/shadow/values";
+import { blank, israelParts, nameKey, toE164 } from "@/lib/monday/shadow/values";
 import { resolveLabels } from "@/lib/monday/sync/labels";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,6 +21,15 @@ export function israelToUtc(stamp) {
     if (back && `${back.date} ${back.time}` === stamp) return { date: d.toISOString().slice(0, 10), time: `${d.toISOString().slice(11, 16)}:00` };
   }
   return null;
+}
+
+// עמודת dropdown: התוויות שיש ב-Monday ואין להן ערך ב-Base44 (החלטה 15) — נשמרות בכל כתיבה, גם בריקון.
+// current: רשימה, או הטקסט המוצג (כמה תוויות מופרדות בפסיקים).
+export function extraLabels(field, ctx, current) {
+  if (field.type !== "dropdown" || typeof field.known !== "function") return [];
+  const known = field.known(ctx);
+  const list = [current].flat().filter((x) => !blank(x)).flatMap((x) => (known.has(x) ? [x] : String(x).split(","))).map(nameKey);
+  return [...new Set(list)].filter((x) => x && !known.has(x));
 }
 
 // field: הגדרת השדה מה-spec. record: הרשומה המלאה. ctx: כמו בדוח (labels לפי עמודה).
@@ -57,9 +66,7 @@ export function fieldValue(field, record, ctx = {}, current = null) {
       const r = resolveLabels([raw].flat(), ctx.labels?.get(column));
       if (r.missing.length) return { column, skip: "label_missing" };
       if (r.inactive.length) return { column, skip: "label_inactive" };
-      const known = typeof field.known === "function" ? field.known(ctx) : null;
-      const keep = known ? [current].flat().filter((x) => x && !known.has(x)) : [];
-      return { column, value: { labels: [...new Set([...r.names, ...keep])] } };
+      return { column, value: { labels: [...new Set([...r.names, ...extraLabels(field, ctx, current)])] } };
     }
     case "link": {
       // כתובת בלי פרוטוקול (למשל example.co.il) נכתבת עם https://, כי Monday דורש כתובת מלאה.

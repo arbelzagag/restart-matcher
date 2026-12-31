@@ -2,17 +2,20 @@
 // בזוגות המקושרים בלבד: שדה ש-Base44 קובע בו נדחף ל-Monday (כמו בחלק 2). שדה ששני הצדדים עורכים
 // עובר מהצד ששינה לצד השני, לפי זיכרון הסנכרון האחרון (MondaySyncItem, שורה לכל זוג; MondaySyncState — הזיכרון הישן, לזוגות בלי שורה).
 // שינוי בשני הצדדים — לפי כלל ההתנגשות (conflict).
-// pull: איך ערך מ-Monday נכתב ל-Base44, לכל שדה ששני הצדדים עורכים. שדה בלי pull לא נמשך, ומוחזק כשהוא השתנה ב-Monday.
+// מי קובע (31.12): Base44, בכל העמודות. רק עמודות שנפתחו בעמוד הניהול עוברות גם מ-Monday ל-Base44 — ראו sync/columns.
+// pull: איך ערך מ-Monday נכתב ל-Base44. משמש עמודה פתוחה, ואת ההשלמה החד-פעמית בקישור פריט לרשומה שנפתחה ממנו.
+//   הגדרת pull לא פותחת עמודה לעריכה ב-Monday: את זה קובעים רק sync/columns והמנהל.
 //   field  — השדה שנכתב.
 //   to       — "contact": לאיש הקשר של הרשומה (contactKey של הבורד); "account": ללקוח שלה (accountKey). אחרת — לרשומה עצמה.
 //              contactKey של הלקוחות הוא preferred_contact_id: איש הקשר המועדף, שמחושב בדוח (contact-links), ולא שדה ב-Base44.
 //   orRecord — כשאין איש קשר: השדה ברשומה עצמה. בלעדיו — מוחזק.
 //   labels   — תווית ב-Monday ← ערך ב-Base44. enumName — תווית ← מפתח ברשימה של Base44. תווית בלי התאמה אחת בדיוק לא נמשכת.
+//   many     — רשימת תוויות ← רשימת מפתחות (עם enumName). תוויות שאין להן ערך ב-Base44 לא נמשכות.
 //   split: "date_time" + timeField — תאריך ושעה ב-Monday ← שדה תאריך ושדה שעה.
 //   unlessCoords — לא נמשך לפנייה שיש לה קואורדינטות (הן היו נשארות של הכתובת הקודמת).
 // ערך לא תקין (למשל טלפון) לא עובר בשום כיוון: מוחזק עד שמתקנים אותו.
 // מחיקה (החלטה 21): מחיקה ב-Base44 מוחקת גם ב-Monday — רק בשדות עם clearMonday (שדות של הרשומה עצמה), ורק ערך שסונכרן.
-// מחיקה ב-Monday לא עוברת ל-Base44: הערך של Base44 נכתב חזרה (revert).
+// מחיקה ב-Monday לא עוברת ל-Base44: הערך של Base44 נכתב חזרה (revert). חריג: עמודה פתוחה שהמתג "לאפשר גם מחיקה" דלוק בה.
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
 
@@ -54,7 +57,7 @@ export const MONDAY_SYNC = {
         phone: { field: "phone" },
       },
     },
-    // "פרטי / חברה" ו"תחום עיסוק" — Base44 קובע (החלטה 6): לא נמשכים, ועריכה ב-Monday מוחזרת.
+    // "פרטי / חברה" — Base44 קובע (החלטה 6): לא נמשך, ועריכה ב-Monday מוחזרת.
     {
       key: "customers",
       entity: "Account",
@@ -64,6 +67,8 @@ export const MONDAY_SYNC = {
         account_name: { field: "account_name" },
         registration_number: { field: "registration_number" },
         address: { field: "address" },
+        website_domain: { field: "website_domain" },
+        industry: { field: "industry", enumName: "industry", many: true },
         contact_name: { field: "full_name", to: "contact" },
         contact_phone: { field: "phone", to: "contact" },
         contact_email: { field: "email", to: "contact" },
@@ -91,7 +96,7 @@ export const MONDAY_SYNC = {
         internal_notes: { field: "internal_notes" },
       },
     },
-    { key: "lectures", entity: "Opportunity", enabled: true, pull: { actual_attendees: { field: "actual_attendees" } } },
+    { key: "lectures", entity: "Opportunity", enabled: true, pull: { actual_attendees: { field: "actual_attendees" }, is_accessible: { field: "is_accessible", labels: { "נגיש": true, "לא נגיש": false } } } },
     // אנשי קשר (25.12): פרטי איש הקשר בשני הכיוונים. "לקוח" לא נמשך (נקבע ב-Base44). רק כשכל המזהים ידועים (contacts-board).
     ...(CONTACTS_ON
       ? [
