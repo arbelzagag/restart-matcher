@@ -218,7 +218,7 @@ export function measure(ctx, id, period, { breakdown } = {}) {
       (groups.get(k) || groups.set(k, []).get(k)).push(e);
     }
     res.groups = [...groups.entries()]
-      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : b.empty || "לא צוין", value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }))
+      .map(([k, evs]) => ({ key: k, label: k ? b.name(k, ctx) : b.empty || "לא צוין", value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs), events: evs }))
       .sort((a, b2) => (a.key === "") - (b2.key === "") || b2.value - a.value);
   }
   return res;
@@ -236,7 +236,7 @@ export function measureSeries(ctx, ids, period, grain = "auto", yearStart = 1) {
     ...b,
     values: Object.fromEntries(ids.map((id) => {
       const evs = eventsOf(ctx, id).filter((e) => inRange(e.day, b));
-      return [id, { value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs) }];
+      return [id, { value: evs.length, sum: evs.reduce((t, e) => t + (Number(e.amount) || 0), 0), ids: idsOf(evs), events: evs }];
     })),
   }));
 }

@@ -227,3 +227,50 @@ describe("estimates and late-starting data are said on the report", () => {
     expect(d.notes.join(" ")).toContain("19/12/2026");
   });
 });
+
+describe("how many lecturers joined", () => {
+  const lecturers = [
+    { id: "L1", full_name: "דנה", lecturer_stage: "active", created_date: "2026-12-03T08:00:00" },
+    { id: "L2", full_name: "אבי", lecturer_stage: "onboarding", created_date: "2026-12-04T08:00:00" },
+    { id: "L3", full_name: "גיל", lecturer_stage: "onboarding", created_date: "2026-12-05T08:00:00" },
+  ];
+  const c = () => metricContext(applyFilters({ accounts: [], opportunities: [], checks: [], feedback: [], logs: [], lecturers }), lecturers);
+  it("says the number once", async () => {
+    const { answerOf } = await import("@/lib/report-questions");
+    const a = answerOf(c(), DEC, { id: "joined" });
+    expect(a.answer).toBe("3 מרצים הצטרפו, ו־0 אישרו את מסמכי ההסכמה");
+    const one = { ...DEC, start: "2026-12-03", end: "2026-12-03" };
+    expect(answerOf(c(), one, { id: "joined" }).answer.startsWith("מרצה אחד הצטרף")).toBe(true);
+  });
+  it("lists the lecturers behind the numbers by stage, with no activity-log note", async () => {
+    const { answerOf } = await import("@/lib/report-questions");
+    const a = answerOf(c(), DEC, { id: "joined" });
+    expect(a.side.title).toBe("המרצים שהצטרפו");
+    expect(a.side.rows.map((r) => [r.label, r.value])).toEqual([["אבי", "בקליטה"], ["גיל", "בקליטה"], ["דנה", "פעיל"]]);
+    expect(a.side.rows[0].lecturerId).toBe("L2");
+    expect(a.notes).toEqual([]);
+  });
+  it("cancellations headline says the number once", async () => {
+    const { answerOf } = await import("@/lib/report-questions");
+    const cc = ctx({ opportunities: [opp({ id: "x1", operational_status: "cancelled", sales_status: "approved", confirmed_datetime: "2026-12-10T10:00" }), opp({ id: "x2", operational_status: "cancelled", sales_status: "approved", confirmed_datetime: "2026-12-11T10:00" })] });
+    expect(answerOf(cc, DEC, { id: "cancels" }).answer).toMatch(/^2 הרצאות בוטלו מתוך/);
+  });
+});
+
+describe("answers list opens by lecturer", () => {
+  it("groups answers under each lecturer, most answers first, with the reason", async () => {
+    const { answerOf, answerDrill } = await import("@/lib/report-questions");
+    const checks = [
+      { id: "a1", opportunity_id: "o4", lecturer_id: "L1", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-03T08:00:00", responded_at: "2026-12-04T08:00:00", answer_kind: "unavailable", decline_reason: "too_far" },
+      { id: "a2", opportunity_id: "o5", lecturer_id: "L1", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-03T08:00:00", responded_at: "2026-12-04T08:00:00", answer_kind: "unavailable" },
+      { id: "a3", opportunity_id: "o4", lecturer_id: "L2", availability_request_status: "unavailable", delivery_status: "sent", sent_at: "2026-12-03T08:00:00", responded_at: "2026-12-04T08:00:00", answer_kind: "unavailable" },
+    ];
+    const c = ctx({ checks });
+    const a = answerOf(c, DEC, { id: "lecturers", by: "time" });
+    const part = a.visual.groups.flatMap((g) => g.parts).find((p) => p.label === "לא יכלו" && p.value);
+    expect(part.answers).toHaveLength(3);
+    const d = answerDrill(c, part.answers, c.accounts);
+    expect(d.map((L) => [L.name, L.items.length])).toEqual([["דנה", 2], ["אבי", 1]]);
+    expect(d[0].items.map((i) => i.reason).sort()).toEqual(["לא צוין", "רחוק מדי"].sort());
+  });
+});

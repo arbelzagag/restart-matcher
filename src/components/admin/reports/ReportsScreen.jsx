@@ -11,7 +11,7 @@ import { READY_REPORTS, EMPTY_SPEC } from "@/lib/report-builder";
 import CustomReportView from "./CustomReportView";
 import { metricContext, measureSeries } from "@/lib/report-metrics";
 import { tiersFromStored } from "@/lib/payment-split";
-import { QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
+import { answerDrill, QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
 import { DEFAULT_PREFS, readReportPrefs, writeReportPrefs } from "@/lib/report-prefs";
 import FilterBar from "./FilterBar";
 import DrillSheet from "./DrillSheet";
@@ -135,10 +135,11 @@ function HomeCards({ ctx, period, yearStart, openQ }) {
 
 // ---------- מסך התשובה ----------
 
-function QuestionView({ ctx, period, state, setState, yearStart, open, onBack, onSave, saved }) {
+function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswers, onBack, onSave, saved }) {
   const a = answerOf(ctx, period, { id: state.q, by: state.by, kind: state.kind, yearStart });
   const [name, setName] = useState("");
-  const drillable = a.noDrill ? undefined : open;
+  // חלק בגרף של תשובות מרצים פותח רשימה לפי מרצה; כל השאר — את הפניות.
+  const drillable = a.noDrill ? undefined : (title, ids, answers) => (answers ? openAnswers(title, answers) : open(title, ids));
   const isSaved = saved.some((x) => x.q === a.id && x.by === a.by && x.kind === a.kind);
   return (
     <section className="mt-6">
@@ -197,13 +198,20 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, onBack, o
         <aside className={`${card} p-5`}>
           <h3 className="text-[16px] font-bold">{a.side.title}</h3>
           {a.side.rows.length ? (
-            <ul className="mt-3 flex flex-col divide-y divide-border">
+            <ul className={`mt-3 flex flex-col divide-y divide-border ${a.side.lecturers ? "max-h-[440px] overflow-y-auto pe-1" : ""}`}>
               {a.side.rows.map((r) => (
-                <li key={r.label}>
+                <li key={r.key || r.label}>
+                  {r.lecturerId ? (
+                    <Link to="/lecturers/$lecturerId" params={{ lecturerId: r.lecturerId }} className="flex w-full items-center justify-between gap-3 py-2.5 text-right text-[15px] hover:text-primary">
+                      <span>{r.label}</span>
+                      <span className="text-[13px] text-muted-foreground">{r.value}</span>
+                    </Link>
+                  ) : (
                   <button type="button" disabled={!r.ids?.length || a.noDrill} onClick={() => open(r.label, r.ids)} className="flex w-full items-center justify-between gap-3 py-2.5 text-right text-[15px] enabled:hover:text-primary">
                     <span>{r.label}</span>
                     <span className="font-bold tabular-nums">{r.value}</span>
                   </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -281,6 +289,7 @@ export default function ReportsScreen() {
   const duplicateCustom = (name, spec) => saveCustom(`עותק של ${name}`.slice(0, 60), spec);
 
   const patch = (p) => setPrefs((x) => ({ ...x, ...p }));
+  const openAnswers = (title, events) => setDrill({ title, subtitle: `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, lecturers: answerDrill(ctx, events, report.accounts) });
   const open = (title, ids, subtitle) => setDrill({ title, subtitle: subtitle || `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, rows: drillRows(report, ids, data.lecturers) });
   const openQ = (q) => { setView({ q, by: undefined, kind: undefined }); window.scrollTo?.({ top: 0 }); };
   const save = (name, a) => patch({ saved: [...prefs.saved, { id: `s${Date.now()}`, name: name.trim().slice(0, 60), q: a.id, by: a.by, kind: a.kind }] });
@@ -439,7 +448,7 @@ export default function ReportsScreen() {
       )}
 
       {view && !view.custom && (
-        <QuestionView ctx={ctx} period={period} state={view} setState={setView} yearStart={prefs.yearStart} open={open} onBack={() => setView(null)} onSave={save} saved={prefs.saved} />
+        <QuestionView ctx={ctx} period={period} state={view} setState={setView} yearStart={prefs.yearStart} open={open} openAnswers={openAnswers} onBack={() => setView(null)} onSave={save} saved={prefs.saved} />
       )}
 
       <p className="mt-8 text-[13px] text-muted-foreground">
