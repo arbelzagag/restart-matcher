@@ -197,7 +197,25 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
         </div>
         <aside className={`${card} p-5`}>
           <h3 className="text-[16px] font-bold">{a.side.title}</h3>
-          {a.side.groups ? (
+          {a.side.cancelled ? (
+            a.side.cancelled.length ? (
+              <ul className="mt-3 flex max-h-[480px] flex-col divide-y divide-border overflow-y-auto pe-1">
+                {a.side.cancelled.map((r) => (
+                  <li key={r.key}>
+                    <Link to="/inquiries/$id" params={{ id: r.oppId }} className="block py-2.5 hover:text-primary">
+                      <span className="flex items-baseline justify-between gap-3 text-[15px] font-semibold">
+                        <span>{r.label}</span>
+                        <span className="shrink-0 text-[13px] font-normal tabular-nums text-muted-foreground">{r.day ? r.day.split("-").reverse().join("/") : ""}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[13.5px] text-muted-foreground">{r.lecturer} · סיבה: {r.reason}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-[14px] text-muted-foreground">{a.side.empty}</p>
+            )
+          ) : a.side.groups ? (
             a.side.groups.length ? (
               <div className="mt-3 flex max-h-[480px] flex-col gap-2 overflow-y-auto pe-1">
                 {a.side.groups.map((g) => (

@@ -56,13 +56,40 @@ describe("report questions", () => {
     expect(a.answer).toBe("1 מתוך 2 בקשות קיבלו ״יכול/ה״ (50%)");
   });
 
-  it("cancellations: out of all planned lectures, by who cancelled", () => {
+  it("cancellations: out of all planned lectures, by reason, with the list of cancelled lectures", () => {
     const q = QUESTION_BY_ID.cancels;
     const s = q.summary(ctx(), DEC);
     expect([s.value, s.planned]).toEqual(["1", 2]);
     const a = answerOf(ctx(), DEC, { id: "cancels" });
+    expect(a.by).toBe("cancelWhy");
     expect(a.visual.groups.map((g) => g.label)).toEqual(["הלקוח ביטל"]);
-    expect(a.side.rows[0]).toMatchObject({ label: "הלקוח ביטל", value: "1" });
+    expect(a.side.cancelled).toEqual([expect.objectContaining({ oppId: "o2", lecturer: "בלי מרצה", reason: "הלקוח ביטל", day: "2026-12-12" })]);
+    expect(answerOf(ctx(), DEC, { id: "cancels", by: "cancelReason" }).by).toBe("cancelWhy");
+  });
+
+  it("cancellations by lecturer add up to every planned lecture, with no lecturer and not-yet-marked", () => {
+    const c = ctx();
+    const extra = [
+      opp({ id: "x1", sales_status: "approved", operational_status: "cancelled", loss_reason: "budget", confirmed_datetime: "2026-12-14T10:00", assigned_lecturer_id: "L2" }),
+      opp({ id: "x2", sales_status: "approved", operational_status: "assigned", confirmed_datetime: "2026-12-20T10:00", assigned_lecturer_id: "L2" }),
+    ];
+    const data = { ...c.fd, opportunities: [...c.fd.opportunities, ...extra] };
+    const c2 = metricContext(data, [{ id: "L1", full_name: "דנה" }, { id: "L2", full_name: "אבי" }]);
+    const s = QUESTION_BY_ID.cancels.summary(c2, DEC);
+    const a = answerOf(c2, DEC, { id: "cancels", by: "lecturer" });
+    expect(a.visual.legend.map((l) => l.label)).toEqual(["התקיימו", "בוטלו או לא התקיימו", "עוד לא סומנו"]);
+    expect(a.visual.groups.reduce((t, g) => t + g.total, 0)).toBe(s.planned);
+    expect(a.visual.groups.map((g) => g.label)).toEqual(["אבי", "דנה", "בלי מרצה"]);
+    const why = answerOf(c2, DEC, { id: "cancels" });
+    expect(why.visual.groups.map((g) => g.label).sort()).toEqual(["הלקוח ביטל", "תקציב"].sort());
+  });
+
+  it("all lecturers are shown, not only the top 12", () => {
+    const lecturers = Array.from({ length: 15 }, (_, i) => ({ id: `L${i}`, full_name: `מרצה ${i}` }));
+    const data = { accounts: [{ id: "a1" }], checks: [], feedback: [], logs: [], lecturers,
+      opportunities: lecturers.map((l, i) => opp({ id: `o${i}`, sales_status: "approved", operational_status: "completed", confirmed_datetime: "2026-12-10T10:00", assigned_lecturer_id: l.id })) };
+    const a = answerOf(metricContext(applyFilters(data), lecturers), DEC, { id: "cancels", by: "lecturer" });
+    expect(a.visual.groups).toHaveLength(15);
   });
 
   it("an unknown 'show by' falls back to the question's default", () => {
