@@ -39,13 +39,19 @@ const FALLEN = [
 function fallenBranches({ group = "all", reason = "all", lecturerIds } = {}) {
   const g = CLOSE_GROUPS.find((x) => x.key === group);
   const notHeld = ["client_cancelled", "lecturer_cancelled"];
-  return FALLEN.flatMap(({ q, field }) => {
+  const branches = FALLEN.flatMap(({ q, field }) => {
     let allowed = null;
     if (g) allowed = field === "loss_reason" ? g.reasons : g.notHeld;
     if (reason !== "all") allowed = (allowed || (field === "loss_reason" ? LOSS_REASONS : notHeld)).filter((r) => r === reason);
     if (allowed && !allowed.length) return [];
     return [{ ...q, ...(allowed ? { [field]: { $in: allowed } } : {}), ...(lecturerIds?.length ? { assigned_lecturer_id: { $in: lecturerIds } } : {}) }];
   });
+  // ״לא התקיימה״ נשמרת היום עם סיבה מהרשימה המלאה (loss_reason) — גם לפיה מסננים.
+  if (g || reason !== "all") {
+    const allowed = (g ? g.reasons : LOSS_REASONS).filter((r) => reason === "all" || r === reason);
+    if (allowed.length) branches.push({ ...FALLEN[2].q, loss_reason: { $in: allowed }, ...(lecturerIds?.length ? { assigned_lecturer_id: { $in: lecturerIds } } : {}) });
+  }
+  return branches;
 }
 // באיזה שלב נפלה — נגזר מהנתונים הקיימים, בלי שדה נוסף.
 const fellAt = (o) => {
@@ -138,9 +144,9 @@ function lectureView(o, orgOf, returned) {
     actualAttendees: o.actual_attendees ?? null,
     closed: isClosedRecord(o),
     free: isFreeRecord(o),
-    reason: !fallen ? "" : o.operational_status === "not_held" ? labelOf("not_held_reason", o.not_held_reason) : labelOf("loss_reason", o.loss_reason),
+    reason: !fallen ? "" : o.loss_reason ? labelOf("loss_reason", o.loss_reason) : o.operational_status === "not_held" ? labelOf("not_held_reason", o.not_held_reason) : "",
     // המפתח של הסיבה — לסינון בלחיצה. ״אחר״ ובלי סיבה: אין לפי מה לסנן.
-    reasonKey: fallen ? [o.operational_status === "not_held" ? o.not_held_reason : o.loss_reason].find((r) => LOSS_REASONS.includes(r)) || "" : "",
+    reasonKey: fallen ? [o.loss_reason, o.operational_status === "not_held" ? o.not_held_reason : ""].find((r) => LOSS_REASONS.includes(r)) || "" : "",
     fellAt: fallen ? fellAt(o) : "",
     returnedAt: returned.get(o.id) || "",
     closeNote: fallen ? o.close_note || "" : "",

@@ -166,9 +166,9 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   });
 
   // ההרצאה לא התקיימה — הסיבה נשמרת והפנייה נסגרת (אפשר לפתוח מחדש). אותה פעולה כמו בלוח.
-  const markNotHeld = (reason) => run("not_held", async () => {
+  const markNotHeld = (reason, note) => run("not_held", async () => {
     if (dirty && !(await saveNow())) return { ok: false };
-    const res = await adminMarkNotHeld({ data: { id, reason } });
+    const res = await adminMarkNotHeld({ data: { id, reason, ...(note?.trim() ? { note: note.trim() } : {}) } });
     if (!res?.ok) {
       const error = firstError(res?.errors);
       toast.error("הסימון לא נשמר", { description: error });

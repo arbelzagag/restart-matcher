@@ -1,21 +1,17 @@
 import { useState } from "react";
 import { Loader2, CalendarClock } from "lucide-react";
 import { daysUntil } from "@/lib/next-action";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import CancelReasonPicker from "@/components/admin/CancelReasonPicker";
 
-const NOT_HELD = [
-  { key: "client_cancelled", label: "הלקוח ביטל" },
-  { key: "lecturer_cancelled", label: "המרצה ביטל" },
-  { key: "other", label: "אחר" },
-];
-
-// מיום ההרצאה (שלב 5 → 6): ״ההרצאה התקיימה?״ — התקיימה, עם מספר המשתתפים בפועל (חובה), או לא התקיימה, עם סיבה.
+// מיום ההרצאה (שלב 5 → 6): ״ההרצאה התקיימה?״ — התקיימה, עם מספר המשתתפים בפועל (חובה), או לא התקיימה,
+// עם סיבת ביטול מאותה רשימה כמו ״ביטול הרצאה״ (אם רק המרצה לא יכול — משבצים מרצה אחר, וההרצאה מתקיימת).
 // אותם כללים שהשרת אוכף; אין מעבר אוטומטי לשלב ״התקיימה״.
 export default function HeldStep({ hasLecturer, date, busy, onConfirm, onNotHeld }) {
   const [value, setValue] = useState("");
   const [asking, setAsking] = useState(false);
   // ברוב המקרים הלקוח הוא שמבטל — מסומן מראש, ואפשר לשנות.
   const [reason, setReason] = useState("client_cancelled");
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const info = !hasLecturer
     ? "לא שובץ מרצה להרצאה"
@@ -43,15 +39,9 @@ export default function HeldStep({ hasLecturer, date, busy, onConfirm, onNotHeld
 
   if (asking) {
     return (
-      <form onSubmit={(e) => run(e, () => onNotHeld(reason))} className="space-y-3">
+      <form onSubmit={(e) => run(e, () => onNotHeld(reason, note))} className="space-y-3">
         <h2 id="not-held-title" className="text-[17px] font-bold text-foreground">למה לא התקיימה?</h2>
-        <RadioGroup dir="rtl" value={reason} onValueChange={setReason} aria-labelledby="not-held-title" className="gap-1">
-          {NOT_HELD.map((r) => (
-            <label key={r.key} className="flex min-h-[34px] w-fit cursor-pointer items-center gap-2.5 text-[14.5px]">
-              <RadioGroupItem value={r.key} aria-label={r.label} /> {r.label}
-            </label>
-          ))}
-        </RadioGroup>
+        <CancelReasonPicker value={reason} onChange={setReason} note={note} onNote={setNote} />
         <p className="text-[13px] text-muted-foreground">הפנייה תיסגר. אפשר לפתוח אותה מחדש.</p>
         {alert}
         <div className="flex gap-2">

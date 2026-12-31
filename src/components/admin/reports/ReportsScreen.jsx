@@ -197,6 +197,36 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
         </div>
         <aside className={`${card} p-5`}>
           <h3 className="text-[16px] font-bold">{a.side.title}</h3>
+          {a.side.declined && (
+            a.side.declined.length ? (
+              <div className="mt-3 flex max-h-[420px] flex-col gap-2 overflow-y-auto pe-1">
+                {a.side.declined.map((L) => (
+                  <details key={L.lecturerId || "none"} className="rounded-xl border border-border">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[15px] font-bold">
+                      <span>{L.name}</span>
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] tabular-nums">{L.items.length === 1 ? "פעם אחת" : `${L.items.length} פעמים`}</span>
+                    </summary>
+                    <ul className="flex flex-col divide-y divide-border border-t border-border">
+                      {L.items.map((it) => (
+                        <li key={it.key}>
+                          <Link to="/inquiries/$id" params={{ id: it.oppId }} className="block px-3 py-2 hover:bg-muted/60 hover:text-primary">
+                            <span className="flex items-baseline justify-between gap-3 text-[14.5px] font-semibold">
+                              <span>{it.org || it.title || "פנייה"}</span>
+                              <span className="shrink-0 text-[12.5px] font-normal tabular-nums text-muted-foreground">{it.day ? String(it.day).split("-").reverse().join("/") : ""}</span>
+                            </span>
+                            <span className="mt-0.5 block text-[13px] text-muted-foreground">{[it.answer, it.reason && `סיבה: ${it.reason}`].filter(Boolean).join(" · ")}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-[14px] text-muted-foreground">{a.side.empty}</p>
+            )
+          )}
+          {a.side.declined && a.side.moreTitle && <h3 className="mt-5 text-[16px] font-bold">{a.side.moreTitle}</h3>}
           {a.side.cancelled ? (
             a.side.cancelled.length ? (
               <ul className="mt-3 flex max-h-[480px] flex-col divide-y divide-border overflow-y-auto pe-1">

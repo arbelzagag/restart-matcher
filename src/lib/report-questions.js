@@ -136,7 +136,12 @@ const lecturers = {
   noteMetrics: ["withdrawals"],
   side(ctx, period) {
     const row = (id, label) => { const m = measure(ctx, id, period); return { label, value: n(m.value), ids: m.ids }; };
-    return { title: "מה עוד קרה", rows: [row("asked", "בקשות שנשלחו"), row("altProposed", "הציעו מועד אחר"), row("withdrawals", "חזרו בהם")] };
+    // ליד כל מרצה: כמה פעמים סימן/ה ״לא יכול/ה״ (כולל מי שאמר/ה שיכול/ה וחזר/ה בו), ועל אילו פניות.
+    const declined = answerDrill(ctx, measure(ctx, "unavailable", period).events || [], ctx.accounts);
+    return {
+      title: "מי סימן לא יכול/ה", declined, empty: "אף מרצה לא סימן שלא יכול",
+      moreTitle: "מה עוד קרה", rows: [row("asked", "בקשות שנשלחו"), row("altProposed", "הציעו מועד אחר"), row("withdrawals", "חזרו בהם")],
+    };
   },
 };
 

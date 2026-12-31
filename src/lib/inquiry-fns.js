@@ -274,20 +274,26 @@ export const adminCancelLecture = createServerFn({ method: "POST" })
     return res.ok ? { ok: true } : res;
   });
 
-// מהלוח, אחרי מועד ההרצאה: ההרצאה לא התקיימה. אותם תנאים כמו ״התקיימה״ (הזמנה מתוכננת שמועדה הגיע),
-// והסיבה נשמרת בשדה משלה — הלקוח ביטל / המרצה ביטל / אחר. הפנייה נסגרת ויוצאת מהלוח.
+const notHeldSummary = (r) => (["client_cancelled", "lecturer_cancelled"].includes(r) ? r : "other");
+
+// מהלוח, אחרי מועד ההרצאה: ההרצאה לא התקיימה. אותם תנאים כמו ״התקיימה״ (הזמנה מתוכננת שמועדה הגיע).
+// הסיבה — מאותה רשימה כמו בביטול הרצאה (loss_reason). בשדה הישן not_held_reason נשמר הסיכום:
+// הלקוח ביטל / המרצה ביטל / אחר — כדי שמסכים ודוחות ישנים ימשיכו לעבוד. הפנייה נסגרת ויוצאת מהלוח.
 export const adminMarkNotHeld = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({
     id: z.string().min(1).max(64),
-    reason: z.enum(["client_cancelled", "lecturer_cancelled", "other"]),
+    reason: z.enum(LOSS_REASONS),
+    note: z.string().trim().max(CLOSE_NOTE_MAX).optional(),
   }))
   .handler(async ({ data, context }) => {
     const { service, save } = adminCtx(context);
     const opp = await service.entities.Opportunity.get(data.id);
     const error = heldErrorOf(opp, stageByStatus(stageOf(opp)).num, 0);
     if (error) return error;
-    const res = await save("Opportunity", opp.id, { operational_status: "not_held", not_held_reason: data.reason });
+    const patch = { operational_status: "not_held", loss_reason: data.reason, not_held_reason: notHeldSummary(data.reason) };
+    if (data.note) patch.close_note = data.note;
+    const res = await save("Opportunity", opp.id, patch);
     return res.ok ? { ok: true } : res;
   });
 
@@ -352,7 +358,7 @@ export const adminReopenInquiry = createServerFn({ method: "POST" })
     const opp = await service.entities.Opportunity.get(data.id).catch(() => null);
     if (!opp) return fail("הפנייה לא נמצאה");
     let patch;
-    if (opp.operational_status === "not_held") patch = { operational_status: "assigned", not_held_reason: null };
+    if (opp.operational_status === "not_held") patch = { operational_status: "assigned", not_held_reason: null, loss_reason: null };
     else if (opp.operational_status === "cancelled") patch = { operational_status: opp.assigned_lecturer_id ? "assigned" : "coordinating", loss_reason: null };
     else if (opp.sales_status === "did_not_happen") patch = { sales_status: opp.call_completed_at ? "in_review" : "new", loss_reason: null };
     else return fail("הפנייה לא סגורה — אין מה לפתוח מחדש");

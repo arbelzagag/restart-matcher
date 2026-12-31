@@ -11,6 +11,7 @@ import { ClientPaidButton } from "./ClientPaidButton";
 import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
+import CancelReasonSelect from "@/components/admin/CancelReasonSelect";
 
 const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
@@ -101,11 +102,6 @@ function ApprovedLine({ o, lecturerOf, onAssign, onOpen }) {
   );
 }
 
-const NOT_HELD = [
-  { key: "client_cancelled", label: "הלקוח ביטל" },
-  { key: "lecturer_cancelled", label: "המרצה ביטל" },
-  { key: "other", label: "אחר" },
-];
 
 // המועד עבר: שתי תוצאות בלבד. התקיימה — עם מספר משתתפים; לא התקיימה — עם סיבה קצרה.
 function HeldActions({ o }) {
@@ -113,6 +109,8 @@ function HeldActions({ o }) {
   const [count, setCount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // סיבת הביטול — אותה רשימה כמו ״ביטול הרצאה״. ברוב המקרים הלקוח ביטל, אז היא מסומנת מראש.
+  const [why, setWhy] = useState("client_cancelled");
   const n = Number(count);
   const valid = count !== "" && Number.isInteger(n) && n >= 0;
   const save = async (fn) => {
@@ -156,14 +154,13 @@ function HeldActions({ o }) {
       <BoardPopover
         title="למה לא התקיימה?"
         headClass="bg-secondary text-board-ink"
-        width="w-56"
+        width="w-64"
         trigger={<button type="button" className={PLAIN}>לא התקיימה</button>}
       >
-        {NOT_HELD.map((r) => (
-          <PopoverRow key={r.key} name={r.label}>
-            <button type="button" disabled={busy} onClick={() => save(() => markNotHeld(o, r.key))} className={r.key === "client_cancelled" ? PRIMARY : SECONDARY}>בחירה</button>
-          </PopoverRow>
-        ))}
+        <form className="space-y-2 p-3" onSubmit={(e) => { e.preventDefault(); if (why) save(() => markNotHeld(o, why)); }}>
+          <CancelReasonSelect value={why} onChange={setWhy} />
+          <button type="submit" disabled={!why || busy} className={`${PRIMARY} w-full`}>{busy ? "שומר…" : "שמירה"}</button>
+        </form>
         {error && <p role="alert" className="px-3 py-2 text-[12.5px] font-semibold text-signal-urgent">{error}</p>}
       </BoardPopover>
     </Row>
