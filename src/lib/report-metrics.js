@@ -282,7 +282,6 @@ export function reportNotes(ctx, metricIds, period, bys = []) {
     const est = all.filter((e) => e.feeEstimated).length;
     if (est) notes.push(`״מגיע למרצים״: ב־${est} מתוך ${all.length} הרצאות ניר לא קבע סכום למרצה, והסכום מחושב לפי מפתח התשלומים (הערכה).`);
   }
-  if (ids.includes("lost") && evs("lost").length) notes.push("״לא יצאו לפועל״: פנייה נספרת ביום העדכון האחרון שלה (הערכה), כי המערכת לא שומרת מתי הוחלט שהיא לא יוצאת לפועל.");
   if (ids.includes("closedPaid")) {
     const all = evs("closedPaid");
     const est = all.filter((e) => e.dayEstimated).length;

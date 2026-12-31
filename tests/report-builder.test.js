@@ -211,18 +211,20 @@ describe("estimates and late-starting data are said on the report", () => {
     const late = { unit: "custom", start: "2026-12-20", end: "2026-12-27" };
     expect(buildCustom(ctx(), late, { metrics: ["actions"], by: "actor" }).notes).toEqual([]);
   });
-  it("lost inquiries and completion day say their day is an estimate", () => {
+  it("inquiry reports carry no estimate notes; completion day still says it is estimated", () => {
     const c = ctx({ opportunities: [
       opp({ id: "l", sales_status: "did_not_happen", updated_date: "2026-12-09T08:00:00" }),
       held({ id: "p", confirmed_datetime: "2026-12-10T10:00", client_payment_status: "paid", updated_date: "2026-12-11T08:00:00" }),
     ] });
-    expect(buildCustom(c, DEC, { metrics: ["lost"], by: "time" }).notes[0]).toContain("יום העדכון האחרון");
+    expect(buildCustom(c, DEC, { metrics: ["lost"], by: "time" }).notes).toEqual([]);
+    expect(buildCustom(c, DEC, { metrics: ["newInquiries", "closed", "lost"], by: "source" }).notes).toEqual([]);
     expect(buildCustom(c, DEC, { metrics: ["closedPaid"], by: "time" }).notes[0]).toContain("ב־1 מתוך 1 פניות יום ההשלמה משוער");
   });
   it("the question screens carry the same notes", async () => {
     const { answerOf } = await import("@/lib/report-questions");
     const a = answerOf(ctx(), DEC, { id: "pay" });
     expect(a.notes.some((t) => t.startsWith("״מגיע למרצים״"))).toBe(true);
+    for (const by of ["stage", "time", "category", "source"]) expect(answerOf(ctx(), DEC, { id: "inquiries", by }).notes).toEqual([]);
     const d = answerOf(ctx(), DEC, { id: "dates" });
     expect(d.notes.join(" ")).toContain("19/12/2026");
   });
