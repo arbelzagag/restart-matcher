@@ -1,5 +1,20 @@
 // יצירת תיק פנייה ידני: לקוח ← איש קשר ← שיוך ← פנייה ← ערכים. הכל דרך שכבת השמירה הרגילה (adminSaveRecord).
 // לקוח פרטי: שם הלקוח = שם איש הקשר, ואיש הקשר נוצר ממנו אוטומטית. ארגון: שם הארגון + איש קשר נפרד.
+//
+// MERGE-NOTE(chen): לקרוא לפני מיזוג הבראנץ׳ b44/6b3386b46b908af465364895. למחוק את כל הערות MERGE-NOTE אחרי המיזוג.
+// מה קרה: שני הבראנצ׳ים תיקנו את אותה תקלה, בחירת לקוח קיים בפנייה חדשה, בדרכים שונות.
+// ההתנגשות: כאן הלוגיקה בתוך createInquiry, ואצל Chen בפונקציה chosenAccount().
+//   הבלוק ב-createInquiry יוצא בקונפליקט. chosenAccount() נכנסת בלי קונפליקט, גם כשלא צריך אותה.
+// איך לפתור: להשאיר את הצד שכאן (HEAD / הבראנץ׳ של ההרשאות) ולמחוק את chosenAccount().
+// אזהרה: לא לקחת רק את הצד של Chen בתוך הקונפליקט. המשתנה reused לא יוגדר, ופנייה של לקוח פרטי תקרוס.
+// הבדלי התנהגות (כאן / אצל Chen):
+//   1. לקוח פרטי הוא אותו אדם לפי: שם הלקוח או איש הקשר, בלי הבדל אותיות גדולות / שם הלקוח בלבד, זהה בדיוק.
+//   2. לקוח בלי סוג: נשמר הסוג / נשמרים הסוג, הטלפון והמייל.
+//   3. לקוח פרטי בלי איש קשר ראשי: שיוך קיים או איש קשר חדש / נשארים בלי איש קשר.
+//   4. פנייה של ארגון כשנבחר כרטיס פרטי: משתמשים בכרטיס / נוצר ארגון חדש.
+//   5. הכרטיס שנבחר לא נמצא: שגיאה / נוצר לקוח חדש.
+//   4 ו-5 מחמירים יותר אצל Chen. אם רוצים אותם, מוסיפים לקוד שכאן ולא מחליפים אותו.
+// package.json / package-lock.json: קונפליקט מעדכוני חבילות אוטומטיים, לא קשור לתיקונים. לקחת את הגרסה החדשה.
 import { base44 } from "@/api/base44Client";
 import { adminSaveRecord } from "@/lib/data-fns";
 import { toOpportunityData, formErrorsOf } from "@/lib/new-inquiry";
@@ -14,6 +29,7 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
   const individual = isIndividual(form);
   const phone = form.phone.trim() || undefined;
   const email = form.email?.trim() || undefined;
+  // MERGE-NOTE(chen): זה הצד שמשאירים בקונפליקט, ואת chosenAccount() מוחקים. ההסבר בראש הקובץ.
   let accountId = selectedAccountId && selectedAccountId !== "new" ? selectedAccountId : null;
   let contactId = individual ? null : selectedContactId === "new" ? null : selectedContactId || phoneMatch?.id || null;
   let isCurrent = false;

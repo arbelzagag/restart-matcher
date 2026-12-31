@@ -2,6 +2,9 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+// MERGE-NOTE(chen): במיזוג b44/6b3386b46b908af465364895 הקונפליקט בקובץ הזה הוא בשורות ה-import בלבד.
+// לקחת מ-Chen את BackButton, PageShell ו-CardSkeleton. לא להחזיר את useServerFn ואת בקשות הבנק
+// (adminLoadBankRequests, BankRequestStatusBadge): הם הוסרו במכוון ו-BankUpdateRequestSection.jsx נמחק.
 import { lecturerById } from "@/lib/live-data";
 import { LecturerNotes } from "@/components/admin/LecturerNotes";
 import { AdminLecturerHistory } from "@/components/admin/AdminLecturerHistory";
