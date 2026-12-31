@@ -12,9 +12,9 @@ export default function ClosedInquiryNotice({ opportunity }) {
     ? opportunity.lecturer ? "ההרצאה בוטלה" : "הפנייה בוטלה"
     : opportunity.opStatus === "not_held" ? "ההרצאה לא התקיימה" : "הפנייה נסגרה כהזדמנות עתידית";
   // הרצאה שלא התקיימה — הסיבה שניר בחר בלוח; ביטול — סיבת הביטול הקיימת.
-  const reason = opportunity.opStatus === "not_held"
-    ? opportunity.notHeldReason ? labelOf("not_held_reason", opportunity.notHeldReason) : ""
-    : opportunity.lossReason ? labelOf("loss_reason", opportunity.lossReason) : "";
+  // (״לא התקיימה״ ישנה — רק הסיכום: הלקוח ביטל / המרצה ביטל / אחר.)
+  const reason = opportunity.lossReason ? labelOf("loss_reason", opportunity.lossReason)
+    : opportunity.opStatus === "not_held" && opportunity.notHeldReason ? labelOf("not_held_reason", opportunity.notHeldReason) : "";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border/70 bg-card px-5 py-3">
       <span className="inline-flex items-center gap-1.5 text-[15px] font-bold text-foreground">

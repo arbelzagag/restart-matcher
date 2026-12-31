@@ -142,3 +142,14 @@ describe("report questions: reasons", () => {
     expect(a.visual.groups.map((g) => [g.label, g.total])).toEqual([["הלקוח ביקש", 1], ["לא צוין", 1]]);
   });
 });
+
+describe("lecturers who could not", () => {
+  it("each lecturer shows how many times they marked they could not, and on which inquiries", () => {
+    const a = answerOf(ctx(), DEC, { id: "lecturers" });
+    expect(a.side.title).toBe("מי סימן לא יכול/ה");
+    expect(a.side.declined).toHaveLength(1);
+    expect(a.side.declined[0]).toMatchObject({ lecturerId: "L2", name: "אבי" });
+    expect(a.side.declined[0].items.map((i) => i.oppId)).toEqual(["o1"]);
+    expect(a.side.rows.map((r) => r.label)).toEqual(["בקשות שנשלחו", "הציעו מועד אחר", "חזרו בהם"]);
+  });
+});

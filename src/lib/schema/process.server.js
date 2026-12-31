@@ -107,7 +107,7 @@ export const PROCESS = {
       err("operational_status", "אפשר להתקדם בסטטוס התפעולי רק אחרי שהמכירה אושרה");
 
     if (anyChanged(changed, ["loss_reason", "sales_status", "operational_status"]) && !isEmpty(rec.loss_reason) &&
-        rec.sales_status !== "did_not_happen" && rec.operational_status !== "cancelled")
+        rec.sales_status !== "did_not_happen" && !["cancelled", "not_held"].includes(rec.operational_status))
       err("loss_reason", "סיבת אי־קיום רק כשההזדמנות לא יצאה לפועל");
 
     if (anyChanged(changed, ["is_volunteer", "quoted_amount", "lecturer_fee"]) && rec.is_volunteer === true) {
