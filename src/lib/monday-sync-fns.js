@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, conflictOf } from "@/lib/monday/sync/config";
 import { openItemStore, storeOut } from "@/lib/monday/sync/items.server";
+import { assertRunning } from "@/lib/monday/sync/pause.server";
 import { columnSetup, planSync, syncBoard } from "@/lib/monday/sync/run.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
 
@@ -38,5 +39,7 @@ export const runMondaySync = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const started = Date.now();
     adminOnly(context);
-    return syncBoard(steadyService(context.getBase44().asServiceRole), data.board, { sig: data.sig || null, started });
+    const service = steadyService(context.getBase44().asServiceRole);
+    await assertRunning(service, data.board);
+    return syncBoard(service, data.board, { sig: data.sig || null, started });
   });

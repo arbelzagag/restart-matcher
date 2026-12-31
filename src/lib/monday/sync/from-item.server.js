@@ -10,6 +10,7 @@ import { readItem } from "@/lib/monday/shadow/engine";
 import { buildShadowReport, readLabels } from "@/lib/monday/shadow/reports.server";
 import { MONDAY_AUTO, MONDAY_CREATE_FROM_ITEM, MONDAY_SYNC_STATUS } from "@/lib/monday/sync/config";
 import { reserveItem } from "@/lib/monday/sync/claims.server";
+import { assertRunning } from "@/lib/monday/sync/pause.server";
 import { syncRecords, syncSetup } from "@/lib/monday/sync/run.server";
 
 const LABEL_TYPES = new Set(["status", "dropdown"]);
@@ -115,6 +116,11 @@ export async function claimItem(service, key, recordId, itemId, origin) {
   if (!ITEM_ID.test(id)) return { ok: false, error: "מזהה פריט לא תקין" };
   const base = linkBase(MONDAY_LINK, origin);
   if (!base) return { ok: false, error: "אין כתובת בסיס לקישור" };
+  try {
+    await assertRunning(service, key);
+  } catch (error) {
+    return { ok: false, error: errText(error) };
+  }
   // נרשם לפני הקישור: סנכרון מקביל של אותה פנייה (למשל משמירת הלקוח) לא ייצור פריט נוסף בזמן הזה.
   const hold = await reserveItem(service, key, recordId, id).catch(() => null);
   const refuse = async (error) => {

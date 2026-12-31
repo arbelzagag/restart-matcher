@@ -45,6 +45,8 @@ export function syncProblem({ links = [], run = null, now = new Date() } = {}) {
   const fromRun = new Set();
   if (run?.error) lines.push({ text: run.error, red: true });
   for (const b of run?.boards || []) {
+    // הבורד מושבת: לא נוסה כלום, ולכן השגיאה השמורה (links) עדיין העדכנית.
+    if (b.status === "paused") continue;
     fromRun.add(b.board);
     if (b.status === "failed") lines.push({ text: `${boardName(b.board)}: ${b.error || "הסנכרון נכשל"}`, red: true, board: b.board });
     for (const h of b.heldNotable || []) {

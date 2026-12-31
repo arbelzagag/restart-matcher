@@ -5,13 +5,18 @@
 //    הן מסונכרנות בשני הכיוונים, לפי אותם כללים של הכפתור (syncRecords). בורד עם יותר מדי שינויים — קריאת הבורד כולו (syncBoard).
 // 3. מה שנכתב ל-Base44 עובר בדחיפה לבורדים האחרים (כמו שמירה בממשק, בלי יצירת פריטים).
 // 4. רשת ביטחון: רשומות שנשמרו ב-Base44 מאז הריצה הקודמת מסונכרנות שוב לפי כללי השמירה (recentSaves).
+// 5. אחרי השבתה: בורדים שעוד מחכים להשלמה מקבלים סנכרון מלא (catch-up). בזמן השבתה — הכול מושבת: הריצה לא מתחילה;
+//    בורד אחד: הריצה מדלגת עליו.
 // פריט חדש או לא מקושר ב-Monday לא נוצר ב-Base44 (החלטה פתוחה) — רק נספר.
 // הסימן של הריצה: שורה ב-MondaySyncItem עם board_key "_tick" — מתי התחילה הריצה האחרונה, עד מתי נקרא היומן בהצלחה, ומה יצא.
 import { listChangedItems, listShadowItemsByIds } from "@/lib/monday/client.server";
 import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { WATCHED, runEvents } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_FEEDBACK, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
+import { runCatchUps } from "@/lib/monday/sync/catch-up.server";
 import { openItemStore } from "@/lib/monday/sync/items.server";
+import { MONDAY_PAUSE, PAUSE_UNKNOWN_TEXT, isBoardPaused } from "@/lib/monday/sync/pause";
+import { pauseState } from "@/lib/monday/sync/pause.server";
 import { syncBoard, syncRecords, syncSetup, syncUnlinkedItems } from "@/lib/monday/sync/run.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
 
@@ -175,6 +180,10 @@ export async function recentSaves(service, fromMs, toMs, config = MONDAY_TICK.sa
 export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK, auto = MONDAY_AUTO } = {}) {
   const service = steadyService(service0);
   if (!config.enabled) return { status: "off" };
+  // בהשבתה לא נוגעים בסימן של הריצה: אחרי ההפעלה היא ממשיכה מהזמן שבו נעצרה.
+  const pause = await pauseState(service);
+  if (!pause) return { status: "unavailable", problems: [PAUSE_UNKNOWN_TEXT] };
+  if (pause.scopes[MONDAY_PAUSE.all]?.on) return { status: "paused" };
   const E = service.entities[MONDAY_SYNC.itemEntity];
   const row = await tickRow(E);
   const state = readState(row);
@@ -193,7 +202,7 @@ export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK
   if (capped) from = now - config.maxWindowMs;
 
   const keys = auto.order.filter((k) => {
-    if (!config.boards[k]) return false;
+    if (!config.boards[k] || isBoardPaused(pause, k)) return false;
     try {
       syncSetup(k);
       return true;
@@ -278,9 +287,20 @@ export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK
     }
   }
 
+  // 5. השלמה אחרי השבתה, לבורדים שהדפדפן שהפעיל אותם לא סיים.
+  let catchUps = [];
+  try {
+    const done = await runCatchUps(service);
+    catchUps = done.steps;
+    if (done.error) problems.push(`השלמה אחרי השבתה: ${done.error}`);
+    for (const c of catchUps) if (c.error) problems.push(`השלמה אחרי השבתה, ${c.board}: ${c.error}`);
+  } catch (error) {
+    problems.push(`השלמה אחרי השבתה: ${errText(error)}`);
+  }
+
   const status = problems.length ? (advance ? "partial" : "failed") : "ok";
-  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, saves, boards: summary } };
+  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, saves, boards: summary, ...(catchUps.length && { catchUps }) } };
   const patch = { memory: JSON.stringify(next), last_error: problems.length ? problems.join(" · ").slice(0, 1000) : null, error_at: problems.length ? startedAt : null };
   if (markerId) await E.update(markerId, patch).catch(() => null);
-  return { status, from: iso(from), capped, events, propagated, saves, boards: summary, problems };
+  return { status, from: iso(from), capped, events, propagated, saves, boards: summary, catchUps, problems };
 }

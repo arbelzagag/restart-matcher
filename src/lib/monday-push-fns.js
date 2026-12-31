@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { assertRunning } from "@/lib/monday/sync/pause.server";
 import { getBoardsStructure, pushCreateItem, pushUpdateItem } from "@/lib/monday/client.server";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
 import { MONDAY_LINK } from "@/lib/monday/link/config";
@@ -107,6 +108,7 @@ export const applyMondayPush = createServerFn({ method: "POST" })
     const started = Date.now();
     adminOnly(context);
     const target = enabledTarget(data.board);
+    await assertRunning(context.getBase44().asServiceRole, data.board);
     const spec = SPECS[target.key];
     const base = linkBase(MONDAY_LINK, data.origin);
     if (!base) throw fail("כתובת הבסיס לקישור לא תקינה (רק https)", 400);

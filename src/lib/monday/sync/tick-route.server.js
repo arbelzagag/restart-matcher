@@ -18,7 +18,7 @@ export async function mondaySyncTick(request, context, config = MONDAY_TICK) {
     const boards = Object.fromEntries(
       Object.entries(res.boards || {}).map(([k, b]) => [k, { items: b.items, records: b.records, synced: b.synced, failed: b.failed, toBase44: b.toBase44, toMonday: b.toMonday, unlinked: b.unlinked, full: b.full, error: b.error ? true : undefined }]),
     );
-    return json({ ok: res.status === "ok" || res.status === "too_soon" || res.status === "off", status: res.status, events: res.events, propagated: res.propagated, boards });
+    return json({ ok: ["ok", "too_soon", "off", "paused"].includes(res.status), status: res.status, events: res.events, propagated: res.propagated, boards });
   } catch (error) {
     return json({ ok: false, status: "error", error: errText(error) }, 500);
   }

@@ -31,6 +31,7 @@ import { columnSettings } from "@/lib/monday/sync/columns.server";
 import { MONDAY_AUTO, MONDAY_SYNC, MONDAY_SYNC_STATUS, conflictOf, syncTarget, syncWritable } from "@/lib/monday/sync/config";
 import { openItemStore, saveItemError, saveItemMemory, storeOut } from "@/lib/monday/sync/items.server";
 import { claimCreates, waitForCreates } from "@/lib/monday/sync/claims.server";
+import { isPaused } from "@/lib/monday/sync/pause.server";
 import { feedbackExtras } from "@/lib/monday/sync/feedback-extras.server";
 import { GROUP_FIELD, STATUS_FIELD, copiesOf, unlinkedStatus, holdRejected, memoryFields, nextMemory, pullTargets, pushOnly, syncPlan } from "@/lib/monday/sync/plan";
 import { labelSets } from "@/lib/monday/shadow/values";
@@ -44,7 +45,7 @@ export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC
 const SYNC_EXTRAS = { feedback: feedbackExtras };
 // כשל כאן לא מבטל את הסנכרון של הפריט: השגיאה נרשמת לרשומה, מוצגת כמו כל בעיית סנכרון, ומנוסה שוב.
 async function runExtras(service, store, key, pairs) {
-  if (!SYNC_EXTRAS[key] || !store.ready || !pairs.length) return new Map();
+  if (!SYNC_EXTRAS[key] || !store.ready || !pairs.length || (await isPaused(service, key))) return new Map();
   const errors = await SYNC_EXTRAS[key](service, pairs).catch((error) => new Map(pairs.map((p) => [p.recordId, errText(error)])));
   if (!errors.size) return errors;
   const itemOf = new Map(pairs.map((p) => [p.recordId, p.itemId]));
@@ -114,9 +115,10 @@ async function statusSetup(t, items, ttlMs) {
 }
 
 // פריטים לא מקושרים (החלטה 18): רק "סטטוס סנכרון" נכתב, עד limit פריטים. כשל בפריט אחד לא עוצר את השאר.
-async function writeUnlinked(t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun) {
+async function writeUnlinked(service, t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun) {
   const out = [];
   for (const r of rows.slice(0, Math.max(0, limit))) {
+    if (await isPaused(service, t.key)) break;
     try {
       await pushStatusItem(t.push.boardId, r.itemId, r.status);
       out.push({ ...r, written: true });
@@ -130,12 +132,13 @@ async function writeUnlinked(t, rows, limit = MONDAY_SYNC_STATUS.unlinkedPerRun)
 // פעמון: פריטים לא מקושרים שהשתנו ב-Monday ← "סטטוס סנכרון" שלהם (ממתין להשלמת פרטים / לא מקושר). רק הפריטים האלה נקראים.
 export async function syncUnlinkedItems(service0, key, itemIds) {
   const service = steadyService(service0);
+  if (await isPaused(service, key)) return { results: [], waiting: 0, skipped: "paused" };
   const t = await columnSetup(service, key);
   const ids = [...new Set((itemIds || []).map(String))].filter((id) => /^\d{1,20}$/.test(id));
   if (!ids.length || !MONDAY_SYNC_STATUS.enabled || !t.push.statusColumn) return { results: [], waiting: 0 };
   const { unlinked, truncated } = await planSync(service, t, null, { itemIds: ids, ttlMs: MONDAY_AUTO.structureCacheMs, pull: false });
   if (truncated?.monday || truncated?.base44) return { results: [], waiting: 0, skipped: "truncated" };
-  return writeUnlinked(t, unlinked);
+  return writeUnlinked(service, t, unlinked);
 }
 
 // כפילות (החלטה 2): ניתוק ההעתקים — עמודת base44 מתרוקנת ו"סטטוס סנכרון" ← "לא מקושר" (אם התווית פעילה).
@@ -204,14 +207,17 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
   const writable = syncWritable(t.target);
   const results = [];
   let stopped = false;
+  let paused = false;
   let outOfTime = 0;
   for (const row of todo) {
     // conflicts: ערכים שנדרסו בגלל כלל ההתנגשות, עם מה שהיה בשני הצדדים.
     const conflicts = [...row.push, ...row.pull].filter((x) => x.conflict).map(({ field, label, monday, base44, conflict }) => ({ field, label, monday, base44, conflict }));
     // writes: מה נכתב ל-Base44 (ישות, מזהה, שדות, הרשומה אחרי) — כדי שהריצה המתוזמנת תעביר את זה לבורדים האחרים.
     const out = { key: row.key, itemId: row.itemId, recordId: row.recordId, name: row.name, pushed: [], pulled: [], skipped: [], conflicts, writes: [] };
-    if (stopped) {
-      results.push({ ...out, status: "not_attempted" });
+    // השבתה שנלחצה באמצע הריצה: עוצרים לפני השורה הבאה. ההפעלה מחדש משלימה את השאר.
+    paused ||= await isPaused(service, t.key);
+    if (stopped || paused) {
+      results.push({ ...out, status: "not_attempted", ...(paused && { reason: "paused" }) });
       continue;
     }
     if (results.length > 0 && Date.now() >= deadline) {
@@ -361,9 +367,10 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   const results = [];
   for (const row of rows) {
     const out = { recordId: row.recordId, name: row.name, itemId: null };
-    if (results.length > 0 && Date.now() >= deadline) {
+    const paused = await isPaused(service, t.key);
+    if (paused || (results.length > 0 && Date.now() >= deadline)) {
       await claim?.release(row.recordId);
-      results.push({ ...out, status: "not_attempted", reason: "time_budget" });
+      results.push({ ...out, status: "not_attempted", reason: paused ? "paused" : "time_budget" });
       continue;
     }
     try {
@@ -408,8 +415,10 @@ export async function rememberBoard(service0, key) {
 
 // ── סנכרון של בורד שלם: הכרטיס בעמוד הניהול והכפתור בראש המסך. ──
 // sig: חתימת התצוגה המקדימה (בכרטיס). אם התוכנית השתנתה — לא נכתב כלום. creates: גם יצירת פריטים לרשומות שאין להן.
-export async function syncBoard(service0, key, { sig = null, creates = false, origin = null, started = Date.now() } = {}) {
+// keepGoing: שורה שנכשלת לא עוצרת את השאר, והשגיאה נרשמת לרשומה (כמו בסנכרון של רשומה). להשלמה אחרי השבתה.
+export async function syncBoard(service0, key, { sig = null, creates = false, origin = null, started = Date.now(), keepGoing = false } = {}) {
   const service = steadyService(service0);
+  if (await isPaused(service, key)) return { paused: true, changed: false, held: [], written: 0, results: [], created: null, extraErrors: [], unlinked: { results: [], waiting: 0 } };
   const t = await columnSetup(service, key);
   const store = await openItemStore(service, key);
   const memory = store.memory;
@@ -423,11 +432,11 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
 
   const deadline = started + MONDAY_SYNC.timeBudgetMs;
   const planMs = Date.now() - started;
-  const { results, outOfTime } = await executeRows(service, t, plan.rows, ctx, { deadline });
+  const { results, outOfTime } = await executeRows(service, t, plan.rows, ctx, { deadline, stopOnError: !keepGoing });
   // פריטים לא מקושרים (החלטה 18): רק בריצה בלי תצוגה מקדימה, ורק כשנשאר זמן.
-  const unlinkedOut = !sig && unlinked.length && Date.now() < deadline ? await writeUnlinked(t, unlinked) : { results: [], waiting: sig ? 0 : unlinked.length };
+  const unlinkedOut = !sig && unlinked.length && Date.now() < deadline ? await writeUnlinked(service, t, unlinked) : { results: [], waiting: sig ? 0 : unlinked.length };
   let created = null;
-  if (creates && !results.some((r) => r.status === "failed")) {
+  if (creates && (keepGoing || !results.some((r) => r.status === "failed"))) {
     try {
       // רשומה שהייתה מקושרת (יש לה זיכרון) ואין לה עכשיו פריט — לא נוצרת מחדש.
       const linkedNow = new Set([...plan.states.values()].map((s) => s.recordId));
@@ -476,6 +485,13 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
   const extraErrors = saved.saved && !sig
     ? await runExtras(service, store, key, [...after.plan.states].filter(([, s]) => !bad.has(s.recordId)).map(([itemId, s]) => ({ recordId: s.recordId, itemId })))
     : new Map();
+  if (keepGoing && store.ready) {
+    const failed = [...results, ...(created?.results || [])].filter((r) => r.status === "failed");
+    if (failed.length) {
+      const fresh = await openItemStore(service, key, { recordIds: failed.map((r) => r.recordId) });
+      for (const r of failed) await saveItemError(service, fresh, { recordId: r.recordId, itemId: r.itemId, error: r.error });
+    }
+  }
   // finish היא פונקציה, והתוצאה עוברת לדפדפן.
   if (created) delete created.finish;
   const timing = { planMs, writeMs, totalMs: Date.now() - started };
@@ -521,6 +537,10 @@ async function syncElsewhere(service, key, ids, outcome, { pull, origin }) {
 // itemHints: Map(רשומה ← פריט) — פריטים שסנכרון אחר יצר זה עתה, כשהזיכרון שלהם עוד לא נשמר.
 export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null, fill = false } = {}) {
   const service = steadyService(service0);
+  if (await isPaused(service, key)) {
+    const all = [...new Set((recordIds || []).map(String).filter(Boolean))];
+    return { board: key, paused: true, records: all.map((id) => ({ recordId: id, status: "paused", itemId: null, pushed: [], pulled: [], held: [] })) };
+  }
   // קריאות Base44 של הריצה הזו: משותפות לקריאה הצרה, לקריאת הבורד כולו ולאימות (כשלא נמשך כלום ל-Base44).
   const reads = cache || new Map();
   const t = await columnSetup(service, key, { fill });

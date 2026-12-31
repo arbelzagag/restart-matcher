@@ -1,7 +1,7 @@
-// ── פריטים חדשים מ-Monday (שלב 2, החלטה 18). למנהל בלבד. ──
+// ── פריטים חדשים מ-Monday (שלב 2, החלטה 18), במסך "מצב ובעיות" (/settings/monday). למנהל בלבד. ──
 // פריטים בבורד המכירות שלא מקושרים לפנייה. פנייה לא נפתחת מהם לבד: "צור באפליקציה" פותח את הטופס "פנייה חדשה" מלא מהפריט,
 // ובשמירה הפריט מקושר לפנייה. פריט שחסר בו פרט חובה ("ממתין להשלמת פרטים") — משלימים אותו קודם ב-Monday.
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, ExternalLink, FilePlus, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,9 +17,10 @@ function Tag({ children, tone = "muted" }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${tones[tone]}`}>{children}</span>;
 }
 
-function ItemRow({ row, boardId }) {
+function ItemRow({ row, boardId, paused }) {
   const waiting = row.missing.length > 0;
   const matched = row.matchesRecord && row.matchesRecord !== "ambiguous";
+  const blocked = waiting || matched || paused;
   return (
     <li className="space-y-1.5 rounded-lg border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -36,8 +37,8 @@ function ItemRow({ row, boardId }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button asChild size="sm" disabled={waiting || matched}>
-          {waiting || matched ? (
+        <Button asChild size="sm" disabled={blocked}>
+          {blocked ? (
             <span aria-disabled="true" className="pointer-events-none opacity-50">
               <FilePlus className="size-4" aria-hidden />
               צור באפליקציה
@@ -60,45 +61,53 @@ function ItemRow({ row, boardId }) {
   );
 }
 
-export function MondayFromItemsCard() {
-  const [state, setState] = useState({ loading: false, error: null, data: null });
-  const load = async () => {
+// paused: בורד המכירות מושבת — אפשר לראות את הרשימה, ואי אפשר לפתוח פנייה (הפריט לא היה מתקשר אליה).
+export function MondayFromItemsCard({ paused = false }) {
+  const [state, setState] = useState({ loading: true, error: null, data: null });
+  const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       setState({ loading: false, error: null, data: await mondayUnlinkedItems({ data: { board: BOARD } }) });
     } catch (error) {
       setState((s) => ({ ...s, loading: false, error: errorText(error) }));
     }
-  };
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
   const { data } = state;
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-3 p-4">
-      <header className="space-y-1">
-        <h2 className="text-lg font-semibold">פריטים חדשים מ-Monday (מכירות)</h2>
-        <p className="text-sm text-muted-foreground">
-          פריטים בבורד המכירות שלא מקושרים לפנייה. פנייה לא נפתחת מהם לבד: "צור באפליקציה" פותח את הטופס "פנייה חדשה" מלא מהפריט, ובשמירה
-          הפריט מקושר לפנייה החדשה, בלי פריט נוסף. פריט שחסר בו טלפון מסומן ב-Monday "{MONDAY_SYNC_STATUS.labels.waiting}", ומשלימים אותו שם.
-        </p>
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="text-[18px] font-bold text-foreground">פריטים חדשים מ-Monday{data?.total ? ` (${data.total})` : ""}</h2>
+          <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+            פריטים בבורד המכירות שלא מקושרים לפנייה. "צור באפליקציה" פותח את הטופס "פנייה חדשה" מלא מהפריט, ובשמירה הם מתקשרים.
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={load} disabled={state.loading}>
+          {state.loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}
+          {state.loading ? "קורא מ-Monday…" : "רענון הרשימה"}
+        </Button>
       </header>
-      <Button type="button" variant="outline" size="sm" onClick={load} disabled={state.loading}>
-        {state.loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
-        {data ? "רענון" : "טעינת הרשימה"}
-      </Button>
       {state.error && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {state.error}
         </p>
       )}
+      {paused && data?.total > 0 && <p className="text-[13.5px] text-amber-800">הסנכרון של המכירות מושבת, ולכן אי אפשר לפתוח פנייה מפריט עד ההפעלה מחדש.</p>}
       {data && (
         <>
-          <p className="text-sm text-muted-foreground">
-            {data.total === 0 ? "אין פריטים לא מקושרים." : `${data.total} פריטים לא מקושרים${data.total > data.items.length ? ` (מוצגים ${data.items.length})` : ""}.`}
-            {data.truncated && " הקריאה נעצרה במגבלה, ולכן הרשימה חלקית."}
-          </p>
+          {(data.total === 0 || data.truncated || data.total > data.items.length) && (
+            <p className="text-[13.5px] text-muted-foreground">
+              {data.total === 0 ? "אין פריטים לא מקושרים." : data.total > data.items.length ? `מוצגים ${data.items.length} הראשונים.` : ""}
+              {data.truncated && " הקריאה נעצרה במגבלה, ולכן הרשימה חלקית."}
+            </p>
+          )}
           <ul className="space-y-2">
             {data.items.map((row) => (
-              <ItemRow key={row.itemId} row={row} boardId={data.boardId} />
+              <ItemRow key={row.itemId} row={row} boardId={data.boardId} paused={paused} />
             ))}
           </ul>
         </>

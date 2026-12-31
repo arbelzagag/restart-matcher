@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { assertRunning } from "@/lib/monday/sync/pause.server";
 import { writeLinkColumn } from "@/lib/monday/client.server";
 import { MONDAY_LINK, linkTarget } from "@/lib/monday/link/config";
 import { linkBase, linkValue } from "@/lib/monday/link/plan";
@@ -105,6 +106,7 @@ export const applyMondayPull = createServerFn({ method: "POST" })
     const started = Date.now();
     adminOnly(context);
     const target = enabledTarget(data.board);
+    await assertRunning(context.getBase44().asServiceRole, data.board);
     const writable = pullWritable(target);
     const link = linkTarget(target.key);
     const base = linkBase(MONDAY_LINK, data.origin);

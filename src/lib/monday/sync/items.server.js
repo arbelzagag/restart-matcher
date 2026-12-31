@@ -193,6 +193,13 @@ export async function saveItemError(service, store, { recordId, itemId = null, e
   }
 }
 
+// השגיאה של רשומה יורדת בלי סנכרון (הרשומה נמחקה ב-Base44). הזיכרון של הזוג לא משתנה.
+export async function clearItemError(service, boardKey, recordId, config = MONDAY_SYNC) {
+  const E = service.entities[config.itemEntity];
+  const rows = rowsOf(await E.filter({ board_key: boardKey, record_id: String(recordId) }, { limit: 50 }));
+  for (const row of rows) if (row.last_error) await E.update(row.id, { last_error: null, error_at: null });
+}
+
 // שגיאות פתוחות, לתצוגה ליד הכפתור: לכל בורד — כמה, והאחרונות.
 export async function openErrors(service, boardKeys, config = MONDAY_SYNC) {
   const out = {};

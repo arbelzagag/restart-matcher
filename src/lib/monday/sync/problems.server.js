@@ -1,4 +1,4 @@
-// ── בעיות הסנכרון הפתוחות, ברשימה אחת (30.12): לפאנל עתידי ולפעמון. קריאה בלבד. ──
+// ── בעיות הסנכרון הפתוחות, ברשימה אחת (30.12): למסך "מצב ובעיות" (/settings/monday), ובהמשך לפעמון. קריאה בלבד. ──
 // המקור: השגיאות שכבר נשמרות בזיכרון הסנכרון (MondaySyncItem) — אותן שגיאות של התגית "בעיה בסנכרון" — והריצה המתוזמנת.
 // בעיה נעלמת מהרשימה לבד, כשהסנכרון הבא של הרשומה מצליח.
 import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
@@ -41,6 +41,8 @@ async function boardProblems(service, key, max) {
       recordId: id,
       name: nameOf(record),
       inquiryNumber: record?.inquiry_number ?? null,
+      // הרשומה נמחקה ב-Base44: "לנסות שוב" מוריד את הבעיה.
+      deleted: !record,
       path: record ? `/${target.route}/${id}` : null,
       itemUrl: r.item_id ? mondayItemUrl(target.boardId, String(r.item_id)) : null,
       text: String(r.last_error).slice(0, 300),

@@ -4,6 +4,7 @@
 // רק כשיש בעיה, ו"סנכרון עכשיו" בתוכה (useMondayRecordSync, עם אותן שורות תוצאה).
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CircleCheck, Clock, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mondaySyncErrors, syncBoardWithMonday } from "@/lib/monday-auto-fns";
@@ -20,10 +21,12 @@ const STATUS = {
   not_on_board: "לא שייך לבורד",
   not_created: "אין פריט",
   failed: "נכשל",
+  paused: "הסנכרון מושבת",
   not_attempted: "לא הספיק",
 };
 
 function boardLine(r) {
+  if (r.paused) return `${BOARD_NAMES[r.board]}: הסנכרון מושבת`;
   if (r.changed) return `${BOARD_NAMES[r.board]}: הנתונים השתנו בזמן הקריאה — לחצו שוב`;
   const parts = [];
   if (r.toMonday) parts.push(`${r.toMonday} שדות ל-Monday`);
@@ -132,9 +135,9 @@ function ListSyncBar({ keys }) {
   return (
     <div className="flex flex-col gap-1 px-4 pt-3 sm:px-6" dir="rtl">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={run} disabled={Boolean(busy)} className="gap-1.5">
+        <Button variant="outline" size="sm" onClick={run} disabled={Boolean(busy) || Boolean(errors?._paused)} className="gap-1.5">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          {busy ? `מסנכרן ${busy}…` : "סנכרון עם Monday"}
+          {busy ? `מסנכרן ${busy}…` : errors?._paused ? "הסנכרון מושבת" : "סנכרון עם Monday"}
         </Button>
         {openCount > 0 && (
           <button type="button" onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-xs text-amber-800 hover:underline">
@@ -142,6 +145,7 @@ function ListSyncBar({ keys }) {
             {openCount === 1 ? "רשומה אחת לא סונכרנה" : `${openCount} רשומות לא סונכרנו`}
           </button>
         )}
+        <Link to="/settings/monday" className="text-xs text-primary hover:underline">מצב ובעיות</Link>
         {lines.length > 0 && !busy && !failed && <CircleCheck className="h-4 w-4 text-emerald-600" aria-hidden />}
         {tick && (
           <span className={`inline-flex items-center gap-1 text-xs ${tick.warn ? "text-amber-800" : "text-muted-foreground"}`}>

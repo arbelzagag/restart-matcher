@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, History, Loader2, Lock, TriangleAlert } from "lucide-react";
+import { ChevronDown, History, Loader2, Lock, TriangleAlert } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import MondayPageHeader from "@/components/admin/settings/MondayPageHeader";
 import { saveMondayColumn } from "@/lib/monday-columns-fns";
 import { errorText } from "@/lib/monday/ui-errors";
 
@@ -83,16 +83,9 @@ export default function MondayColumnsPage({ initial }) {
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-6 px-5 py-8 md:px-8">
-      <div>
-        <Link to="/monday-shadow" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-          <ChevronRight className="size-4" aria-hidden />
-          עמוד Monday
-        </Link>
-        <h1 className="mt-2 text-[28px] font-bold text-foreground">סנכרון עם Monday</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground">
-          Base44 קובע בכל העמודות. כאן אפשר לפתוח עמודות מסוימות גם לעריכה ב-Monday. אם אותו שדה השתנה בשני הצדדים, Base44 קובע.
-        </p>
-      </div>
+      <MondayPageHeader active="columns">
+        Base44 קובע בכל העמודות. כאן אפשר לפתוח עמודות מסוימות גם לעריכה ב-Monday. אם אותו שדה השתנה בשני הצדדים, Base44 קובע.
+      </MondayPageHeader>
       {!data.ok ? (
         <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-[14px] text-destructive">
           <TriangleAlert className="size-4 shrink-0" aria-hidden />

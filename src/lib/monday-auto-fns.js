@@ -7,8 +7,10 @@ import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS, SYNC_RECORD_BOARDS as RECORD_BOARDS, SYNC_RECORD_RELATED } from "@/lib/monday/sync/config";
 import { propagateWrites } from "@/lib/monday/sync/auto.server";
 import { afterRecordIds, relatedRecordIds } from "@/lib/monday/sync/related.server";
-import { openErrors } from "@/lib/monday/sync/items.server";
-import { listSyncProblems } from "@/lib/monday/sync/problems.server";
+import { clearItemError, openErrors } from "@/lib/monday/sync/items.server";
+import { assertRunning, isPaused, pauseState } from "@/lib/monday/sync/pause.server";
+import { PAUSED_TEXT, isBoardPaused } from "@/lib/monday/sync/pause";
+import { pushTarget } from "@/lib/monday/push/config";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 import { mondayLinks } from "@/lib/monday/open.server";
@@ -39,6 +41,8 @@ function boardSummary(key, res) {
     board: key,
     name: res.board?.name || key,
     changed: Boolean(res.changed),
+    // הבורד מושבת (sync/pause): שום דבר לא נקרא ולא נכתב.
+    paused: Boolean(res.paused),
     toMonday: results.reduce((n, r) => n + (r.pushed?.length || 0), 0),
     toBase44: results.reduce((n, r) => n + (r.pulled?.length || 0), 0),
     rows: results.filter((r) => r.status === "written").length,
@@ -62,7 +66,7 @@ function boardSummary(key, res) {
 }
 
 // כמה רשומות באותו בורד (למשל כל אנשי הקשר של לקוח) ← שורה אחת: הסטטוס החשוב ביותר, וכל מה שעבר.
-const STATUS_ORDER = ["failed", "not_attempted", "created", "synced", "not_created", "not_on_board", "unchanged"];
+const STATUS_ORDER = ["failed", "paused", "not_attempted", "created", "synced", "not_created", "not_on_board", "unchanged"];
 function recordsSummary(key, list = []) {
   // extraError: הפריט סונכרן, אבל מה שנוסף עליו (קבצים ועדכון של משוב) לא הושלם.
   const records = list.map((r) => (r.extraError ? { ...r, status: "failed", error: r.extraError } : r));
@@ -135,14 +139,29 @@ export const mondaySyncErrors = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const service = adminService(context);
     // _tick: מצב הריצה המתוזמנת האחרונה (מתי, ואם נכשלה — למה).
-    const [errors, tick] = await Promise.all([openErrors(service, data.boards), tickStatus(service).catch(() => null)]);
-    return { ...errors, _tick: tick };
+    // _paused: כל הבורדים שבמסך מושבתים.
+    const [errors, tick, pause] = await Promise.all([openErrors(service, data.boards), tickStatus(service).catch(() => null), pauseState(service)]);
+    return { ...errors, _tick: tick, _paused: Boolean(pause && data.boards.every((k) => isBoardPaused(pause, k))) };
   });
 
-// כל בעיות הסנכרון הפתוחות, בכל הבורדים (לפאנל עתידי). למנהל בלבד, קריאה בלבד.
-export const mondaySyncProblems = createServerFn({ method: "POST" })
+// "לנסות שוב" במסך "מצב ובעיות": סנכרון של הרשומה בבורד שבו הבעיה, בשני הכיוונים. למנהל בלבד.
+// הרשומה כבר לא קיימת ב-Base44 (נמחקה): אין מה לסנכרן, והשגיאה יורדת.
+export const retryMondayProblem = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .handler(async ({ context }) => listSyncProblems(adminService(context)));
+  .validator(z.object({ board: z.enum(SYNC_BOARD_KEYS), recordId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), origin: z.string().max(200) }))
+  .handler(async ({ context, data }) => {
+    const service = adminService(context);
+    await assertRunning(service, data.board);
+    const E = service.entities[pushTarget(data.board).entity];
+    const found = await E.filter({ id: { $in: [data.recordId] } }, { limit: 1 });
+    if (!(Array.isArray(found) ? found : found?.items || []).length) {
+      await clearItemError(service, data.board, data.recordId);
+      return { board: data.board, status: "record_deleted", error: null };
+    }
+    const res = await syncRecords(service, data.board, [data.recordId], { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
+    const propagation = await propagateWrites(service, res.records.flatMap((r) => r.writes || []));
+    return { ...recordsSummary(data.board, res.records), propagation };
+  });
 
 // "פתיחה ב-Monday" בתפריט של עמוד רשומה: קישור לפריט בכל בורד (או ריק, אם הרשומה לא מקושרת). למנהל בלבד.
 export const mondayRecordLinks = createServerFn({ method: "POST" })
@@ -176,6 +195,8 @@ export const adminCreateFromMondayItem = createServerFn({ method: "POST" })
   .validator(z.object({ board: FromBoard, itemId: ItemId, origin: z.string().max(200), data: z.record(z.string(), z.any()) }))
   .handler(async ({ context, data }) => {
     const service = adminService(context);
+    // בהשבתה הפריט לא היה מתקשר לפנייה, ובהפעלה מחדש היה נוצר לה פריט נוסף. לכן לא נשמר כלום.
+    if (await isPaused(service, data.board)) return { ok: false, errors: { _form: `${PAUSED_TEXT}, ולכן אי אפשר לפתוח פנייה מפריט. אפשר לנסות שוב אחרי ההפעלה מחדש` } };
     const hold = [];
     const res = await saveRecord({ service, entity: "Opportunity", data: data.data, mode: "app", actor: { userId: context.user.id, isAdmin: true }, mondayHold: hold });
     let monday = null;

@@ -8,6 +8,8 @@ import { propagateWrites } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_EVENTS, MONDAY_SYNC_STATUS, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { holdText } from "@/lib/monday/sync/hold-text";
 import { openItemStore } from "@/lib/monday/sync/items.server";
+import { isBoardPaused } from "@/lib/monday/sync/pause";
+import { pauseState } from "@/lib/monday/sync/pause.server";
 import { GROUP_FIELD } from "@/lib/monday/sync/plan";
 import { syncSetup } from "@/lib/monday/sync/run.server";
 import { syncChangedItems } from "@/lib/monday/sync/tick.server";
@@ -134,10 +136,13 @@ export async function actOnEvents(service, list, { config = MONDAY_EVENTS, order
     summary.skipped[reason] = (summary.skipped[reason] || 0) + 1;
   };
   const boards = eventBoards(config, order);
+  // השבתה: ההתראה כבר ביומן, ואין סנכרון. מצב שלא נקרא — ממשיכים, והסנכרון עצמו נעצר ורושם את הסיבה.
+  const pause = list.length ? await pauseState(service) : null;
   const candidates = [];
   list.forEach((ev, i) => {
     const d = eventDecision(ev?.facts, { boards, config });
-    if (d.act) candidates.push({ i, key: d.key, facts: ev.facts });
+    if (d.act && pause && isBoardPaused(pause, d.key)) skip(i, "paused");
+    else if (d.act) candidates.push({ i, key: d.key, facts: ev.facts });
     else skip(i, d.reason);
   });
 

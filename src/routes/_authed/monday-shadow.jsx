@@ -7,7 +7,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { DeleteCheckCard } from "@/components/admin/DeleteCheckCard";
-import { MondayFromItemsCard } from "@/components/admin/MondayFromItemsCard";
 import { MondayLinkCard } from "@/components/admin/MondayLinkCard";
 import { MondayPullCard } from "@/components/admin/MondayPullCard";
 import { MondayPushCard } from "@/components/admin/MondayPushCard";
@@ -29,14 +28,13 @@ function MondayShadowPage() {
       <div className="mx-auto w-full max-w-3xl px-4 pt-4">
         <Link to="/settings/monday" className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary">
           <div>
-            <h2 className="text-[18px] font-bold text-foreground">ניהול עמודות הסנכרון</h2>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">אילו עמודות אפשר לערוך גם ב-Monday, ומי שינה את ההגדרות.</p>
+            <h2 className="text-[18px] font-bold text-foreground">סנכרון עם Monday</h2>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground">מצב ובעיות, השבתה, פריטים חדשים מ-Monday, ואילו עמודות אפשר לערוך גם שם.</p>
           </div>
           <ChevronLeft className="h-5 w-5 shrink-0 text-primary" aria-hidden />
         </Link>
       </div>
       <MondayShadowView />
-      <MondayFromItemsCard />
       <MondayLinkCard />
       <MondayPushCard />
       <MondayPullCard />

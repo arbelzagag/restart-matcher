@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authed/inquiries/from-monday/$itemId")({
 
 function Back() {
   return (
-    <Link to="/monday-shadow" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+    <Link to="/settings/monday" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
       <ArrowRight className="size-4" aria-hidden />
       לרשימת הפריטים החדשים
     </Link>
