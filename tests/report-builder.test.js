@@ -248,7 +248,16 @@ describe("how many lecturers joined", () => {
     expect(a.side.title).toBe("המרצים שהצטרפו");
     expect(a.side.rows.map((r) => [r.label, r.value])).toEqual([["אבי", "בקליטה"], ["גיל", "בקליטה"], ["דנה", "פעיל"]]);
     expect(a.side.rows[0].lecturerId).toBe("L2");
+    expect(a.side.groups.map((g) => [g.label, g.rows.map((r) => r.label)])).toEqual([["בקליטה", ["אבי", "גיל"]], ["פעיל", ["דנה"]]]);
     expect(a.notes).toEqual([]);
+  });
+  it("a bar opens the lecturers behind it, by stage", async () => {
+    const { answerOf, peopleDrill } = await import("@/lib/report-questions");
+    const a = answerOf(c(), DEC, { id: "joined" });
+    expect(a.noDrill).toBe(false);
+    const part = a.visual.groups.find((g) => g.label === "בקליטה").parts[0];
+    expect(part.answers.kind).toBe("people");
+    expect(peopleDrill(c(), part.answers.events).map((g) => [g.label, g.rows.map((r) => r.label)])).toEqual([["בקליטה", ["אבי", "גיל"]]]);
   });
   it("cancellations headline says the number once", async () => {
     const { answerOf } = await import("@/lib/report-questions");
@@ -268,9 +277,22 @@ describe("answers list opens by lecturer", () => {
     const c = ctx({ checks });
     const a = answerOf(c, DEC, { id: "lecturers", by: "time" });
     const part = a.visual.groups.flatMap((g) => g.parts).find((p) => p.label === "לא יכלו" && p.value);
-    expect(part.answers).toHaveLength(3);
-    const d = answerDrill(c, part.answers, c.accounts);
+    expect(part.answers.events).toHaveLength(3);
+    expect(part.answers.kind).toBe("answers");
+    const d = answerDrill(c, part.answers.events, c.accounts);
     expect(d.map((L) => [L.name, L.items.length])).toEqual([["דנה", 2], ["אבי", 1]]);
     expect(d[0].items.map((i) => i.reason).sort()).toEqual(["לא צוין", "רחוק מדי"].sort());
+  });
+});
+
+describe("builder: lecturers joined bars open the lecturers", () => {
+  it("every bar carries the lecturers behind it", () => {
+    const lecturers = [{ id: "L1", full_name: "אבי", lecturer_stage: "active", created_date: "2026-12-03" }, { id: "L2", full_name: "דנה", lecturer_stage: "onboarding", created_date: "2026-12-10" }];
+    const ctx = metricContext(applyFilters({ accounts: [], opportunities: [], checks: [], feedback: [], logs: [], lecturers }), lecturers);
+    const r = buildCustom(ctx, DEC, { metrics: ["lecturersJoined"], by: "time", kind: "bars" });
+    const parts = r.visual.groups.flatMap((g) => g.parts).filter((p) => p.value > 0);
+    expect(parts.length).toBeGreaterThan(0);
+    for (const p of parts) expect(p.answers.kind).toBe("people");
+    expect(parts.flatMap((p) => p.answers.events.map((e) => e.lecturerId)).sort()).toEqual(["L1", "L2"]);
   });
 });
