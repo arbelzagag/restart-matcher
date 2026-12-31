@@ -43,12 +43,13 @@ function grouped(ctx, period, series, by, { grain, yearStart, money, all = false
   return [...groups.values()]
     .map((r) => ({ ...r, total: r.parts.reduce((t, p) => t + p.value, 0) }))
     .sort((a, b) => (a.key === "") - (b.key === "") || b.total - a.total || a.label.localeCompare(b.label, "he"))
-    .slice(0, all ? Infinity : 12);
+    .slice(0, all || by === "lecturer" ? Infinity : 12);
 }
 
 const withTotals = (groups) => groups.map((g) => ({ ...g, total: g.parts.reduce((t, p) => t + p.value, 0), ids: [...new Set(g.parts.flatMap((p) => p.ids))] }));
 
-const sideFrom = (m, { money } = {}) => m.groups.slice(0, 6).map((g) => ({ label: g.label, value: money ? formatMoney(g.sum) : n(g.value), ids: g.ids }));
+// כל הערכים שיש להם לפחות מקרה אחד, מהנפוץ לנדיר (״לא צוין״ בסוף).
+const sideFrom = (m, { money } = {}) => m.groups.filter((g) => g.value > 0).map((g) => ({ label: g.label, value: money ? formatMoney(g.sum) : n(g.value), ids: g.ids }));
 
 // ---------- השאלות ----------
 
@@ -71,7 +72,7 @@ const lectures = {
   },
   series: [{ metric: "held", label: "התקיימו", color: COLORS.done }, { metric: "cancelled", label: "בוטלו או לא התקיימו", color: COLORS.bad }],
   side(ctx, period) {
-    return { title: "מי ביטל", rows: sideFrom(measure(ctx, "cancelled", period, { breakdown: "cancelReason" })), empty: "אף הרצאה לא בוטלה" };
+    return { title: "למה בוטלו", rows: sideFrom(measure(ctx, "cancelled", period, { breakdown: "cancelWhy" })), empty: "אף הרצאה לא בוטלה" };
   },
 };
 
@@ -258,7 +259,7 @@ const feedback = {
   title: "כמה משובים מולאו?",
   bys: ["time", "lecturer", "category"],
   kinds: ["columns", "rows"],
-  info: "משובים שנשלחו ללקוחות אחרי ההרצאה, וכמה מהם מולאו. מספר המשתתפים נשמר מ־27/12/2026.",
+  info: "משובים שנשלחו ללקוחות אחרי ההרצאה, וכמה מהם מולאו. משתתפים: המספר שניר מילא כשסימן ״התקיימה״, ואם חסר — מטופס המשוב.",
   answer(ctx, period) {
     const sent = measure(ctx, "feedbackSent", period).value;
     const filled = measure(ctx, "feedbackFilled", period).value;
@@ -266,9 +267,30 @@ const feedback = {
   },
   series: [{ metric: "feedbackFilled", label: "מולאו", color: COLORS.done }, { metric: "feedbackSent", label: "נשלחו", color: COLORS.light }],
   side(ctx, period) {
-    const f = measure(ctx, "feedbackFilled", period);
-    const withA = f.events.filter((e) => e.hasAttendees).length;
-    return { title: "משתתפים", rows: [{ label: "סה״כ משתתפים", value: n(f.sum), ids: f.ids }, { label: "ממוצע בהרצאה", value: withA ? n(Math.round(f.sum / withA)) : "—", ids: f.ids }] };
+    const a = measure(ctx, "attendees", period);
+    const withA = a.events.filter((e) => e.hasAttendees).length;
+    // הרצאות שהתקיימו בתקופה ואין להן משוב שמולא — כדי לראות ממי עוד לא התקבל.
+    const fb = new Map();
+    for (const f of ctx.fd.feedback) {
+      const cur = fb.get(f.opportunity_id) || {};
+      fb.set(f.opportunity_id, { sent: cur.sent || !!(f.sent_at || f.submitted_at), filled: cur.filled || !!f.submitted_at });
+    }
+    const missing = measure(ctx, "held", period).events
+      .filter((e) => !fb.get(e.oppId)?.filled)
+      .map((e) => {
+        const o = ctx.oppById.get(e.oppId) || {};
+        return {
+          key: e.oppId, oppId: e.oppId, day: lectureDayOf(o) || e.day,
+          label: ctx.accounts.get(o.account_id)?.account_name || o.opportunity_title || "פנייה",
+          lecturer: ctx.lecturerName.get(o.assigned_lecturer_id) || "בלי מרצה",
+          reason: fb.get(e.oppId)?.sent ? "נשלח, עוד לא מולא" : "לא נשלח משוב",
+        };
+      })
+      .sort((x, y) => String(y.day).localeCompare(String(x.day)));
+    return {
+      title: "משתתפים", rows: [{ label: "סה״כ משתתפים", value: n(a.sum), ids: a.ids }, { label: "ממוצע בהרצאה", value: withA ? n(Math.round(a.sum / withA)) : "—", ids: a.ids }],
+      missingTitle: `התקיימו בלי משוב (${n(missing.length)})`, missing,
+    };
   },
 };
 

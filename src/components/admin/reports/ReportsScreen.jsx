@@ -185,7 +185,9 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
           ) : (
             <>
               {a.visual.legend.length > 1 && <div className="mb-3"><Legend items={a.visual.legend} /></div>}
-              {a.visual.kind === "rows" ? <Rows groups={a.visual.groups} money={a.money} onOpen={drillable} /> : <Columns groups={a.visual.groups} money={a.money} onOpen={drillable} />}
+              {a.visual.kind === "rows"
+                ? <div className={a.visual.groups.length > 14 ? "max-h-[620px] overflow-y-auto pe-1" : ""}><Rows groups={a.visual.groups} money={a.money} onOpen={drillable} /></div>
+                : <div className={a.visual.groups.length > 14 ? "overflow-x-auto" : ""}><Columns groups={a.visual.groups} money={a.money} onOpen={drillable} /></div>}
             </>
           )}
           {a.notes.length > 0 && (
@@ -287,6 +289,28 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
             </ul>
           ) : (
             <p className="mt-3 text-[14px] text-muted-foreground">{a.side.empty}</p>
+          )}
+                  {a.side.missing && (
+            <>
+              <h3 className="mt-5 text-[16px] font-bold">{a.side.missingTitle}</h3>
+              {a.side.missing.length ? (
+                <ul className="mt-2 flex max-h-[420px] flex-col divide-y divide-border overflow-y-auto pe-1">
+                  {a.side.missing.map((r) => (
+                    <li key={r.key}>
+                      <Link to="/inquiries/$id" params={{ id: r.oppId }} className="block py-2.5 hover:text-primary">
+                        <span className="flex items-baseline justify-between gap-3 text-[15px] font-semibold">
+                          <span>{r.label}</span>
+                          <span className="shrink-0 text-[13px] font-normal tabular-nums text-muted-foreground">{r.day ? r.day.split("-").reverse().join("/") : ""}</span>
+                        </span>
+                        <span className="mt-0.5 block text-[13.5px] text-muted-foreground">{r.lecturer} · {r.reason}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-[14px] text-muted-foreground">לכל ההרצאות שהתקיימו יש משוב</p>
+              )}
+            </>
           )}
         </aside>
       </div>

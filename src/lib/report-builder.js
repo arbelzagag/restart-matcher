@@ -187,7 +187,7 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
       parts: series.map((x, i) => ({ label: x.label, color: x.color, value: valueOf(x.metric, m.per[i]), ids: [...new Set(m.per[i].ids)], answers: drillOf(x.metric, m.per[i]) })),
     }));
     groups.sort((a, b) => (a.key === "") - (b.key === "") || b.parts[0].value - a.parts[0].value || a.label.localeCompare(b.label, "he"));
-    groups = groups.slice(0, 20);
+    if (s.by !== "lecturer") groups = groups.slice(0, 20); // מרצים — כולם, כדי שהסכום יתאים
   }
   groups = groups.map((g) => ({ ...g, total: g.parts.reduce((t, p) => t + p.value, 0), ids: [...new Set(g.parts.flatMap((p) => p.ids))] }));
 

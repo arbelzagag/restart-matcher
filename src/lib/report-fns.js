@@ -13,9 +13,9 @@ const OPP_FIELDS = [
   "id", "created_date", "updated_date", "account_id", "opportunity_title", "requested_topic",
   "sales_status", "operational_status", "approved_at", "confirmed_datetime", "requested_date", "completed_at",
   "assigned_lecturer_id", "quoted_amount", "is_volunteer", "no_client_charge", "client_payment_status",
-  "loss_reason", "not_held_reason", "lead_source", "lecturer_fee", "lecturer_payment_status", "lecture_format", "client_rating",
+  "loss_reason", "not_held_reason", "lead_source", "lecturer_fee", "lecturer_payment_status", "lecture_format", "client_rating", "actual_attendees",
 ];
-const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date", "alt_datetime", "answered_by", "proposed_datetime", "answer_kind", "decline_reason"];
+const CHECK_FIELDS = ["id", "opportunity_id", "lecturer_id", "availability_request_status", "delivery_status", "sent_at", "responded_at", "created_date", "alt_datetime", "answered_by", "proposed_datetime", "answer_kind", "decline_reason", "updated_date"];
 // יומן הפעילות (מ-19/12/2026): רק שינויים בפניות ובבקשות זמינות, ורק השדות שהדוחות צריכים.
 const LOG_FIELDS = ["id", "entity", "record_id", "opportunity_id", "lecturer_id", "actor_kind", "fields", "changes", "after_assignment", "date_change_reason", "created_date"];
 
