@@ -34,7 +34,7 @@ export function Columns({ groups, money, onOpen }) {
                 title={partTitle(g, p, money)}
                 aria-label={partTitle(g, p, money)}
                 disabled={!onOpen}
-                onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids)}
+                onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids, p.answers)}
                 className="w-full transition-opacity hover:opacity-80"
                 style={{ flexGrow: p.value, background: p.color }}
               />
@@ -58,7 +58,7 @@ export function SideBySide({ groups, kind, format, onOpen }) {
       title={`${g.label} · ${p.label}: ${format(p)}`}
       aria-label={`${g.label} · ${p.label}: ${format(p)}`}
       disabled={!onOpen || !p.value}
-      onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids)}
+      onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids, p.answers)}
       className={`transition-opacity hover:opacity-80 ${cls}`}
       style={{ background: p.color, ...style }}
     />
@@ -119,7 +119,7 @@ export function Rows({ groups, money, onOpen }) {
                   title={partTitle(g, p, money)}
                   aria-label={partTitle(g, p, money)}
                   disabled={!onOpen}
-                  onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids)}
+                  onClick={() => onOpen?.(`${g.label} · ${p.label}`, p.ids, p.answers)}
                   className="h-full transition-opacity hover:opacity-80"
                   style={{ flexGrow: p.value, background: p.color }}
                 />

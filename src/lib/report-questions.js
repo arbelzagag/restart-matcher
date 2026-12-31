@@ -1,8 +1,10 @@
 // שאלות הדוחות — כל דוח במסך הוא שאלה במילים פשוטות ("כמה הרצאות היו?"), עם תשובה במשפט,
 // תמונה אחת, ואפשרות לשנות במקום: "הצג לפי" (זמן, מרצה, סוג לקוח...) וסוג הגרף.
 // החישובים עצמם מגיעים מ-report-metrics (measure / measureSeries); כאן רק מחליטים מה להציג ואיך.
-import { formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
-import { reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
+import { labelOf } from "@/lib/enum-labels";
+import { reasonLabel } from "@/lib/answer-reasons";
+import { lectureDayOf, formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
+import { METRICS, reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
 
 export const LOG_SINCE = "19/12/2026";
 // מאז נשמרות הסיבות (למה לא יכלו, מי ביקש לשנות מועד) וסוג התשובה.
@@ -21,20 +23,23 @@ export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: 
 // ---------- הפיכת מדדים לתמונה ----------
 
 // עמודות / פסים: כל קבוצה (חודש, מרצה...) עם חלקים צבעוניים, ולכל חלק הרשומות שמאחוריו.
+// תשובות של מרצים (בקשות זמינות) — ברשימה שנפתחת מוצג קודם המרצה ואז הפנייה, ולא רק הפנייה.
+const answersOf = (metric, x) => (METRICS[metric]?.group === "lecturers" && x.events?.some((e) => e.lecturerId) ? x.events : undefined);
+
 function grouped(ctx, period, series, by, { grain, yearStart, money } = {}) {
   const val = (x) => (money ? x.sum : x.value);
   if (by === "time") {
     return measureSeries(ctx, series.map((s) => s.metric), period, grain, yearStart).map((b) => ({
       key: b.start,
       label: b.label,
-      parts: series.map((s) => ({ label: s.label, color: s.color, value: val(b.values[s.metric]), ids: b.values[s.metric].ids })),
+      parts: series.map((s) => ({ label: s.label, color: s.color, value: val(b.values[s.metric]), ids: b.values[s.metric].ids, answers: answersOf(s.metric, b.values[s.metric]) })),
     }));
   }
   const groups = new Map();
   series.forEach((s, i) => {
     for (const g of measure(ctx, s.metric, period, { breakdown: by }).groups) {
       const row = groups.get(g.key) || groups.set(g.key, { key: g.key, label: g.label, parts: series.map((x) => ({ label: x.label, color: x.color, value: 0, ids: [] })) }).get(g.key);
-      row.parts[i] = { label: s.label, color: s.color, value: val(g), ids: g.ids };
+      row.parts[i] = { label: s.label, color: s.color, value: val(g), ids: g.ids, answers: answersOf(s.metric, g) };
     }
   });
   return [...groups.values()]
@@ -157,7 +162,7 @@ const cancels = {
   answer(ctx, period) {
     const c = measure(ctx, "cancelled", period).value;
     const planned = cancels.planned(ctx, period);
-    return c ? `${n(c)} ${plural(c, "הרצאה בוטלה", "הרצאות בוטלו")} מתוך ${n(planned)} שתוכננו${share(c, planned)}` : "אף הרצאה לא בוטלה בתקופה הזו";
+    return c ? `${plural(c, "הרצאה אחת בוטלה", "הרצאות בוטלו")} מתוך ${n(planned)} שתוכננו${share(c, planned)}` : "אף הרצאה לא בוטלה בתקופה הזו";
   },
   // בחלוקה לפי מי ביטל — רק הביטולים; בשאר — התקיימו מול בוטלו.
   seriesFor: (by) => (by === "cancelReason" ? [{ metric: "cancelled", label: "בוטלו", color: COLORS.bad }] : lectures.series),
@@ -260,12 +265,17 @@ const joined = {
   answer(ctx, period) {
     const j = measure(ctx, "lecturersJoined", period).value;
     const s = measure(ctx, "consentsSigned", period).value;
-    return j ? `${n(j)} ${plural(j, "מרצה הצטרף", "מרצים הצטרפו")}, ו־${n(s)} אישרו את מסמכי ההסכמה` : "לא הצטרפו מרצים בתקופה הזו";
+    return j ? `${plural(j, "מרצה אחד הצטרף", "מרצים הצטרפו")}, ו־${n(s)} אישרו את מסמכי ההסכמה` : "לא הצטרפו מרצים בתקופה הזו";
   },
   series: [{ metric: "lecturersJoined", label: "הצטרפו", color: COLORS.done }],
-  noteMetrics: ["actions"],
+  // בצד: מי המרצים שמאחורי המספרים, לפי השלב שלהם היום (לחיצה פותחת את הפרופיל).
   side(ctx, period) {
-    return { title: "מי עושה את העבודה", rows: sideFrom(measure(ctx, "actions", period, { breakdown: "actor" })), empty: "אין פעולות" };
+    const order = ["onboarding", "active", "inactive"];
+    const rank = (st) => (order.indexOf(st) < 0 ? order.length : order.indexOf(st));
+    const rows = measure(ctx, "lecturersJoined", period).events
+      .map((e) => ({ key: e.lecturerId, label: ctx.lecturerName.get(e.lecturerId) || "מרצה בלי שם", value: labelOf("lecturer_stage", e.stage) || "לא צוין", stage: e.stage, lecturerId: e.lecturerId }))
+      .sort((a, b) => rank(a.stage) - rank(b.stage) || a.label.localeCompare(b.label, "he"));
+    return { title: "המרצים שהצטרפו", rows, empty: "לא הצטרפו מרצים", lecturers: true };
   },
 };
 
@@ -295,3 +305,25 @@ export function answerOf(ctx, period, { id, by, kind, grain = "auto", yearStart 
   };
 }
 
+
+
+// הרשימה שנפתחת מתשובות מרצים: שורה לכל מרצה (כמה תשובות), ומתחתיה הפניות. ממוין: מי שענה הכי הרבה קודם.
+export function answerDrill(ctx, events, accounts = new Map()) {
+  const byLecturer = new Map();
+  for (const e of events) {
+    const o = ctx.oppById.get(e.oppId) || {};
+    const row = {
+      key: e.key, oppId: e.oppId,
+      org: accounts.get(o.account_id)?.account_name || "",
+      title: o.opportunity_title || o.requested_topic || "",
+      day: lectureDayOf(o) || e.day,
+      answer: labelOf("answer_kind", e.answerKind) || "",
+      reason: e.answerKind === "unavailable" || e.answerKind === "withdrew" ? (e.declineReason ? reasonLabel(ctx.reasons.decline_reasons, e.declineReason) : "לא צוין") : "",
+    };
+    const L = byLecturer.get(e.lecturerId) || byLecturer.set(e.lecturerId, { lecturerId: e.lecturerId, name: ctx.lecturerName.get(e.lecturerId) || "מרצה שנמחק", items: [] }).get(e.lecturerId);
+    L.items.push(row);
+  }
+  return [...byLecturer.values()]
+    .map((L) => ({ ...L, items: L.items.sort((a, b) => String(b.day).localeCompare(String(a.day))) }))
+    .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name, "he"));
+}
