@@ -1,7 +1,7 @@
 // שאלות הדוחות: משפט התשובה, "הצג לפי", סוג הגרף והמשפך.
 import { describe, it, expect } from "vitest";
 import { applyFilters } from "@/lib/reports";
-import { metricContext } from "@/lib/report-metrics";
+import { metricContext, measure } from "@/lib/report-metrics";
 import { QUESTIONS, QUESTION_BY_ID, answerOf } from "@/lib/report-questions";
 
 const DEC = { unit: "month", start: "2026-12-01", end: "2026-12-31" };
@@ -151,5 +151,72 @@ describe("lecturers who could not", () => {
     expect(a.side.declined[0]).toMatchObject({ lecturerId: "L2", name: "אבי" });
     expect(a.side.declined[0].items.map((i) => i.oppId)).toEqual(["o1"]);
     expect(a.side.rows.map((r) => r.label)).toEqual(["בקשות שנשלחו", "הציעו מועד אחר", "חזרו בהם"]);
+  });
+});
+
+describe("data connection fixes", () => {
+  const base = (over = {}) => ({ accounts: [{ id: "a1", account_name: "עמותה" }], checks: [], feedback: [], logs: [], lecturers: [{ id: "L1", full_name: "דנה" }, { id: "L2", full_name: "אבי" }], opportunities: [], ...over });
+  const mk = (data) => metricContext(applyFilters(data), data.lecturers);
+  const heldOpp = (id, more = {}) => opp({ id, sales_status: "approved", operational_status: "completed", confirmed_datetime: "2026-12-10T10:00", assigned_lecturer_id: "L1", ...more });
+
+  it("'how many lectures' side shows cancellation reasons, from both fields", () => {
+    const c = mk(base({ opportunities: [
+      opp({ id: "c1", sales_status: "approved", operational_status: "cancelled", loss_reason: "budget", confirmed_datetime: "2026-12-11T10:00" }),
+      opp({ id: "c2", sales_status: "approved", operational_status: "not_held", not_held_reason: "client_cancelled", confirmed_datetime: "2026-12-12T10:00" }),
+    ] }));
+    const a = answerOf(c, DEC, { id: "lectures" });
+    expect(a.side.title).toBe("למה בוטלו");
+    expect(a.side.rows.map((r) => r.label).sort()).toEqual(["הלקוח ביטל", "תקציב"].sort());
+  });
+
+  it("side lists show every reason, not only six", () => {
+    const reasons = ["budget", "stopped_responding", "alternative_content", "ordered_internally", "bureaucracy", "mismatch", "client_cancelled", "opened_by_mistake"];
+    const c = mk(base({ opportunities: reasons.map((r, i) => opp({ id: `l${i}`, sales_status: "did_not_happen", loss_reason: r, updated_date: "2026-12-05T08:00:00" })) }));
+    expect(answerOf(c, DEC, { id: "inquiries" }).side.rows).toHaveLength(8);
+  });
+
+  it("every 'by lecturer' view shows all lecturers", () => {
+    const lecturers = Array.from({ length: 15 }, (_, i) => ({ id: `L${i}`, full_name: `מרצה ${i}` }));
+    const c = mk(base({ lecturers, opportunities: lecturers.map((l, i) => heldOpp(`o${i}`, { assigned_lecturer_id: l.id, quoted_amount: 2000, lecturer_fee: 800 })) }));
+    for (const id of ["lectures", "pay"]) expect([id, answerOf(c, DEC, { id, by: "lecturer" }).visual.groups.length]).toEqual([id, 15]);
+  });
+
+  it("attendees come from Nir's held count, else the feedback form", () => {
+    const c = mk(base({
+      opportunities: [heldOpp("h1", { actual_attendees: 70 }), heldOpp("h2"), heldOpp("h3")],
+      feedback: [{ opportunity_id: "h1", submitted_at: "2026-12-11T08:00:00", attendees_count: 50 }, { opportunity_id: "h2", submitted_at: "2026-12-11T08:00:00", attendees_count: 30 }],
+    }));
+    const a = answerOf(c, DEC, { id: "feedback" });
+    expect(a.side.rows[0]).toMatchObject({ label: "סה״כ משתתפים", value: "100" });
+    expect(a.side.rows[1].value).toBe("50");
+  });
+
+  it("held lectures without filled feedback are listed, with whether a form was sent", () => {
+    const c = mk(base({
+      opportunities: [heldOpp("h1"), heldOpp("h2", { assigned_lecturer_id: "L2" }), heldOpp("h3")],
+      feedback: [{ opportunity_id: "h1", submitted_at: "2026-12-11T08:00:00" }, { opportunity_id: "h2", sent_at: "2026-12-11T08:00:00" }],
+    }));
+    const side = answerOf(c, DEC, { id: "feedback" }).side;
+    expect(side.missing.map((r) => [r.oppId, r.lecturer, r.reason]).sort()).toEqual([["h2", "אבי", "נשלח, עוד לא מולא"], ["h3", "דנה", "לא נשלח משוב"]]);
+    expect(side.missingTitle).toBe("התקיימו בלי משוב (2)");
+  });
+
+  it("withdrawals count both the lecturer's own change and what Nir recorded, once per request", () => {
+    const c = mk(base({
+      opportunities: [heldOpp("o1")],
+      checks: [
+        { id: "k1", opportunity_id: "o1", lecturer_id: "L1", availability_request_status: "unavailable", answer_kind: "withdrew", answered_by: "admin", delivery_status: "sent", sent_at: "2026-12-02T10:00:00", responded_at: "2026-12-20T10:00:00" },
+        { id: "k2", opportunity_id: "o1", lecturer_id: "L2", availability_request_status: "unavailable", answer_kind: "withdrew", delivery_status: "sent", sent_at: "2026-12-02T10:00:00", responded_at: "2026-12-21T10:00:00" },
+      ],
+      logs: [{ id: "g1", entity: "AvailabilityCheck", record_id: "k2", opportunity_id: "o1", lecturer_id: "L2", actor_kind: "lecturer", changes: ["תשובה: יכול/ה ← לא יכול/ה"], created_date: "2026-12-21T10:00:00" }],
+    }));
+    expect(measure(c, "withdrawals", DEC).value).toBe(2);
+  });
+
+  it("planned lectures include approved ones with no lecturer yet, shown under 'no lecturer'", () => {
+    const c = mk(base({ opportunities: [heldOpp("h1"), opp({ id: "p1", sales_status: "approved", operational_status: "coordinating", confirmed_datetime: "2026-12-20T10:00" })] }));
+    expect(QUESTION_BY_ID.cancels.summary(c, DEC).planned).toBe(2);
+    const a = answerOf(c, DEC, { id: "cancels", by: "lecturer" });
+    expect(a.visual.groups.map((g) => g.label)).toEqual(["דנה", "בלי מרצה"]);
   });
 });

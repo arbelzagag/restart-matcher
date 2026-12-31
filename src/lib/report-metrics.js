@@ -7,7 +7,7 @@ import { stageByStatus, stageByNum } from "@/lib/stages";
 import { isFreeRecord } from "@/lib/client-paid";
 import { defaultLecturerFee, SPLIT_TIERS } from "@/lib/payment-split";
 import { ERROR_FIX, REASON_LISTS, reasonLabel, sanitizeReasons } from "@/lib/answer-reasons";
-import { firstDataDay, dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost, isScheduled } from "@/lib/reports";
+import { firstDataDay, dayOf, lectureDayOf, buckets, autoGrain, inRange, isHeld, isCancelled, isLost } from "@/lib/reports";
 
 // ---------- יומן הפעילות ----------
 
@@ -23,12 +23,20 @@ export function parseChange(text) {
 }
 const changesOf = (log) => (log.changes || []).map(parseChange).filter(Boolean);
 
-// מרצה שאמר ״יכול״ ואחר כך שינה ל״לא יכול״ (גם אחרי שיבוץ).
+// מרצה שאמר ״יכול״ ואחר כך שינה ל״לא יכול״ (גם אחרי שיבוץ) — בין אם עדכן בעצמו ובין אם ניר רשם בשמו.
+// פעם אחת לכל בקשה: מהיומן (מ־19/12), ומבקשות שסוג התשובה שלהן ״חזר/ה בו״ (נשמר מ־28/12).
 export function withdrawalEvents(fd) {
-  return fd.logs
-    .filter((l) => l.entity === "AvailabilityCheck" && l.actor_kind === "lecturer")
-    .filter((l) => changesOf(l).some((c) => c.label === LOG_LABEL.answer && c.before === ANSWER.available && c.after === ANSWER.unavailable))
-    .map((l) => ({ key: l.id, oppId: l.opportunity_id, lecturerId: l.lecturer_id, day: dayOf(l.created_date) }));
+  const out = new Map();
+  for (const l of fd.logs) {
+    if (l.entity !== "AvailabilityCheck") continue;
+    if (!changesOf(l).some((c) => c.label === LOG_LABEL.answer && c.before === ANSWER.available && c.after === ANSWER.unavailable)) continue;
+    const id = l.record_id || l.id;
+    if (!out.has(id)) out.set(id, { key: id, oppId: l.opportunity_id, lecturerId: l.lecturer_id, day: dayOf(l.created_date) });
+  }
+  for (const c of fd.checks) {
+    if (c.answer_kind === "withdrew" && !out.has(c.id)) out.set(c.id, { key: c.id, oppId: c.opportunity_id, lecturerId: c.lecturer_id, day: dayOf(c.responded_at || c.updated_date || c.sent_at) });
+  }
+  return [...out.values()];
 }
 
 // מרצה שהציע מועד אחר. פעם אחת לכל בקשה: מהיומן, ומבקשות שיש בהן מועד חלופי עכשיו.
@@ -96,10 +104,14 @@ const checkEvent = (c) => ({
   answer: c.availability_request_status, answerKind: answerKindOfCheck(c), kindInferred: !c.answer_kind, declineReason: c.decline_reason || "",
 });
 
+const OPEN_OPS = ["assigned", "availability_received", "coordinating", "awaiting_assignment", "not_started"];
+const isPlanned = (o) => o.sales_status === "approved" && OPEN_OPS.includes(o.operational_status) && !!lectureDayOf(o);
+
 export const METRICS = {
   held: { label: "הרצאות שהתקיימו", group: "lectures", events: (fd) => fd.opportunities.filter(isHeld).map((o) => oppEvent(o, lectureDayOf(o))) },
   cancelled: { label: "בוטלו או לא התקיימו", group: "lectures", events: (fd) => fd.opportunities.filter(isCancelled).map((o) => oppEvent(o, lectureDayOf(o))) },
-  scheduled: { label: "משובצות (עוד לא סומנו)", group: "lectures", events: (fd) => fd.opportunities.filter(isScheduled).map((o) => oppEvent(o, lectureDayOf(o))) },
+  // הרצאות שאושרו ועוד לא סומנו ״התקיימה״ / ״בוטלה״ — גם בלי מרצה משובץ (אז הן בשורת ״בלי מרצה״).
+  scheduled: { label: "אושרו ועוד לא סומנו", group: "lectures", events: (fd) => fd.opportunities.filter(isPlanned).map((o) => oppEvent(o, lectureDayOf(o))) },
   dateChanges: { label: "שינויי מועד", group: "lectures", since: "2026-12-19", events: dateChangeEvents },
   newInquiries: { label: "פניות שנכנסו", group: "inquiries", events: (fd) => fd.opportunities.map((o) => oppEvent(o, dayOf(o.created_date))) },
   // מהפניות שנפתחו בתקופה — אלה שנסגרו (כמו המשפך בכרטיס ״כמה פניות נסגרו, ומתוך כמה״). נספר ביום הפנייה.
@@ -122,6 +134,14 @@ export const METRICS = {
   lecturerDue: { label: "מגיע למרצים", group: "money", events: (fd, ctx) => fd.opportunities.filter((o) => isHeld(o) && o.assigned_lecturer_id).map((o) => ({ ...oppEvent(o, lectureDayOf(o)), amount: lecturerFeeOf(o, ctx.tiers), feeEstimated: o.lecturer_fee === null || o.lecturer_fee === undefined || o.lecturer_fee === "", status: o.lecturer_payment_status || "pending" })).filter((e) => e.amount > 0) },
   lecturerPaid: { label: "שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => e.status === "paid") },
   lecturerOpen: { label: "עוד לא שולם למרצים", group: "money", events: (fd, ctx) => eventsOf(ctx, "lecturerDue").filter((e) => !["paid", "not_required"].includes(e.status)) },
+  // משתתפים בהרצאות שהתקיימו: המספר שניר ממלא בסימון ״התקיימה״; אם חסר — מטופס המשוב.
+  attendees: { label: "משתתפים", group: "money", events: (fd) => {
+    const fromForm = new Map(fd.feedback.filter((f) => Number(f.attendees_count) > 0).map((f) => [f.opportunity_id, Number(f.attendees_count)]));
+    return fd.opportunities.filter(isHeld).map((o) => {
+      const n = Number(o.actual_attendees) > 0 ? Number(o.actual_attendees) : fromForm.get(o.id) || 0;
+      return { ...oppEvent(o, lectureDayOf(o)), amount: n, hasAttendees: n > 0 };
+    });
+  } },
   feedbackSent: { label: "משובים שנשלחו", group: "money", events: (fd) => fd.feedback.filter((f) => f.sent_at || f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.sent_at || f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.sent_at || f.submitted_at) })) },
   feedbackFilled: { label: "משובים שמולאו", group: "money", events: (fd) => fd.feedback.filter((f) => f.submitted_at).map((f) => ({ key: `${f.opportunity_id}:${f.submitted_at}`, oppId: f.opportunity_id, day: dayOf(f.submitted_at), amount: Number(f.attendees_count) || 0, hasAttendees: Number(f.attendees_count) > 0 })) },
   // דוחות נוספים
