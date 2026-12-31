@@ -139,7 +139,7 @@ export async function claimItem(service, key, recordId, itemId, origin) {
   // הסנכרון הראשון של הזוג, עם השלמה חד-פעמית (fill): מה שיש רק ב-Monday נכנס לרשומה, גם בעמודות חסומות.
   // רק כאן: סנכרון רגיל לא ממלא עמודה חסומה, ולכן כשל מנוסה שוב פעם אחת. כשל כאן לא מבטל את הקישור.
   try {
-    const first = () => syncRecords(service, key, [str(recordId)], { pull: true, creates: false, origin, fill: true });
+    const first = () => syncRecords(service, key, [str(recordId)], { pull: true, creates: false, origin, fill: true, linksLater: true });
     const failed = (x) => !x || x.records?.[0]?.status === "failed";
     let res = await first().catch(() => null);
     if (failed(res)) res = await first();

@@ -39,6 +39,7 @@ import { FIELD_LABELS } from "@/lib/monday/shadow/report";
 import { saveMemory } from "@/lib/monday/sync/state.server";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
+import { isUnsent, unsentText } from "@/lib/monday/sync/unsent";
 
 export const SYNC_SPECS = { lecturers: LECTURERS_SPEC, customers: CUSTOMERS_SPEC, contacts: CONTACTS_SPEC, sales: SALES_SPEC, lectures: LECTURES_SPEC, feedback: FEEDBACK_SPEC };
 // מה שנוסף על הסנכרון הרגיל של פריט, אחרי שהוא סונכרן ונשמר בזיכרון: (service, [{ recordId, itemId }]) ← Map(רשומה ← שגיאה).
@@ -197,8 +198,8 @@ async function writeContext(service, t, ctx, recordIds, fieldNames) {
 }
 
 // ביצוע שורות התוכנית, לפי הסדר: משיכה ל-Base44 ואז דחיפה ל-Monday. stopOnError: עוצר בשגיאה הראשונה (סנכרון בורד).
-// deadline: אחריו לא מתחילים שורה חדשה (השורה הראשונה תמיד רצה).
-export async function executeRows(service, t, rows, ctx, { deadline = Infinity, stopOnError = true } = {}) {
+// deadline: אחריו לא מתחילים שורה חדשה (השורה הראשונה תמיד רצה). linksLater: ראו syncRecords.
+export async function executeRows(service, t, rows, ctx, { deadline = Infinity, stopOnError = true, linksLater = false } = {}) {
   const todo = rows.filter((r) => r.push.length || r.pull.length);
   const pushRows = todo.filter((r) => r.push.length);
   const { full, fieldsOf, writeCtx } = pushRows.length
@@ -262,13 +263,12 @@ export async function executeRows(service, t, rows, ctx, { deadline = Infinity, 
         }
         if (name !== null) values.name = name;
         // "סטטוס סנכרון": ערך שלא נכתב עכשיו מסיבה שבהגדרות (למשל פריט מקושר שלא נמצא) ← "שגיאת סנכרון". רק כשהוא שונה ממה שיש.
-        if (st) {
-          const errors = new Set(MONDAY_SYNC_STATUS.errorReasons);
-          const label = st.errorLabel && skipped.some((x) => errors.has(x.reason)) ? st.errorLabel : st.status;
-          if (label !== st.monday) {
-            values[t.push.statusColumn] = { label };
-            out.status = label;
-          }
+        // גם כשהתוכנית לא ביקשה לשנות את הסטטוס (st ריק): הפריט "מסונכרן", והקישור החסר מתברר רק כאן.
+        const now = st || row.statusNow;
+        const label = now?.errorLabel && skipped.some((x) => isUnsent(x, { linksLater })) ? now.errorLabel : st?.status;
+        if (label && label !== now.monday) {
+          values[t.push.statusColumn] = { label };
+          out.status = label;
         }
         if (Object.keys(values).length) await pushUpdateItem(t.push.boardId, row.itemId, values);
         // העברת קבוצה: אחרי הכתיבה. אם הסטטוס שקבע את הקבוצה לא נכתב — הפריט נשאר בקבוצה שלו.
@@ -330,7 +330,7 @@ async function otherBoardBase(key) {
 // lock: תפיסה לפני היצירה (claims.server). רשומה שסנכרון אחר יוצר עכשיו חוזרת כ-elsewhere, ולא נוצרת.
 //   finish — לקרוא אחרי שהזיכרון נשמר, כדי שמי שמחכה ימשיך. false — רק כשישות הזיכרון לא קיימת.
 // exclude (Set): רשומות שהיה להן פריט (בזיכרון) והוא כבר לא מקושר — לא נוצר להן פריט חדש (אולי נמחק ב-Monday בכוונה).
-export async function createMissing(service, t, report, ctx, { recordIds = null, exclude = null, origin = null, max = MONDAY_AUTO.createsPerRun, deadline = Infinity, ttlMs = 0, lock = true } = {}) {
+export async function createMissing(service, t, report, ctx, { recordIds = null, exclude = null, origin = null, max = MONDAY_AUTO.createsPerRun, deadline = Infinity, ttlMs = 0, lock = true, linksLater = false } = {}) {
   const plan = pushPlan({ report, spec: t.spec });
   let rows = plan.rows.filter((r) => r.kind === "create" && r.status === "ready");
   if (recordIds) rows = rows.filter((r) => recordIds.has(r.recordId));
@@ -346,10 +346,12 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   const { boards } = await getBoardsStructureCached([t.push.boardId], ttlMs);
   const problems = checkBoard({ target: t.push, spec: t.spec, board: (boards || []).find((b) => String(b.id) === t.push.boardId) || null });
   if (problems.length) throw fail(`מבנה הבורד לא מתאים, ולכן לא נוצר פריט: ${problems.map(boardProblemText).join("; ")}`, 409);
-  // "סטטוס סנכרון" (שלב 2, כלל 6): פריט חדש נוצר "מסונכרן" — רק כשהעמודה והתווית קיימות ופעילות בבורד.
+  // "סטטוס סנכרון" (שלב 2, כלל 6): פריט חדש נוצר "מסונכרן", או "שגיאת סנכרון" כשיש בו ערך שלא נכתב (למשל הקישור ללקוח) —
+  // רק כשהעמודה והתווית קיימות ופעילות בבורד.
   const statusCol = MONDAY_SYNC_STATUS.enabled ? t.push.statusColumn : null;
   const statusColumn = statusCol ? ((boards || []).find((b) => String(b.id) === t.push.boardId)?.columns || []).find((c) => c.id === statusCol) : null;
-  const statusLabel = statusColumn && !statusColumn.archived && labelSets(statusColumn).active.has(MONDAY_SYNC_STATUS.labels.synced) ? MONDAY_SYNC_STATUS.labels.synced : null;
+  const statusActive = statusColumn && !statusColumn.archived ? labelSets(statusColumn).active : new Set();
+  const statusLabel = (skipped) => [skipped.some((x) => isUnsent(x, { linksLater })) && MONDAY_SYNC_STATUS.labels.error, MONDAY_SYNC_STATUS.labels.synced].find((l) => l && statusActive.has(l));
   // התפיסה לפני קריאת הרשומה המלאה, כדי שהפריט ייווצר מהערכים העדכניים.
   const claim = lock ? await claimCreates(service, t.key, rows.map((r) => r.recordId)) : null;
   const elsewhere = claim ? rows.filter((r) => !claim.mine.has(r.recordId)).map((r) => r.recordId) : [];
@@ -380,10 +382,11 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
       const { name, values, skipped } = itemValues(row.fields.map((f) => fieldsOf.get(f.field)).filter(Boolean), record, writeCtx, current);
       if (!name) throw new Error("אין שם לפריט החדש");
       values[t.push.linkColumn] = linkValue(base, t.push, row.recordId, MONDAY_LINK.text);
-      if (statusLabel) values[t.push.statusColumn] = { label: statusLabel };
+      const label = statusLabel(skipped);
+      if (label) values[t.push.statusColumn] = { label };
       out.itemId = await pushCreateItem(t.push.boardId, groupFor(t.push, values), name, values);
       await claim?.created(row.recordId, out.itemId);
-      results.push({ ...out, status: "created", missingLink: linkMissing(skipped) });
+      results.push({ ...out, status: "created", skipped, missingLink: linkMissing(skipped) });
     } catch (error) {
       await claim?.release(row.recordId);
       results.push({ ...out, status: "failed", error: errText(error) });
@@ -392,10 +395,24 @@ export async function createMissing(service, t, report, ctx, { recordIds = null,
   return { results, waiting, excluded, elsewhere, finish: claim ? claim.finish : noop };
 }
 
-// הזיכרון לזוגות שנקראו, לשמירה בשורות: [{ itemId, recordId, f }].
-function memoryEntries(spec, states, previous, onlyItems = null) {
+// הזיכרון לזוגות שנקראו, לשמירה בשורות: [{ itemId, recordId, f, error }]. errorOf: Map(רשומה ← מה לא נכתב ל-Monday).
+function memoryEntries(spec, states, previous, errorOf = new Map()) {
   const next = nextMemory({ spec, states, previous });
-  return [...next].filter(([itemId]) => !onlyItems || onlyItems.has(itemId)).map(([itemId, { r, f }]) => ({ itemId, recordId: r, f }));
+  return [...next].map(([itemId, { r, f }]) => ({ itemId, recordId: r, f, error: errorOf.get(String(r)) || null }));
+}
+
+// מה לא נכתב ל-Monday בכל רשומה, כטקסט: Map(רשומה ← טקסט). listOf: Map(רשומה ← [שדה שלא נכתב או מוחזק]).
+// קישור לרשומה שאין לה פריט: גם הסיבה, מהבעיה השמורה של אותה רשומה בבורד שלה (למשל לקוח שנראה כפול).
+async function unsentTexts(service, listOf, { linksLater = false } = {}) {
+  const lists = [...listOf].map(([id, list]) => [String(id), list.filter((x) => isUnsent(x, { linksLater }))]).filter(([, list]) => list.length);
+  const refs = new Map();
+  for (const x of lists.flatMap(([, list]) => list)) if (x.reason === "no_linked_item" && x.board && x.ref) refs.set(x.board, (refs.get(x.board) || new Set()).add(x.ref));
+  const why = new Map();
+  for (const [board, ids] of refs) {
+    const store = await openItemStore(service, board, { recordIds: [...ids] }).catch(() => null);
+    for (const row of store?.byRecord.values() || []) if (row.last_error) why.set(`${board}:${row.record_id}`, String(row.last_error).slice(0, 160));
+  }
+  return new Map(lists.map(([id, list]) => [id, unsentText(list, (board, ref) => why.get(`${board}:${ref}`) || null)]));
 }
 
 // נקודת המוצא של בורד, לפני שפותחים בו עמודה לעריכה: קריאה בלבד מ-Monday, ושמירת הזיכרון של מה שזהה עכשיו בשני הצדדים.
@@ -418,7 +435,7 @@ export async function rememberBoard(service0, key) {
 // keepGoing: שורה שנכשלת לא עוצרת את השאר, והשגיאה נרשמת לרשומה (כמו בסנכרון של רשומה). להשלמה אחרי השבתה.
 export async function syncBoard(service0, key, { sig = null, creates = false, origin = null, started = Date.now(), keepGoing = false } = {}) {
   const service = steadyService(service0);
-  if (await isPaused(service, key)) return { paused: true, changed: false, held: [], written: 0, results: [], created: null, extraErrors: [], unlinked: { results: [], waiting: 0 } };
+  if (await isPaused(service, key)) return { paused: true, changed: false, held: [], written: 0, results: [], created: null, extraErrors: [], unsent: [], unlinked: { results: [], waiting: 0 } };
   const t = await columnSetup(service, key);
   const store = await openItemStore(service, key);
   const memory = store.memory;
@@ -473,9 +490,18 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
   // הזיכרון נשמר רק ממצב שנקרא במלואו. כשהאימות לא רץ — לא נשמר, וההרצה הבאה תשמור.
   if (after?.truncated?.monday || after?.truncated?.base44) after = null;
   let saved = { saved: false, reason: "no_fresh_read" };
+  // מה לא נכתב ל-Monday (מהשורות שבוצעו, ומשדות מוחזקים). שורה שלא הגיע תורה — הבעיה הקודמת שלה נשארת.
+  const listOf = new Map(plan.rows.map((r) => [r.recordId, [...r.hold]]));
+  for (const r of [...results, ...(created?.results || [])]) if (r.skipped?.length) listOf.set(r.recordId, [...(listOf.get(r.recordId) || []), ...r.skipped]);
+  const unsentOf = await unsentTexts(service, listOf);
+  const errorOf = new Map(unsentOf);
+  for (const r of results) {
+    const before = r.status === "not_attempted" && store.byItem.get(String(r.itemId))?.last_error;
+    if (before) errorOf.set(String(r.recordId), before);
+  }
   if (after && store.ready) {
     // זוג שסונכרן בשמירה בזמן ההרצה הזו: הזיכרון שלו עדכני יותר, ולא נדרס.
-    saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memory), { skipSince: new Date(started).toISOString() });
+    saved = await saveItemMemory(service, store, memoryEntries(t.spec, after.plan.states, memory, errorOf), { skipSince: new Date(started).toISOString() });
   } else if (after && store.legacyOnly) {
     saved = await saveMemory(service, key, store.legacy, nextMemory({ spec: t.spec, states: after.plan.states, previous: memory }), memoryFields(t.spec));
   } else if (after) saved = { saved: false, reason: "unavailable" };
@@ -507,6 +533,8 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
     verify,
     outOfTime,
     extraErrors: [...extraErrors].map(([recordId, error]) => ({ recordId, error })),
+    // פריטים שסונכרנו ויש בהם ערך שלא נכתב ל-Monday (sync/unsent). נשמר כבעיה של הרשומה.
+    unsent: [...unsentOf].map(([recordId, text]) => ({ recordId, name: [...plan.rows, ...(created?.results || [])].find((r) => r.recordId === recordId)?.name || null, text })),
     unlinked: unlinkedOut,
     timeBudgetMs: MONDAY_SYNC.timeBudgetMs,
     memorySaved: saved,
@@ -516,11 +544,11 @@ export async function syncBoard(service0, key, { sig = null, creates = false, or
 
 // רשומות שסנכרון אחר יוצר להן פריט עכשיו: מחכים שיסיים, ואז מסנכרנים את הפריט שנוצר — כדי שמה שנשמר בינתיים יעבור גם הוא.
 // לא נוצר פריט (הסנכרון האחר נכשל, או לא סיים בזמן) — לא נוסה; הוא רושם את השגיאה שלו, והריצה המתוזמנת מנסה שוב.
-async function syncElsewhere(service, key, ids, outcome, { pull, origin }) {
+async function syncElsewhere(service, key, ids, outcome, { pull, origin, linksLater }) {
   let records = [];
   try {
     const found = await waitForCreates(service, key, ids);
-    if (found.size) ({ records } = await syncRecords(service, key, [...found.keys()], { pull, origin, creates: false, itemHints: found }));
+    if (found.size) ({ records } = await syncRecords(service, key, [...found.keys()], { pull, origin, linksLater, creates: false, itemHints: found }));
   } catch (error) {
     records = ids.map((id) => ({ recordId: id, status: "not_attempted", error: errText(error) }));
   }
@@ -534,8 +562,9 @@ async function syncElsewhere(service, key, ids, outcome, { pull, origin }) {
 // items: פריטים ב-Monday שהפעילו את הסנכרון (פעמון, ריצה מתוזמנת). נקראים יחד עם הפריטים שבזיכרון, כדי שהעתק של פריט
 // מקושר (החלטה 2) יזוהה ויתנתק גם בלי קריאת הבורד כולו.
 // fill: השלמה חד-פעמית מהפריט לרשומה שנפתחה ממנו (from-item), גם בעמודות חסומות.
+// linksLater: מיד אחרי הריצה הזו הרשומה מסונכרנת שוב, אחרי שנוצרו הפריטים שהיא מקשרת אליהם. קישור חסר לא נרשם עכשיו כבעיה.
 // itemHints: Map(רשומה ← פריט) — פריטים שסנכרון אחר יצר זה עתה, כשהזיכרון שלהם עוד לא נשמר.
-export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null, fill = false } = {}) {
+export async function syncRecords(service0, key, recordIds, { pull = false, creates = MONDAY_AUTO.createsOnSave, origin = null, cache = null, started = Date.now(), items = [], itemHints = null, fill = false, linksLater = false } = {}) {
   const service = steadyService(service0);
   if (await isPaused(service, key)) {
     const all = [...new Set((recordIds || []).map(String).filter(Boolean))];
@@ -600,7 +629,7 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
         const o = outcome.get(String(r.base44Id));
         if (r.kind === "pair" && r.match !== "link") Object.assign(o, { status: "failed", itemId: r.mondayItemId, error: "נמצא פריט תואם ב-Monday שעוד לא מקושר — לקשר בכרטיס הקישור" });
         else if (r.kind === "conflict") Object.assign(o, { status: "failed", itemId: r.mondayItemId, error: "כמה פריטים ב-Monday מתאימים לרשומה הזו" });
-        else if (r.kind === "base44_only" && r.actions?.[0] === "hold_create") Object.assign(o, { status: "failed", error: "לא נוצר פריט: הרשומה נראית כפולה" });
+        else if (r.kind === "base44_only" && r.actions?.[0] === "hold_create") Object.assign(o, { status: "failed", error: `לא נוצר פריט: הרשומה נראית כפולה${(r.problems || []).some((p) => p.code === "duplicate_record") ? " (יש רשומה נוספת עם אותו שם או מזהה)" : ""}` });
         else if (r.kind === "base44_only" && lost.has(o.recordId))
           Object.assign(o, { status: "failed", itemId: itemOf.get(o.recordId) || null, error: "הפריט ב-Monday בארכיון, נמחק, או שהקישור שלו השתנה — לא נוצר פריט חדש. כשמשחזרים אותו ב-Monday, הסנכרון ממשיך" });
         else if (r.kind === "base44_only") o.status = creates ? "to_create" : "not_created";
@@ -618,24 +647,31 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
       o.itemId ||= itemOf.get(id) || [...part.plan.states].find(([, s]) => s.recordId === id)?.[0] || null;
       if (o.itemId) touched.add(o.itemId);
     }
-    const { results } = await executeRows(service, t, rows, part.ctx, { deadline, stopOnError: false });
+    const { results } = await executeRows(service, t, rows, part.ctx, { deadline, stopOnError: false, linksLater });
     for (const res of results) {
       const o = outcome.get(res.recordId);
-      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, writes: res.writes || [], error: res.error || null, ...(linkMissing(res.skipped) && { missingLink: true }) });
+      Object.assign(o, { status: res.status === "written" ? "synced" : res.status, pushed: res.pushed, pulled: res.pulled, writes: res.writes || [], error: res.error || null, skipped: res.skipped, ...(linkMissing(res.skipped) && { missingLink: true }) });
     }
   }
   const createIds = new Set([...outcome.values()].filter((o) => o.status === "to_create").map((o) => o.recordId));
   let made = null;
   if (createIds.size && wideRead) {
     try {
-      made = await createMissing(service, t, wideRead.report, wideRead.ctx, { recordIds: createIds, origin, max: createIds.size, deadline, ttlMs, lock: store.ready });
+      made = await createMissing(service, t, wideRead.report, wideRead.ctx, { recordIds: createIds, origin, max: createIds.size, deadline, ttlMs, lock: store.ready, linksLater });
       for (const res of made.results) {
-        Object.assign(outcome.get(res.recordId), { status: res.status, itemId: res.itemId, error: res.error || null, ...(res.missingLink && { missingLink: true }) });
+        Object.assign(outcome.get(res.recordId), { status: res.status, itemId: res.itemId, error: res.error || null, skipped: res.skipped, ...(res.missingLink && { missingLink: true }) });
         if (res.itemId) touched.add(res.itemId);
       }
     } catch (error) {
       for (const id of createIds) Object.assign(outcome.get(id), { status: "failed", error: errText(error) });
     }
+  }
+
+  // unsent: הרשומה סונכרנה, ויש בה ערך שלא נכתב ל-Monday (sync/unsent). נשמר עם הזיכרון, כבעיה של הרשומה.
+  const unsentOf = await unsentTexts(service, new Map([...outcome.values()].filter((o) => !["failed", "not_attempted"].includes(o.status)).map((o) => [o.recordId, [...o.held, ...(o.skipped || [])]])), { linksLater });
+  for (const o of outcome.values()) {
+    delete o.skipped;
+    if (unsentOf.has(o.recordId)) o.unsent = unsentOf.get(o.recordId);
   }
 
   // זיכרון: אחרי כתיבה — מקריאה חוזרת של הפריטים שנגעו בהם. בלי כתיבה — ממה שכבר נקרא.
@@ -655,11 +691,11 @@ export async function syncRecords(service0, key, recordIds, { pull = false, crea
   }
   if (states && store.ready) {
     const okIds = new Set([...outcome.values()].filter((o) => !["failed", "not_attempted"].includes(o.status)).map((o) => o.recordId));
-    const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memory);
+    const entries = memoryEntries(t.spec, new Map([...states].filter(([, s]) => okIds.has(s.recordId))), memory, unsentOf);
     if (entries.length) saved = await saveItemMemory(service, store, entries);
   }
   await made?.finish();
-  if (made?.elsewhere.length) await syncElsewhere(service, key, made.elsewhere, outcome, { pull, origin });
+  if (made?.elsewhere.length) await syncElsewhere(service, key, made.elsewhere, outcome, { pull, origin, linksLater });
   if (saved.saved) {
     const done = [...outcome.values()].filter((o) => o.itemId && ["unchanged", "synced", "created"].includes(o.status) && !o.createdElsewhere);
     const errors = await runExtras(service, store, key, done.map((o) => ({ recordId: o.recordId, itemId: o.itemId })));

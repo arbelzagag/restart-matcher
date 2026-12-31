@@ -52,7 +52,7 @@ export default function MondayProblemsSection({ data, pause, onChanged }) {
   async function retryOne(p) {
     setBusy(p.key);
     const res = await retryMondayProblem({ data: { board: p.board, recordId: p.recordId, origin: window.location.origin } });
-    return res.status === "record_deleted" ? { ok: true, line: "הבעיה הוסרה מהרשימה" } : { ok: !FAILED.has(res.status), line: recordLine(res) };
+    return res.status === "record_deleted" ? { ok: true, line: "הבעיה הוסרה מהרשימה" } : { ok: !FAILED.has(res.status) && !res.unsent, line: recordLine(res) };
   }
   async function retry(list) {
     let ok = 0;

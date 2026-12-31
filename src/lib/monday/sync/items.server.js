@@ -128,7 +128,8 @@ async function bulk(E, method, list) {
   }
 }
 
-// שמירת הזיכרון של זוגות. entries: [{ itemId, recordId, f }]. נכתבות רק שורות שהשתנו; שגיאה קודמת נמחקת.
+// שמירת הזיכרון של זוגות. entries: [{ itemId, recordId, f, error }]. נכתבות רק שורות שהשתנו; שגיאה קודמת נמחקת.
+// error: הזוג סונכרן, אבל יש בו ערך שלא נכתב ל-Monday (sync/unsent). נשמר עם זמן הניסיון, כמו כל שגיאה.
 // skipSince: לא נוגעים בשורה שנכתבה אחרי הזמן הזה (סנכרון אחר של אותו זוג סיים בינתיים, והזיכרון שלו עדכני יותר).
 export async function saveItemMemory(service, store, entries, { skipSince = null } = {}) {
   if (!store.ready) return { saved: false, reason: store.legacyOnly ? "legacy_only" : "unavailable" };
@@ -147,7 +148,7 @@ export async function saveItemMemory(service, store, entries, { skipSince = null
   const src = fresh || store;
   // שורת שגיאה בלי פריט (למשל יצירה שנכשלה) לרשומה שיש לה עכשיו שורה של פריט — נמחקת.
   const orphans = [];
-  for (const { itemId, recordId, f } of entries) {
+  for (const { itemId, recordId, f, error = null } of entries) {
     const item = String(itemId);
     const record = String(recordId);
     const byItem = src.byItem.get(item) || null;
@@ -159,9 +160,9 @@ export async function saveItemMemory(service, store, entries, { skipSince = null
       continue;
     }
     const memory = encodeItemMemory(f);
-    const data = { board_key: store.boardKey, item_id: item, record_id: record, memory, synced_at: now, last_error: null, error_at: null };
+    const data = { board_key: store.boardKey, item_id: item, record_id: record, memory, synced_at: now, last_error: error ? String(error).slice(0, 500) : null, error_at: error ? now : null };
     if (!row) creates.push(data);
-    else if (row.memory !== memory || String(row.record_id) !== record || String(row.item_id || "") !== item || row.last_error || !row.synced_at)
+    else if (row.memory !== memory || String(row.record_id) !== record || String(row.item_id || "") !== item || row.last_error || error || !row.synced_at)
       updates.push({ id: row.id, ...data });
   }
   try {

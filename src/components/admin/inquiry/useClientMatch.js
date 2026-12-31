@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { sameNameOrg } from "@/lib/same-name-account";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -18,8 +19,14 @@ export default function useClientMatch(form, enabled) {
   const accountMatches = useMemo(() => {
     const q = form.orgName.trim().toLowerCase();
     if (q.length < 2) return [];
-    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).slice(0, 6);
+    // שם זהה קודם, כדי שלא ייפול מהרשימה הקצרה.
+    const same = (a) => Number((a.account_name || "").trim().toLowerCase() === q);
+    return accounts.filter((a) => (a.account_name || "").toLowerCase().includes(q)).sort((a, b) => same(b) - same(a)).slice(0, 6);
   }, [form.orgName, accounts]);
+
+  // ארגון קיים בדיוק באותו שם. הפנייה משויכת אליו אם לא נבחר אחרת — כמו בטופס הציבורי (client-match), שם נבחר הוותיק.
+  // בלי זה נוצר לקוח נוסף באותו שם, והסנכרון לא יוצר לו פריט ב-Monday (פנייה 1195).
+  const sameNameAccount = useMemo(() => sameNameOrg(accounts, form), [form, accounts]);
 
   const contactOf = (account) => contacts.find((c) => c.id === account?.primary_contact_id) || null;
 
@@ -29,5 +36,5 @@ export default function useClientMatch(form, enabled) {
     return contacts.find((c) => c.phone && c.phone.replace(/\D/g, "").endsWith(d.slice(-9))) || null;
   }, [form.phone, contacts]);
 
-  return { accountMatches, phoneMatch, contactOf };
+  return { accountMatches, sameNameAccount, phoneMatch, contactOf };
 }

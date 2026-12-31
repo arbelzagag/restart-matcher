@@ -101,9 +101,11 @@ export async function runEvents(service0, events, config = MONDAY_AUTO) {
   const done = new Set();
   // בורדים שקישור בהם לא נכתב, כי הפריט המקושר עוד לא היה קיים.
   const missing = new Set();
+  // בורד שמסונכרן שוב אחרי בורד אחר שבתור (relinkAfterCreate): קישור שחסר בריצה הראשונה עוד לא בעיה.
+  const linksLater = (key) => Object.entries(config.relinkAfterCreate || {}).some(([src, backs]) => backs.includes(key) && targets.get(src)?.size && config.onSave[src] && !done.has(src));
   const runBoard = async (key, ids, creates) => {
     try {
-      const res = await syncRecords(service, key, ids, { pull: false, creates, cache });
+      const res = await syncRecords(service, key, ids, { pull: false, creates, cache, linksLater: linksLater(key) });
       results.push(res);
       return res;
     } catch (error) {

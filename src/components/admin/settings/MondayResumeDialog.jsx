@@ -17,7 +17,8 @@ function resultText(r) {
   const parts = [];
   if (r.updated) parts.push(`עודכנו ${r.updated}`);
   if (r.created) parts.push(`נוצרו ${r.created}`);
-  if (r.failed) parts.push(`${r.failed} לא עברו, ומופיעים ברשימת הבעיות`);
+  const left = (r.failed || 0) + (r.unsent || 0);
+  if (left) parts.push(`${left === 1 ? "אחד לא עבר במלואו, ומופיע" : `${left} לא עברו במלואם, ומופיעים`} ברשימת הבעיות`);
   if (r.error) parts.push(r.error);
   if (!r.done && !r.running) parts.push("השאר יושלם ברקע תוך כמה דקות");
   if (r.running) return parts.length ? `${parts.join(" · ")} · ממשיך…` : "מסתנכרן…";
@@ -25,7 +26,7 @@ function resultText(r) {
 }
 
 function StepRow({ name, r }) {
-  const bad = r && !r.running && (r.failed || r.error || !r.done);
+  const bad = r && !r.running && (r.failed || r.unsent || r.error || !r.done);
   return (
     <li className="flex items-start gap-2 py-2.5">
       <span className="mt-0.5 shrink-0">
@@ -51,7 +52,7 @@ export default function MondayResumeDialog({ target, onClose, onChanged }) {
   async function catchUp() {
     setPhase("run");
     for (const board of keys) {
-      const sum = { updated: 0, created: 0, failed: 0, error: null, done: false };
+      const sum = { updated: 0, created: 0, failed: 0, unsent: 0, error: null, done: false };
       setSteps((s) => ({ ...s, [board]: { ...sum, running: true } }));
       try {
         for (let i = 0; i < MAX_STEPS; i++) {
@@ -59,6 +60,10 @@ export default function MondayResumeDialog({ target, onClose, onChanged }) {
           sum.updated += r.updated || 0;
           sum.created += r.created || 0;
           sum.failed += r.failed || 0;
+          sum.unsent = r.unsent || 0;
+          // קישורים בבורדים הקודמים שהושלמו בזכות הפריטים שנוצרו בצעד הזה.
+          const healed = Object.entries(r.healed || {});
+          if (healed.length) setSteps((s) => ({ ...s, ...Object.fromEntries(healed.filter(([k]) => s[k]).map(([k, count]) => [k, { ...s[k], unsent: Math.max(0, (s[k].unsent || 0) - count) }])) }));
           sum.error = r.error || null;
           sum.done = r.done;
           if (r.stop) break;

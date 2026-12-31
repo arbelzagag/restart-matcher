@@ -38,7 +38,7 @@ export function useMondayRecordSync(record) {
       const res = await syncRecordWithMonday({ data: { entity, id, origin: window.location.origin } });
       setRun(res);
       const lines = [...(res.boards || []).map(recordLine), propagationLine(res.propagation)].filter(Boolean);
-      const failed = (res.boards || []).some((b) => b.status === "failed") || (res.propagation?.errors?.length || 0) > 0;
+      const failed = (res.boards || []).some((b) => b.status === "failed" || b.unsent) || (res.propagation?.errors?.length || 0) > 0;
       const paused = (res.boards || []).length > 0 && res.boards.every((b) => b.status === "paused");
       const show = failed ? toast.error : paused ? toast.info : toast.success;
       show(failed ? "הסנכרון עם Monday לא הושלם" : paused ? "הסנכרון עם Monday מושבת כרגע" : "הסנכרון עם Monday הסתיים", { id: toastId, duration: 10000, description: <Lines lines={lines} /> });

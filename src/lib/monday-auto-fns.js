@@ -12,9 +12,11 @@ import { assertRunning, isPaused, pauseState } from "@/lib/monday/sync/pause.ser
 import { PAUSED_TEXT, isBoardPaused } from "@/lib/monday/sync/pause";
 import { pushTarget } from "@/lib/monday/push/config";
 import { tickStatus } from "@/lib/monday/sync/tick.server";
+import { relinkAfter } from "@/lib/monday/sync/relink.server";
 import { syncBoard, syncRecords } from "@/lib/monday/sync/run.server";
 import { mondayLinks } from "@/lib/monday/open.server";
 import { ROUTINE_HOLDS } from "@/lib/monday/sync/hold-text";
+import { isUnsent } from "@/lib/monday/sync/unsent";
 import { MONDAY_CREATE_FROM_ITEM } from "@/lib/monday/sync/config";
 import { claimItem, itemDraft, unlinkedItems } from "@/lib/monday/sync/from-item.server";
 import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
@@ -54,6 +56,8 @@ function boardSummary(key, res) {
     notAttempted: results.filter((r) => r.status === "not_attempted").length + created.filter((r) => r.status === "not_attempted").length,
     failed,
     verifyMissing: res.verify?.missing?.length || 0,
+    // פריטים שסונכרנו ויש בהם ערך שלא נכתב ל-Monday (sync/unsent): כמה, והראשון.
+    unsent: { count: res.unsent?.length || 0, sample: res.unsent?.[0] || null },
     memorySaved: Boolean(res.memorySaved?.saved),
     held: heldSummary(res.held),
     // פריטים לא מקושרים שקיבלו "סטטוס סנכרון" (החלטה 18): כמה, ולפי תווית.
@@ -72,7 +76,8 @@ function recordsSummary(key, list = []) {
   const records = list.map((r) => (r.extraError ? { ...r, status: "failed", error: r.extraError } : r));
   const statuses = records.map((r) => r.status);
   const status = STATUS_ORDER.find((s) => statuses.includes(s)) || statuses[0] || "unchanged";
-  const held = records.flatMap((r) => r.held || []);
+  // מה שלא נכתב ל-Monday (unsent) מוצג בשורה משלו, ולכן לא נספר שוב כשדה מוחזק.
+  const held = records.flatMap((r) => r.held || []).filter((h) => !isUnsent(h));
   return {
     board: key,
     records: records.length,
@@ -86,6 +91,7 @@ function recordsSummary(key, list = []) {
     // שדות מוחזקים שאינם שגרתיים (עד 5): העמודה והסיבה — לפריט Monday ב"דורש תשומת לב" בפנייה.
     heldNotable: held.filter((h) => !ROUTINE_HOLDS.has(h.reason)).slice(0, 5).map((h) => ({ label: h.label || h.field || "", reason: h.reason, message: h.message || null })),
     error: records.find((r) => r.error)?.error || null,
+    unsent: [...new Set(records.map((r) => r.unsent).filter(Boolean))].join(" · ").slice(0, 400) || null,
   };
 }
 
@@ -106,6 +112,7 @@ export const syncBoardWithMonday = createServerFn({ method: "POST" })
     const res = await syncBoard(service, data.board, { creates: true, origin: data.origin, started });
     // מה שנמשך ל-Base44 עובר גם לבורדים האחרים (למשל טלפון של איש קשר ← פריט הלקוח והפניות שלו).
     const prop = await propagateWrites(service, (res.results || []).flatMap((r) => r.writes || []));
+    if (res.created?.results?.some((r) => r.status === "created")) await relinkAfter(service, data.board);
     return { at: new Date().toISOString(), ...boardSummary(data.board, res), propagation: prop };
   });
 
@@ -116,6 +123,8 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
     const service = adminService(context);
     const boards = [];
     const writes = [];
+    const unsent = new Map(); // בורד ← הרשומות שיש בהן ערך שלא נכתב
+    const createdOn = [];
     // קודם הרשומות הקשורות (למשל אנשי הקשר של הלקוח), ואז הרשומה עצמה.
     const related = SYNC_RECORD_RELATED[data.entity]?.length ? await relatedRecordIds(service, data.entity, data.id) : new Map();
     const after = await afterRecordIds(service, data.entity, data.id);
@@ -125,8 +134,19 @@ export const syncRecordWithMonday = createServerFn({ method: "POST" })
         const res = await syncRecords(service, key, ids, { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
         for (const r of res.records) writes.push(...(r.writes || []));
         boards.push(recordsSummary(key, res.records));
+        unsent.set(key, new Set(res.records.filter((r) => r.unsent).map((r) => r.recordId)));
+        if (res.records.some((r) => r.status === "created")) createdOn.push(key);
       } catch (error) {
         boards.push({ board: key, records: ids.length, status: "failed", pushed: [], pulled: [], held: 0, heldReasons: [], heldNotable: [], error: String(error?.message || error).slice(0, 300) });
+      }
+    }
+    // נוצר פריט: מה שחיכה לו בבורדים האחרים מושלם מיד (למשל איש קשר שסונכרן לפני שללקוח היה פריט).
+    for (const key of createdOn) {
+      for (const [other, ids] of await relinkAfter(service, key)) {
+        const left = unsent.get(other);
+        for (const id of ids) left?.delete(id);
+        const line = left && !left.size && boards.find((b) => b.board === other);
+        if (line) line.unsent = null;
       }
     }
     const propagation = await propagateWrites(service, writes);
@@ -160,6 +180,8 @@ export const retryMondayProblem = createServerFn({ method: "POST" })
     }
     const res = await syncRecords(service, data.board, [data.recordId], { pull: true, creates: MONDAY_AUTO.createsOnSave, origin: data.origin });
     const propagation = await propagateWrites(service, res.records.flatMap((r) => r.writes || []));
+    // הבעיה נפתרה (למשל ללקוח יש עכשיו פריט): גם מה שחיכה לו בבורדים האחרים.
+    if (res.records.some((r) => ["created", "synced", "unchanged"].includes(r.status) && !r.unsent)) await relinkAfter(service, data.board);
     return { ...recordsSummary(data.board, res.records), propagation };
   });
 

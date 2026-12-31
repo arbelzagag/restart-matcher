@@ -126,7 +126,9 @@ export function itemValues(fields, record, ctx = {}, current = {}) {
   let name = null;
   for (const f of fields) {
     const out = fieldValue(f, record, ctx, current[f.field] ?? null);
-    if (out.skip) skipped.push({ field: f.field, label: f.label, reason: out.skip });
+    // בעמודת קישור: גם הבורד והרשומה שאליהם מקשרים, כדי להסביר למה הקישור חסר (sync/unsent).
+    const link = f.type === "board_relation" && f.relationBoard && f.pushValue ? { board: f.relationBoard, ref: String(f.pushValue(record, ctx) ?? "") } : {};
+    if (out.skip) skipped.push({ field: f.field, label: f.label, reason: out.skip, ...link });
     else if (f.type === "name") name = out.value;
     else values[out.column] = out.value;
   }

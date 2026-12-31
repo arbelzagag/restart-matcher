@@ -21,6 +21,15 @@ export const HOLD_TEXT = {
   account_missing: "הלקוח המקושר לא נמצא ב-Base44",
   has_coordinates: "לפנייה יש מיקום במפה, והכתובת החדשה לא תתאים לו. מעדכנים ב-Base44",
   empty: "התרוקן ב-Monday",
+  // ערך שלא נכתב ל-Monday (push/values). הטקסט של עמודת קישור: sync/unsent.
+  invalid_phone: "הטלפון ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
+  invalid_email: "המייל ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
+  invalid_number: "המספר ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
+  invalid_date: "התאריך ב-Base44 לא תקין, ולכן לא נכתב ל-Monday. מתקנים ב-Base44",
+  no_linked_item: "לרשומה המקושרת עוד אין פריט בבורד שלה",
+  ambiguous_linked_item: "כמה פריטים בבורד השני מקושרים לאותה רשומה",
+  label_missing: "אין בעמודה ב-Monday תווית בשם הזה. מוסיפים אותה ב-Monday",
+  label_inactive: "התווית בעמודה ב-Monday מושבתת. מפעילים אותה ב-Monday",
   settings_unavailable: "הגדרות העמודות לא נקראו, ולכן השדה לא עבר. הסנכרון הבא ישלים",
 };
 

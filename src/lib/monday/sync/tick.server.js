@@ -140,6 +140,8 @@ const goesOn = (r) => String(r.last_error).startsWith(MONDAY_FEEDBACK.moreText);
 function retryRecords(store, now, config) {
   const due = store.rows
     .filter((r) => r.last_error && (goesOn(r) || (Date.parse(r.error_at || "") || 0) <= now - config.retryAfterMs))
+    // הישנות קודם: כשיש יותר מ-retryMax שגיאות שנשארות, כולן מגיעות לתורן.
+    .sort((a, b) => String(a.error_at || "").localeCompare(String(b.error_at || "")))
     .map((r) => String(r.record_id));
   return [...new Set(due)].slice(0, config.retryMax);
 }

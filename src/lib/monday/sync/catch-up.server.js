@@ -2,15 +2,20 @@
 // ההשלמה: סנכרון מלא של כל בורד שחזר לפעול, בשני הכיוונים וכולל יצירת פריטים. בורד גדול מושלם בכמה צעדים.
 // מי מריץ: הדפדפן שלחץ "הפעלה", מיד. אם הוא נסגר באמצע — הריצה המתוזמנת ממשיכה מאותו מקום (runCatchUps).
 import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
+import { readLinkedItems } from "@/lib/monday/push/linked.server";
 import { pushPlan } from "@/lib/monday/push/plan";
+import { fieldValue } from "@/lib/monday/push/values";
 import { propagateWrites } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, SYNC_BOARD_KEYS } from "@/lib/monday/sync/config";
 import { ROUTINE_HOLDS } from "@/lib/monday/sync/hold-text";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { MONDAY_PAUSE, isBoardPaused, resumedBoards } from "@/lib/monday/sync/pause";
 import { isPaused, markCatchUp, readPause, savePause } from "@/lib/monday/sync/pause.server";
-import { SYNC_SPECS, columnSetup, planSync, syncBoard, syncSetup } from "@/lib/monday/sync/run.server";
+import { STATUS_FIELD } from "@/lib/monday/sync/plan";
+import { linksOf, relinkAfter } from "@/lib/monday/sync/relink.server";
+import { columnSetup, planSync, syncBoard, syncSetup } from "@/lib/monday/sync/run.server";
 import { steadyService } from "@/lib/monday/sync/steady.server";
+import { isUnsent } from "@/lib/monday/sync/unsent";
 
 const errText = (error) => String(error?.message || error).slice(0, 300);
 
@@ -24,8 +29,6 @@ export const openBoards = () =>
     }
   });
 
-// אילו בורדים כל בורד מקשר אליהם, מעמודות הקישור שהסנכרון כותב.
-const linksOf = (key) => SYNC_SPECS[key].fields.filter((f) => f.type === "board_relation" && f.relationBoard && f.push !== false).map((f) => f.relationBoard);
 export function resumes(state, scope) {
   const order = openBoards();
   return resumedBoards(state, scope, { order, links: Object.fromEntries(order.map((k) => [k, linksOf(k)])) });
@@ -33,13 +36,32 @@ export function resumes(state, scope) {
 
 export const setPause = (service, { scope, on, actor }) => savePause(steadyService(service), { scope, on, actor, resumes: (state) => resumes(state, scope) });
 
+// ערך שהכתיבה תדלג עליו (למשל קישור ללקוח שאין לו פריט) עובר מ"ישתנה" ל"לא יכול לעבור", יחד עם חזרת הסטטוס ל"מסונכרן".
+async function holdUnsent(t, rows, report, ctx) {
+  const fieldOf = new Map(t.spec.fields.filter((f) => f.type === "board_relation" || !f.pushValue).map((f) => [f.field, f]));
+  const asked = [...new Set(rows.flatMap((r) => r.push.filter((p) => !p.clear).map((p) => p.field)))].map((k) => fieldOf.get(k)).filter(Boolean);
+  if (!asked.length) return;
+  const linkedItems = await readLinkedItems(t.spec, asked);
+  const records = new Map((report.source?.base44Records || []).map((r) => [String(r.id), r]));
+  for (const row of rows) {
+    const record = records.get(String(row.recordId));
+    const reasonOf = (p) => (record && !p.clear && fieldOf.has(p.field) ? fieldValue(fieldOf.get(p.field), record, { ...ctx, linkedItems }, p.monday).skip : null);
+    const out = row.push.map((p) => ({ p, reason: reasonOf(p) })).filter(({ reason }) => isUnsent({ reason }));
+    if (!out.length) continue;
+    const skip = new Set(out.map(({ p }) => p));
+    row.push = row.push.filter((p) => !skip.has(p) && p.field !== STATUS_FIELD);
+    row.hold = [...row.hold, ...out.map(({ p, reason }) => ({ field: p.field, label: p.label, monday: p.monday, base44: p.base44, reason }))];
+  }
+}
+
 // מה סנכרון מלא של הבורד ישנה עכשיו, ומה הוא לא יכול להעביר ולמה. קריאה בלבד, גם כשהבורד מושבת.
 // הערכים הם כמו בתצוגה המקדימה של כרטיס הסנכרון (פרטי בנק לא יוצאים: הדוח מחליף אותם).
 export async function boardCheck(service0, key, { rowsMax = 100 } = {}) {
   const service = steadyService(service0);
   const t = await columnSetup(service, key);
   const store = await openItemStore(service, key);
-  const { plan, report, truncated } = await planSync(service, t, store.memory, { ttlMs: MONDAY_AUTO.structureCacheMs });
+  const { plan, report, ctx, truncated } = await planSync(service, t, store.memory, { ttlMs: MONDAY_AUTO.structureCacheMs });
+  await holdUnsent(t, plan.rows, report, ctx);
   const side = (list) => list.map((f) => ({ label: f.label, monday: f.monday, base44: f.base44, conflict: Boolean(f.conflict), message: f.message || null }));
   const rows = plan.rows.filter((r) => r.push.length || r.pull.length);
   // כמו ב-syncBoard: רשומה שהיה לה פריט והוא כבר לא מקושר (נמחק ב-Monday?) לא נוצרת מחדש.
@@ -83,6 +105,10 @@ export async function catchUpStep(service0, key, { origin = null } = {}) {
   const created = res.created?.results || [];
   const count = (list, status) => list.filter((r) => r.status === status).length;
   const made = count(created, "created");
+  // פריטים בבורדים שכבר הושלמו וחיכו לפריטים שנוצרו עכשיו (למשל לקוח חדש שאיש הקשר שלו נוצר אחריו).
+  const healed = made ? await relinkAfter(service, key) : new Map();
+  // שורה שבה רק קישור חסר מנוסה בכל צעד ולא משנה כלום: לא נספרת כעדכון.
+  const updated = (res.results || []).filter((r) => r.status === "written" && (r.pushed?.length || r.pulled?.length)).length;
   // מה שעוד לא נוסה: שורות שלא הספיקו, ופריטים שמחכים ליצירה. מה שנכשל לא נספר — הוא רשום כשגיאה ומנוסה בנפרד.
   const left = count(res.results, "not_attempted") + Math.max(0, (res.created?.waiting || 0) - made - count(created, "failed"));
   // היצירה כולה לא רצה (למשל עמודה חסרה בבורד): ההשלמה נשארת פתוחה, והריצה המתוזמנת מנסה שוב.
@@ -93,10 +119,13 @@ export async function catchUpStep(service0, key, { origin = null } = {}) {
     board: key,
     done,
     // אין טעם בצעד נוסף מיד: הסתיים, נעצר, או שלא התקדם. מה שנשאר — בריצה המתוזמנת.
-    stop: done || Boolean(blocked) || !(res.written || made) || (await isPaused(service, key)),
-    updated: res.written,
+    stop: done || Boolean(blocked) || !(updated || made) || (await isPaused(service, key)),
+    updated,
     created: made,
     failed: count(res.results, "failed") + count(created, "failed") + res.extraErrors.length,
+    // סונכרנו, חוץ מערך שלא נכתב ל-Monday (sync/unsent). כל צעד קורא את כל הבורד, ולכן זה המספר המלא.
+    unsent: res.unsent.length,
+    healed: Object.fromEntries([...healed].map(([other, ids]) => [other, ids.size])),
     left,
     error: blocked || propagation.errors[0] || null,
   };

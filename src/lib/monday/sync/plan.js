@@ -183,13 +183,18 @@ export function copiesOf(report, memory) {
   return out;
 }
 
+// מה כתוב עכשיו ב"סטטוס סנכרון" של הפריט, ותווית השגיאה (null כשהיא לא פעילה). אין עמודה כזו בפריט ← null.
+function statusNow(status, item) {
+  const cell = (item.column_values || []).find((c) => c.id === status.column);
+  return cell ? { monday: nameKey(cell.text) || null, errorLabel: status.active.has(status.labels.error) ? status.labels.error : null } : null;
+}
+
 // "סטטוס סנכרון" של זוג מקושר, או null כשאין מה לכתוב. status: { column, label, labels, active (Set), errorReasons (Set) }.
 // errors: סיבות שבגללן שדה לא ייכתב ל-Monday (מוחזק, או ייפסל בכתיבה).
 function statusPush(status, item, errors) {
-  const cell = (item.column_values || []).find((c) => c.id === status.column);
+  const cell = statusNow(status, item);
   if (!cell) return null;
-  const now = nameKey(cell.text) || null;
-  const errorLabel = status.active.has(status.labels.error) ? status.labels.error : null;
+  const { monday: now, errorLabel } = cell;
   const want = errors.some((r) => status.errorReasons.has(r)) ? status.labels.error : status.labels.synced;
   if (now === want || !status.active.has(want)) return null;
   return { field: STATUS_FIELD, label: status.label, monday: now, base44: want, status: want, synced: status.labels.synced, errorLabel };
@@ -396,7 +401,8 @@ export function syncPlan({ fill = false, spec, target, report, items, records, c
     const st = status ? statusPush(status, item, [...hold.map((h) => h.reason), ...writeErrors]) : null;
     if (st) push.push(st);
     if (!push.length && !pull.length && !hold.length) continue;
-    rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold });
+    // statusNow: מה כתוב עכשיו ב"סטטוס סנכרון" — לקישור שמתברר רק בכתיבה שאין לו פריט (executeRows).
+    rows.push({ key: `s:${r.mondayItemId}`, itemId: r.mondayItemId, recordId: r.base44Id, name: r.name, push, pull, hold, statusNow: status ? statusNow(status, item) : null });
   }
   return finishPlan(rows, states, notLinked);
 }

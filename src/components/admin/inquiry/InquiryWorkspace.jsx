@@ -108,10 +108,11 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
-  const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const { accountMatches, sameNameAccount, phoneMatch, contactOf } = useClientMatch(form, isNew);
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
-    match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
+    // לא נבחר לקוח: לקוח קיים באותו שם. "הוספה כלקוח חדש" גוברת.
+    match: { accountId: accountId === "new" ? null : accountId || sameNameAccount?.id || null, phoneMatch },
     monday: isNew ? monday : null,
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
@@ -380,7 +381,7 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
       snapshot: snapshotOf,
       restore: restoreOf,
       extra: {
-        orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
+        orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} sameName={sameNameAccount} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
         phone: isNew && phoneMatch && <p className="mt-1 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
       },
     };

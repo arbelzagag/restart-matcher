@@ -62,14 +62,16 @@ function itemResult(base, r, labelsOf) {
   const pushed = labelsOf(r.pushed);
   const held = (r.held || []).map((h) => ({ field: h.field, label: h.label || h.field, reason: h.reason }));
   if (status === "failed") return { ...base, status, pulled, pushed, held, note: `הסנכרון נכשל: ${r.error || "שגיאה לא ידועה"}` };
-  if (status === "synced" && !pulled.length && !pushed.length) return { ...base, status: "unchanged", pulled, pushed, held, note: STATUS_NOTE.unchanged };
+  // הפריט סונכרן, חוץ מערך שלא נכתב ל-Monday (sync/unsent).
+  const unsent = r.unsent ? ` · ${r.unsent}` : "";
+  if (status === "synced" && !pulled.length && !pushed.length) return { ...base, status: "unchanged", pulled, pushed, held, note: `${STATUS_NOTE.unchanged}${unsent}` };
   if (status === "synced") {
     const parts = ["סונכרן"];
     if (pulled.length) parts.push(`ל-Base44: ${pulled.join(", ")}`);
     if (pushed.length) parts.push(`ל-Monday: ${pushed.join(", ")}`);
-    return { ...base, status, pulled, pushed, held, note: parts.join(" · ") };
+    return { ...base, status, pulled, pushed, held, note: `${parts.join(" · ")}${unsent}` };
   }
-  return { ...base, status, pulled, pushed, held, note: STATUS_NOTE[status] || status };
+  return { ...base, status, pulled, pushed, held, note: `${STATUS_NOTE[status] || status}${unsent}` };
 }
 
 // התוצאה לכל פריט בבורד, מתוך מה שהליבה החזירה.

@@ -35,6 +35,7 @@ function boardLine(r) {
   if (r.createsWaiting) parts.push(`עוד ${r.createsWaiting} פריטים ממתינים ליצירה — ייווצרו בלחיצות הבאות`);
   if (r.notAttempted) parts.push(`${r.notAttempted} לא הספיקו — לחצו שוב`);
   if (r.failed.length) parts.push(`${r.failed.length} נכשלו (${r.failed[0].name || ""}: ${r.failed[0].error})`);
+  if (r.unsent?.count) parts.push(`${r.unsent.count === 1 ? "פריט אחד סונכרן חלקית" : `${r.unsent.count} פריטים סונכרנו חלקית`} (${r.unsent.sample.name || ""}: ${r.unsent.sample.text})`);
   if (r.createError) parts.push(`יצירת פריטים: ${r.createError}`);
   if (r.lostItems) parts.push(`${r.lostItems} רשומות שהפריט שלהן כבר לא מקושר ב-Monday (לא נוצרו מחדש)`);
   // שדות שלא עברו לאף צד: כמה, והראשון עם הסיבה (סיבה חריגה קודם).
@@ -65,7 +66,7 @@ export function recordLine(b) {
   const name = `${BOARD_NAMES[b.board]}${b.records > 1 ? ` (${b.records})` : ""}`;
   // כמה רשומות: כמה בכל סטטוס (למשל "נוצר פריט: 2, עודכן: 1").
   const status = b.statusCounts ? Object.entries(b.statusCounts).map(([s, n]) => `${STATUS[s] || s}: ${n}`).join(", ") : STATUS[b.status] || b.status;
-  return `${name}: ${status}${moved ? ` (${moved})` : ""}${b.error ? ` — ${b.error}` : ""}`;
+  return `${name}: ${status}${moved ? ` (${moved})` : ""}${b.error || b.unsent ? ` — ${b.error || b.unsent}` : ""}`;
 }
 
 // מה שנמשך ל-Base44 והועבר לבורדים האחרים.
@@ -116,7 +117,7 @@ function ListSyncBar({ keys }) {
         out.push(boardLine(res));
         const p = propagationLine(res.propagation);
         if (p) out.push(`${BOARD_NAMES[key]}: ${p}`);
-        if (res.failed.length || res.createError || res.propagation?.errors?.length) setFailed(true);
+        if (res.failed.length || res.unsent?.count || res.createError || res.propagation?.errors?.length) setFailed(true);
         setLines([...out]);
       }
     } catch (error) {

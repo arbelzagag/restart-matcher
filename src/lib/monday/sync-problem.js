@@ -49,6 +49,8 @@ export function syncProblem({ links = [], run = null, now = new Date() } = {}) {
     if (b.status === "paused") continue;
     fromRun.add(b.board);
     if (b.status === "failed") lines.push({ text: `${boardName(b.board)}: ${b.error || "הסנכרון נכשל"}`, red: true, board: b.board });
+    // הפריט סונכרן, חוץ מערך שלא נכתב ל-Monday (שם: "שגיאת סנכרון"). אותו טקסט של הבעיה השמורה.
+    if (b.unsent) lines.push({ text: `${boardName(b.board)}: ${b.unsent}`, red: true, board: b.board });
     for (const h of b.heldNotable || []) {
       lines.push({ text: `${boardName(b.board)} · ${h.label ? `${h.label}: ` : ""}${holdText(h.reason)}${h.message ? ` (${h.message})` : ""}`, red: false, board: b.board });
     }
