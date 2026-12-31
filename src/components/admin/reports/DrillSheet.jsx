@@ -8,6 +8,7 @@ const fmt = (day) => (day ? day.split("-").reverse().join("/") : "");
 export default function DrillSheet({ drill, onClose }) {
   const rows = drill?.rows || [];
   if (drill?.lecturers) return <AnswerSheet drill={drill} onClose={onClose} />;
+  if (drill?.people) return <PeopleSheet drill={drill} onClose={onClose} />;
   return (
     <Sheet open={!!drill} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="left" dir="rtl" className="flex w-full flex-col gap-0 p-0 sm:max-w-[480px]">
@@ -71,6 +72,33 @@ function AnswerSheet({ drill, onClose }) {
             </li>
           ))}
         </ul>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// מרצים (לא פניות): קבוצה לכל שלב, והשמות בתוכה. לחיצה על שם פותחת את הפרופיל.
+function PeopleSheet({ drill, onClose }) {
+  const total = drill.people.reduce((t, g) => t + g.rows.length, 0);
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="left" dir="rtl" className="flex w-full flex-col gap-0 p-0 sm:max-w-[420px]">
+        <SheetHeader className="border-b border-border p-5 text-right">
+          <SheetTitle className="text-[20px]">{drill.title}</SheetTitle>
+          <SheetDescription>{total ? `${total === 1 ? "מרצה אחד" : `${total} מרצים`} · ${drill.subtitle || ""}` : "אין מרצים להצגה"}</SheetDescription>
+        </SheetHeader>
+        <div className="flex-1 overflow-y-auto p-4">
+          {drill.people.map((g) => (
+            <section key={g.label} className="mb-4">
+              <h3 className="mb-1 flex items-center justify-between text-[15px] font-bold"><span>{g.label}</span><span className="text-[13px] font-normal text-muted-foreground">{g.rows.length}</span></h3>
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {g.rows.map((r) => (
+                  <li key={r.key}><Link to="/lecturers/$lecturerId" params={{ lecturerId: r.lecturerId }} className="block px-3 py-2 text-[14.5px] hover:bg-muted/60 hover:text-primary">{r.label}</Link></li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       </SheetContent>
     </Sheet>
   );

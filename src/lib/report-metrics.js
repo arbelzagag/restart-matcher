@@ -304,3 +304,11 @@ export function reportNotes(ctx, metricIds, period, bys = []) {
   }
   return notes;
 }
+
+// מה נפתח בלחיצה על פס, כשאין מאחוריו רק פניות:
+// מרצים שהצטרפו — המרצים עצמם; תשובות מרצים — לפי מרצה, והפניות מתחתיו.
+export const drillOf = (metric, x) => {
+  if (metric === "lecturersJoined" && x?.events?.length) return { kind: "people", events: x.events };
+  if (METRICS[metric]?.group === "lecturers" && x?.events?.some((e) => e.lecturerId)) return { kind: "answers", events: x.events };
+  return undefined;
+};

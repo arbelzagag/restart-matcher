@@ -11,7 +11,7 @@ import { READY_REPORTS, EMPTY_SPEC } from "@/lib/report-builder";
 import CustomReportView from "./CustomReportView";
 import { metricContext, measureSeries } from "@/lib/report-metrics";
 import { tiersFromStored } from "@/lib/payment-split";
-import { answerDrill, QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
+import { peopleDrill, answerDrill, QUESTIONS, QUESTION_BY_ID, COLORS, answerOf } from "@/lib/report-questions";
 import { DEFAULT_PREFS, readReportPrefs, writeReportPrefs } from "@/lib/report-prefs";
 import FilterBar from "./FilterBar";
 import DrillSheet from "./DrillSheet";
@@ -139,7 +139,7 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
   const a = answerOf(ctx, period, { id: state.q, by: state.by, kind: state.kind, yearStart });
   const [name, setName] = useState("");
   // חלק בגרף של תשובות מרצים פותח רשימה לפי מרצה; כל השאר — את הפניות.
-  const drillable = a.noDrill ? undefined : (title, ids, answers) => (answers ? openAnswers(title, answers) : open(title, ids));
+  const drillable = a.noDrill ? undefined : (title, ids, more) => (more ? openAnswers(title, more) : open(title, ids));
   const isSaved = saved.some((x) => x.q === a.id && x.by === a.by && x.kind === a.kind);
   return (
     <section className="mt-6">
@@ -193,11 +193,33 @@ function QuestionView({ ctx, period, state, setState, yearStart, open, openAnswe
               {a.notes.map((t) => <li key={t} className="flex gap-2"><span aria-hidden>ⓘ</span><span>{t}</span></li>)}
             </ul>
           )}
-          {!a.noDrill && <p className="mt-4 text-[13px] text-muted-foreground">לחיצה על חלק צבעוני פותחת את הפניות שמאחוריו.</p>}
+          {!a.noDrill && <p className="mt-4 text-[13px] text-muted-foreground">{a.id === "joined" ? "לחיצה על פס פותחת את המרצים שמאחוריו." : a.id === "lecturers" || a.id === "declines" ? "לחיצה על חלק צבעוני פותחת את המרצים והפניות שמאחוריו." : "לחיצה על חלק צבעוני פותחת את הפניות שמאחוריו."}</p>}
         </div>
         <aside className={`${card} p-5`}>
           <h3 className="text-[16px] font-bold">{a.side.title}</h3>
-          {a.side.rows.length ? (
+          {a.side.groups ? (
+            a.side.groups.length ? (
+              <div className="mt-3 flex max-h-[480px] flex-col gap-2 overflow-y-auto pe-1">
+                {a.side.groups.map((g) => (
+                  <details key={g.label} open className="rounded-xl border border-border">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-[15px] font-bold">
+                      <span>{g.label}</span>
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] tabular-nums">{g.rows.length}</span>
+                    </summary>
+                    <ul className="flex flex-col divide-y divide-border border-t border-border">
+                      {g.rows.map((r) => (
+                        <li key={r.key}>
+                          <Link to="/lecturers/$lecturerId" params={{ lecturerId: r.lecturerId }} className="block px-3 py-2 text-[14.5px] hover:bg-muted/60 hover:text-primary">{r.label}</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-[14px] text-muted-foreground">{a.side.empty}</p>
+            )
+          ) : a.side.rows.length ? (
             <ul className={`mt-3 flex flex-col divide-y divide-border ${a.side.lecturers ? "max-h-[440px] overflow-y-auto pe-1" : ""}`}>
               {a.side.rows.map((r) => (
                 <li key={r.key || r.label}>
@@ -289,7 +311,10 @@ export default function ReportsScreen() {
   const duplicateCustom = (name, spec) => saveCustom(`עותק של ${name}`.slice(0, 60), spec);
 
   const patch = (p) => setPrefs((x) => ({ ...x, ...p }));
-  const openAnswers = (title, events) => setDrill({ title, subtitle: `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, lecturers: answerDrill(ctx, events, report.accounts) });
+  const openAnswers = (title, { kind, events }) => setDrill({
+    title, subtitle: `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`,
+    ...(kind === "people" ? { people: peopleDrill(ctx, events) } : { lecturers: answerDrill(ctx, events, report.accounts) }),
+  });
   const open = (title, ids, subtitle) => setDrill({ title, subtitle: subtitle || `${report.label.title}${report.label.range ? ` · ${report.label.range}` : ""}`, rows: drillRows(report, ids, data.lecturers) });
   const openQ = (q) => { setView({ q, by: undefined, kind: undefined }); window.scrollTo?.({ top: 0 }); };
   const save = (name, a) => patch({ saved: [...prefs.saved, { id: `s${Date.now()}`, name: name.trim().slice(0, 60), q: a.id, by: a.by, kind: a.kind }] });
@@ -440,7 +465,7 @@ export default function ReportsScreen() {
           setState={setView}
           yearStart={prefs.yearStart}
           lecturers={data.lecturers}
-          open={open}
+          open={(title, ids, more) => (more ? openAnswers(title, more) : open(title, ids))}
           onBack={() => setView(null)}
           onSave={saveCustom}
           onDuplicate={duplicateCustom}

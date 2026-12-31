@@ -4,7 +4,7 @@
 import { labelOf } from "@/lib/enum-labels";
 import { reasonLabel } from "@/lib/answer-reasons";
 import { lectureDayOf, formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
-import { METRICS, reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
+import { METRICS, drillOf as answersOf, reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
 
 export const LOG_SINCE = "19/12/2026";
 // מאז נשמרות הסיבות (למה לא יכלו, מי ביקש לשנות מועד) וסוג התשובה.
@@ -23,8 +23,6 @@ export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: 
 // ---------- הפיכת מדדים לתמונה ----------
 
 // עמודות / פסים: כל קבוצה (חודש, מרצה...) עם חלקים צבעוניים, ולכל חלק הרשומות שמאחוריו.
-// תשובות של מרצים (בקשות זמינות) — ברשימה שנפתחת מוצג קודם המרצה ואז הפנייה, ולא רק הפנייה.
-const answersOf = (metric, x) => (METRICS[metric]?.group === "lecturers" && x.events?.some((e) => e.lecturerId) ? x.events : undefined);
 
 function grouped(ctx, period, series, by, { grain, yearStart, money } = {}) {
   const val = (x) => (money ? x.sum : x.value);
@@ -260,7 +258,6 @@ const joined = {
   bys: ["stage", "time"],
   defaultBy: "stage",
   kinds: ["rows", "columns"],
-  noDrill: true,
   info: "מרצים שנוספו למאגר בתקופה, לפי השלב שבו הם נמצאים היום.",
   answer(ctx, period) {
     const j = measure(ctx, "lecturersJoined", period).value;
@@ -275,7 +272,13 @@ const joined = {
     const rows = measure(ctx, "lecturersJoined", period).events
       .map((e) => ({ key: e.lecturerId, label: ctx.lecturerName.get(e.lecturerId) || "מרצה בלי שם", value: labelOf("lecturer_stage", e.stage) || "לא צוין", stage: e.stage, lecturerId: e.lecturerId }))
       .sort((a, b) => rank(a.stage) - rank(b.stage) || a.label.localeCompare(b.label, "he"));
-    return { title: "המרצים שהצטרפו", rows, empty: "לא הצטרפו מרצים", lecturers: true };
+    // קבוצה לכל שלב (בקליטה, פעיל, לא פעיל), והשמות בתוכה.
+    const groups = [];
+    for (const r of rows) {
+      const g = groups.find((x) => x.label === r.value) || (groups.push({ label: r.value, rows: [] }), groups[groups.length - 1]);
+      g.rows.push(r);
+    }
+    return { title: "המרצים שהצטרפו", rows, groups, empty: "לא הצטרפו מרצים", lecturers: true };
   },
 };
 
@@ -326,4 +329,17 @@ export function answerDrill(ctx, events, accounts = new Map()) {
   return [...byLecturer.values()]
     .map((L) => ({ ...L, items: L.items.sort((a, b) => String(b.day).localeCompare(String(a.day))) }))
     .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name, "he"));
+}
+
+// מרצים שהצטרפו (לחיצה על פס): קבוצה לכל שלב, והשמות בתוכה.
+export function peopleDrill(ctx, events) {
+  const order = ["onboarding", "active", "inactive"];
+  const rank = (st) => (order.indexOf(st) < 0 ? order.length : order.indexOf(st));
+  const groups = [];
+  [...events].sort((a, b) => rank(a.stage) - rank(b.stage) || (ctx.lecturerName.get(a.lecturerId) || "").localeCompare(ctx.lecturerName.get(b.lecturerId) || "", "he")).forEach((e) => {
+    const label = labelOf("lecturer_stage", e.stage) || "לא צוין";
+    const g = groups.find((x) => x.label === label) || (groups.push({ label, rows: [] }), groups[groups.length - 1]);
+    g.rows.push({ key: e.lecturerId, lecturerId: e.lecturerId, label: ctx.lecturerName.get(e.lecturerId) || "מרצה בלי שם" });
+  });
+  return groups;
 }

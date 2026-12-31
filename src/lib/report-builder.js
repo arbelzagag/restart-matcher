@@ -1,7 +1,7 @@
 // ״דוח משלך״ — בסגנון Mixpanel: בוחרים מה לספור (מדד אחד או כמה), לפי מה לפצל, סינון, סוג גרף והשוואה לתקופה הקודמת.
 // אפשר גם לשנות שם לערך, לאחד כמה ערכים לקבוצה אחת ולהסתיר ערכים. החישובים — אותם מדדים של report-metrics.
 import { EMPTY_FILTERS, formatMoney } from "@/lib/reports";
-import { reportNotes, noDataIn, BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
+import { drillOf, reportNotes, noDataIn, BREAKDOWNS, measure, measureSeries } from "@/lib/report-metrics";
 
 // ---------- הקטלוג: מה אפשר לספור ----------
 
@@ -124,7 +124,7 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
     const cur = measure(ctx, m, period);
     const empty = prev && noDataIn(ctx, m, prev);
     const before = prev && !empty ? measure(ctx, m, prev) : null;
-    return { metric: m, value: valueOf(m, cur), prev: empty ? NO_DATA : before ? valueOf(m, before) : null, ids: cur.ids };
+    return { metric: m, value: valueOf(m, cur), prev: empty ? NO_DATA : before ? valueOf(m, before) : null, ids: cur.ids, answers: drillOf(m, cur) };
   });
 
   let groups;
@@ -146,30 +146,30 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
     legend = [...top.map((o, i) => ({ label: o.label, color: SPLIT_PALETTE[i] })), ...(hasOther ? [{ label: "אחר", color: OTHER_COLOR }] : [])];
     const slot = (key) => { const i = top.findIndex((o) => o.key === key); return i >= 0 ? i : hasOther ? top.length : -1; };
     groups = bks.map((b) => {
-      const acc = legend.map(() => ({ value: 0, sum: 0, ids: [] }));
+      const acc = legend.map(() => ({ value: 0, sum: 0, ids: [], events: [] }));
       for (const g of measure(ctx, m, b, { breakdown: s.split }).groups) {
         if (s.hidden.includes(g.key)) continue;
         const i = slot(target(g));
         if (i < 0) continue;
-        acc[i].value += g.value; acc[i].sum += g.sum; acc[i].ids.push(...g.ids);
+        acc[i].value += g.value; acc[i].sum += g.sum; acc[i].ids.push(...g.ids); acc[i].events.push(...(g.events || []));
       }
-      return { key: b.start, label: b.label, parts: legend.map((l, i) => ({ label: l.label, color: l.color, value: valueOf(m, acc[i]), ids: [...new Set(acc[i].ids)] })) };
+      return { key: b.start, label: b.label, parts: legend.map((l, i) => ({ label: l.label, color: l.color, value: valueOf(m, acc[i]), ids: [...new Set(acc[i].ids)], answers: drillOf(m, acc[i]) })) };
     });
     splitAvg = showOf(m) === "avg";
   } else if (s.by === "time") {
     groups = measureSeries(ctx, s.metrics, period, s.grain !== "auto" ? s.grain : grain, yearStart).map((b) => ({
       key: b.start, label: b.label,
-      parts: series.map((x) => ({ label: x.label, color: x.color, value: valueOf(x.metric, b.values[x.metric]), ids: b.values[x.metric].ids })),
+      parts: series.map((x) => ({ label: x.label, color: x.color, value: valueOf(x.metric, b.values[x.metric]), ids: b.values[x.metric].ids, answers: drillOf(x.metric, b.values[x.metric]) })),
     }));
   } else if (s.by === "") {
-    groups = series.map((x, i) => ({ key: x.metric, label: x.label, parts: [{ label: x.label, color: x.color, value: totals[i].value, ids: totals[i].ids }] }));
+    groups = series.map((x, i) => ({ key: x.metric, label: x.label, parts: [{ label: x.label, color: x.color, value: totals[i].value, ids: totals[i].ids, answers: totals[i].answers }] }));
   } else {
     // לכל ערך: ספירה וסכום לכל מדד — כך שאיחוד ערכים מחשב נכון גם ממוצעים.
     const raw = new Map();
     s.metrics.forEach((m, i) => {
       for (const g of measure(ctx, m, period, { breakdown: s.by }).groups) {
-        const r = raw.get(g.key) || raw.set(g.key, { key: g.key, label: g.label, per: s.metrics.map(() => ({ value: 0, sum: 0, ids: [] })) }).get(g.key);
-        r.per[i] = { value: g.value, sum: g.sum, ids: g.ids };
+        const r = raw.get(g.key) || raw.set(g.key, { key: g.key, label: g.label, per: s.metrics.map(() => ({ value: 0, sum: 0, ids: [], events: [] })) }).get(g.key);
+        r.per[i] = { value: g.value, sum: g.sum, ids: g.ids, events: g.events || [] };
       }
     });
     values = [...raw.values()].map((r) => ({ key: r.key, label: r.label, shown: s.labels[r.key] || r.label, group: s.merge[r.key] || "", hidden: s.hidden.includes(r.key) }));
@@ -179,12 +179,12 @@ export function buildCustom(ctx, period, spec, { prev = null, grain = "auto", ye
       const into = s.merge[r.key];
       const key = into ? `group:${into}` : r.key;
       const label = into || s.labels[r.key] || r.label;
-      const m = merged.get(key) || merged.set(key, { key, label, per: s.metrics.map(() => ({ value: 0, sum: 0, ids: [] })) }).get(key);
-      r.per.forEach((p, i) => { m.per[i].value += p.value; m.per[i].sum += p.sum; m.per[i].ids.push(...p.ids); });
+      const m = merged.get(key) || merged.set(key, { key, label, per: s.metrics.map(() => ({ value: 0, sum: 0, ids: [], events: [] })) }).get(key);
+      r.per.forEach((p, i) => { m.per[i].value += p.value; m.per[i].sum += p.sum; m.per[i].ids.push(...p.ids); m.per[i].events.push(...p.events); });
     }
     groups = [...merged.values()].map((m) => ({
       key: m.key, label: m.label,
-      parts: series.map((x, i) => ({ label: x.label, color: x.color, value: valueOf(x.metric, m.per[i]), ids: [...new Set(m.per[i].ids)] })),
+      parts: series.map((x, i) => ({ label: x.label, color: x.color, value: valueOf(x.metric, m.per[i]), ids: [...new Set(m.per[i].ids)], answers: drillOf(x.metric, m.per[i]) })),
     }));
     groups.sort((a, b) => (a.key === "") - (b.key === "") || b.parts[0].value - a.parts[0].value || a.label.localeCompare(b.label, "he"));
     groups = groups.slice(0, 20);
