@@ -4,7 +4,7 @@
 import { labelOf } from "@/lib/enum-labels";
 import { reasonLabel } from "@/lib/answer-reasons";
 import { lectureDayOf, formatMoney, plural, dayOf, inRange, isHeld, isLost } from "@/lib/reports";
-import { METRICS, drillOf as answersOf, reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
+import { METRICS, BREAKDOWNS, drillOf as answersOf, reportNotes, measure, measureSeries, pct } from "@/lib/report-metrics";
 
 export const LOG_SINCE = "19/12/2026";
 // מאז נשמרות הסיבות (למה לא יכלו, מי ביקש לשנות מועד) וסוג התשובה.
@@ -17,14 +17,14 @@ const n = (v) => Number(v || 0).toLocaleString("he-IL");
 const share = (a, b) => (b ? ` (${pct(a, b)}%)` : "");
 
 // "הצג לפי": time = לאורך זמן; אחרת — מפתח מ-BREAKDOWNS.
-export const BY_LABELS = { time: "זמן", lecturer: "מרצה", category: "סוג לקוח", source: "מקור", format: "פורמט", payType: "תשלום", cancelReason: "מי ביטל", lossReason: "סיבה", afterAssignment: "לפני / אחרי שיבוץ", dateReason: "מי ביקש", declineReason: "סיבה", answerKind: "סוג תשובה", actor: "מי ביצע", stage: "שלב" };
+export const BY_LABELS = { time: "זמן", lecturer: "מרצה", category: "סוג לקוח", source: "מקור", format: "פורמט", payType: "תשלום", cancelReason: "מי ביטל", cancelWhy: "סיבה", lossReason: "סיבה", afterAssignment: "לפני / אחרי שיבוץ", dateReason: "מי ביקש", declineReason: "סיבה", answerKind: "סוג תשובה", actor: "מי ביצע", stage: "שלב" };
 export const KIND_LABELS = { columns: "עמודות", rows: "פסים", funnel: "משפך" };
 
 // ---------- הפיכת מדדים לתמונה ----------
 
 // עמודות / פסים: כל קבוצה (חודש, מרצה...) עם חלקים צבעוניים, ולכל חלק הרשומות שמאחוריו.
 
-function grouped(ctx, period, series, by, { grain, yearStart, money } = {}) {
+function grouped(ctx, period, series, by, { grain, yearStart, money, all = false } = {}) {
   const val = (x) => (money ? x.sum : x.value);
   if (by === "time") {
     return measureSeries(ctx, series.map((s) => s.metric), period, grain, yearStart).map((b) => ({
@@ -43,7 +43,7 @@ function grouped(ctx, period, series, by, { grain, yearStart, money } = {}) {
   return [...groups.values()]
     .map((r) => ({ ...r, total: r.parts.reduce((t, p) => t + p.value, 0) }))
     .sort((a, b) => (a.key === "") - (b.key === "") || b.total - a.total || a.label.localeCompare(b.label, "he"))
-    .slice(0, 12);
+    .slice(0, all ? Infinity : 12);
 }
 
 const withTotals = (groups) => groups.map((g) => ({ ...g, total: g.parts.reduce((t, p) => t + p.value, 0), ids: [...new Set(g.parts.flatMap((p) => p.ids))] }));
@@ -144,15 +144,16 @@ const cancels = {
   id: "cancels",
   title: "כמה בוטלו, ולמה?",
   home: true,
-  bys: ["cancelReason", "time", "lecturer", "category"],
-  defaultBy: "cancelReason",
+  bys: ["cancelWhy", "lecturer", "time", "category"],
+  defaultBy: "cancelWhy",
   kinds: ["rows", "columns"],
-  info: "הרצאות שבוטלו או לא התקיימו, מתוך כל ההרצאות שמועדן בתקופה. ״מי ביטל״ נשמר מ־16/12/2026; לפני כן — ״לא צוין״.",
+  allGroups: true,
+  info: "הרצאות שבוטלו או לא התקיימו, מתוך כל ההרצאות שמועדן בתקופה (כולל משובצות שעוד לא סומנו). הסיבה היא מה שנבחר בסגירת הפנייה.",
   planned(ctx, period) {
     return ["held", "cancelled", "scheduled"].reduce((t, id) => t + measure(ctx, id, period).value, 0);
   },
   summary(ctx, period) {
-    const c = measure(ctx, "cancelled", period, { breakdown: "cancelReason" });
+    const c = measure(ctx, "cancelled", period, { breakdown: "cancelWhy" });
     const planned = cancels.planned(ctx, period);
     const top = c.groups.find((g) => g.key);
     return { value: n(c.value), count: c.value, unit: `מתוך ${n(planned)} הרצאות שתוכננו`, ids: c.ids, planned, groups: c.groups, note: top ? `הכי הרבה: ${top.label}` : "" };
@@ -162,10 +163,24 @@ const cancels = {
     const planned = cancels.planned(ctx, period);
     return c ? `${plural(c, "הרצאה אחת בוטלה", "הרצאות בוטלו")} מתוך ${n(planned)} שתוכננו${share(c, planned)}` : "אף הרצאה לא בוטלה בתקופה הזו";
   },
-  // בחלוקה לפי מי ביטל — רק הביטולים; בשאר — התקיימו מול בוטלו.
-  seriesFor: (by) => (by === "cancelReason" ? [{ metric: "cancelled", label: "בוטלו", color: COLORS.bad }] : lectures.series),
+  // בחלוקה לפי סיבה — רק הביטולים; בשאר — כל ההרצאות שתוכננו, כך שהגרף מסתכם למספר שבכותרת.
+  seriesFor: (by) => (by === "cancelWhy" ? [{ metric: "cancelled", label: "בוטלו", color: COLORS.bad }] : [...lectures.series, { metric: "scheduled", label: "עוד לא סומנו", color: COLORS.wait }]),
   side(ctx, period) {
-    return { title: "מי ביטל", rows: sideFrom(measure(ctx, "cancelled", period, { breakdown: "cancelReason" })), empty: "אף הרצאה לא בוטלה" };
+    const evs = measure(ctx, "cancelled", period).events || [];
+    const rows = evs
+      .map((e) => {
+        const o = ctx.oppById.get(e.oppId) || {};
+        const why = BREAKDOWNS.cancelWhy.key(e, ctx);
+        return {
+          key: e.oppId, oppId: e.oppId,
+          label: ctx.accounts.get(o.account_id)?.account_name || o.opportunity_title || "פנייה",
+          day: lectureDayOf(o) || e.day,
+          lecturer: ctx.lecturerName.get(e.lecturerId) || "בלי מרצה",
+          reason: why ? BREAKDOWNS.cancelWhy.name(why) : "לא צוין",
+        };
+      })
+      .sort((a, b) => (b.day || "").localeCompare(a.day || ""));
+    return { title: "ההרצאות שבוטלו", cancelled: rows, rows: [], empty: "אף הרצאה לא בוטלה" };
   },
 };
 
@@ -295,7 +310,7 @@ export function answerOf(ctx, period, { id, by, kind, grain = "auto", yearStart 
   const series = q.seriesFor ? q.seriesFor(useBy) : q.series;
   const visual = useKind === "funnel"
     ? { kind: "funnel", steps: q.funnel(ctx, period) }
-    : { kind: useKind, groups: withTotals(grouped(ctx, period, series, useBy, { grain, yearStart, money: q.money })), legend: series.map((s) => ({ label: s.label, color: s.color })) };
+    : { kind: useKind, groups: withTotals(grouped(ctx, period, series, useBy, { grain, yearStart, money: q.money, all: !!q.allGroups })), legend: series.map((s) => ({ label: s.label, color: s.color })) };
   return {
     id, title: q.title, info: q.info, money: !!q.money, noDrill: !!q.noDrill,
     answer: q.answer(ctx, period),

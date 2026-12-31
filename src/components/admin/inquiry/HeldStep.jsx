@@ -14,7 +14,8 @@ const NOT_HELD = [
 export default function HeldStep({ hasLecturer, date, busy, onConfirm, onNotHeld }) {
   const [value, setValue] = useState("");
   const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState("");
+  // ברוב המקרים הלקוח הוא שמבטל — מסומן מראש, ואפשר לשנות.
+  const [reason, setReason] = useState("client_cancelled");
   const [error, setError] = useState("");
   const info = !hasLecturer
     ? "לא שובץ מרצה להרצאה"

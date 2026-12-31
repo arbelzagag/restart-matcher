@@ -161,7 +161,7 @@ function HeldActions({ o }) {
       >
         {NOT_HELD.map((r) => (
           <PopoverRow key={r.key} name={r.label}>
-            <button type="button" disabled={busy} onClick={() => save(() => markNotHeld(o, r.key))} className={SECONDARY}>בחירה</button>
+            <button type="button" disabled={busy} onClick={() => save(() => markNotHeld(o, r.key))} className={r.key === "client_cancelled" ? PRIMARY : SECONDARY}>בחירה</button>
           </PopoverRow>
         ))}
         {error && <p role="alert" className="px-3 py-2 text-[12.5px] font-semibold text-signal-urgent">{error}</p>}

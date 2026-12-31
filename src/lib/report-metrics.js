@@ -142,12 +142,14 @@ const ACTOR = { admin: "ניר / מנהל", lecturer: "המרצה", system: "ה�
 const ANSWER_LABEL = { available: "יכולים", unavailable: "לא יכולים", pending: "עוד לא ענו", cancelled: "הבקשה בוטלה" };
 
 export const BREAKDOWNS = {
-  lecturer: { label: "מרצה", key: (ev) => ev.lecturerId || "", name: (k, ctx) => ctx.lecturerName.get(k) || "מרצה שנמחק" },
+  lecturer: { label: "מרצה", empty: "בלי מרצה", key: (ev) => ev.lecturerId || "", name: (k, ctx) => ctx.lecturerName.get(k) || "מרצה שנמחק" },
   category: { label: "סוג לקוח", key: (ev, ctx) => ctx.accounts.get(oppOf(ctx, ev).account_id)?.account_category || "", name: (k) => labelOf("account_category", k) || k },
   source: { label: "מקור הפנייה", key: (ev, ctx) => oppOf(ctx, ev).lead_source || "", name: (k) => labelOf("lead_source", k) || k },
   format: { label: "פורמט", key: (ev, ctx) => oppOf(ctx, ev).lecture_format || "", name: (k) => labelOf("lecture_format", k) || k },
   payType: { label: "בתשלום / ללא חיוב", key: (ev, ctx) => (isFreeRecord(oppOf(ctx, ev)) ? "free" : "paid"), name: (k) => (k === "free" ? "התנדבות / ללא חיוב" : "בתשלום") },
   cancelReason: { label: "מי ביטל", key: (ev, ctx) => oppOf(ctx, ev).not_held_reason || "", name: (k) => labelOf("not_held_reason", k) || k },
+  // למה בוטלה: בביטול דרך התיעוד נשמרת סיבת הסגירה; ב״לא התקיימה״ — מה שנבחר (הלקוח ביטל / המרצה ביטל / אחר).
+  cancelWhy: { label: "סיבת הביטול", key: (ev, ctx) => { const o = oppOf(ctx, ev); return o.loss_reason || o.not_held_reason || ""; }, name: (k) => labelOf("loss_reason", k) || labelOf("not_held_reason", k) || k },
   lossReason: { label: "סיבת אובדן", key: (ev, ctx) => oppOf(ctx, ev).loss_reason || "", name: (k) => labelOf("loss_reason", k) || k },
   answer: { label: "תשובת המרצה", key: (ev) => ev.answer || "", name: (k) => ANSWER_LABEL[k] || k },
   afterAssignment: { label: "לפני / אחרי שיבוץ", key: (ev) => (ev.afterAssignment ? "after" : "before"), name: (k) => (k === "after" ? "אחרי ששובץ מרצה" : "לפני השיבוץ") },
