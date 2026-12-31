@@ -37,6 +37,7 @@ import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
 import LecturerSection from "./LecturerSection";
 import ClientMatchHint from "./ClientMatchHint";
+import PrivateMatchHint from "./PrivateMatchHint";
 import ContactReviewAlert from "./ContactReviewAlert";
 import useClientMatch from "./useClientMatch";
 import useInquiryActions from "./useInquiryActions";
@@ -108,11 +109,12 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
-  const { accountMatches, sameNameAccount, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const { accountMatches, sameNameAccount, emailAccount, accountIdFor, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const matchedId = isNew ? accountIdFor(accountId) : null;
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
-    // לא נבחר לקוח: לקוח קיים באותו שם. "הוספה כלקוח חדש" גוברת.
-    match: { accountId: accountId === "new" ? null : accountId || sameNameAccount?.id || null, phoneMatch },
+    // לא נבחר לקוח: ארגון קיים באותו שם, או לקוח פרטי קיים עם אותו מייל. "לקוח חדש" גובר.
+    match: { accountId: matchedId, phoneMatch },
     monday: isNew ? monday : null,
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
@@ -157,6 +159,8 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
     const now = String(val ?? "").trim() !== "";
     setForm((p) => ({ ...p, [key]: val }));
     if (key === "orgName") setAccountId(null);
+    // "לקוח חדש" נבחר מול הלקוח שזוהה. מייל אחר בלקוח פרטי, או סוג לקוח אחר — הזיהוי מתחיל מחדש.
+    if (val !== form[key] && (key === "customerType" || (key === "email" && isIndividual(form)))) setAccountId((id) => (id === "new" ? null : id));
     if (FIELD_KEYS.includes(key) && !now) setConfirmed((c) => c.filter((k) => k !== key));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     setDirty(true);
@@ -382,6 +386,12 @@ export default function InquiryWorkspace({ opportunity, prefill = null, monday =
       restore: restoreOf,
       extra: {
         orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} sameName={sameNameAccount} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
+        email: isNew && isIndividual(form) && (
+          <PrivateMatchHint
+            account={emailAccount} contact={contactOf(emailAccount)} isNew={accountId === "new"} used={matchedId === emailAccount?.id}
+            onCreateNew={() => setAccountId("new")} onUseExisting={() => setAccountId(null)}
+          />
+        ),
         phone: isNew && phoneMatch && <p className="mt-1 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
       },
     };
