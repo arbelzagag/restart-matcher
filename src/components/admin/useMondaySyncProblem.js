@@ -2,8 +2,11 @@
 // מקורות: מצב הסנכרון השמור (מזיכרון הסנכרון בשרת, בלי קריאה ל-Monday), והתוצאה של "סנכרון עכשיו" בעמוד.
 // "סנכרון עכשיו" ננעל אחרי לחיצה למשך MONDAY_UI.syncNowLockMs (החלטה 28.12), כדי שלחיצות חוזרות לא יעמיסו על Monday.
 // הנעילה נשמרת בדפדפן לכל רשומה, ולכן גם רענון של העמוד לא פותח אותה.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+// אחרי כל שמירה של הרשומה (גם של מנהל אחר), וגם כשהיא נפתחת לפני שנוצר לה פריט, המצב נקרא שוב כשהסנכרון ברקע אמור
+// להסתיים (MONDAY_UI.afterSaveMs). בלי זה, סנכרון שנכשל אחרי שמירה היה מוצג רק אחרי רענון של העמוד.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
 import { useMondayRecordSync } from "@/components/admin/useMondayRecordSync";
 import { mondayLinksQuery } from "@/components/admin/MondayLinkItems";
 import { MONDAY_UI } from "@/lib/monday/sync/config";
@@ -32,6 +35,30 @@ export function useMondaySyncProblem({ entity, id }) {
   const key = id ? String(id) : null;
   const sync = useMondayRecordSync(key ? { entity, id: key } : null);
   const links = useQuery({ ...mondayLinksQuery(entity, key), enabled: Boolean(key) });
+
+  const qc = useQueryClient();
+  const timers = useRef([]);
+  const checkLater = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = MONDAY_UI.afterSaveMs.map((ms) => setTimeout(() => qc.invalidateQueries({ queryKey: mondayLinksQuery(entity, key).queryKey }), ms));
+  }, [qc, entity, key]);
+  useEffect(() => {
+    if (!key) return undefined;
+    const off = base44.entities[entity]?.subscribe?.((event) => {
+      if (String(event?.id ?? "") === key) checkLater();
+    });
+    return () => {
+      off?.();
+      timers.current.forEach(clearTimeout);
+    };
+  }, [entity, key, checkLater]);
+  // הבורד של הרשומה עצמה הוא הראשון. אין בו פריט ואין שגיאה — אולי הרשומה נוצרה הרגע.
+  const main = links.data?.links?.[0];
+  const notYet = Boolean(main && !main.url && !main.syncError);
+  useEffect(() => {
+    if (notYet) checkLater();
+  }, [notYet, checkLater]);
+
   const problem = useMemo(
     () => (key ? syncProblem({ links: links.data?.links || [], run: sync.run }) : null),
     [key, links.data, sync.run],

@@ -2,11 +2,15 @@
 // משותף לתפריט הפנייה (InquiryMenu) ולתפריט של כרטיס לקוח ומרצה (RecordMenu). בפנייה: מכירות, הרצאות ואיש קשר.
 // הקישורים נטענים מזיכרון הסנכרון בשרת, בלי קריאה ל-Monday, ונפתחים בלשונית חדשה.
 // רשומה בלי פריט מקושר — שורה אפורה "לא מקושר ב-Monday", כדי שיהיה ברור שהסנכרון עוד לא קישר אותה.
-// אותו מפתח שאילתה כמו תגית "בעיה בסנכרון" (useMondaySyncProblem), כדי שלא ייטען פעמיים.
+// אותו מפתח שאילתה כמו תגית "בעיה בסנכרון" (useMondaySyncProblem). בכל פתיחה של התפריט הקישורים נקראים שוב: הסנכרון
+// אחרי שמירה רץ ברקע, ולכן פריט שנוצר עכשיו (למשל הרצאה ששובצה) לא נמצא במה שנטען כשהעמוד נפתח.
+// בורד שעדיין לא מקושר — נבדק שוב כל כמה שניות כל עוד התפריט פתוח (MONDAY_UI.linksPollMs).
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { DropdownMenuItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { mondayRecordLinks } from "@/lib/monday-auto-fns";
+import { MONDAY_UI } from "@/lib/monday/sync/config";
 import { cn } from "@/lib/utils";
 
 export const mondayLinksQuery = (entity, id) => ({
@@ -17,11 +21,21 @@ export const mondayLinksQuery = (entity, id) => ({
 
 // enabled — רק כשהתפריט פתוח. iconFirst — האייקון לפני הטקסט (כמו בתפריט הפנייה); אחרת בקצה השורה.
 export function MondayLinkItems({ entity, id, enabled, iconFirst = false, className }) {
-  const { data, isLoading, isError } = useQuery({ ...mondayLinksQuery(entity, id), enabled: Boolean(enabled && id) });
+  // הרכיב נוצר מחדש בכל פתיחה של התפריט.
+  const [openedAt] = useState(() => Date.now());
+  const { data, isLoading, isError, isFetching, dataUpdatedAt } = useQuery({
+    ...mondayLinksQuery(entity, id),
+    enabled: Boolean(enabled && id),
+    refetchOnMount: "always",
+    refetchInterval: (query) =>
+      (query.state.data?.links || []).some((b) => !b.url && !b.none) && Date.now() - openedAt < MONDAY_UI.linksPollForMs ? MONDAY_UI.linksPollMs : false,
+  });
+  // מה שמוצג עוד מלפני פתיחת התפריט, והקריאה החדשה בדרך.
+  const checking = isFetching && dataUpdatedAt < openedAt;
   const boards = data?.links || [];
   // בורד אחד (לקוח, מרצה) — "פתיחה ב-Monday"; כמה בורדים (פנייה) — עם שם הבורד.
   const labelOf = (b) => (boards.length > 1 ? `פתיחה ב-Monday · ${b.label}` : "פתיחה ב-Monday");
-  const noteOf = (b) => (b.error ? "הקישור לא נטען" : b.none ? "אין איש קשר ברשומה" : [b.name, "לא מקושר ב-Monday"].filter(Boolean).join(" · "));
+  const noteOf = (b) => (b.error ? "הקישור לא נטען" : b.none ? "אין איש קשר ברשומה" : [b.name, checking ? "בודק…" : "לא מקושר ב-Monday"].filter(Boolean).join(" · "));
   const icon = <ExternalLink className={cn("h-3.5 w-3.5 shrink-0", iconFirst ? "mt-0.5" : "text-muted-foreground")} aria-hidden="true" />;
   const row = cn(iconFirst ? "items-start gap-2" : "items-center justify-between gap-3", className);
 
@@ -32,7 +46,7 @@ export function MondayLinkItems({ entity, id, enabled, iconFirst = false, classN
       </DropdownMenuLabel>
     );
   }
-  if (isError) return <DropdownMenuLabel className="text-[12.5px] font-normal text-muted-foreground">הקישורים ל-Monday לא נטענו</DropdownMenuLabel>;
+  if (isError && !data) return <DropdownMenuLabel className="text-[12.5px] font-normal text-muted-foreground">הקישורים ל-Monday לא נטענו</DropdownMenuLabel>;
 
   return boards.map((b) => {
     const text = (sub) => (

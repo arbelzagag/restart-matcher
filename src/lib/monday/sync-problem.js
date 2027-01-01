@@ -38,15 +38,20 @@ export function lockLeft(at, lockMs, now = Date.now()) {
 
 // הבעיות בסנכרון של הרשומה. links — השורות של "פתיחה ב-Monday", עם מצב הסנכרון השמור (syncError);
 // run — התוצאה של "סנכרון עכשיו" בעמוד הזה (או null). בורד שהופיע בתוצאה — לפי התוצאה (היא העדכנית).
+// סנכרון שרץ אחרי התוצאה הזו (למשל אחרי שמירה נוספת) גובר עליה: שגיאה חדשה מוצגת, וכשלון שכבר עבר לא.
 // שדות מוחזקים ידועים רק מריצה (הם לא נשמרים), ולכן מופיעים רק אחרי "סנכרון עכשיו".
 // מחזיר null כשאין בעיה. אחרת: tone, title, lines (לכל שורה הבורד שלה, אם ידוע), last, ו-boards לקישורי "פתיחה ב-Monday".
 export function syncProblem({ links = [], run = null, now = new Date() } = {}) {
   const lines = [];
   const fromRun = new Set();
+  const savedOf = new Map(links.map((b) => [b?.key, b]));
+  const after = (iso) => Boolean(run?.at && iso && String(iso) > String(run.at));
   if (run?.error) lines.push({ text: run.error, red: true });
   for (const b of run?.boards || []) {
     // הבורד מושבת: לא נוסה כלום, ולכן השגיאה השמורה (links) עדיין העדכנית.
     if (b.status === "paused") continue;
+    const saved = savedOf.get(b.board);
+    if (after(saved?.syncErrorAt) || (after(saved?.syncedAt) && !saved.syncError && (b.status === "failed" || b.unsent))) continue;
     fromRun.add(b.board);
     if (b.status === "failed") lines.push({ text: `${boardName(b.board)}: ${b.error || "הסנכרון נכשל"}`, red: true, board: b.board });
     // הפריט סונכרן, חוץ מערך שלא נכתב ל-Monday (שם: "שגיאת סנכרון"). אותו טקסט של הבעיה השמורה.

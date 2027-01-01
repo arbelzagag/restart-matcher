@@ -258,10 +258,15 @@ export const MONDAY_EVENTS = {
 //   syncNowLockMs — "סנכרון עכשיו" (בחלון של תגית "בעיה בסנכרון") ננעל אחרי לחיצה, כדי שלחיצות חוזרות לא יעמיסו על Monday.
 //   recordSyncButton — כפתור "סנכרון עם Monday" ליד התגית, בפנייה, בכרטיס לקוח ובכרטיס מרצה: לתקופת הבדיקות בלבד (29.12),
 //                      בלי נעילה, והתוצאה בהודעה קופצת. כשהסנכרון האוטומטי יעבוד ב-main — false, ונשארת רק התגית.
+// afterSaveMs: הסנכרון אחרי שמירה רץ ברקע ונגמר כמה שניות אחריה. מתי לקרוא שוב את מצב הסנכרון של הרשומה הפתוחה.
+// linksPollMs / linksPollForMs: תפריט "פתיחה ב-Monday" פתוח ויש בו בורד לא מקושר — כל כמה זמן בודקים שוב, ועד מתי.
 export const MONDAY_UI = {
   listSyncBars: true,
   syncNowLockMs: 60 * 1000,
   recordSyncButton: true,
+  afterSaveMs: [8 * 1000, 30 * 1000],
+  linksPollMs: 5 * 1000,
+  linksPollForMs: 60 * 1000,
 };
 
 // הבורדים של כל ישות, לכפתור בעמוד רשומה.
