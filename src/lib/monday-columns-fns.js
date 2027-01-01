@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { MONDAY_BOARD_NAMES } from "@/lib/monday/board-names";
+import { shadowBoard } from "@/lib/monday/shadow/boards";
 import { SYNC_BOARD_KEYS } from "@/lib/monday/sync/config";
 import { MONDAY_COLUMNS, columnKey, isOpenable } from "@/lib/monday/sync/columns";
 import { readColumns, saveColumn } from "@/lib/monday/sync/columns.server";
@@ -17,20 +18,24 @@ function adminService(context) {
   return steadyService(context.getBase44().asServiceRole);
 }
 
-// הבורדים לתצוגה: קודם אלה שיש בהם מה לפתוח. locked — שמות העמודות הנעולות (כולל כאלה שנכתבות רק ביצירת הפריט).
+// הבורדים לתצוגה: קודם אלה שיש בהם מה לפתוח. locked — העמודות הנעולות
+// (createOnly: נכתבת רק כשנוצר פריט). id, col — המזהים של הבורד ושל העמודה ב-Monday, לתצוגה בלבד.
 function pageData(columns) {
   const order = [...Object.keys(MONDAY_COLUMNS.open), ...SYNC_BOARD_KEYS.filter((k) => !MONDAY_COLUMNS.open[k])];
   const boards = order.map((key) => {
     const fields = SYNC_SPECS[key].fields;
-    const labelOf = (field) => fields.find((f) => f.field === field)?.label || field;
+    const fieldOf = (field) => fields.find((f) => f.field === field);
     return {
       key,
+      id: shadowBoard(key)?.id || null,
       name: MONDAY_BOARD_NAMES[key] || key,
       columns: (MONDAY_COLUMNS.open[key] || []).map((field) => {
         const s = columns[columnKey(key, field)];
-        return { field, label: labelOf(field), open: Boolean(s?.open), clear: Boolean(s?.clear) };
+        return { field, col: fieldOf(field)?.col || null, label: fieldOf(field)?.label || field, open: Boolean(s?.open), clear: Boolean(s?.clear) };
       }),
-      locked: fields.filter((f) => !isOpenable(key, f.field)).map((f) => f.label),
+      locked: fields
+        .filter((f) => !isOpenable(key, f.field))
+        .map((f) => ({ field: f.field, col: f.col || null, label: f.label, createOnly: f.direction === "create_only" })),
     };
   });
   const log = boards

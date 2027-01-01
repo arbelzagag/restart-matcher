@@ -12,18 +12,46 @@ import { errorText } from "@/lib/monday/ui-errors";
 const when = (at) => (at ? new Date(at).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }) : "");
 const stateText = (e) => (!e.open ? "נחסמה לעריכה" : e.clear ? "פתוחה לעריכה, כולל מחיקה" : "פתוחה לעריכה, בלי מחיקה");
 
+// המזהה ב-Monday, בקטן ליד השם. לחיצה בוחרת אותו להעתקה.
+function MondayId({ value, title }) {
+  if (!value) return null;
+  return <bdi dir="ltr" title={title} className="select-all break-all text-[11.5px] font-normal tabular-nums text-muted-foreground">{value}</bdi>;
+}
+
+function LockedRow({ column }) {
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[15px] font-medium text-foreground">{column.label}</span>
+          <MondayId value={column.col} title="מזהה העמודה ב-Monday" />
+        </p>
+        <p className="text-[13px] text-muted-foreground">
+          {column.createOnly ? "נעולה: נכתבת רק כשנוצר פריט חדש ב-Monday" : "נעולה: עריכה ב-Monday מוחזרת לערך של Base44"}
+        </p>
+      </div>
+      <span className="flex w-9 shrink-0 justify-center">
+        <Lock className="size-4 text-muted-foreground" role="img" aria-label="נעולה" />
+      </span>
+    </li>
+  );
+}
+
 function ColumnRow({ board, column, busy, saving, onSave }) {
   const id = `${board.key}-${column.field}`;
   return (
     <li className="space-y-2 py-3">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <label htmlFor={id} className="text-[15px] font-medium text-foreground">{column.label}</label>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <label htmlFor={id} className="text-[15px] font-medium text-foreground">{column.label}</label>
+            <MondayId value={column.col} title="מזהה העמודה ב-Monday" />
+          </p>
           <p className="text-[13px] text-muted-foreground">
             {column.open ? "פתוחה: עריכה ב-Monday עוברת ל-Base44" : "חסומה: עריכה ב-Monday מוחזרת לערך של Base44"}
           </p>
         </div>
-        <span dir="ltr" className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2">
           {saving && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="שומר" />}
           <Switch id={id} checked={column.open} disabled={busy} onCheckedChange={(open) => onSave(board, column, { open, clear: false })} />
         </span>
@@ -41,7 +69,10 @@ function ColumnRow({ board, column, busy, saving, onSave }) {
 function BoardSection({ board, savingId, onSave }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4">
-      <h2 className="text-[18px] font-bold text-foreground">{board.name}</h2>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h2 className="text-[18px] font-bold text-foreground">{board.name}</h2>
+        <MondayId value={board.id} title="מזהה הבורד ב-Monday" />
+      </div>
       {board.columns.length > 0 ? (
         <ul className="divide-y divide-border">
           {board.columns.map((c) => (
@@ -57,7 +88,9 @@ function BoardSection({ board, savingId, onSave }) {
           {board.locked.length} עמודות נעולות
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
-        <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{board.locked.join(" · ")}</p>
+        <ul className="mt-1 divide-y divide-border">
+          {board.locked.map((c) => <LockedRow key={c.field} column={c} />)}
+        </ul>
       </details>
     </section>
   );
