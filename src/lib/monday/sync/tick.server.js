@@ -7,6 +7,7 @@
 // 4. רשת ביטחון: רשומות שנשמרו ב-Base44 מאז הריצה הקודמת מסונכרנות שוב לפי כללי השמירה (recentSaves).
 // 5. אחרי השבתה: בורדים שעוד מחכים להשלמה מקבלים סנכרון מלא (catch-up). בזמן השבתה — הכול מושבת: הריצה לא מתחילה;
 //    בורד אחד: הריצה מדלגת עליו.
+// 6. קישורים בעמודת base44 שמובילים לכתובת אחרת מזו שבהגדרות מתעדכנים, פעם אחת לכל בורד (link-address.server).
 // פריט חדש או לא מקושר ב-Monday לא נוצר ב-Base44 (החלטה פתוחה) — רק נספר.
 // הסימן של הריצה: שורה ב-MondaySyncItem עם board_key "_tick" — מתי התחילה הריצה האחרונה, עד מתי נקרא היומן בהצלחה, ומה יצא.
 import { listChangedItems, listShadowItemsByIds } from "@/lib/monday/client.server";
@@ -15,6 +16,7 @@ import { WATCHED, runEvents } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_FEEDBACK, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { runCatchUps } from "@/lib/monday/sync/catch-up.server";
 import { guardMs } from "@/lib/monday/sync/interval";
+import { refreshLinkAddresses } from "@/lib/monday/sync/link-address.server";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { MONDAY_PAUSE, PAUSE_UNKNOWN_TEXT, isBoardPaused } from "@/lib/monday/sync/pause";
 import { pauseState } from "@/lib/monday/sync/pause.server";
@@ -182,6 +184,7 @@ export async function recentSaves(service, fromMs, toMs, config = MONDAY_TICK.sa
 
 export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK, auto = MONDAY_AUTO } = {}) {
   const service = steadyService(service0);
+  const started = Date.now();
   if (!config.enabled) return { status: "off" };
   // בהשבתה לא נוגעים בסימן של הריצה: אחרי ההפעלה היא ממשיכה מהזמן שבו נעצרה.
   const pause = await pauseState(service);
@@ -301,9 +304,13 @@ export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK
     problems.push(`השלמה אחרי השבתה: ${errText(error)}`);
   }
 
+  // 6. הכתובת בקישורים הקיימים. אחרי כל השאר, ורק כשנשאר זמן.
+  const links = await refreshLinkAddresses(keys.map((key) => ({ key, push: syncSetup(key).push })), state.links, { started, now });
+  problems.push(...links.problems);
+
   const status = problems.length ? (advance ? "partial" : "failed") : "ok";
-  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, summary: { from: iso(from), capped, events, propagated, saves, boards: summary, ...(catchUps.length && { catchUps }) } };
+  const next = { v: 1, okAt: advance ? startedAt : state.okAt || null, status, ...(Object.keys(links.state).length && { links: links.state }), summary: { from: iso(from), capped, events, propagated, saves, boards: summary, ...(catchUps.length && { catchUps }), ...(Object.keys(links.boards).length && { links: links.boards }) } };
   const patch = { memory: JSON.stringify(next), last_error: problems.length ? problems.join(" · ").slice(0, 1000) : null, error_at: problems.length ? startedAt : null };
   if (markerId) await E.update(markerId, patch).catch(() => null);
-  return { status, from: iso(from), capped, events, propagated, saves, boards: summary, catchUps, problems };
+  return { status, from: iso(from), capped, events, propagated, saves, boards: summary, catchUps, links: links.boards, problems };
 }

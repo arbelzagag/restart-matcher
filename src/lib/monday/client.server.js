@@ -321,6 +321,22 @@ export async function writeLinkColumn(boardId, itemId, columnId, link) {
   return written;
 }
 
+// כמה קישורים בבקשה אחת (עדכון הכתובת של קישורים קיימים). אותן בדיקות כמו בכתיבת קישור אחד.
+const LINKS_MAX = 50;
+export async function writeLinkColumns(boardId, columnId, list) {
+  if (!isLinkTarget(boardId, columnId)) throw Object.assign(new Error("אסור לכתוב לבורד או לעמודה האלה"), { status: 403 });
+  const rows = (list || []).map((r) => ({ item: String(r?.itemId ?? ""), value: { url: String(r?.link?.url ?? ""), text: String(r?.link?.text ?? "") } }));
+  if (!rows.length || rows.length > LINKS_MAX) throw Object.assign(new Error("מספר קישורים לא תקין"), { status: 400 });
+  if (!rows.every((r) => /^\d{1,20}$/.test(r.item))) throw Object.assign(new Error("מזהה פריט לא תקין"), { status: 400 });
+  if (!rows.every((r) => /^https:\/\/[^\s]+$/.test(r.value.url))) throw Object.assign(new Error("כתובת קישור לא תקינה"), { status: 400 });
+  const params = rows.map((_, i) => `$i${i}: ID!, $v${i}: JSON!`).join(", ");
+  const calls = rows.map((_, i) => `m${i}: change_column_value(board_id: $board, item_id: $i${i}, column_id: $column, value: $v${i}) { id }`).join("\n  ");
+  const variables = { board: String(boardId), column: String(columnId) };
+  rows.forEach((r, i) => Object.assign(variables, { [`i${i}`]: r.item, [`v${i}`]: JSON.stringify(r.value) }));
+  const data = await request(`mutation ($board: ID!, $column: String!, ${params}) {\n  ${calls}\n}`, variables);
+  if (!rows.every((r, i) => String(data?.[`m${i}`]?.id ?? "") === r.item)) throw new Error("Monday לא אישר את הכתיבה");
+}
+
 // ── שלב הדחיפה מ-Base44 ל-Monday: עדכון פריט קיים ויצירת פריט, בבורדי test_sync שנפתחו לדחיפה. ──
 // כל עמודה נבדקת מול רשימה סגורה (push/config) לפני שיוצאת בקשה. השאילתות קבועות; משתנים רק הערכים.
 // create_labels_if_missing: false — תווית שלא קיימת לא נוצרת (כלל 9).
