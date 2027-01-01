@@ -230,14 +230,20 @@ export const uploadPublicFeedbackMedia = createServerFn({ method: "POST" })
     const f = await byToken(service, data.token);
     if (!f) return fail("הקישור לא תקין");
     if (f.submitted_at) return fail("המשוב כבר נשלח, תודה!");
-    const media = mediaOf(f);
-    if (media.length >= MEDIA_MAX_FILES) return fail(`אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`);
+    const tooMany = `אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`;
+    if (mediaOf(f).length >= MEDIA_MAX_FILES) return fail(tooMany);
     const up = await service.integrations.Core.UploadPrivateFile({ file }).catch(() => null);
     if (!up?.file_uri) return fail("ההעלאה נכשלה, נסו שוב");
     const item = { uri: up.file_uri, name: String(file.name || "").slice(0, 200), type: file.type };
+    // העלאה של סרטון לוקחת זמן. קוראים שוב לפני הכתיבה, כדי לא למחוק קובץ אחר שנשמר בינתיים.
+    const now = await byToken(service, data.token).catch(() => null);
+    if (!now) return fail("הקובץ הועלה אבל לא נשמר. נסו להעלות אותו שוב");
+    if (now.submitted_at) return fail("המשוב כבר נשלח, תודה!");
+    const media = mediaOf(now);
+    if (media.length >= MEDIA_MAX_FILES) return fail(tooMany);
     const next = [...media, item];
     // גם בהערה — כך ההפניה לקובץ נשמרת גם בטבלה שעוד אין בה את השדה media. ואחר כך בודקים שבאמת נשמרה.
-    const row = await service.entities.LectureFeedback.update(f.id, { media: next, comment: withMediaBlock(f.comment, next) })
+    const row = await service.entities.LectureFeedback.update(f.id, { media: next, comment: withMediaBlock(now.comment, next) })
       .then(() => service.entities.LectureFeedback.get(f.id)).catch(() => null);
     if (!mediaOf(row).some((m) => m.uri === item.uri)) return fail("הקובץ הועלה אבל לא נשמר. נסו להעלות אותו שוב");
     return { ok: true, file: { name: item.name, type: item.type } };

@@ -67,11 +67,14 @@ export default function PublicFeedbackForm({ token, info }) {
   };
   const setAnswer = (k, v) => update({ answers: { ...form.answers, [k]: v } });
 
+  // קבצים עולים אחד אחד. בזמן העלאה אי אפשר להוסיף עוד, כדי ששתי העלאות במקביל לא ידרסו זו את זו.
   const addFiles = async (list) => {
+    if (uploading) return;
     setUploadError("");
     const picked = [...list];
+    let count = files.length;
     for (const file of picked) {
-      if (files.length + uploading >= MEDIA_MAX_FILES) { setUploadError(`אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`); break; }
+      if (count >= MEDIA_MAX_FILES) { setUploadError(`אפשר להעלות עד ${MEDIA_MAX_FILES} קבצים`); break; }
       if (!isMediaType(file.type)) { setUploadError("אפשר להעלות רק תמונות או סרטונים"); continue; }
       if (file.size > MEDIA_MAX_BYTES) { setUploadError(`${file.name}: הקובץ גדול מדי (עד 50MB)`); continue; }
       const fd = new FormData();
@@ -80,7 +83,7 @@ export default function PublicFeedbackForm({ token, info }) {
       setUploading((n) => n + 1);
       const res = await upload({ data: fd }).catch(() => null);
       setUploading((n) => n - 1);
-      if (res?.ok) setFiles((fs) => [...fs, res.file]);
+      if (res?.ok) { count += 1; setFiles((fs) => [...fs, res.file]); }
       else setUploadError(Object.values(res?.errors || {})[0] || "ההעלאה נכשלה, נסו שוב");
     }
   };
@@ -172,7 +175,7 @@ export default function PublicFeedbackForm({ token, info }) {
 
           <div>
             <p className="mb-1.5 text-[14px] font-semibold text-foreground">נשמח שתעלו תמונות / סרטונים מההרצאה</p>
-            <button type="button" onClick={() => fileRef.current?.click()}
+            <button type="button" aria-disabled={uploading > 0} onClick={() => !uploading && fileRef.current?.click()}
               onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}
               className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-background/50 px-4 py-8 text-center transition-colors hover:border-primary/50 hover:bg-accent/40">
               {uploading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <Upload className="h-6 w-6 text-primary" aria-hidden="true" />}
