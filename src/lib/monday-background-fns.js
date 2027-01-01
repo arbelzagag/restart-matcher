@@ -26,7 +26,7 @@ export const mondayBackgroundPoll = createServerFn({ method: "POST" })
     return { status: "ok", logged: res.logged || 0, events: res.sync?.events || 0, failed: res.sync?.failed || 0 };
   });
 
-// הסנכרון הרגיל (מה שה-Workflow יעשה אחרי שהקוד יגיע ל-main). לריצה יש הגנה משלה: פחות מ-4 דקות מהקודמת — "too_soon".
+// הסנכרון הרגיל (מה שה-Workflow יעשה אחרי שהקוד יגיע ל-main). לריצה יש הגנה משלה: מוקדם מדי אחרי הקודמת — "too_soon".
 export const mondayBackgroundTick = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => {

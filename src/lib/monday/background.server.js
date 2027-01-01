@@ -4,6 +4,7 @@
 // גם אם שתי משיכות עוברות את הבדיקה באותו רגע: n8n מסמן שורות כנקראו, היומן מזהה התראות כפולות,
 // וסנכרון כפול של פריט כותב את אותו ערך — קריאה מיותרת, בלי נזק.
 import { MONDAY_SYNC } from "@/lib/monday/sync/config";
+import { guardMs } from "@/lib/monday/sync/interval";
 import { MONDAY_BACKGROUND } from "@/lib/monday/background";
 
 export const POLL_KEY = "_poll";
@@ -18,7 +19,7 @@ export async function claimPoll(service, { now = Date.now(), config = MONDAY_BAC
   for (const extra of rows.slice(1)) await E.delete(extra.id).catch(() => null);
   const row = rows[0] || null;
   const last = Date.parse(row?.synced_at || "") || 0;
-  if (row && now - last < config.pollLeaseSec * 1000) return false;
+  if (row && now - last < guardMs(config.pollEverySec * 1000)) return false;
   const claim = { board_key: POLL_KEY, record_id: POLL_KEY, synced_at: new Date(now).toISOString() };
   if (row) await E.update(row.id, claim);
   else await E.create(claim);

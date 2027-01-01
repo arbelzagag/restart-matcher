@@ -19,6 +19,7 @@
 // פריט חדש ב-Monday לרשומה בלי פריט: בשמירה ובכפתור הסנכרון (MONDAY_AUTO). רשומה חדשה ב-Base44 מפריט — רק בכרטיסי היישור (חלק 3).
 import { CONTACTS_ON, PREFERRED_ON } from "@/lib/monday/contacts-board";
 import { FEEDBACK_ON } from "@/lib/monday/feedback-board";
+import { TICK_EVERY_MIN } from "@/lib/monday/sync/interval";
 
 export const MONDAY_SYNC = {
   // מי מכריע בהתנגשות (השתנה בשני הצדדים, או שאין זיכרון לשדה ושני הצדדים מלאים): "base44" או "monday".
@@ -191,7 +192,7 @@ export const MONDAY_AUTO = {
 
 // ריצה מתוזמנת (Workflow של Base44, כל 5 דקות, קורא ל-/api/public-routes/monday-sync-tick).
 // כל ריצה: קריאה אחת ליומן הפעילות של הבורדים ← רק הפריטים שהשתנו ב-Monday נקראים ומסונכרנים, בשני הכיוונים.
-//   minIntervalMs — השרת לא מריץ שוב לפני כן, גם אם קראו לכתובת (היא ציבורית).
+//   everyMin      — התדירות. ממנה נגזר (guardMs) כמה זמן השרת לא מריץ שוב, גם אם קראו לכתובת (היא ציבורית).
 //   overlapMs     — כל ריצה קוראת גם קצת לפני הריצה המוצלחת הקודמת, כדי שלא יפוספס שינוי.
 //   firstWindowMs — בריצה הראשונה: כמה אחורה. maxWindowMs — לכל היותר (אחרי הפסקה ארוכה — הכפתור משלים).
 //   logLimit — אירועים לבורד בקריאה. יותר מזה, או יותר מ-narrowMax רשומות — קריאת הבורד כולו.
@@ -201,7 +202,7 @@ export const MONDAY_AUTO = {
 export const MONDAY_TICK = {
   enabled: true,
   boards: { lecturers: true, customers: true, contacts: true, sales: true, lectures: true, feedback: FEEDBACK_ON },
-  minIntervalMs: 4 * 60 * 1000,
+  everyMin: TICK_EVERY_MIN,
   overlapMs: 2 * 60 * 1000,
   firstWindowMs: 15 * 60 * 1000,
   maxWindowMs: 6 * 60 * 60 * 1000,

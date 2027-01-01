@@ -4,20 +4,19 @@
 //   1. משיכה מ-n8n ("הפעמון") כל pollEverySec שניות.
 //   2. הסנכרון הרגיל (runTick) כל tickEveryMin דקות.
 // הגנות מהתנגשויות: לשונית אחת בכל דפדפן (navigator.locks — כשהיא נסגרת, לשונית אחרת ממשיכה),
-// ובין משתמשים — השרת מדלג אם מישהו משך זה עתה (background.server; לריצה הרגילה יש הגנה משלה).
+// ובין משתמשים — השרת מדלג אם מישהו משך או הריץ זה עתה. הזמן נגזר מהתדירות (sync/interval).
 // שקט: בלי הודעות. שגיאה — המתנה וניסיון חוזר. אין חפיפה: הפעם הבאה נקבעת רק אחרי שהקודמת הסתיימה.
 // הסרה כשה-webhook האמיתי יעלה: הקובץ הזה, background.server.js, lib/monday-background-fns.js,
 // components/admin/MondayBackgroundSync.jsx, השורה שלו ב-routes/_authed.jsx, וההתייחסות ל-MONDAY_BACKGROUND
 // ב-MondayWebhookCard. ואז גם המעקף של n8n.
+import { TICK_EVERY_MIN } from "@/lib/monday/sync/interval";
 import { MONDAY_WEBHOOK_POLL } from "@/lib/monday/webhook/poll-config";
 
 export const MONDAY_BACKGROUND = {
   // מתג אחד לכל הרכיב (גם בשרת).
   enabled: true,
   pollEverySec: MONDAY_WEBHOOK_POLL.intervalSec,
-  tickEveryMin: 5,
-  // בשרת: משיכה שמתחילה פחות מזה אחרי משיכה קודמת (של כל משתמש) — מדלגים. קצר מ-pollEverySec.
-  pollLeaseSec: 10,
+  tickEveryMin: TICK_EVERY_MIN,
   // אחרי שגיאה (רשת, שרת): המתנה לפני ניסיון חוזר.
   errorBackoffSec: 60,
   // כשהמשיכה לא מוגדרת (חסרים הסודות) או כבויה: בודקים שוב רק מדי פעם.

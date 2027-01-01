@@ -14,6 +14,7 @@ import { recordIdFromLink } from "@/lib/monday/shadow/values";
 import { WATCHED, runEvents } from "@/lib/monday/sync/auto.server";
 import { MONDAY_AUTO, MONDAY_FEEDBACK, MONDAY_SYNC, MONDAY_TICK } from "@/lib/monday/sync/config";
 import { runCatchUps } from "@/lib/monday/sync/catch-up.server";
+import { guardMs } from "@/lib/monday/sync/interval";
 import { openItemStore } from "@/lib/monday/sync/items.server";
 import { MONDAY_PAUSE, PAUSE_UNKNOWN_TEXT, isBoardPaused } from "@/lib/monday/sync/pause";
 import { pauseState } from "@/lib/monday/sync/pause.server";
@@ -190,7 +191,7 @@ export async function runTick(service0, { now = Date.now(), config = MONDAY_TICK
   const row = await tickRow(E);
   const state = readState(row);
   const last = Date.parse(row?.synced_at || "") || 0;
-  if (row && now - last < config.minIntervalMs) return { status: "too_soon", startedAt: row.synced_at };
+  if (row && now - last < guardMs(config.everyMin * 60 * 1000)) return { status: "too_soon", startedAt: row.synced_at };
 
   // תפיסת הריצה: זמן ההתחלה נשמר מיד, כך שקריאה נוספת בזמן הריצה נדחית.
   const startedAt = iso(now);
