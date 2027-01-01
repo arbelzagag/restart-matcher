@@ -22,6 +22,8 @@ const PREVIEW = {
   "פרטי העסקה": ["fee"],
 };
 
+export const SIDE_CARD = "rounded-2xl border border-border/70 bg-card shadow-[0_4px_18px_rgba(16,24,58,0.05)]";
+
 const display = (field, form) => {
   const v = String(form[field.key] ?? "").trim();
   if (field.type === "date") return v.split("-").reverse().join("/");
@@ -37,23 +39,30 @@ const display = (field, form) => {
 export default function ChecklistGroup({
   group, form, confirmed, set, errors, skip, excluded = [], extra, footer,
   open, onToggle, attention, variant = "card", tone, editable = false, onSave, snapshot, restore, label,
-  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null,
+  actions, extraKeys = [], completed = false, hidePreview = false, editSignal = 0, anchorId, starKeys = null, neededKeys = null,
 }) {
   const [editing, setEditing] = useState(false);
   const [snap, setSnap] = useState(null);
   const [saving, setSaving] = useState(false);
+  // panel — חלק בתוך כרטיס משותף; side — כרטיס לבן ושקט בטור הפרטים, הכותרת בצבע האזור; card — הטופס המלא.
   const panel = variant === "panel";
+  const side = variant === "side";
   const readOnly = editable && !editing;
   const keys = [...group.fields.map((f) => f.key), ...extraKeys];
   // label — שם תצוגה חלופי (למשל בפאנל ניהול הטיפול); המיפויים הפנימיים נשארים לפי group.title.
   const title = label || group.title;
 
   const fields = group.fields.filter((f) => !skip?.includes(f.key));
-  const items = fields.filter((f) => !excluded.includes(f.key) && !f.optional);
+  // neededKeys — מה שנדרש לצעד הבא בשלב הנוכחי (כוכבית ומונה ״פרטים פתוחים״); בלעדיו — כל פרט שאינו רשות.
+  const items = fields.filter((f) => (neededKeys ? neededKeys.includes(f.key) : !excluded.includes(f.key) && !f.optional));
+  const isNeeded = (f) => items.includes(f) && !(isFilled(form, f.key) && confirmed.includes(f.key));
   const done = items.filter((f) => confirmed.includes(f.key) && isFilled(form, f.key)).length;
   const complete = items.length > 0 && done === items.length;
   // פרטים פתוחים: חובה שטרם אושרה, או שדה קליטה שהתרוקן — מצב טבעי בבירור, לא חסימה.
-  const openCount = items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
+  // פנייה חדשה (starKeys): רק שדות החובה לפתיחה שעוד ריקים — בדיוק מה שמסומן בכוכבית.
+  const openCount = starKeys
+    ? fields.filter((f) => starKeys.includes(f.key) && !isFilled(form, f.key)).length
+    : items.length - done + fields.filter((f) => excluded.includes(f.key) && !isFilled(form, f.key)).length;
   const Icon = ICONS[group.title];
   const preview = (PREVIEW[group.title] || [])
     .map((k) => fields.find((f) => f.key === k))
@@ -89,20 +98,39 @@ export default function ChecklistGroup({
   // פרטים מהטופס הציבורי שהמנהל טרם שמר — אימות בלחיצה אחת, בלי מעבר לעריכה.
   const toVerify = completed ? 0 : items.filter((f) => isFilled(form, f.key) && !confirmed.includes(f.key)).length;
 
+  const narrow = panel || side;
+  const verifyButton = toVerify > 0 && (
+    <button
+      type="button"
+      onClick={persist}
+      disabled={saving}
+      className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
+    >
+      {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
+      אימות הפרטים
+    </button>
+  );
+  const verifyLine = narrow && editable && open && !editing && !!verifyButton;
+  const openBadge = attention && !complete && !completed && openCount > 0 && (
+    <span className="shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
+      {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
+    </span>
+  );
+
   return (
     <section
       id={anchorId}
       className={cn(
         "scroll-mt-6",
-        panel ? "border-t border-border/60 first:border-t-0" : "overflow-hidden rounded-xl border border-border bg-card"
+        panel ? "border-t border-border/60 first:border-t-0" : side ? SIDE_CARD : "overflow-hidden rounded-xl border border-border bg-card"
       )}
     >
-      <div className={cn("flex items-center gap-2", panel ? "py-2" : cn("px-4 py-2.5", tone?.soft))}>
+      <div className={cn("flex items-center gap-2", narrow && "flex-wrap gap-y-1.5", panel ? "py-2" : side ? "px-4 pb-1.5 pt-3" : cn("px-4 py-2.5", tone?.soft))}>
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-right"
+          className={cn("flex min-w-0 items-center gap-2 text-right", narrow && editing ? "flex-auto" : "flex-1", narrow && "flex-wrap gap-y-1")}
         >
           <ChevronDown
             className={cn(
@@ -111,21 +139,17 @@ export default function ChecklistGroup({
               !open && "-rotate-90"
             )}
           />
-          {Icon && !panel && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
-          <h2 className={cn("truncate text-foreground", panel ? "text-[13px] font-bold" : "text-[16px] font-semibold")}>
+          {Icon && !panel && !side && <Icon className={cn("h-4 w-4 shrink-0", tone?.text)} strokeWidth={1.9} />}
+          <h2 className={cn("truncate", side ? cn("text-[15px] font-bold", tone?.text) : "text-foreground", panel && "text-[13px] font-bold", !panel && !side && "text-[16px] font-semibold")}>
             {title}
           </h2>
-          {attention && !complete && !completed && openCount > 0 && (
-            <span className="ms-1 shrink-0 rounded-full bg-card/80 px-1.5 py-px text-[10.5px] font-bold leading-tight text-muted-foreground ring-1 ring-inset ring-border">
-              {openCount === 1 ? "פרט אחד פתוח" : `${openCount} פרטים פתוחים`}
-            </span>
-          )}
+          {!verifyLine && openBadge}
         </button>
 
         {actions}
 
         {editable && open && (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             {editing ? (
               <>
                 <button
@@ -148,17 +172,7 @@ export default function ChecklistGroup({
               </>
             ) : (
               <>
-              {toVerify > 0 && (
-                <button
-                  type="button"
-                  onClick={persist}
-                  disabled={saving}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-card px-2 text-[12px] font-semibold text-primary transition-colors hover:bg-accent disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" strokeWidth={3} />}
-                  אימות הפרטים
-                </button>
-              )}
+              {!narrow && verifyButton}
               <button
                 type="button"
                 onClick={startEdit}
@@ -172,13 +186,15 @@ export default function ChecklistGroup({
             )}
           </div>
         )}
+        {/* בטור הצר האימות בשורה משלו — כדי שלא יכסה את הכותרת, והעיפרון נשאר תמיד באותו מקום. */}
+        {verifyLine && <div className="flex basis-full flex-wrap items-center gap-2">{verifyButton}{openBadge}</div>}
       </div>
 
       {!open && !hidePreview && (preview.length > 0 || (group.title === "תוכן ההרצאה" && valuesCount > 0)) && (
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-tight",
-            panel ? "pb-2.5" : "border-t border-border/50 px-4 py-2"
+            panel ? "pb-2.5" : side ? "px-4 pb-3" : "border-t border-border/50 px-4 py-2"
           )}
         >
           {preview.map((p) => (
@@ -199,8 +215,9 @@ export default function ChecklistGroup({
       {open && (
         <div
           className={cn(
-            "grid gap-x-6 gap-y-2",
-            panel ? "pb-2.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
+            "grid gap-x-6 gap-y-2 [overflow-wrap:anywhere]",
+            (panel || side) && "grid-cols-[repeat(auto-fit,minmax(min(6.75rem,100%),1fr))] gap-x-4",
+            panel ? "pb-3" : side ? "px-4 pb-3.5" : "grid-cols-[repeat(auto-fit,minmax(min(11.5rem,100%),1fr))] border-t border-border/50 px-4 py-2.5"
           )}
         >
           {fields.map((f) => (
@@ -211,9 +228,9 @@ export default function ChecklistGroup({
               has={isFilled(form, f.key)}
               confirmed={confirmed.includes(f.key)}
               error={errors[f.key]}
-              required={!starKeys && !f.optional && !excluded.includes(f.key)}
+              required={!starKeys && (neededKeys ? isNeeded(f) : !f.optional && !excluded.includes(f.key))}
               star={starKeys ? starKeys.includes(f.key) : undefined}
-              wide={f.type === "textarea"}
+              wide={f.type === "textarea" || ((side || panel) && f.key === "email")}
               readOnly={readOnly}
               completed={completed}
             >

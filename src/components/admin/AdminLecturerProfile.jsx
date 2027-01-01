@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, Banknote, Briefcase, User, Pencil } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,12 +13,22 @@ import { adminSaveRecord, adminLoadBankRequests } from "@/lib/data-fns";
 import { unwrap } from "@/lib/schema/client";
 import { useSignedPhoto } from "@/lib/lecturer-photo";
 import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
+import LecturerChangesNotice from "@/components/admin/LecturerChangesNotice";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
+import { useCustomFields } from "@/components/admin/custom-fields/useCustomFields";
+import { displayValue } from "@/lib/custom-fields";
 import { formatIlPhone } from "@/lib/phone-format";
+import RecordMenu from "@/components/admin/RecordMenu";
+import MondaySyncTag from "@/components/admin/MondaySyncTag";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
-export function AdminLecturerProfile({ lecturerId }) {
+// from — העמוד שממנו נכנסו (לוח, פנייה, לקוח): כפתור החזרה מחזיר לשם, במקום ״חזרה למאגר״.
+const BACK_LABELS = [["/inquiries", "חזרה לפנייה"], ["/accounts", "חזרה ללקוח"], ["/dashboard", "חזרה ללוח"], ["/opportunities", "חזרה לפנייה"]];
+const backLabel = (from) => (BACK_LABELS.find(([p]) => from.startsWith(p)) || [null, from === "/" ? "חזרה ללוח" : "חזרה"])[1];
+
+export function AdminLecturerProfile({ lecturerId, from }) {
+  const router = useRouter();
   // מספר הרצאות ונושאים — מחושבים בשרת (לא נשמרים ברשומה).
   const sample = lecturerById(lecturerId);
   const [record, setRecord] = useState(null);
@@ -62,6 +72,11 @@ export function AdminLecturerProfile({ lecturerId }) {
     return () => { if (typeof unsubscribe === "function") unsubscribe(); };
   }, [lecturerId]);
 
+  const custom = useCustomFields(record?.id);
+  const customRows = (section) => custom.fields
+    .filter((f) => f.section === section && !f.hidden)
+    .map((f) => <Field key={f.id} label={f.recordId ? <>{f.label}<span className="block text-[12px]">רק אצל המרצה הזה</span></> : f.label} value={displayValue(f, custom.values[f.id])} />);
+
   const pendingBankRequest = bankRequests.find((r) => r.request_status === "pending");
 
   // כל שמירה עוברת בשרת דרך שכבת האכיפה; שגיאות חוזרות לפי שדה.
@@ -83,17 +98,38 @@ export function AdminLecturerProfile({ lecturerId }) {
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold leading-tight text-foreground">{displayName}</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
+          {/* בעיה בסנכרון עם Monday — רק כשיש (החלטה 28.12), במקום פס הסנכרון שהיה מעל הכרטיס. */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <p className="text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
+            {record?.id && <MondaySyncTag entity="Lecturer" id={record.id} />}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          {/* פתיחה ב-Monday — רק למרצה שקיים במערכת. */}
+          {record?.id && <RecordMenu entity="Lecturer" id={record.id} />}
           {record && !editing && (
             <button onClick={() => setEditing(true)} className="btn-secondary">
               <Pencil className="h-4 w-4" /> עריכה
             </button>
           )}
-          <Link to="/lecturers" className="btn-ghost">
-            <ArrowRight className="h-4 w-4" /> חזרה למאגר
-          </Link>
+          {from ? (
+            // חזרה לעמוד שממנו הגיעו: אחורה בהיסטוריה (אותו מקום בעמוד); בלי היסטוריה — מעבר לעמוד עצמו.
+            <Link
+              to={from}
+              onClick={(e) => {
+                if (!router.history.canGoBack()) return;
+                e.preventDefault();
+                router.history.back();
+              }}
+              className="btn-ghost"
+            >
+              <ArrowRight className="h-4 w-4" /> {backLabel(from)}
+            </Link>
+          ) : (
+            <Link to="/lecturers" className="btn-ghost">
+              <ArrowRight className="h-4 w-4" /> חזרה למאגר
+            </Link>
+          )}
         </div>
       </div>
 
@@ -108,9 +144,19 @@ export function AdminLecturerProfile({ lecturerId }) {
           sample={sample}
           onSave={handleSave}
           onCancel={() => setEditing(false)}
+          custom={custom}
         />
       ) : record ? (
         <div className="space-y-6">
+          {/* עדכונים שהמרצה עשה בעצמו בפרופיל — לידיעה בלבד, בלי אישור. הכניסה לעמוד מורידה את ההתראה. */}
+          <LecturerChangesNotice
+            lecturerId={record.id}
+            onValuesChanged={(names) => {
+              setTopics(names);
+              if (sample) sample.topics = names;
+            }}
+          />
+
           {/* כרטיס זהות רחב */}
           <LecturerIdentityCard
             name={displayName}
@@ -135,12 +181,14 @@ export function AdminLecturerProfile({ lecturerId }) {
             <InfoCard icon={User} title="פרטים אישיים" delay="d1">
               <Field label="טלפון" value={formatIlPhone(record.phone)} />
               <Field label="אימייל" value={record.email} />
+              {customRows("personal")}
             </InfoCard>
             <InfoCard icon={Briefcase} title="פרטים מקצועיים" delay="d1">
               <Field label="ביו" value={record.bio} />
               <Field label="אופני הרצאה" value={toLabels(LECTURE_MODES, record.lecture_modes).join(" · ")} />
               <Field label="אזורים" value={toLabels(REGIONS, record.regions).join(" · ")} />
               <Field label="שפות" value={toLabels(LANGUAGES, record.languages).join(" · ")} />
+              {customRows("professional")}
             </InfoCard>
           </div>
 

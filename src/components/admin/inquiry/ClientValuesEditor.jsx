@@ -5,6 +5,7 @@ import { MAX_VALUES } from "@/lib/contact-form-defaults";
 import { textMatch } from "@/lib/text-match";
 import { useQuery } from "@tanstack/react-query";
 import { getContactForm } from "@/lib/contact-form-fns";
+import { useValueNames } from "@/components/admin/settings/useValueNames";
 
 // ערכים שחשובים ללקוח: תגיות עם הסרה, והוספה מהקטלוג המשותף (עד MAX_VALUES).
 // הכותרת והמונה מוצגים על ידי קבוצת המידע שעוטפת את הרכיב.
@@ -13,7 +14,8 @@ export default function ClientValuesEditor({ value = [], onChange, readOnly }) {
   const values = data?.values || [];
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const nameOf = (id) => values.find((v) => v.id === id)?.name || "ערך";
+  const names = useValueNames();
+  const nameOf = (id) => values.find((v) => v.id === id)?.name || names.get(id) || "ערך";
   const options = values.filter((v) => !value.includes(v.id) && (!q.trim() || textMatch(v.name, q.trim())));
   const full = value.length >= MAX_VALUES;
   const add = (id) => { onChange([...value, id]); setQ(""); if (value.length + 1 >= MAX_VALUES) setOpen(false); };

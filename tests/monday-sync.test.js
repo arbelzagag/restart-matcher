@@ -89,14 +89,14 @@ describe("Monday sync (admin button)", () => {
   });
 });
 
-describe("saving a lecturer in the app pushes to Monday", () => {
-  it("updates the linked board item when identity fields change", async () => {
+// מאז הסנכרון של רפאל (29.12): שמירת מרצה כבר לא כותבת לבורד המרצים הישן — הסנכרון בשמירה עובר דרך mondayAfterSave.
+describe("saving a lecturer in the app (Refael's Monday sync)", () => {
+  it("no longer writes to the old lecturers board", async () => {
     const monday = installFakeMonday({ boards: { [LECTURERS_BOARD_ID]: [boardItem(200, "דנה כהן")] } });
     const fake = createFakeBase44({ Lecturer: [{ id: "lec_a", full_name: "דנה כהן", lecturer_stage: "active", monday_item_id: "200" }] });
     const res = await saveRecord({ service: fake.service, entity: "Lecturer", id: "lec_a", data: { email: "dana@example.test" }, actor: { isAdmin: true } });
     expect(res.ok).toBe(true);
-    const update = monday.calls.find((c) => c.query.includes("change_multiple_column_values"));
-    expect(update.variables).toMatchObject({ board: LECTURERS_BOARD_ID, item: "200" });
+    expect(monday.calls.some((c) => c.variables?.board === LECTURERS_BOARD_ID && c.query.includes("change_multiple_column_values"))).toBe(false);
   });
 
   it("does not call Monday when only internal fields change", async () => {
@@ -107,12 +107,11 @@ describe("saving a lecturer in the app pushes to Monday", () => {
     expect(monday.calls).toEqual([]);
   });
 
-  it("keeps the save and returns a warning when Monday fails", async () => {
+  it("keeps the save when Monday fails", async () => {
     installFakeMonday({ failWith: "Monday is down" });
     const fake = createFakeBase44({ Lecturer: [{ id: "lec_a", full_name: "דנה כהן", lecturer_stage: "active", monday_item_id: "200" }] });
     const res = await saveRecord({ service: fake.service, entity: "Lecturer", id: "lec_a", data: { full_name: "דנה כהן-לוי" }, actor: { isAdmin: true } });
     expect(res.ok).toBe(true);
-    expect(res.warnings._form).toContain("Monday is down");
     expect(fake.row("Lecturer", "lec_a").full_name).toBe("דנה כהן-לוי");
   });
 

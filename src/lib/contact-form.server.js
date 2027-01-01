@@ -1,8 +1,10 @@
 // יצירת פנייה מהטופס הציבורי — לקוח, איש קשר והזדמנות, דרך שכבת האכיפה כמשתמש מערכת.
-import { saveRecord } from "@/lib/schema/writer.server";
+import { releaseMondaySync, saveRecord } from "@/lib/schema/writer.server";
 import { FORMAT_BY_LABEL } from "@/lib/inquiry";
-import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isFieldRequired, VIRTUAL_FORMAT } from "@/lib/contact-form-defaults";
+import { MAPS_TO_BY_ID, DEFAULT_FORM, MAX_LECTURERS, MAX_VALUES, lecturerIdsOf, isAddressField, placeKey, CHOOSE_TOGETHER, activeFields, PRIVATE_CUSTOMER, isPrivateChoice, isFieldRequired, VIRTUAL_FORMAT, normalizeFields, upgradeFormFields } from "@/lib/contact-form-defaults";
 import { dateError, timeError } from "@/lib/schema/fields";
+import { pastDateError, lectureTimeError } from "@/lib/schedule-rules";
+import { attendeesRangeOfText } from "@/lib/schema/enums";
 import { KEY_BY_TARGET } from "@/lib/inquiry";
 import { parsePickedPlace } from "@/lib/places.server";
 import { findIndividualAccount, findOrgAccount, findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
@@ -12,7 +14,8 @@ const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 export async function loadFormConfig(service) {
   const [row] = rowsOf(await service.entities.ContactFormConfig.list("-updated_date", 1));
-  return row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? row.fields : DEFAULT_FORM.fields } : DEFAULT_FORM;
+  const config = row ? { ...DEFAULT_FORM, ...row, fields: row.fields?.length ? upgradeFormFields(row.fields, DEFAULT_FORM.fields) : DEFAULT_FORM.fields } : DEFAULT_FORM;
+  return { ...config, fields: normalizeFields(config.fields) };
 }
 
 // מרצים שאפשר לבקש — רק מרצים פעילים.
@@ -24,24 +27,35 @@ export async function loadFormLecturers(service) {
   return rows.filter((l) => l.full_name?.trim()).map((l) => ({ id: l.id, name: l.full_name.trim() }));
 }
 
-// ערכים ונושאים שלפחות מרצה פעיל אחד מעביר — מקושרים למאגר המרצים.
+// ערכים ונושאים שמשויכים למרצה אחד לפחות ולא הוסתרו בהגדרות.
 export async function loadFormValues(service) {
   const [values, links] = await Promise.all([
     service.entities.Value.list({ sort: "value_name", limit: 500 }),
     service.entities.LecturerTopic.filter({ is_active: true }, { limit: 2000 }),
   ]);
   const used = new Set(rowsOf(links).map((l) => l.value_id));
-  return rowsOf(values).filter((v) => used.has(v.id) && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
+  return rowsOf(values).filter((v) => used.has(v.id) && !v.is_hidden && v.value_name?.trim()).map((v) => ({ id: v.id, name: v.value_name.trim() }));
 }
 
 const FRIENDLY = "לא הצלחנו לשמור את הפנייה, נסו שוב או צרו קשר בטלפון";
 
+// הפונה רואה הודעה כללית, אבל הסיבה האמיתית נרשמת ביומן השרת (שם הישות והשדות שנכשלו, בלי תוכן אישי)
+// כדי שאפשר יהיה לדעת למה שמירה נכשלה.
+export function formFailure(entity, res) {
+  const fields = res?.errors ? Object.entries(res.errors).map(([k, v]) => `${k}: ${v}`) : [];
+  console.error(`[contact-form] save failed: ${entity}`, fields.join(" | ") || res?.error || "");
+  return { ok: false, errors: { _form: FRIENDLY } };
+}
+
 // אם שלב כלשהו נכשל — כל מה שנוצר בשליחה הזו נמחק (כולל לקוח חדש), ומוחזרת שגיאת השליחה.
+// הסנכרון עם Monday יוצא רק אחרי שכל הפנייה נשמרה. בכשל לא נשלח כלום, כדי שלא יישאר ב-Monday פריט בלי רשומה.
 export async function createInquiry(service, allFields, answers, lecturers = [], values = []) {
   const { track, rollback } = createRollback(service);
+  const mondayHold = [];
   try {
-    const res = await buildInquiry(service, track, allFields, answers, lecturers, values);
+    const res = await buildInquiry(service, track, allFields, answers, lecturers, values, mondayHold);
     if (!res.ok) await rollback();
+    else await releaseMondaySync(service, mondayHold);
     return res;
   } catch (err) {
     await rollback();
@@ -49,7 +63,27 @@ export async function createInquiry(service, allFields, answers, lecturers = [],
   }
 }
 
-async function buildInquiry(service, track, allFields, answers, lecturers, values) {
+const contactExists = async (service, id) => !!id && rowsOf(await service.entities.Contact.filter({ id }, { limit: 1 })).length > 0;
+
+async function ensureIndividualContact(service, save, accountId, contactData, actor) {
+  const account = await service.entities.Account.get(accountId);
+  if (await contactExists(service, account.primary_contact_id)) return account.primary_contact_id;
+  const links = rowsOf(await service.entities.ContactAccount.filter({ account_id: accountId, contact_account_status: "current" }, { limit: 20 }));
+  let id = null;
+  for (const l of links) if (await contactExists(service, l.contact_id)) { id = l.contact_id; break; }
+  if (!id) {
+    const con = await save("Contact", contactData);
+    if (!con.ok) return null;
+    const link = await save("ContactAccount", { contact_id: con.record.id, account_id: accountId, contact_account_status: "current" });
+    if (!link.ok) return null;
+    id = con.record.id;
+  }
+  const fixed = await saveRecord({ service, entity: "Account", id: accountId, data: { primary_contact_id: id }, mode: "app", actor });
+  if (!fixed.ok) console.error("[contact-form] could not set primary contact", Object.keys(fixed.errors || {}).join(","));
+  return id;
+}
+
+async function buildInquiry(service, track, allFields, answers, lecturers, values, mondayHold = null) {
   const fields = activeFields(allFields, answers);
   const mapped = {};
   const notes = [];
@@ -95,8 +129,8 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     place.requested_location_lng = picked.lng;
   }
   const scheduleErrors = {};
-  const dateMsg = mapped.requested_date && dateError(mapped.requested_date);
-  const timeMsg = mapped.requested_time && timeError(mapped.requested_time);
+  const dateMsg = mapped.requested_date && (dateError(mapped.requested_date) || pastDateError(mapped.requested_date));
+  const timeMsg = mapped.requested_time && (timeError(mapped.requested_time) || lectureTimeError(mapped.requested_time));
   if (dateMsg) {
     const field = fields.find((f) => (f.maps_to || MAPS_TO_BY_ID[f.id]) === "requested_date");
     scheduleErrors[field?.id || "_form"] = dateMsg;
@@ -108,12 +142,12 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   if (Object.keys(scheduleErrors).length) return { ok: false, errors: scheduleErrors };
 
   const actor = { system: true, isAdmin: true };
-  const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor }));
+  const save = async (entity, data) => track(entity, await saveRecord({ service, entity, data, mode: "app", actor, mondayHold }));
   const name = mapped.full_name || mapped.org_name || "פונה מהאתר";
   const contactData = { full_name: name, email: mapped.email, phone: mapped.phone, contact_status: "active" };
 
   // הבחירה ״לקוח פרטי״ / ״ארגון / חברה״ קובעת את סוג הלקוח. טופס ישן בלי הבחירה — לפי שם הארגון.
-  const isOrg = mapped.customer_type ? mapped.customer_type !== PRIVATE_CUSTOMER && !!mapped.org_name : !!mapped.org_name;
+  const isOrg = mapped.customer_type ? !isPrivateChoice(mapped.customer_type) && !!mapped.org_name : !!mapped.org_name;
   const customerType = isOrg ? "organization" : "individual";
   const intakeRequired = [...new Set(fields.filter(isFieldRequired)
     .map((f) => KEY_BY_TARGET[f.maps_to || MAPS_TO_BY_ID[f.id]]).filter(Boolean)
@@ -127,7 +161,7 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     if (existingAcc) accountId = existingAcc.id;
     else {
       const acc = await save("Account", { account_name: mapped.org_name, customer_type: "organization" });
-      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
     const existingCon = await findContact(service, mapped);
@@ -141,12 +175,12 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
       let id = existingCon?.id;
       if (!id) {
         const con = await save("Contact", contactData);
-        if (!con.ok) return { ok: false, errors: { _form: FRIENDLY } };
+        if (!con.ok) return formFailure("Contact", con);
         id = con.record.id;
       }
       const old = existingCon && (await linkOf(service, id, accountId));
       const link = old
-        ? await saveRecord({ service, entity: "ContactAccount", id: old.id, data: { contact_account_status: "current" }, mode: "app", actor })
+        ? await saveRecord({ service, entity: "ContactAccount", id: old.id, data: { contact_account_status: "current" }, mode: "app", actor, mondayHold })
         : await save("ContactAccount", { contact_id: id, account_id: accountId, contact_account_status: "current" });
       if (link.ok) contactId = id;
       else review = "השיוך של איש הקשר לארגון לא נשמר — יש לבדוק את איש הקשר";
@@ -157,10 +191,13 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     if (existingAcc) accountId = existingAcc.id;
     else {
       const acc = await save("Account", { account_name: name, customer_type: "individual", email: mapped.email, phone: mapped.phone });
-      if (!acc.ok) return { ok: false, errors: { _form: FRIENDLY } };
+      if (!acc.ok) return formFailure("Account", acc);
       accountId = acc.record.id;
     }
-    contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
+    // לקוח פרטי קיים: איש הקשר הראשי שלו. אם הוא נמחק או חסר — איש קשר עכשווי אחר של הלקוח,
+    // ואם אין — נוצר איש קשר מפרטי הטופס, משויך ללקוח ונקבע כראשי. כך פנייה חוזרת תמיד נשמרת.
+    if (existingAcc) contactId = await ensureIndividualContact(service, save, accountId, contactData, actor);
+    else contactId = (await service.entities.Account.get(accountId)).primary_contact_id || null;
     if (!contactId) review = "ללקוח אין איש קשר מקושר — יש לבדוק את פרטי הפונה";
   }
 
@@ -181,7 +218,10 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
     ...place,
     audience_description: mapped.audience_description,
     lecture_format: FORMAT_BY_LABEL[mapped.lecture_format] || undefined,
-    ...(/^\d+$/.test(mapped.attendees_text || "") ? { estimated_attendees: Number(mapped.attendees_text) } : { attendees_text: mapped.attendees_text }),
+    // מספר — נשמר כמספר והטווח מחושב ממנו. אפשרות של טווח ("50–99") — נשמרת כטקסט, והטווח נקבע לפיה (הוא שעובר ל-Monday).
+    ...(/^\d+$/.test(mapped.attendees_text || "")
+      ? { estimated_attendees: Number(mapped.attendees_text) }
+      : { attendees_text: mapped.attendees_text, attendees_range: attendeesRangeOfText(mapped.attendees_text) || undefined }),
     client_notes: mapped.client_notes,
     requested_lecturer_id: preferred[0],
     preferred_lecturer_ids: preferred.slice(0, MAX_LECTURERS),
@@ -195,14 +235,14 @@ async function buildInquiry(service, track, allFields, answers, lecturers, value
   // הטופס הציבורי אינו מאשר פרטים בשם מנהל התפעול — כל אישור (V) נעשה בידי המנהל בתיק הפנייה.
   oppData.confirmed_fields = [];
   const opp = await save("Opportunity", oppData);
-  if (!opp.ok) return { ok: false, errors: { _form: FRIENDLY } };
+  if (!opp.ok) return formFailure("Opportunity", opp);
   // בקשות זמינות אינן נשלחות מהטופס הציבורי. המרצים שהלקוח ביקש נשמרים כהעדפה בלבד,
   // והמנהל שולח בקשות בפעולה מפורשת אחרי שיחה, השלמת הצ׳קליסט ובחירת מרצים.
   // הערכים שנבחרו נשמרים כקישורים לפנייה ומוצגים בנושא שלה בלוח הניהול.
   for (const value_id of valueIds.slice(0, MAX_VALUES)) {
     if (!values.some((v) => v.id === value_id)) continue;
     const link = await save("OpportunityValue", { opportunity_id: opp.record.id, value_id });
-    if (!link.ok) return { ok: false, errors: { _form: FRIENDLY } };
+    if (!link.ok) return formFailure("OpportunityValue", link);
   }
-  return { ok: true };
+  return { ok: true, inquiryNumber: opp.record?.inquiry_number || null };
 }

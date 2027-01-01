@@ -1,6 +1,8 @@
 // עמוד פנייה: פרטי ההזמנה, מה אושר, מה חסר, ומיפוי לשמירה. משותף לדפדפן ולשרת.
 import { emailError, dateError, timeError, normalizePhone } from "@/lib/schema/fields";
+import { scheduleErrorsOf } from "@/lib/schedule-rules";
 import { phoneError } from "@/lib/phone-countries";
+import { attendeesRangeOfText, participantsTextOf } from "@/lib/schema/enums";
 // מאושר = פרט מלא ותקין שנשמר בידי המנהל (הזנה, עדכון או שמירת הקבוצה). פרט מהטופס הציבורי אינו מאושר עד לשמירה כזו.
 // ערך שנמחק מאבד את האישור.
 
@@ -30,7 +32,8 @@ export const GROUPS = [
   },
   {
     title: "תוכן ההרצאה",
-    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה" }],
+    // נושא ההרצאה — רשות בכל מקום (טופס, פתיחה ידנית ושליחה למרצים). הערכים הם שמכוונים את ההתאמה.
+    fields: [{ key: "topic", label: "נושא ההרצאה", placeholder: "על מה תהיה ההרצאה", optional: true }],
   },
   {
     title: "מועד ומיקום",
@@ -85,16 +88,24 @@ export const KEY_BY_TARGET = {
   audience_description: "audience", lecture_format: "format", attendees_text: "participants",
 };
 
-// פתיחה ידנית: סוג לקוח, שם ארגון (בלקוח ארגוני), שם מלא, טלפון ואימייל תקינים. יתר הפרטים — בהמשך.
+// פתיחה ידנית — אותם שדות חובה כמו בטופס הלקוח: סוג לקוח, שם מלא, טלפון, אימייל, שם ארגון (בלקוח ארגוני),
+// ערכים (1–3), אופן ההרצאה ומיקום (לא בהרצאה וירטואלית). נושא, מרצה, מועד, קהל ומשתתפים — רשות.
 // נשמר בפנייה בפתיחתה (intake_required_fields), כך שפניות קיימות נשארות עם הדרישות שלהן.
 export const PHONE_OR_EMAIL = "phoneOrEmail";
-export const manualRequired = (form) => ["customerType", ...(isIndividual(form) ? [] : ["orgName"]), "contactName", "phone", "email"];
+export const VALUES_KEY = "valueIds";
+export const manualRequired = (form) => [
+  "customerType", "contactName", "phone", "email", ...(isIndividual(form) ? [] : ["orgName"]),
+  VALUES_KEY, "format", ...(form.format === "virtual" ? [] : ["location"]),
+];
+// ערכים: לפחות אחד — חובה בטופס הלקוח, בפתיחה ידנית ולפני שליחה למרצים.
+export const VALUES_FIELD = { key: VALUES_KEY, label: "ערכים" };
+export const hasValues = (form) => (form.valueIds || []).length > 0;
 
 // שדות החובה במסלול הקליטה — לפנייה ישנה בלי רישום: לפי מקור הפנייה.
 export function intakeRequiredOf(opp) {
   if (opp.intake_required_fields?.length) return opp.intake_required_fields;
   return opp.inquiry_source === "website"
-    ? ["customerType", "contactName", "email", "phone", "orgName", "topic", "format", "location"]
+    ? ["customerType", "contactName", "email", "phone", "orgName", "format", "location"]
     : ["customerType", "contactName", PHONE_OR_EMAIL, "orgName"];
 }
 
@@ -111,7 +122,9 @@ export const assignMissingOf = (form) => ASSIGN_ONLY_KEYS.filter((k) => !isFille
 // מספר המשתתפים וקהל היעד יכולים להישאר פתוחים לאורך ההתאמה — הם נדרשים רק בשיבוץ הסופי.
 export function requiredKeys(form, excluded = []) {
   return FIELDS.filter((f) => !f.optional && !ASSIGN_ONLY_KEYS.includes(f.key) && !excluded.includes(f.key) &&
-    !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form))).map((f) => f.key);
+    !(f.key === "location" && form.format === "virtual") && !(f.key === "orgName" && isIndividual(form)) &&
+    // הרצאה ״ללא חיוב ללקוח״ או התנדבות — אין מחיר לדרוש.
+    !(f.key === "fee" && form.noCharge)).map((f) => f.key);
 }
 
 // סימוני V תקפים בלבד — רק לפרט שיש לו ערך.
@@ -120,9 +133,11 @@ export const validConfirmed = (form, confirmed = []) => confirmed.filter((k) => 
 // בקליטה: כל פרט מלא בצ׳קליסט מקבל V.
 export const autoConfirmed = (form, excluded = []) => FIELDS.map((f) => f.key).filter((k) => !excluded.includes(k) && isFilled(form, k));
 
+// form.valueIds חסר (רשומה בלי קישורי הערכים) — הערכים לא נבדקים כאן.
 export function missingOf(form, confirmed = [], excluded = []) {
   const ok = new Set(validConfirmed(form, confirmed));
-  return requiredKeys(form, excluded).filter((k) => !ok.has(k)).map(fieldByKey);
+  const fields = requiredKeys(form, excluded).filter((k) => !ok.has(k)).map(fieldByKey);
+  return Array.isArray(form.valueIds) && !hasValues(form) ? [...fields, VALUES_FIELD] : fields;
 }
 
 // שדות חובה של מסלול הקליטה שהתרוקנו בעריכה. טלפון ואימייל — מספיק אחד מהם.
@@ -135,14 +150,18 @@ export function intakeErrorsOf(form, intakeRequired = []) {
   if (req.includes(PHONE_OR_EMAIL) && !isFilled(form, "phone") && !isFilled(form, "email")) errors.phone = "טלפון או אימייל נדרשים";
   if (req.includes("phone") && !isFilled(form, "phone")) errors.phone = "טלפון נדרש";
   if (req.includes("email") && !isFilled(form, "email")) errors.email = "אימייל נדרש";
-  ["topic", "format", "location"].forEach((k) => { if (req.includes(k) && !isFilled(form, k)) errors[k] = "שדה חובה"; });
+  // נושא ההרצאה אינו חובה (גם בפניות ישנות שנשמרו כשהיה חובה). מיקום — לא בהרצאה וירטואלית.
+  if (req.includes("format") && !isFilled(form, "format")) errors.format = "יש לבחור אופן הרצאה";
+  if (req.includes("location") && form.format !== "virtual" && !isFilled(form, "location")) errors.location = "מיקום ההרצאה נדרש";
+  if (req.includes(VALUES_KEY) && Array.isArray(form.valueIds) && !hasValues(form)) errors[VALUES_KEY] = "יש לבחור לפחות ערך אחד";
   return errors;
 }
 
 const FEE_RE = /^\d+(\.\d{1,2})?$/;
 
 // פורמט בלבד — שדה ריק אינו נכשל. חובת המילוי נשארת ב-intakeErrorsOf.
-export function formatErrorsOf(form) {
+// prev — המועד השמור: כשהמועד השתנה (או בפנייה חדשה) הוא חייב להיות היום ואילך, בין 08:00 ל-23:00.
+export function formatErrorsOf(form, prev = null) {
   const errors = {};
   const emailMsg = emailError(str(form.email));
   if (emailMsg) errors.email = emailMsg;
@@ -153,6 +172,8 @@ export function formatErrorsOf(form) {
   if (dateMsg) errors.date = dateMsg;
   const timeMsg = timeError(str(form.time));
   if (timeMsg) errors.time = timeMsg;
+  const schedule = scheduleErrorsOf({ date: dateMsg ? "" : str(form.date), time: timeMsg ? "" : str(form.time) }, prev);
+  Object.assign(errors, schedule);
   const fee = str(form.fee).trim();
   if (fee && !FEE_RE.test(fee)) errors.fee = "יש להזין מחיר אי-שלילי, עד 2 ספרות אחרי הנקודה";
   return errors;
@@ -175,6 +196,7 @@ export function formFromView(o) {
     participants: o.participants != null ? String(o.participants) : str(o.attendeesText),
     audience: str(o.audience),
     fee: o.fee != null ? String(o.fee) : "",
+    noCharge: o.noClientCharge === true || o.isVolunteer === true,
     clientNotes: str(o.clientNotes),
     notes: str(o.callNotes),
   };
@@ -192,15 +214,24 @@ export function formFromRecord(opp, account, contact) {
     date: str(opp.requested_date),
     time: str(opp.requested_time),
     location: str(opp.requested_location),
-    participants: opp.estimated_attendees != null ? String(opp.estimated_attendees) : str(opp.attendees_text),
+    participants: opp.estimated_attendees != null ? String(opp.estimated_attendees) : participantsTextOf(opp.attendees_text, opp.attendees_range),
     audience: str(opp.audience_description),
     fee: opp.quoted_amount != null ? String(opp.quoted_amount) : "",
+    noCharge: opp.no_client_charge === true || opp.is_volunteer === true,
     clientNotes: str(opp.client_notes),
     notes: str(opp.internal_notes),
   };
 }
 
 const orNull = (v) => str(v).trim() || null;
+
+// כשהמנהל שינה את מספר המשתתפים לטקסט של טווח ("50–99") — הטווח החדש. מספר: הטווח מחושב ממנו בשמירה.
+// בלי שינוי, או טקסט אחר — null, והטווח שנשמר (למשל מ-Monday) לא נדרס.
+export function participantsRangeOf(before, after) {
+  const p = str(after).trim();
+  if (p === str(before).trim() || /^\d+$/.test(p)) return null;
+  return attendeesRangeOfText(p);
+}
 
 // שדות ההזדמנות מתוך הטופס (בלי לקוח ואיש קשר — הם ברשומות משלהם).
 export function opportunityPatchOf(form, confirmed = []) {
@@ -269,7 +300,7 @@ export function nextStepOf({ isNew, stageNum, complete, sentCount, selectedCount
     return {
       key: "send",
       title: "פנייה למרצים",
-      desc: selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
+      desc: selectedCount === 1 ? "נבחר מרצה אחד. הבקשה תישלח באפליקציה והפנייה תעבור להמתנה לתשובה" : selectedCount ? `נבחרו ${selectedCount} מרצים, הבקשות יישלחו באפליקציה והפנייה תעבור להמתנה לתשובות` : "בוחרים מרצים מההמלצות או מהמאגר ושולחים בקשת זמינות",
       label: selectedCount ? `שליחת בקשות זמינות (${selectedCount})` : "בחירת מרצים",
     };
   }

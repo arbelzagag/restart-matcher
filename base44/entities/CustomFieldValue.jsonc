@@ -1,0 +1,32 @@
+{
+  "name": "CustomFieldValue",
+  "type": "object",
+  "properties": {
+    "field_id": {
+      "type": "string",
+      "description": "\u05d4\u05e9\u05d3\u05d4 (CustomField)"
+    },
+    "record_id": {
+      "type": "string",
+      "description": "\u05d4\u05e8\u05e9\u05d5\u05de\u05d4 \u05e9\u05d4\u05e2\u05e8\u05da \u05e9\u05dc\u05d4, \u05dc\u05de\u05e9\u05dc \u05d4\u05de\u05e8\u05e6\u05d4"
+    },
+    "value": {
+      "type": "string",
+      "description": "\u05d4\u05e2\u05e8\u05da \u05db\u05d8\u05e7\u05e1\u05d8. \u05ea\u05d0\u05e8\u05d9\u05da: YYYY-MM-DD, \u05db\u05df/\u05dc\u05d0: true/false, \u05e8\u05d9\u05e7 = \u05dc\u05d0 \u05de\u05d5\u05dc\u05d0"
+    }
+  },
+  "required": [
+    "field_id",
+    "record_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

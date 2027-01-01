@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Loader2 } from "lucide-react";
 import { adminSaveRecord } from "@/lib/data-fns";
 import { toast } from "sonner";
+import { actionErrorText } from "@/lib/action-error";
 
 export function NewAccountDialog({ open, onClose }) {
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export function NewAccountDialog({ open, onClose }) {
       setName("");
       navigate({ to: "/accounts/$accountId", params: { accountId: res.record.id } });
     } catch (e) {
-      toast.error("שגיאה ביצירת לקוח", { description: e.message });
+      toast.error("שגיאה ביצירת לקוח", { description: actionErrorText(e) });
       setSaving(false);
     }
   };

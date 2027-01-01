@@ -12,6 +12,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PersonalDetailsForm } from "@/components/lecturer/profile/PersonalDetailsForm";
 import { ProfessionalDetailsForm } from "@/components/lecturer/profile/ProfessionalDetailsForm";
 import { PaymentDetailsForm } from "@/components/lecturer/profile/PaymentDetailsForm";
+import { SharedFields, useSharedFields } from "@/components/lecturer/profile/SharedFields";
+import { MyValues } from "@/components/lecturer/profile/MyValues";
 
 const TRIGGER =
   "rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
@@ -20,6 +22,7 @@ export function LecturerProfilePage() {
   // שלב, מספר הרצאות ונושאים — מחושבים בשרת.
   const [lecturer, setLecturer] = useState(null);
   useEffect(() => { getMyLecturerSummary().then(setLecturer); }, []);
+  const shared = useSharedFields();
   const { profile, loading, saving, save, saveProfessional, savePayment } = useLecturerProfile();
   const photoUrl = useLecturerPhoto();
   const [uploading, setUploading] = useState(false);
@@ -113,13 +116,12 @@ export function LecturerProfilePage() {
                 <div className="mt-1 flex items-center gap-1 text-sm">
                   <span className="text-muted-foreground">{lecturer.lecturesDone} הרצאות</span>
                 </div>
-                {lecturer.topics.length > 0 && (
-                  <div className="mt-1 text-xs text-muted-foreground">{lecturer.topics.join(" · ")}</div>
-                )}
               </>
             )}
           </div>
         </div>
+
+        {lecturer && <MyValues values={lecturer.topics} />}
 
         <p className="mt-4 text-xs text-muted-foreground">
           {photoUrl ? "אפשר להחליף את התמונה בלחיצה על המצלמה, או להסיר אותה בלחיצה על הפח" : "אפשר להוסיף תמונה בלחיצה על המצלמה"}
@@ -151,6 +153,7 @@ export function LecturerProfilePage() {
               saving={saving}
               onSave={(patch) => submit(() => save(patch), "הפרטים עודכנו בכל המערכת")}
             />
+            <SharedFields section="personal" shared={shared} />
           </TabsContent>
 
           <TabsContent value="professional" className="mt-5">
@@ -159,6 +162,7 @@ export function LecturerProfilePage() {
               saving={saving}
               onSave={(patch) => submit(() => saveProfessional(patch), "הפרטים המקצועיים נשמרו")}
             />
+            <SharedFields section="professional" shared={shared} />
           </TabsContent>
 
           <TabsContent value="payment" className="mt-5">

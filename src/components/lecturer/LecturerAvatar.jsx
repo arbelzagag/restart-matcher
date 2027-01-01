@@ -2,6 +2,8 @@ const DEFAULT_LECTURER_LOGO =
   "https://base44.app/api/apps/6b087298172b0231dc9c3b19/files/mp/public/6b087298172b0231dc9c3b19/94b0e48861f6de2858332b3aa8f72b5a_restart-default-lecturer.png";
 
 const SIZES = {
+  face: "h-6 w-6 text-[9px]",
+  list: "h-[38px] w-[38px] text-xs",
   sm: "h-8 w-8 text-xs",
   row: "h-[52px] w-[52px] text-sm",
   md: "h-11 w-11 text-sm",

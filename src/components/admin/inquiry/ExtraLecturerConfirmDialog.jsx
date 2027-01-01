@@ -25,7 +25,7 @@ export default function ExtraLecturerConfirmDialog({ open, preferredNames = [], 
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:justify-start">
           <AlertDialogAction onClick={onConfirm}>שלח בכל זאת</AlertDialogAction>
-          <AlertDialogCancel>לא עכשיו</AlertDialogCancel>
+          <AlertDialogCancel>ביטול</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

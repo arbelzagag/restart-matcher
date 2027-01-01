@@ -1,20 +1,29 @@
-import { Phone } from "lucide-react";
+import { Phone, Plus } from "lucide-react";
+import LecturerLink from "@/components/admin/inquiry/LecturerLink";
 import { normalizePhone } from "@/lib/summons";
 
-// כפתורי פנייה מהירה למרצה — וואטסאפ וחיוג, בסגנון שקט: לבן, מסגרת דקה, צבע עדין רק במעבר עכבר.
-// labeled — כפתורים עם טקסט (עמוד המרצה); אחרת אייקונים בלבד (כרטיסי המאגר).
-export default function LecturerContactButtons({ phone, name, labeled = false }) {
+// כפתורי פנייה מהירה למרצה — וואטסאפ וחיוג, בסגנון שקט.
+// labeled — כפתורים עם טקסט ומסגרת (עמוד המרצה); אחרת אייקונים חשופים בלי מסגרת (רשימות וכרטיסים).
+// lecturerId — כשאין מספר: במקום אייקונים אפורים, ״הוספת טלפון״ שפותח את כרטיס המרצה.
+export default function LecturerContactButtons({ phone, name, labeled = false, lecturerId }) {
   const digits = normalizePhone(phone);
+  if (!digits && lecturerId && !labeled) {
+    return (
+      <LecturerLink lecturerId={lecturerId} title={`אין מספר טלפון ל${name} — להוספה בכרטיס המרצה`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary">
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> הוספת טלפון
+      </LecturerLink>
+    );
+  }
   const base = labeled
     ? "inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-4 text-[14px] font-semibold text-muted-foreground transition-colors"
-    : "lpc-iconbtn grid h-[38px] w-[38px] place-items-center rounded-[11px] border border-[#d6e4e5] bg-white p-0 text-[#567074]";
+    : "contact-icon";
   const items = [
     { key: "wa", label: "וואטסאפ", href: `https://wa.me/${digits}`, icon: <WhatsAppIcon />, hover: labeled ? "hover:border-[#25D366]/50 hover:bg-[#25D366]/5 hover:text-[#1a9e4b]" : "", external: true },
     { key: "tel", label: "חיוג", href: `tel:+${digits}`, icon: <Phone className="h-[17px] w-[17px]" strokeWidth={1.8} />, hover: labeled ? "hover:border-primary/40 hover:bg-accent hover:text-primary" : "" },
   ];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={labeled ? "flex items-center gap-2" : "flex items-center gap-0.5"}>
       {items.map((it) =>
         digits ? (
           <a key={it.key} href={it.href} title={`${it.label} ל${name}`} aria-label={`${it.label} ל${name}`}
@@ -24,7 +33,7 @@ export default function LecturerContactButtons({ phone, name, labeled = false })
             {labeled && it.label}
           </a>
         ) : (
-          <span key={it.key} title="אין מספר טלפון למרצה" className={`${base} cursor-not-allowed opacity-40`}>
+          <span key={it.key} title="אין מספר טלפון למרצה" aria-disabled="true" className={labeled ? `${base} cursor-not-allowed opacity-40` : base}>
             {it.icon}
             {labeled && it.label}
           </span>

@@ -5,6 +5,7 @@ import { Loader2, GitMerge, Check, AlertCircle, Building2, ArrowLeftRight } from
 import { base44 } from "@/api/base44Client";
 import { adminSaveRecord, adminDeleteRecord } from "@/lib/data-fns";
 import { toast } from "sonner";
+import { actionErrorText } from "@/lib/action-error";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -126,7 +127,7 @@ export function MergeAccountsDialog({ open, onClose, preselectedId }) {
       onClose();
       navigate({ to: "/accounts/$accountId", params: { accountId: primaryId } });
     } catch (e) {
-      toast.error("שגיאה במיזוג", { description: e.message });
+      toast.error("שגיאה במיזוג", { description: actionErrorText(e) });
       setMerging(false);
     }
   };

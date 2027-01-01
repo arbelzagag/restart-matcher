@@ -5,6 +5,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { useSecureLogout } from "@/lib/use-secure-logout";
 import BrandMark from "@/components/BrandMark";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import NotificationBell from "@/components/admin/NotificationBell";
+import { useChangedLecturers } from "@/lib/lecturer-changes-pending";
 import {
   Sheet,
   SheetContent,
@@ -142,20 +144,33 @@ function UserCard({ userName, role, avatarUrl, collapsed, profileTo, pathname, o
   );
 }
 
-export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo, children }) {
+// הסרגל הצדדי סגור כברירת מחדל ונפתח רק בלחיצה. הבחירה נשמרת במעבר בין מסכים, עד רענון הדף.
+let sidebarCollapsed = true;
+
+export function AppLayout({ navItems: baseNavItems, role, userName, area, avatarUrl, profileTo, children }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // מונה מרצים שעדכנו פרטים ועוד לא נצפו — רק כשהתפריט כולל את מאגר המרצים (אזור הניהול). 0 → בלי מונה.
+  const changedLecturers = useChangedLecturers(baseNavItems.some((i) => i.badgeKey === "lecturerChanges"));
+  const navItems = baseNavItems.map((i) => (i.badgeKey === "lecturerChanges" && changedLecturers.size ? { ...i, badge: changedLecturers.size } : i));
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(sidebarCollapsed);
+  const toggleSidebar = () => {
+    sidebarCollapsed = !collapsed;
+    setCollapsed(sidebarCollapsed);
+  };
+  // פעמון ההתראות — לצוות הניהול בלבד.
+  const { user } = useAuth();
+  const bell = user?.role === "admin" ? <NotificationBell /> : null;
 
   return (
-    <div className="flex min-h-screen bg-background" dir="rtl">
+    <div className="flex min-h-screen bg-background" dir="rtl" data-nav={collapsed ? "collapsed" : "open"}>
       {/* סרגל צדי קבוע — מסך רחב בלבד */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-l border-border bg-card transition-[width] duration-200 lg:flex ${collapsed ? "w-[72px]" : "w-64"}`}>
         {/* אזור המיתוג — על הרקע הלבן של הסרגל; במצב מכווץ נשאר רק כפתור ההרחבה */}
-        <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "h-16 justify-center px-2" : "justify-between gap-2 px-5 py-4"}`}>
+        <div className={`flex shrink-0 items-center border-b border-border ${collapsed ? "flex-col justify-center gap-2 px-2 py-3" : "justify-between gap-2 px-5 py-4"}`}>
           {!collapsed && <BrandMark />}
           <button
-            onClick={() => setCollapsed((c) => !c)}
+            onClick={toggleSidebar}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             aria-label={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
             title={collapsed ? "הרחב תפריט" : "צמצם תפריט"}
@@ -201,7 +216,13 @@ export function AppLayout({ navItems, role, userName, area, avatarUrl, profileTo
             </SheetContent>
           </Sheet>
           <BrandMark size="sm" />
+          {bell && <span className="mr-auto">{bell}</span>}
         </header>
+
+        {/* פעמון ההתראות במחשב — צף בפינה השמאלית העליונה, כמו בטלפון */}
+        {bell && (
+          <div className="app-bell fixed left-4 top-3 z-40 hidden rounded-[10px] border border-border bg-card shadow-sm lg:block">{bell}</div>
+        )}
 
         <main className="flex-1 overflow-x-hidden">{children}</main>
       </div>

@@ -9,8 +9,8 @@ export default function CategorySelect({ value, onChange }) {
       <SelectTrigger
         aria-label="סינון לפי קטגוריה"
         className={cn(
-          "h-9 w-[150px] rounded-lg bg-card text-[13px] font-semibold",
-          value !== "all" ? "border-primary text-primary" : "border-border text-foreground"
+          "h-8 w-auto gap-1.5 rounded-full border-0 bg-transparent px-3 text-[13px] font-medium shadow-none hover:bg-board-ink/5",
+          value !== "all" ? "text-primary" : "text-board-muted"
         )}
       >
         <SelectValue />

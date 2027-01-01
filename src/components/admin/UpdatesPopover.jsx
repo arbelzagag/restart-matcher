@@ -1,3 +1,5 @@
+import { topicLine } from "@/lib/topic-label";
+
 import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, CheckCircle2, XCircle, Check, Inbox, CheckCheck } from "lucide-react";
@@ -30,9 +32,15 @@ export function UpdatesPopover() {
   }, []);
 
   useEffect(() => {
-    reload();
-    const unsubscribe = subscribeUpdates(() => reload());
-    return unsubscribe;
+    // הרבה עדכונים ברצף מתקבצים לטעינה אחת (לכל היותר כל 3 שניות); כשל טעינה לא מפיל את הדף.
+    let timer = null;
+    const safeReload = () => reload().catch(() => null);
+    safeReload();
+    const off = subscribeUpdates(() => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; safeReload(); }, 3000);
+    });
+    return () => { clearTimeout(timer); if (typeof off === "function") off(); };
   }, [reload]);
 
   const unreadCount = updates.filter((u) => !u.admin_read_at).length;
@@ -131,7 +139,7 @@ export function UpdatesPopover() {
                           {labelOf("availability_request_status", isApproved ? "available" : "unavailable")} · {u.org_name || "—"}
                         </p>
                         <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                          {u.topic || "—"} · {formatResponseDate(u.response_at)}
+                          {topicLine(u.topic)} · {formatResponseDate(u.response_at)}
                         </p>
                       </div>
                     </button>

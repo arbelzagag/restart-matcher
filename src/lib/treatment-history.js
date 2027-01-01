@@ -7,6 +7,7 @@ export const toDate = (s) => new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}
 const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hour12: false });
 
+export const fmtDate = (s) => DAY.format(toDate(s));
 export const fmtDateTime = (s) => {
   const d = toDate(s);
   return `${DAY.format(d)} · ${TIME.format(d)}`;

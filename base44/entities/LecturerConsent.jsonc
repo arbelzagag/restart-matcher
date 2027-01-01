@@ -1,0 +1,50 @@
+{
+  "name": "LecturerConsent",
+  "type": "object",
+  "properties": {
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "document_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 LegalDocument"
+    },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "privacy_policy"
+      ],
+      "enumColors": [
+        "blue"
+      ]
+    },
+    "document_url": {
+      "type": "string"
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "user_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "lecturer_id",
+    "document_id",
+    "document_type",
+    "document_url",
+    "accepted_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -13,6 +13,7 @@ import HistoryRow from "@/components/lecturer/HistoryRow";
 import { useLecturerPhoto } from "@/lib/lecturer-photo";
 import CalendarOverlay from "@/components/lecturer/calendar/CalendarOverlay";
 import FocusedRequest from "@/components/lecturer/FocusedRequest";
+import DeclineReasonPrompt from "@/components/lecturer/DeclineReasonPrompt";
 import ClosureNotices from "@/components/lecturer/ClosureNotices";
 import { base44 } from "@/api/base44Client";
 import { listMyNotifications, dismissMyNotification } from "@/lib/server-fns";
@@ -41,6 +42,8 @@ export function LecturerHome({ focusId }) {
   const [responding, setResponding] = useState(false);
   const [awaitingFilter, setAwaitingFilter] = useState("all");
   const [calendarFocus, setCalendarFocus] = useState(null);
+  // אחרי ״המועד לא מתאים לי״ — שאלה קצרה (לא חובה) למה.
+  const [askReason, setAskReason] = useState(null);
   const photoUrl = useLecturerPhoto();
   const { profile } = useLecturerProfile();
 
@@ -94,7 +97,15 @@ export function LecturerHome({ focusId }) {
         setResponding(false);
       }
     }
-    if (payload.answer === "available") toast.success("תודה! עדכנת שאתה זמין — ניר יחזור אליך לאישור");
+    // מועד פתוח: ניסוח של עניין, בלי הבטחה להמשך.
+    if (req.openDate) {
+      if (payload.answer === "available") toast.success("תודה! סימנת שיש לך עניין");
+      else if (payload.answer === "unavailable") setAskReason({ id: req.id, title: req.org || "" });
+      else toast.success("המועדים שהצעת נשלחו לניר — תודה!");
+      return;
+    }
+    if (payload.answer === "unavailable" && req.id) return setAskReason({ id: req.id, title: req.org || "" });
+    if (payload.answer === "available") toast.success("תודה! עדכנת שהמועד מתאים לך — ניר יחזור אליך לאישור");
     else if (payload.answer === "unavailable") toast.info("נשמח לשתף אותך בהזדמנויות הבאות 🙏");
     else toast.success("הצעת המועד נשלחה לניר — תודה!");
   };
@@ -192,6 +203,7 @@ export function LecturerHome({ focusId }) {
         </div>
       </div>
       <CalendarOverlay focus={calendarFocus} onClose={() => setCalendarFocus(null)} />
+      <DeclineReasonPrompt request={askReason} onDone={() => setAskReason(null)} />
     </div>
   );
 }

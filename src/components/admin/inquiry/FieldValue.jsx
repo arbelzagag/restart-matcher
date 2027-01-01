@@ -5,7 +5,7 @@ const fmtDate = (d) => (d ? String(d).split("-").reverse().join("/") : "");
 // הצגת ערך שמור כטקסט קריא — בלי קווי קלט, בלי תחושת טופס.
 export default function FieldValue({ field, value }) {
   const text = String(value ?? "").trim();
-  if (!text) return <span className="text-[14px] text-muted-foreground/60">—</span>;
+  if (!text) return <span className="text-[14px] text-muted-foreground">—</span>;
 
   if (field.type === "choice") {
     const label = (field.options || FORMATS).find((o) => o.value === text)?.label || text;

@@ -56,6 +56,13 @@ export function createFakeBase44(seed = {}) {
     return tables.get(name);
   };
   const failures = new Map();
+  // שדות שהמסד ״לא מכיר״ — נבלעים בשקט בכתיבה, כמו ב-Base44 כששדה חדש עוד לא פורסם.
+  const dropped = new Map();
+  const strip = (name, data) => {
+    const out = clone(data || {});
+    for (const f of dropped.get(name) || []) delete out[f];
+    return out;
+  };
   const maybeFail = (name, method) => {
     const err = failures.get(`${name}.${method}`);
     if (err) throw err;
@@ -70,9 +77,19 @@ export function createFakeBase44(seed = {}) {
       return clone(row);
     },
     async filter(query = {}, sortOrOpts, limit) {
+      maybeFail(name, "filter");
+      // filterPage: רק הצורה filter(query, { sort, limit }) נכשלת (לבדיקת נפילה לצורה הפשוטה).
+      if (sortOrOpts && typeof sortOrOpts === "object") maybeFail(name, "filterPage");
       const { sort, limit: max } = optsOf(sortOrOpts, limit);
       const rows = sortRows([...table(name).values()].filter((r) => matches(r, query)), sort);
       return clone(max ? rows.slice(0, max) : rows);
+    },
+    // ספירה לפי שדה — כמו aggregate של Base44 ({ rows: [{ [groupBy]: value, count }] }).
+    async aggregate({ query = {}, groupBy } = {}) {
+      maybeFail(name, "aggregate");
+      const counts = new Map();
+      for (const r of table(name).values()) if (matches(r, query)) counts.set(r[groupBy], (counts.get(r[groupBy]) || 0) + 1);
+      return { rows: [...counts].map(([value, count]) => ({ [groupBy]: value, count })) };
     },
     async list(sortOrOpts, limit) {
       return this.filter({}, sortOrOpts, limit);
@@ -80,7 +97,7 @@ export function createFakeBase44(seed = {}) {
     async create(data) {
       maybeFail(name, "create");
       const now = stamp();
-      const row = { ...clone(data), id: data?.id || nextId(name), created_date: now, updated_date: now };
+      const row = { ...strip(name, data), id: data?.id || nextId(name), created_date: now, updated_date: now };
       table(name).set(row.id, row);
       return clone(row);
     },
@@ -88,7 +105,7 @@ export function createFakeBase44(seed = {}) {
       maybeFail(name, "update");
       const row = table(name).get(id);
       if (!row) throw Object.assign(new Error(`${name} ${id} not found`), { status: 404 });
-      Object.assign(row, clone(data), { updated_date: stamp() });
+      Object.assign(row, strip(name, data), { updated_date: stamp() });
       return clone(row);
     },
     async delete(id) {
@@ -119,6 +136,7 @@ export function createFakeBase44(seed = {}) {
     // כל קריאה לפעולה הזו על הישות תיכשל, עד failOn(entity, method, null).
     failOn: (name, method, error = new Error(`${name}.${method} failed`)) =>
       error ? failures.set(`${name}.${method}`, error) : failures.delete(`${name}.${method}`),
+    dropFields: (name, fields) => dropped.set(name, fields),
     rows: (name) => clone([...table(name).values()]),
     row: (name, id) => clone(table(name).get(id)),
     insert: (name, row) => {

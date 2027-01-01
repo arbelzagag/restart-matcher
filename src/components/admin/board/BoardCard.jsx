@@ -1,71 +1,109 @@
-import { Check } from "lucide-react";
-import { cardLines, cardAlert, isUrgentCard, matchSignals, urgencyText } from "@/lib/board-cards";
-import CardCounters from "./CardCounters";
-import CardDate from "./CardDate";
+import InquiryNumber from "@/components/admin/InquiryNumber";
+import { useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { ConfirmationSendDialog } from "@/components/admin/profile/ConfirmationSendDialog";
+import { useOpportunityStore } from "@/lib/opportunityStore";
+import { cardAlert, countersOf, followupOf, isUrgentCard, matchSignals, matchTags, missingShort, missingText, urgencyText } from "@/lib/board-cards";
+import { daysUntil } from "@/lib/next-action";
+import LecturerLink from "@/components/admin/inquiry/LecturerLink";
+import { stopProps } from "./BoardPopover";
+import CardCounters, { CounterTag, PrefBadge } from "./CardCounters";
+import CardDate, { ReceivedAge } from "./CardDate";
 import CardIndicators from "./CardIndicators";
+import CardActions, { PlannedMenu } from "./CardActions";
+import LecturerAvatar from "./LecturerAvatar";
+import OrgQuick from "./OrgQuick";
+import QuickComplete from "./QuickComplete";
 
-const NONE = "טרם נקבע";
-const metaTone = (m) =>
-  m.value === NONE ? "text-board-muted"
-    : m.tone === "positive" ? (Number(m.value) > 0 ? "text-signal-ok" : "text-board-muted")
-    : m.tone === "pref" ? "text-board-pref" : "text-board-ink";
+const MATCHING = ["ממתין לתשובות", "מרצה נבחר"];
 
-// כרטיס פנייה: מימין שם הלקוח, הנושא ופרטי המרצה והמיקום כשרלוונטיים; משמאל המועד — תאריך ומתחתיו השעה;
-// בתחתית מוני הזמינות (בבדיקת זמינות) וחיווי תפעולי ממוקד. urgentSection — הכרטיס בקבוצת ״דחופות״.
-export default function BoardCard({ o, history, nameOf, nameTone, onOpen, urgentSection = false }) {
-  const alert = history ? null : cardAlert(o);
-  const signals = history ? [] : matchSignals(o);
-  // דחיפות מוצגת ליד המועד; כשיש התראת סיכון היא כבר מכסה את המצב.
-  const urgent = !history && isUrgentCard(o) && alert?.tone !== "risk" ? urgencyText(o) : null;
-  const lines = cardLines(o, nameOf);
-  const pick = (kind) => lines.find((l) => l.kind === kind);
-  const topic = pick("topic");
-  const counters = lines.filter((l) => l.kind === "counter");
-  const meta = lines.filter((l) => l.kind === "meta");
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="w-full shrink-0 rounded-lg border border-board-line bg-card px-3.5 py-2.5 text-start transition-all hover:border-board-muted/40 hover:bg-board-page hover:shadow-[0_2px_8px_rgba(18,54,59,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1"
-    >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className={`truncate text-[15px] font-semibold leading-tight ${nameTone}`}>{o.org || o.contact || "פנייה"}</div>
-          {o.status === "חדשה" && o.org && o.contact && (
-            <Line label="לקוח" value={o.contact} className="mt-0.5" />
-          )}
-          {topic && <Line label={topic.label} value={topic.value} className="mt-1" />}
-          {meta.map((m) => (
-            // מונה אישורי הזמינות (ממתינה לשיבוץ) — באותה שפה של סרגל המונים: צבע על המספר, התווית והאייקון.
-            m.tone === "positive" ? (
-              <div key={m.label} className={`mt-0.5 flex items-center gap-1 text-[13px] leading-snug ${metaTone(m)}`}>
-                <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-                <span className="font-medium">{m.label}</span>
-                <span className="text-[14px] font-bold tabular-nums">{m.value}</span>
-              </div>
-            ) : (
-              <Line key={m.label} label={m.label} value={m.value} valueClass={metaTone(m)} className="mt-0.5" />
-            )
-          ))}
-        </div>
-        <CardDate date={pick("date")} received={pick("received")} urgent={urgent} quiet={urgentSection} />
-      </div>
-
-      {counters.length > 0 && <CardCounters counters={counters} />}
-
-      <CardIndicators contactReview={o.contactReview} missing={pick("missing")} alert={alert} signals={signals} />
-    </button>
+// פנייה בלוח — שלוש עמודות קבועות, זהות בכל השלבים: שם הלקוח ומתחתיו המספר והחיוויים · הפרט החשוב באותו שלב (מה להשלים · מוני התשובות · המרצה) · המועד.
+// בפנייה חדשה הפרט הוא מתי התקבלה. במסך צר — שם מול מועד, ומספר מול הפרט (board-row ב־index.css).
+// לחיצה על הכרטיס פותחת את הפנייה; כפתורים וחלוניות בתוכו פועלים מהלוח, בלי להיכנס אליה.
+// הרצאה שהתקיימה: המרצה מוביל, ומתחתיו מספר הפנייה — באותו מקום כמו בכל שלב — ואחריו הארגון.
+export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
+  const risk = !history && !!o.assignmentAtRisk;
+  // שיבוץ מתוך הכרטיס — אותו חלון אישור של מסך הפנייה (מחיר, אישור הלקוח, הודעות).
+  const [assignId, setAssignId] = useState(null);
+  const { reload } = useOpportunityStore();
+  const planned = !history && o.status === "אושרה";
+  // התאמה ושיבוץ — מונים בלבד, בלי כפתורים ובלי טקסט חופשי.
+  const matching = !history && !risk && MATCHING.includes(o.status);
+  const alert = history || risk ? null : cardAlert(o);
+  const stuck = matching && alert?.tone === "risk";
+  const missing = o.status === "פרטים אושרו" ? missingText(o) : "";
+  const late = !history && !planned && !!o.date && daysUntil(o.date) < 0;
+  const urgent = !history && !late && isUrgentCard(o) ? urgencyText(o) : null;
+  const lecturer = (history || planned) && !risk && o.lecturer ? lecturerOf(o.lecturer) : null;
+  // בלי פרט בעמודה האמצעית (שיבוץ בסיכון, הרצאה שהתקיימה) — החיוויים נמשכים אליה.
+  const plain = risk || history;
+  const name = o.org || o.contact || "פנייה";
+  const held = history && !!lecturer;
+  // הלקוח ביקש את המרצה הזה — ★ על פינת התמונה (מתוכננת והתקיימה).
+  const pref = !!lecturer && (o.preferred || []).includes(o.lecturer);
+  const tags = matching ? matchTags(o) : [];
+  const followup = history || matching ? null : followupOf(o);
+  const orgName = <OrgQuick o={o} name={name} onLog={onLog} />;
+  // כלל קבוע: סימון (פעמון, אזהרה) לעולם לא מזיז את מה שלצידו. כשיש בשורה כפתורים הוא עובר לסוף שם הארגון, והם נשארים במקומם.
+  const withButtons = planned && !risk && !!o.date && daysUntil(o.date) <= 0;
+  const indicators = (
+    <CardIndicators
+      contactReview={o.contactReview}
+      alert={!followup?.due && (planned || (o.status === "פרטים אושרו" && missing)) ? alert : null}
+      signals={matching ? [] : matchSignals(o)}
+      followup={followup}
+      compact={withButtons}
+    />
   );
-}
+  const open = (e) => {
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    if (e.type === "keydown") e.preventDefault();
+    onOpen();
+  };
 
-function Line({ label, value, valueClass, className = "" }) {
   return (
-    <div className={`flex min-w-0 gap-1.5 text-[13px] leading-snug ${className}`}>
-      <span className="shrink-0 text-board-muted">{label}</span>
-      <span className={`min-w-0 truncate font-medium ${valueClass || (value === NONE ? "text-board-muted" : "text-board-ink")}`} title={value}>
-        {value}
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`פתיחת הפנייה — ${name}`}
+      onClick={open}
+      onKeyDown={open}
+      className={`board-row relative w-full cursor-pointer px-2 text-start transition-colors hover:bg-board-page/70 focus-visible:z-[1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${plain ? "board-row-plain" : ""} ${risk || stuck ? "before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-signal-risk" : ""}`}
+    >
+      <span className={`board-row-name font-semibold leading-snug text-board-ink ${held ? "text-[15.5px]" : "text-[14.5px]"}`}>
+        {held ? <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="flex min-w-0 items-center gap-2"><span className="relative -my-1 flex shrink-0"><LecturerAvatar lecturer={lecturer} size={28} />{pref && <PrefBadge />}</span><span className="truncate">{lecturer.name || "מרצה"}</span></LecturerLink> : withButtons ? <span className="flex min-w-0 items-center gap-2">{orgName}<span className="shrink-0 text-[12.5px] font-normal">{indicators}</span></span> : orgName}
       </span>
+      <span className="board-row-date flex items-center justify-end gap-0.5">
+        <CardDate o={o} late={late} urgent={urgent} />
+        {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+        {history && <span aria-hidden="true" className="w-[18px]" />}
+      </span>
+      <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
+        <InquiryNumber number={o.number} />
+        {held && orgName}
+        {tags.map((t) => <CounterTag key={t.tone} tag={t} o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
+        {stuck && <span title={alert.text} className="inline-flex text-signal-risk"><AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.4} role="img" aria-label={alert.text} /></span>}
+        {!withButtons && indicators}
+        {!matching && <CardActions o={history ? { ...o, status: "בוצעה" } : o} lecturerOf={lecturerOf} onOpen={onOpen} onAssign={setAssignId} />}
+      </span>
+      <span className="board-row-side flex min-w-0 items-center text-[13px] leading-tight text-board-muted">
+        {matching && <CardCounters counters={countersOf(o)} o={o} lecturerOf={lecturerOf} onAssign={setAssignId} onOpen={onOpen} />}
+        {o.status === "חדשה" && !history && !risk && <ReceivedAge o={o} />}
+        {missing && <QuickComplete o={o} missing={{ label: "להשלמה", value: missing, short: missingShort(o) }} onOpen={onOpen} />}
+        {o.status === "פרטים אושרו" && !missing && <span className="board-side-text text-board-ink">מוכן לבקשות זמינות</span>}
+        {lecturer && !held && (
+          <LecturerLink lecturerId={o.lecturer} title={`לכרטיס של ${lecturer.name || "המרצה"}`} className="board-side-lecturer inline-flex min-w-0 items-center gap-2">
+            <span className="relative flex shrink-0"><LecturerAvatar lecturer={lecturer} size={26} />{pref && <PrefBadge />}</span>
+            <span className="truncate text-board-ink">{lecturer.name || "מרצה"}</span>
+          </LecturerLink>
+        )}
+      </span>
+
+      {assignId && (
+        <span {...stopProps}>
+          <ConfirmationSendDialog opportunity={o} lecturerId={assignId} open onClose={() => setAssignId(null)} onConfirm={() => reload()} />
+        </span>
+      )}
     </div>
   );
 }

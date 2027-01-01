@@ -9,6 +9,8 @@ const url = { t: "string", url: true };
 const digitsOf = (key) => ({ t: "string", digits: DIGIT_LIMITS[key] });
 const mid = { t: "string" }; // monday_item_id
 const ref = (entity, required) => ({ t: "string", ref: entity, required });
+// קישור «רך»: נבדק רק כשהשדה עצמו משתנה. קישור ישן לרשומה שנמחקה לא חוסם שמירה של שאר השדות.
+const softRef = (entity, required) => ({ ...ref(entity, required), soft: true });
 const en = (name, required) => ({ t: "string", enumOf: name, required });
 const dt = { t: "datetime" };
 const money = { t: "number", money: true, min: 0 };
@@ -50,12 +52,15 @@ export const SPECS = {
   },
   Opportunity: {
     monday_item_id: mid,
+    inquiry_number: { t: "int", min: 1 },
     account_id: ref("Account", true),
     requester_contact_id: ref("Contact"),
     opportunity_title: { t: "string", required: true },
     inquiry_source: en("inquiry_source"),
     requested_topic: s,
-    requested_lecturer_id: ref("Lecturer"),
+    // המרצה שהלקוח ביקש — מידע היסטורי. מרצה שנמחק (למשל בלוח הבקרה של Base44) לא חוסם עדכונים לפנייה.
+    // המרצה המשובץ (assigned_lecturer_id) נשאר בבדיקה המלאה.
+    requested_lecturer_id: softRef("Lecturer"),
     preferred_lecturer_ids: { t: "strings" },
     allow_alternatives: bool,
     requested_date: { t: "date" },
@@ -81,11 +86,16 @@ export const SPECS = {
     invitation_sent: bool,
     internal_notes: s,
     loss_reason: en("loss_reason"),
+    close_note: s,
+    not_held_reason: en("not_held_reason"),
     sales_status: { ...en("sales_status", true), default: "new" },
     operational_status: { ...en("operational_status", true), default: "not_started" },
     quoted_amount: { t: "number", money: true },
     currency: s,
     client_payment_status: en("payment_status"),
+    client_payment_date: { t: "date" },
+    client_payment_amount: money,
+    client_payment_note: s,
     lecturer_fee: money,
     lecturer_payment_status: en("payment_status"),
     actual_attendees: { t: "int", min: 0 },
@@ -132,6 +142,7 @@ export const SPECS = {
     monday_label_id: s,
     value_name: { t: "string", required: true },
     value_type: en("value_type", true),
+    is_hidden: bool,
   },
   LecturerTopic: {
     lecturer_id: ref("Lecturer", true),
@@ -145,7 +156,8 @@ export const SPECS = {
   AvailabilityCheck: {
     monday_item_id: mid,
     opportunity_id: ref("Opportunity", true),
-    lecturer_id: ref("Lecturer", true),
+    // מרצה שנמחק: הבקשה הישנה שלו עדיין נסגרת (למשל בהחלפת מרצה משובץ). בקשה חדשה נבדקת במלואה.
+    lecturer_id: softRef("Lecturer", true),
     availability_request_status: { ...en("availability_request_status", true), default: "pending" },
     delivery_status: { ...en("delivery_status", true), default: "draft" },
     delivery_channel: en("delivery_channel"),
@@ -154,7 +166,15 @@ export const SPECS = {
     responded_at: dt,
     proposed_datetime: dt,
     response_note: s,
+    answered_by: en("answered_by"),
+    answer_channel: en("answer_channel"),
     alt_datetime: dt,
+    // לדוחות: סוג התשובה (נשמר גם אחרי ביטול), ולמה המרצה לא יכול (לא חובה; מפתח מרשימת הסיבות בהגדרות).
+    answer_kind: en("answer_kind"),
+    decline_reason: s,
+    decline_note: s,
+    previous_proposed_datetime: dt,
+    previous_answer: en("availability_request_status"),
   },
   LecturerContent: {
     monday_item_id: mid,
@@ -164,6 +184,26 @@ export const SPECS = {
     topics_tags: { t: "strings" },
     duration_minutes: { t: "int", min: 1 },
     is_active: { t: "bool", required: true, default: true },
+  },
+  // מסמכים משפטיים בגרסאות (כרגע: מדיניות פרטיות). לכל סוג — לכל היותר גרסה אחת is_current, נאכף בקוד
+  // (src/lib/legal-documents.server.js). גרסה שכבר אושרה לא עורכים — יוצרים גרסה חדשה ומסמנים אותה כנוכחית.
+  LegalDocument: {
+    document_type: en("legal_document_type", true),
+    title: { t: "string", required: true },
+    url: { t: "string", url: true, required: true },
+    version_label: s,
+    effective_date: { t: "date" },
+    is_current: { t: "bool", required: true, default: false },
+  },
+  // אישור של מרצה לגרסה מסוימת של מסמך. רשומה לכל אישור (היסטוריה משפטית); document_url נשמר כצילום של מה שאושר.
+  // ישות עצמאית: מזהים בלבד, אין קשרים אוטומטיים במסד, ואין מחיקה מדורגת — תיעוד האישור נשמר גם אם המרצה נמחק.
+  LecturerConsent: {
+    lecturer_id: ref("Lecturer", true),
+    document_id: ref("LegalDocument", true),
+    document_type: en("legal_document_type", true),
+    document_url: { t: "string", required: true },
+    accepted_at: { ...dt, required: true },
+    user_id: s,
   },
   BankUpdateRequest: {
     lecturer_id: ref("Lecturer", true),
@@ -179,12 +219,34 @@ export const SPECS = {
     requested_by_id: s,
     decided_at: dt,
   },
+  // שינויים שמרצה עשה בעצמו בפרופיל ועוד לא נצפו (או נצפו לאחרונה) — להתראה לצוות, בלי אישור.
+  // רשומה פתוחה אחת לכל מרצה (בלי seen_at). previous_values: JSON של הערכים שלפני השינוי (בלי פרטי בנק).
+  // ישות עצמאית: lecturer_id ו-seen_by_id הם מזהים בלבד, אין קשרים אוטומטיים במסד. הקשר היחיד בקוד: CASCADE ממרצה (למטה).
+  // הלוגיקה: src/lib/lecturer-change.server.js + src/lib/lecturer-change-fns.js · RLS: קריאה למנהל בלבד, אין כתיבה ישירה.
+  LecturerChange: {
+    lecturer_id: ref("Lecturer", true),
+    changed_fields: { t: "strings" },
+    previous_values: s,
+    last_changed_at: dt,
+    seen_at: dt,
+    seen_by_id: s,
+  },
   LecturerNotification: {
     lecturer_id: ref("Lecturer", true),
     opportunity_id: ref("Opportunity", true),
     kind: { t: "string", required: true },
     title: { t: "string", required: true },
     message: { t: "string", required: true },
+    read_at: dt,
+  },
+  AdminNotification: {
+    kind: { t: "string", required: true },
+    opportunity_id: ref("Opportunity", true),
+    lecturer_id: ref("Lecturer"),
+    answer: s,
+    note: s,
+    event_at: { ...dt, required: true },
+    event_key: { t: "string", required: true },
     read_at: dt,
   },
   CustomerActivity: {
@@ -206,12 +268,16 @@ export const UNIQUE = {
   OpportunityValue: [["opportunity_id", "value_id"]],
   Value: [["value_type", "value_name"]],
   LecturerNotification: [["lecturer_id", "opportunity_id", "kind"]],
+  AdminNotification: [["event_key"]],
 };
 
 // מחיקה מדורגת: מוחקים יחד את רשומות הילד.
+// LecturerChange: השינויים של מרצה נמחקים איתו, כדי שמרצה שנמחק לא יישאר במונה בתפריט.
+// שימו לב: מחיקת מרצה מריצה מחיקה גם בטבלת LecturerChange — הטבלה חייבת להיות קיימת במסד
+// (base44/entities/LecturerChange.jsonc, נוצרה דרך ה-builder), אחרת מחיקת מרצה תיכשל.
 export const CASCADE = {
-  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"]],
-  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"]],
+  Opportunity: [["AvailabilityCheck", "opportunity_id"], ["OpportunityValue", "opportunity_id"], ["CustomerActivity", "opportunity_id"], ["AdminNotification", "opportunity_id"]],
+  Lecturer: [["LecturerTopic", "lecturer_id"], ["LecturerContent", "lecturer_id"], ["LecturerChange", "lecturer_id"]],
 };
 
 // מחיקה חסומה: כל הצבעה אחרת על הרשומה.
@@ -230,6 +296,10 @@ export const ENTITY_LABELS = {
   Lecturer: "מרצה", Value: "ערך", LecturerTopic: "נושא מרצה", OpportunityValue: "ערך הזדמנות",
   AvailabilityCheck: "בקשת זמינות", LecturerContent: "תוכן מרצה",
   BankUpdateRequest: "בקשת עדכון בנק",
+  LegalDocument: "מסמך משפטי",
+  LecturerConsent: "אישור מרצה למסמך",
   LecturerNotification: "הודעה למרצה",
   CustomerActivity: "תיעוד פעילות",
+  AdminNotification: "התראה לצוות",
+  LecturerChange: "שינוי בפרופיל מרצה",
 };

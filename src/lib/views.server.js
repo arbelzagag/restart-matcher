@@ -1,8 +1,13 @@
 // ערכים מחושבים לתצוגה — לא נשמרים. כל מסך מקבל אותם מחושבים מחדש מהישויות.
+import { isClosedRecord } from "@/lib/client-paid";
 import { LECTURER_STAGES, toLabel } from "@/lib/lecturer-enums";
 import { labelOf } from "@/lib/enum-labels";
 import { MEASUREMENT_MONTHS } from "@/lib/lecturer-ranking";
+import { LECTURE_STATUSES, lecturePhase } from "@/lib/lecture-phase";
+import { isDirectCheck } from "@/lib/answer-tag";
+import { FROZEN_MARK } from "@/lib/schema/pipeline-sync.server";
 import { intakeRequiredOf, parseFormAnswers } from "@/lib/inquiry";
+import { participantsTextOf } from "@/lib/schema/enums";
 
 // מוצג למרצה כשאין נושא הרצאה (שם הפנייה הוא שם הארגון, ולכן לא משמש כתחליף).
 const TOPIC_TBD = "נושא ההרצאה טרם נקבע";
@@ -66,10 +71,15 @@ export async function lecturerStats(service) {
   const E = service.entities;
   const since = new Date();
   since.setMonth(since.getMonth() - MEASUREMENT_MONTHS);
+  // ספירת ההרצאות היא תוספת: אם הספירה נכשלת (למשל בתצוגה עם נתוני בדיקה), הלוח נטען בלי המספרים.
+  const count = (args) => E.Opportunity.aggregate(args).catch((error) => {
+    console.error("lecturerStats: aggregate failed", error?.message || error);
+    return { rows: [] };
+  });
   const [done, recent, topics, values] = await Promise.all([
-    E.Opportunity.aggregate({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
+    count({ query: { operational_status: "completed" }, groupBy: "assigned_lecturer_id" }),
     // הרצאות שהתקיימו בתקופת המדידה (לפי מועד ההרצאה, ואם אין — מועד הסימון ״התקיימה״).
-    E.Opportunity.aggregate({
+    count({
       query: {
         operational_status: "completed",
         $or: [{ confirmed_datetime: { $gte: since.toISOString() } }, { confirmed_datetime: { $exists: false }, completed_at: { $gte: since.toISOString() } }],
@@ -85,7 +95,7 @@ export async function lecturerStats(service) {
   for (const r of done.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).lecturesDone = r.count;
   for (const r of recent.rows || []) if (r.assigned_lecturer_id) get(r.assigned_lecturer_id).recentDone = r.count;
   for (const t of topics) if (valueName.has(t.value_id)) get(t.lecturer_id).topics.push(valueName.get(t.value_id));
-  return { stats, topicValues: values.filter((v) => v.value_type === "topic").map((v) => v.value_name) };
+  return { stats, topicValues: values.filter((v) => v.value_type === "topic" && !v.is_hidden).map((v) => v.value_name) };
 }
 
 const EMPTY_STATS = { lecturesDone: 0, recentDone: 0, topics: [] };
@@ -125,13 +135,17 @@ export async function listOpportunityViews(service, query = {}) {
   const opps = await all(E.Opportunity, query, 500);
   if (!opps.length) return [];
   const ids = opps.map((o) => o.id);
-  const [accounts, contacts, checks, oppValues, values] = await Promise.all([
+  const [accounts, contacts, checks, oppValues, values, feedbacks] = await Promise.all([
     all(E.Account, { id: { $in: [...new Set(opps.map((o) => o.account_id))] } }),
     all(E.Contact, { id: { $in: [...new Set(opps.map((o) => o.requester_contact_id).filter(Boolean))] } }),
     all(E.AvailabilityCheck, { opportunity_id: { $in: ids } }, 2000),
     all(E.OpportunityValue, { opportunity_id: { $in: ids } }, 2000),
     all(E.Value),
+    // משוב הלקוח — רק להרצאות שהתקיימו. כשל בטעינה לא מפיל את הלוח.
+    E.LectureFeedback ? all(E.LectureFeedback, { opportunity_id: { $in: opps.filter((o) => o.operational_status === "completed").map((o) => o.id) } }, 2000).catch(() => []) : [],
   ]);
+  const feedbackOf = new Map();
+  for (const f of [...feedbacks].sort((a, b) => String(a.created_date || "").localeCompare(String(b.created_date || "")))) feedbackOf.set(f.opportunity_id, f);
   const acc = byId(accounts);
   const con = byId(contacts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
@@ -154,20 +168,51 @@ export async function listOpportunityViews(service, query = {}) {
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
+        // ניר תיעד את התשובה בשם המרצה (טלפון, וואטסאפ, פגישה) — לתגית ״אושר בשיחה״.
+        answeredBy: c.answered_by || "lecturer",
+        directEntry: isDirectCheck(c),
+        answerChannel: c.answer_channel || null,
+        // נשלחה בלי תאריך ושעה — ״מועד פתוח״.
+        openDate: !c.proposed_datetime,
+        // התשובה לפני העדכון האחרון (בוטלה בשיבוץ / מועד חדש) — ״אמר כן בפעם הקודמת״.
+        previousAnswer: c.previous_answer || null,
       }));
-    const answers = { approved: 0, declined: 0, pending: 0 };
-    // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות.
-    invited.forEach((r) => { if (r.sendStatus !== "draft" && answers[r.status] !== undefined) answers[r.status] += 1; });
+    const answers = { approved: 0, declined: 0, pending: 0, interested: 0, alt: 0 };
+    // מוני תשובות פעילות בלבד — טיוטות ובקשות שבוטלו אינן נספרות. ״מעוניין/ת״ במועד פתוח אינו אישור זמינות.
+    invited.forEach((r) => {
+      if (r.sendStatus === "draft" || answers[r.status] === undefined) return;
+      // הצעת מועד חלופי (לא זמין למועד המקורי + מועד מוצע) נספרת בנפרד — היא התאמה אפשרית, לא סירוב.
+      answers[r.status === "approved" && r.openDate ? "interested" : r.status === "declined" && r.altDate ? "alt" : r.status] += 1;
+    });
     // המרצה שנבחר עדכן שאינו זמין (או ביטל את תשובתו) — השיבוץ בסיכון עד שניר יחליט.
-    const assignedAnswer = invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.status;
+    // הבקשה הפעילה של המרצה המשובץ (אחרי החלפה ייתכן שיש לו גם בקשה ישנה שבוטלה — היא לא קובעת).
+    const mineAll = invited.filter((r) => r.lecturerId === o.assigned_lecturer_id);
+    const assignedCheck = mineAll.find((r) => r.status === "approved") || mineAll.find((r) => r.status !== "cancelled") || mineAll[0];
+    const assignedAnswer = assignedCheck?.status;
+    // המרצה המשובץ התבקש לאשר מועד חדש ועוד לא ענה — לא ״בסיכון״, אלא ממתינים לאישורו.
+    const awaitingReconfirm = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
+      assignedAnswer === "pending" && assignedCheck?.previousAnswer === "available";
     const assignmentAtRisk = !!o.assigned_lecturer_id && o.operational_status === "assigned" &&
-      !!assignedAnswer && assignedAnswer !== "approved";
+      !!assignedAnswer && assignedAnswer !== "approved" && !awaitingReconfirm &&
+      // פתיחה מחדש אחרי ביטול: הבקשה עוד מוקפאת לרגע, זה לא ביטול של המרצה.
+      !(assignedCheck.note || "").includes(FROZEN_MARK);
     const contact = con.get(o.requester_contact_id);
+    const fb = feedbackOf.get(o.id);
     return {
       id: o.id,
+      // מצב המשוב בלוח: none · sent (ממתין ללקוח) · received (חדש, ניר עוד לא קרא) · read.
+      feedback: fb ? {
+        state: fb.submitted_at ? (fb.read_at ? "read" : "received") : fb.sent_at ? "sent" : "none",
+        rating: fb.rating ?? null, sentAt: fb.sent_at || null, submittedAt: fb.submitted_at || null, channel: fb.send_channel || "",
+      } : { state: "none" },
       title: o.opportunity_title,
       org: acc.get(o.account_id)?.account_name || "",
+      // מספר פנייה קבוע — מבדיל בין כמה פניות של אותו ארגון.
+      number: o.inquiry_number || null,
       createdDate: o.created_date || "",
+      // מעקב שנקבע בתיעוד הטיפול (מועד בשעון ישראל בלי אזור זמן, ומה לעשות).
+      followupAt: o.next_followup_at || "",
+      followupAction: o.next_action || "",
       accountId: o.account_id,
       // בלי איש קשר מקושר — הפרטים שהפונה הקליד בטופס, כדי שתמיד יהיה ברור למי לחזור.
       contact: contact?.full_name || o.requester_name || "",
@@ -193,6 +238,8 @@ export async function listOpportunityViews(service, query = {}) {
       boardState: boardOf(o).boardState,
       salesStatus: o.sales_status,
       lossReason: o.loss_reason || "",
+      notHeldReason: o.not_held_reason || "",
+      closeNote: o.close_note || "",
       opStatus: o.operational_status,
       lecturer: o.assigned_lecturer_id || "",
       preferred: o.preferred_lecturer_ids?.length ? o.preferred_lecturer_ids : o.requested_lecturer_id ? [o.requested_lecturer_id] : [],
@@ -201,19 +248,27 @@ export async function listOpportunityViews(service, query = {}) {
       invited,
       answers,
       assignmentAtRisk,
+      riskNote: assignmentAtRisk ? invited.find((r) => r.lecturerId === o.assigned_lecturer_id)?.note || "" : "",
+      awaitingReconfirm,
       callNotes: o.internal_notes || "",
       isVolunteer: o.is_volunteer === true,
       noClientCharge: o.no_client_charge === true,
       executionDate: datePart(o.completed_at),
       ...statusOfOpportunity(o),
       paymentStatus: labelOf("payment_status", o.client_payment_status),
+      // הושלמה (הלקוח שילם / הטיפול הסתיים) — לא מוצגת בלוח.
+      closed: isClosedRecord(o),
+      paymentKey: o.client_payment_status || "",
+      paymentDate: o.client_payment_date || "",
+      paymentAmount: o.client_payment_amount ?? null,
+      paymentNote: o.client_payment_note || "",
       lecturerPaymentLabel: labelOf("payment_status", o.lecturer_payment_status, "lecturer"),
       actualAttendees: o.actual_attendees ?? null,
       source: o.inquiry_source || "",
       requestedTopic: o.requested_topic || "",
       valueNames: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
       format: o.lecture_format || "",
-      attendeesText: o.attendees_text || "",
+      attendeesText: participantsTextOf(o.attendees_text, o.attendees_range),
       clientNotes: o.client_notes || "",
       confirmedFields: o.confirmed_fields || [],
       customerType: acc.get(o.account_id)?.customer_type || "",
@@ -226,7 +281,8 @@ export async function listOpportunityViews(service, query = {}) {
 }
 
 // תוצאת הפנייה להיסטוריה. null = הפנייה עדיין בתור פעיל.
-function outcomeOf(o, c, lecturerId) {
+// מיוצא גם לחלון פרטי ההרצאה (lecture-details.server.js) — כדי שהמצב שם יהיה זהה לכרטיסים.
+export function outcomeOf(o, c, lecturerId) {
   const assigned = o.assigned_lecturer_id || null;
   if (assigned && assigned !== lecturerId) return "הזימון נסגר";
   if (assigned === lecturerId) return o.operational_status === "completed" ? "התקיימה" : null;
@@ -237,6 +293,13 @@ function outcomeOf(o, c, lecturerId) {
   // תשובה (זמין / לא זמין) לא מוציאה את הפנייה מהתור — אפשר לשנות עד שניר סוגר את הזימון.
   return null;
 }
+
+// בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
+// מיוצא גם לחלון פרטי ההרצאה: בקשה כזו לא נפתחת שם, בדיוק כמו שהיא לא מוצגת בכרטיסים.
+export const cancelledForMe = (c, o) =>
+  c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
+  !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
+  !["did_not_happen", "future_opportunity"].includes(o.sales_status);
 
 // 5: כרטיס בקשת זמינות למרצה — רק השדות המותרים, רק בבקשות שנשלחו אליו.
 export async function listRequestCards(service, lecturerId) {
@@ -251,33 +314,58 @@ export async function listRequestCards(service, lecturerId) {
   ]);
   const acc = byId(accounts);
   const valueName = new Map(values.map((v) => [v.id, v.value_name]));
+  // פרטי איש הקשר נחשפים למרצה רק בהרצאה שהוא שובץ אליה.
+  const mineContactIds = [...opps.values()].filter((o) => o.assigned_lecturer_id === lecturerId && o.requester_contact_id).map((o) => o.requester_contact_id);
+  const con = byId(mineContactIds.length ? await all(E.Contact, { id: { $in: [...new Set(mineContactIds)] } }) : []);
 
-  // בקשה שניר ביטל למרצה הזה בלבד (ההזדמנות עצמה פתוחה ולא שובצה) — נעלמת לגמרי, גם מההיסטוריה.
-  const cancelledForMe = (c, o) =>
-    c.availability_request_status === "cancelled" && !o.assigned_lecturer_id &&
-    !["completed", "cancelled", "not_held"].includes(o.operational_status) &&
-    !["did_not_happen", "future_opportunity"].includes(o.sales_status);
+  // בקשה ישנה שבוטלה, כשלאותו מרצה יש בקשה חדשה יותר לאותה הרצאה — לא מוצגת. קורה אחרי שחזור הרצאה שבוטלה,
+  // או כשבקשה בוטלה ונשלחה שוב. בלי זה ההרצאה הייתה מופיעה פעמיים (למשל שתי שורות ״התקיימה״ בהיסטוריה).
+  const newest = new Map();
+  for (const c of checks) {
+    const t = String(c.created_date || "");
+    if (t > (newest.get(c.opportunity_id) || "")) newest.set(c.opportunity_id, t);
+  }
+  const superseded = (c) => c.availability_request_status === "cancelled" && String(c.created_date || "") < (newest.get(c.opportunity_id) || "");
+
   return checks
-    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)))
+    .filter((c) => opps.has(c.opportunity_id) && !cancelledForMe(c, opps.get(c.opportunity_id)) && !superseded(c))
     .map((c) => {
       const o = opps.get(c.opportunity_id);
       const assigned = o.assigned_lecturer_id || null;
       return {
         id: c.id,
+        // מזהה ההזמנה — לפתיחת חלון פרטי ההרצאה המלאים (מזהה הכרטיס הוא של בקשת הזמינות).
+        opportunityId: o.id,
         status: ANSWER[c.availability_request_status] || "pending",
         org: acc.get(o.account_id)?.account_name || "",
+        customerType: acc.get(o.account_id)?.customer_type || "",
+        ...(assigned === lecturerId ? {
+          contact: con.get(o.requester_contact_id)?.full_name || o.requester_name || "",
+          contactPhone: con.get(o.requester_contact_id)?.phone || o.requester_phone || "",
+        } : {}),
         // נושא ההרצאה לבד; הערכים שהלקוח ביקש — רשימה נפרדת (כמו ביומן המרצה).
         topic: o.requested_topic || TOPIC_TBD,
         values: oppValues.filter((x) => x.opportunity_id === o.id).map((x) => valueName.get(x.value_id)).filter(Boolean),
         format: o.lecture_format || "",
         location: o.confirmed_location || o.requested_location || "",
         audience: o.audience_description || "",
-        participants: o.estimated_attendees ?? (o.attendees_text || o.attendees_range || null),
+        participants: o.estimated_attendees ?? (participantsTextOf(o.attendees_text, o.attendees_range) || null),
         date: datePart(c.proposed_datetime),
         time: timePart(c.proposed_datetime),
         altDate: datePart(c.alt_datetime),
         altTime: timePart(c.alt_datetime),
         note: c.response_note || "",
+        // נשלחה בלי תאריך ושעה — ״מועד פתוח״: המרצה מתבקש לסמן עניין או להציע מועדים.
+        openDate: !c.proposed_datetime,
+        // בקשה שעודכנה וממתינה שוב לתשובה: מועד חדש (״המועד עודכן״) או אותו מועד אחרי שיבוץ שבוטל (״חיפוש מחדש״).
+        update: c.availability_request_status === "pending" && c.previous_answer
+          ? {
+              kind: c.previous_proposed_datetime && c.previous_proposed_datetime !== c.proposed_datetime ? "date" : "reopen",
+              answer: c.previous_answer,
+              date: datePart(c.previous_proposed_datetime),
+              time: timePart(c.previous_proposed_datetime),
+            }
+          : null,
         awaitingAssignment: !assigned && ["available", "unavailable"].includes(c.availability_request_status) && !["completed", "cancelled", "not_held"].includes(o.operational_status) && !["did_not_happen", "future_opportunity"].includes(o.sales_status),
         locked: (!!assigned && assigned !== lecturerId) || ["completed", "cancelled", "not_held"].includes(o.operational_status) || o.sales_status === "did_not_happen",
         assignedToMe: assigned === lecturerId,
@@ -349,18 +437,27 @@ export async function listPerformedLecturesLean(service, lecturerId) {
 
 // ההרצאות של המרצה: משובצות (קרובות) ושהתקיימו — בלי שום נתון כספי.
 export async function listMyLectureViews(service, lecturerId) {
-  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: ["assigned", "completed"] } });
+  const opps = await listOpportunityViews(service, { assigned_lecturer_id: lecturerId, operational_status: { $in: LECTURE_STATUSES } });
   const toLecture = (o) => ({
     id: o.id,
+    // המרצה עדכן שאינו יכול — ממתין להחלטת ניר. רק המצב וההערה שלו עצמו.
+    withdrawn: o.assignmentAtRisk === true,
+    withdrawNote: o.assignmentAtRisk ? o.invited.find((r) => r.lecturerId === lecturerId)?.note || "" : "",
     date: o.date,
     time: o.time,
     topic: lecturerTopic(o),
     org: o.org,
+    customerType: o.customerType,
+    format: o.format,
     location: o.location,
-    participants: o.actualAttendees ?? o.participants ?? 0,
+    contact: o.contact,
+    contactPhone: o.contactPhone,
+    // בלי מספר משתתפים — null (ולא 0), כדי שהכרטיס לא יציג ״0 משתתפים״.
+    participants: o.actualAttendees ?? o.participants ?? null,
   });
   return {
-    upcoming: opps.filter((o) => o.opStatus === "assigned").map(toLecture),
-    performed: opps.filter((o) => o.opStatus === "completed").map(toLecture),
+    // אותו כלל כמו לוח השנה של המרצה — lecture-phase.js.
+    upcoming: opps.filter((o) => lecturePhase(o.opStatus) === "upcoming").map(toLecture),
+    performed: opps.filter((o) => lecturePhase(o.opStatus) === "past").map(toLecture),
   };
 }

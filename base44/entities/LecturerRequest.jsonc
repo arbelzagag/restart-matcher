@@ -1,0 +1,62 @@
+{
+  "name": "LecturerRequest",
+  "type": "object",
+  "properties": {
+    "lecturer_id": {
+      "type": "string",
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Lecturer"
+    },
+    "request_type": {
+      "type": "string",
+      "enum": [
+        "values_change"
+      ],
+      "enumColors": [
+        "blue"
+      ]
+    },
+    "value_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "\u05e7\u05d9\u05e9\u05d5\u05e8 \u2192 Value"
+    },
+    "request_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pending"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "decided_by_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "lecturer_id",
+    "request_type",
+    "request_status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

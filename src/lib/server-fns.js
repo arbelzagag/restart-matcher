@@ -1,9 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { recordLecturerChange } from "@/lib/lecturer-change.server";
 import { requireUser } from "@/lib/auth-middleware";
 import { LECTURE_MODES, REGIONS, LANGUAGES, INVOICE_TYPES, toKeysStrict, toLabels, toLabel, toKey } from "@/lib/lecturer-enums";
 import { saveRecord } from "@/lib/schema/writer.server";
 import { findMyLecturer } from "@/lib/lecturer-access.server";
+import { slotError } from "@/lib/schedule-rules";
+import { noticeTime } from "@/lib/schema/notify.server";
+import { pendingOnboardingSteps } from "@/lib/lecturer-onboarding.server";
+import { OTHER, activeReasons, isActiveReason } from "@/lib/answer-reasons";
+import { loadReasons } from "@/lib/reasons.server";
 
 const HEBREW_NAME = /^[\u05D0-\u05EA\s'"\-״׳]+$/;
 
@@ -18,20 +24,9 @@ export const getLecturerAccess = createServerFn({ method: "GET" })
     if (!me) return { status: "denied", email: context.user.email || "" };
     // הערות פנימיות של הצוות אינן נחשפות למרצה.
     const { internal_notes, ...safe } = me;
-    return { status: "lecturer", record: safe };
-  });
-
-// בקשות הזמינות של המרצה המחובר בלבד.
-export const listMyAvailabilityChecks = createServerFn({ method: "GET" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => {
-    const me = await findMyLecturer(context);
-    if (!me) return [];
-    const rows = await context.getBase44().asServiceRole.entities.AvailabilityCheck.filter(
-      { lecturer_id: me.id },
-      { sort: "-created_date", limit: 100 }
-    );
-    return Array.isArray(rows) ? rows : rows?.items || [];
+    // שלבי פתיחה שעוד לא הושלמו (למשל אישור מדיניות פרטיות) — מסך הכניסה חוסם את אזור המרצה עד שהרשימה ריקה.
+    const onboarding = await pendingOnboardingSteps(context.getBase44().asServiceRole, me);
+    return { status: "lecturer", record: safe, onboarding };
   });
 
 // תשובת המרצה לבקשת זמינות — רק לבקשה ששייכת לו.
@@ -45,6 +40,9 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
     note: z.string().trim().max(500).optional(),
   }))
   .handler(async ({ data, context }) => {
+    // מועד חלופי: לא תאריך שעבר, ושעה בין 08:00 ל-23:00.
+    const slot = data.alt_date && slotError(data.alt_date, data.alt_time);
+    if (slot) throw new Error(slot);
     const me = await findMyLecturer(context);
     const service = context.getBase44().asServiceRole;
     const row = await service.entities.AvailabilityCheck.get(data.id);
@@ -59,9 +57,49 @@ export const respondToAvailabilityCheck = createServerFn({ method: "POST" })
         availability_request_status: data.status,
         alt_datetime: data.alt_date && data.alt_time ? `${data.alt_date}T${data.alt_time}:00` : null,
         response_note: data.alt_date ? data.note || null : null,
+        // המרצה ענה בעצמו — גם אם ניר תיעד קודם תשובה בשמו, התשובה של המרצה גוברת.
+        answered_by: data.status === "pending" ? null : "lecturer",
+        answer_channel: data.status === "pending" ? null : "app",
       },
       actor: actorFor(context, me),
     });
+  });
+
+// רשימת הסיבות ש״המועד לא מתאים לי״ מציג — רק הסיבות הפעילות.
+export const getDeclineReasons = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const me = context.user.role === "admin" ? null : await findMyLecturer(context);
+    if (context.user.role !== "admin" && !me) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    return activeReasons(await loadReasons(context.getBase44().asServiceRole, "decline_reasons")).map(({ key, label }) => ({ key, label }));
+  });
+
+// הסיבה שהמרצה בחר אחרי ״המועד לא מתאים לי״ — לא חובה. רק לבקשה שלו, ורק כשהתשובה היא ״לא יכול/ה״.
+export const setMyDeclineReason = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    reason: z.string().min(1).max(32),
+    note: z.string().trim().max(300).optional(),
+  }))
+  .handler(async ({ data, context }) => {
+    const me = await findMyLecturer(context);
+    const service = context.getBase44().asServiceRole;
+    const row = await service.entities.AvailabilityCheck.get(data.id).catch(() => null);
+    if (!me || !row || row.lecturer_id !== me.id) throw Object.assign(new Error("Forbidden"), { status: 403 });
+    if (row.availability_request_status !== "unavailable" || row.alt_datetime) return { ok: false, errors: { _form: "אפשר לבחור סיבה רק אחרי ״המועד לא מתאים לי״" } };
+    const list = await loadReasons(service, "decline_reasons");
+    if (!isActiveReason(list, data.reason)) return { ok: false, errors: { _form: "הסיבה הזו כבר לא ברשימה" } };
+    const note = data.reason === OTHER ? data.note || null : null;
+    const res = await saveRecord({
+      service, entity: "AvailabilityCheck", id: data.id,
+      data: { decline_reason: data.reason, decline_note: note },
+      actor: actorFor(context, me),
+    });
+    if (!res.ok) return res;
+    // Base44 מתעלם בשקט משדה שעוד לא פורסם — בודקים שהסיבה באמת נשמרה.
+    if (res.record?.decline_reason !== data.reason) return { ok: false, notStored: true, errors: { _form: "הסיבה לא נשמרה" } };
+    return { ok: true };
   });
 
 // שמירת פרטי המרצה ברשומת ה-Lecturer המרכזית.
@@ -100,13 +138,21 @@ async function upsertMyLecturer(context, patch) {
   const existing = await findMyLecturer(context);
   // רק מרצה מקושר מעדכן פרטים — אין יצירת רשומות מכאן.
   if (!existing) throw Object.assign(new Error("Forbidden"), { status: 403 });
-  return saveRecord({
+  const actor = actorFor(context, existing);
+  const res = await saveRecord({
     service,
     entity: "Lecturer",
     id: existing.id,
     data: patch,
-    actor: actorFor(context, existing),
+    actor,
   });
+  // השינוי נכנס לתוקף מיד; כאן רק נרשם מה השתנה, כדי שהצוות יקבל התראה (בלי אישור). כשל ברישום לא מבטל את השמירה.
+  // הערכים אחרי השמירה נלקחים מהרשומה השמורה (למשל טלפון אחרי נרמול), רק של השדות שנשלחו.
+  if (res.ok) {
+    const after = Object.fromEntries(Object.keys(patch).map((field) => [field, res.record?.[field]]));
+    await recordLecturerChange({ service, lecturerId: existing.id, before: existing, after, actor });
+  }
+  return res;
 }
 
 // תמונת פרופיל — file_uri פרטי נשמר בכרטיס המרצה (לא קישור חתום, ולא כתובת חיצונית).
@@ -192,7 +238,8 @@ export const saveMyLecturerProfessional = createServerFn({ method: "POST" })
     };
   });
 
-// פרטי תשלום אינם נשמרים ישירות על ידי המרצה — רק דרך בקשת עדכון מהצוות שהמרצה מאשר (decideMyBankUpdate).
+// פרטי תשלום נשמרים ישירות על ידי המרצה (saveMyLecturerPayment, למעלה), והצוות מקבל על כך התראה.
+// decideMyBankUpdate (למטה) שייך למנגנון ישן של בקשת עדכון מהצוות שהמרצה מאשר — הממשק שלו לא מוצג כרגע באף מסך.
 
 // רשימת סניפי הבנקים הרשמית — מאגר המידע הממשלתי של בנק ישראל (data.gov.il).
 const BRANCHES_RESOURCE = "2202bada-4baf-45f5-aa61-8c5bad9646d3";
@@ -226,12 +273,26 @@ export const listMyNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const me = await findMyLecturer(context);
     if (!me) return [];
-    // תזכורות נדנוד אינן מוצגות — הפיצ׳ר כבוי בשלב זה.
-    const rows = await context.getBase44().asServiceRole.entities.LecturerNotification.filter(
-      { lecturer_id: me.id, read_at: { $exists: false }, kind: { $ne: "availability_nudge" } },
-      { sort: "-created_date", limit: 20 }
+    // ״לא נקראה״ = read_at ריק. השמירה כותבת null (לא משאירה את השדה חסר), ולכן $exists:false לא מצא אף הודעה —
+    // הסינון נעשה כאן, אחרי השליפה, ולא בשאילתה.
+    const service = context.getBase44().asServiceRole;
+    const rows = await service.entities.LecturerNotification.filter(
+      { lecturer_id: me.id },
+      { sort: "-created_date", limit: 100 }
     );
-    return (Array.isArray(rows) ? rows : rows?.items || []).map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
+    // רק מ-14 הימים האחרונים: הודעות ישנות שלא הוצגו בגלל הבאג לא קופצות עכשיו בבת אחת.
+    const since = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const unread = (Array.isArray(rows) ? rows : rows?.items || []).filter((n) => !n.read_at && noticeTime(n) >= since);
+    // תזכורת מוצגת רק כל עוד הבקשה עדיין ממתינה לתשובה של המרצה.
+    let waiting = new Set();
+    if (unread.some((n) => n.kind === "availability_nudge")) {
+      const pending = await service.entities.AvailabilityCheck.filter({ lecturer_id: me.id, availability_request_status: "pending" }, { limit: 100 });
+      waiting = new Set((Array.isArray(pending) ? pending : pending?.items || []).map((c) => c.opportunity_id));
+    }
+    return unread
+      .filter((n) => n.kind !== "availability_nudge" || waiting.has(n.opportunity_id))
+      .slice(0, 20)
+      .map((n) => ({ id: n.id, kind: n.kind, title: n.title, message: n.message, created_date: n.created_date }));
   });
 
 // סימון הודעה כנקראה — רק הודעה של המרצה המחובר.

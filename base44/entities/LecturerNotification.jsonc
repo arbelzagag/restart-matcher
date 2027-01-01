@@ -16,13 +16,15 @@
         "lecturer_selected",
         "lecture_cancelled",
         "lecture_assigned",
-        "availability_nudge"
+        "availability_nudge",
+        "assignment_released"
       ],
       "enumColors": [
         "blue",
         "red",
         "green",
-        "yellow"
+        "yellow",
+        "orange"
       ]
     },
     "title": {

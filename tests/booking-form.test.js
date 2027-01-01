@@ -35,7 +35,7 @@ const orgAnswers = (over = {}) => ({
   lecturer: ["lec_active"],
   format: "פיזי",
   location: "תל אביב",
-  attendees: "50–100",
+  attendees: "50-99",
   audience: "צוות פיתוח",
   ...over,
 });
@@ -52,7 +52,7 @@ describe("public booking form", () => {
   it("creates account, contact, link, opportunity and value links for an organization", async () => {
     const fake = createFakeBase44(seed());
     const res = await submitContactForm({ data: { answers: orgAnswers() }, context: anonymous(fake) });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, inquiryNumber: 1001 });
 
     const [account] = fake.rows("Account");
     expect(account).toMatchObject({ account_name: "חברת בדיקה בע״מ", customer_type: "organization", account_status: "initial" });
@@ -69,7 +69,6 @@ describe("public booking form", () => {
       account_id: account.id,
       requester_contact_id: contact.id,
       opportunity_title: "חברת בדיקה בע״מ",
-      requested_topic: "חוסן בעבודה",
       requested_date: "2027-03-10",
       requested_time: "10:00",
       lecture_format: "physical",
@@ -89,7 +88,7 @@ describe("public booking form", () => {
     const fake = createFakeBase44(seed());
     const answers = orgAnswers({ customer_type: "לקוח פרטי", org_name: "" });
     const res = await submitContactForm({ data: { answers }, context: anonymous(fake) });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, inquiryNumber: 1001 });
     const [account] = fake.rows("Account");
     expect(account).toMatchObject({ account_name: "רונית ישראלי", customer_type: "individual" });
     expect(account.primary_contact_id).toBeTruthy();
@@ -144,11 +143,12 @@ describe("validateAnswers", () => {
     expect(errors).toEqual({});
   });
 
-  it("allows 1 to 3 values but not more", () => {
-    const values = ["a", "b", "c", "d"].map((id) => ({ id }));
+  it("allows 1 to 5 values but not more", () => {
+    const values = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id }));
     const base = orgAnswers({ lecturer: [] });
     expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a"] }, [], values)).toEqual({});
-    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d"] }, [], values)).toEqual({ values: "אפשר לבחור עד 3 ערכים" });
+    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d", "e"] }, [], values)).toEqual({});
+    expect(validateAnswers(DEFAULT_FORM.fields, { ...base, values: ["a", "b", "c", "d", "e", "f"] }, [], values)).toEqual({ values: "אפשר לבחור עד 5 ערכים" });
   });
 
   it("requires an organization name only for organizations", () => {

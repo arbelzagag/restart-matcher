@@ -2,12 +2,14 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { AlertCircle } from "lucide-react";
 import AutoTextarea from "@/components/AutoTextarea";
+import { slotError, todayIL, LECTURE_MIN_TIME, LECTURE_MAX_TIME } from "@/lib/schedule-rules";
 
 const FIELD =
   "h-11 w-full rounded-[10px] border border-[#c7d8db] bg-white px-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30";
 
 // טופס הצעת מועד חלופי — נפתח בתוך כרטיס הפנייה.
-export function AltDateForm({ onSubmit, onCancel }) {
+// open — בקשה עם מועד פתוח: ״מתי נוח לך?״, מועד אחד מועדף ושדה חופשי למועדים נוספים.
+export function AltDateForm({ onSubmit, onCancel, open = false }) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [note, setNote] = useState("");
@@ -16,6 +18,12 @@ export function AltDateForm({ onSubmit, onCancel }) {
   const submit = () => {
     if (!date || !time) {
       setError("נשמח שתבחר תאריך ושעה");
+      return;
+    }
+    // לא תאריך שעבר, ושעה בין 08:00 ל-23:00.
+    const slot = slotError(date, time);
+    if (slot) {
+      setError(slot);
       return;
     }
     setError("");
@@ -32,24 +40,25 @@ export function AltDateForm({ onSubmit, onCancel }) {
       className="overflow-hidden"
     >
       <div className="rounded-[14px] border border-[#d5e2e4] bg-[#EEF4F4] p-5 md:p-6">
-        <p className="text-[17px] font-semibold text-[#25383D]">מתי כן מתאים לך?</p>
+        <p className="text-[17px] font-semibold text-[#25383D]">{open ? "מתי נוח לך?" : "מתי כן מתאים לך?"}</p>
+        {open && <p className="mt-1 text-[14px] text-[#5d7378]">מועד מועדף, ואם יש — עוד מועדים שנוחים לך בהערה</p>}
         <div className="mt-4 grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
           <label className="block">
             <span className="mb-2 block text-[13px] text-[#5d7378]">תאריך</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${FIELD} ${border(date)}`} />
+            <input type="date" min={todayIL()} value={date} onChange={(e) => setDate(e.target.value)} className={`${FIELD} ${border(date)}`} />
           </label>
           <label className="block">
             <span className="mb-2 block text-[13px] text-[#5d7378]">שעה</span>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`${FIELD} ${border(time)}`} />
+            <input type="time" min={LECTURE_MIN_TIME} max={LECTURE_MAX_TIME} value={time} onChange={(e) => setTime(e.target.value)} className={`${FIELD} ${border(time)}`} />
           </label>
         </div>
         <label className="mt-4 block">
-          <span className="mb-2 block text-[13px] text-[#5d7378]">הערה (לא חובה)</span>
+          <span className="mb-2 block text-[13px] text-[#5d7378]">{open ? "מועדים נוספים שנוחים לי (לא חובה)" : "הערה (לא חובה)"}</span>
           <AutoTextarea
             minRows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="רוצה להוסיף משהו?"
+            placeholder={open ? "לדוגמה: גם ימי ראשון אחר הצהריים" : "רוצה להוסיף משהו?"}
             className="w-full rounded-[10px] border border-[#c7d8db] bg-white px-3 py-3 text-[15px] text-[#25383D] outline-none transition-[border,box-shadow] duration-200 placeholder:text-[#7b8f93] focus:border-[#00ACC1] focus:ring-2 focus:ring-[#00ACC1]/30"
           />
         </label>

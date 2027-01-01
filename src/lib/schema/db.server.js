@@ -6,9 +6,9 @@ export function makeDb(service) {
   const cache = new Map();
 
   const db = {
-    async find(entity, query, limit = 50) {
+    async find(entity, query, limit = 50, sort) {
       if (entity === "User") return rowsOf(await E("User").filter(query));
-      return rowsOf(await E(entity).filter(query, { limit }));
+      return rowsOf(await E(entity).filter(query, sort ? { limit, sort } : { limit }));
     },
     async get(entity, id) {
       if (!id) return null;

@@ -1,16 +1,28 @@
 // עמוד תיק לקוח — שורת ארגון קומפקטית וטבלת הזדמנויות. אנשי קשר מוסתרים.
 import { useState, useEffect } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowRight, Loader2, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import RecordMenu from "@/components/admin/RecordMenu";
+import MondaySyncTag from "@/components/admin/MondaySyncTag";
 import { AccountDossier } from "./AccountDossier";
 import { OpportunitiesLedger } from "./OpportunitiesLedger";
 import { AccountEditDialog } from "./AccountEditDialog";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 
-export function AccountDetail({ accountId }) {
+// from — העמוד שממנו נכנסו (פנייה, לוח): כפתור החזרה מחזיר לשם, במקום ״חזרה ללקוחות״.
+const backLabel = (from) => (from.startsWith("/inquiries") || from.startsWith("/opportunities") ? "חזרה לפנייה" : from === "/" || from.startsWith("/dashboard") ? "חזרה ללוח" : "חזרה");
+
+export function AccountDetail({ accountId, from }) {
   const navigate = useNavigate();
+  const router = useRouter();
+  // חזרה: אחורה בהיסטוריה (אותו מקום בעמוד הקודם); בלי היסטוריה — מעבר לעמוד עצמו.
+  const goBack = () => {
+    if (!from) return navigate({ to: "/accounts" });
+    if (router.history.canGoBack()) return router.history.back();
+    return navigate({ to: from });
+  };
   const [account, setAccount] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [opportunities, setOpportunities] = useState([]);
@@ -61,14 +73,33 @@ export function AccountDetail({ accountId }) {
       <div className="mx-auto max-w-[1400px]">
         {/* כותרת עליונה */}
         <div className="rise-anim" style={{ animationDelay: "0.05s" }}>
-          <button
-            onClick={() => navigate({ to: "/accounts" })}
-            className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
-          >
-            <ArrowRight className="h-5 w-5" /> חזרה ללקוחות
-          </button>
-          <h1 className="mt-5 text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
-          <p className="mt-2 text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+          {/* החזרה, ובצד השני תפריט הפעולות (פתיחה ב-Monday). */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={goBack}
+              className="inline-flex items-center gap-2.5 text-lg font-normal text-[#4d646b] transition-colors hover:text-[#00707a] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#00707a]"
+            >
+              <ArrowRight className="h-5 w-5" /> {from ? backLabel(from) : "חזרה ללקוחות"}
+            </button>
+            <RecordMenu entity="Account" id={account.id} />
+          </div>
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-5xl font-extrabold leading-tight text-[#1c2c31] md:text-6xl">{account.account_name}</h1>
+              {/* בעיה בסנכרון עם Monday — רק כשיש (החלטה 28.12). */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="text-xl font-light text-[#4d646b]">כרטיס לקוח והיסטוריית פניות</p>
+                <MondaySyncTag entity="Account" id={account.id} size="lg" />
+              </div>
+            </div>
+            {/* הזמנה חוזרת — לקוח פרטי וארגון באותו אופן: פנייה חדשה שנשמרת בכרטיס הזה. */}
+            <button
+              onClick={() => navigate({ to: "/inquiries/new", search: { account: account.id } })}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00707a] px-5 text-base font-semibold text-white transition-colors hover:bg-[#005d66]"
+            >
+              <Plus className="h-5 w-5" /> פנייה חדשה ללקוח
+            </button>
+          </div>
         </div>
 
         {/* שורת פרטי ארגון */}
