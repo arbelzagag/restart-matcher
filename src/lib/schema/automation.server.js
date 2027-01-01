@@ -6,7 +6,6 @@ import { closureKind, sendClosureNotices } from "@/lib/schema/closure-notices.se
 import { sendAssignedNotice, sendScheduleNotice, reconfirmAssignedDate } from "@/lib/schema/assignment-notice.server";
 import { retireClosureNotices } from "@/lib/schema/notify.server";
 import { notifyAdmins, lecturerAnswerEvent, nowIL } from "@/lib/schema/admin-notify.server";
-import { SYNCED_FIELDS } from "@/lib/monday/lecturer-map";
 import { recomputeStage, freezeChecks, unfreezeChecks, reaskOnDateChange } from "@/lib/schema/pipeline-sync.server";
 import { notifyLecturer, retireNotice } from "@/lib/schema/notify.server";
 
@@ -91,9 +90,9 @@ export const AFTER = {
     if (record.primary_contact_id !== contactId) return save({ entity: "Account", id: record.id, data: { primary_contact_id: contactId } });
   },
 
-  // מאגר המרצים מסונכרן עם הבורד במאנדי: שינוי בפרטי הזהות נכתב לפריט הבורד.
-  // כשל ב-Monday לא מבטל את השמירה — מוחזר כאזהרה. הכתיבה מהסנכרון עצמו אינה מפעילה את זה (מצב ייבוא).
-  async Lecturer({ record, isCreate, changed, service, db, save }) {
+  // שינוי בשלב המרצה: השפעה על עבודה פתוחה ועל השלב של הפניות שלו.
+  // העדכון ב-Monday לא נעשה כאן: הסנכרון בשמירה (MONDAY_AUTO) מעדכן את בורד המרצים, כמו בכל הבורדים.
+  async Lecturer({ record, isCreate, changed, db, save }) {
     // מרצה שהפך ללא פעיל: בקשות זמינות פתוחות שלו נסגרות, ושיבוץ עתידי שלו עובר ל״בסיכון״ (ניר מחליט על החלפה).
     if (!isCreate && changed("lecturer_stage") && record.lecturer_stage === "inactive") await closeInactiveLecturerWork({ record, db, save }).catch(() => null);
     // כל שינוי סטטוס של מרצה משפיע על השלב של הפניות שלו (אישור של מרצה לא פעיל לא נספר).
@@ -101,11 +100,6 @@ export const AFTER = {
       const mine = await db.find("AvailabilityCheck", { lecturer_id: record.id, availability_request_status: { $ne: "cancelled" } }, 500);
       for (const oppId of new Set(mine.map((c) => c.opportunity_id))) await recomputeStage({ db, save, oppId }).catch(() => null);
     }
-    const touched = isCreate || SYNCED_FIELDS.some((field) => changed(field));
-    if (!touched || !service) return;
-    const { pushLecturer } = await import("@/lib/monday/lecturer-sync.server");
-    const res = await pushLecturer(service, record.id).catch((error) => ({ ok: false, message: error?.message }));
-    if (res?.ok === false) return { ok: false, errors: { _form: `המרצה נשמר, אבל העדכון במאנדי נכשל: ${res.message}` } };
   },
 
   async Opportunity(ctx) {

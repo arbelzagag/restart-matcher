@@ -17,6 +17,8 @@ import LecturerValuesEditor from "@/components/admin/LecturerValuesEditor";
 import LecturerChangesNotice from "@/components/admin/LecturerChangesNotice";
 import LecturerIdentityCard from "@/components/admin/LecturerIdentityCard";
 import { formatIlPhone } from "@/lib/phone-format";
+import RecordMenu from "@/components/admin/RecordMenu";
+import MondaySyncTag from "@/components/admin/MondaySyncTag";
 
 const loadRecord = (lecturerId) => base44.entities.Lecturer.get(lecturerId);
 
@@ -75,9 +77,15 @@ export function AdminLecturerProfile({ lecturerId, from }) {
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold leading-tight text-foreground">{displayName}</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
+          {/* בעיה בסנכרון עם Monday — רק כשיש (החלטה 28.12), במקום פס הסנכרון שהיה מעל הכרטיס. */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <p className="text-sm text-muted-foreground">פרופיל מלא — נגיש לאדמין בלבד</p>
+            {record?.id && <MondaySyncTag entity="Lecturer" id={record.id} />}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          {/* פתיחה ב-Monday — רק למרצה שקיים במערכת. */}
+          {record?.id && <RecordMenu entity="Lecturer" id={record.id} />}
           {record && !editing && (
             <button onClick={() => setEditing(true)} className="btn-secondary">
               <Pencil className="h-4 w-4" /> עריכה

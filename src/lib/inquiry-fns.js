@@ -7,12 +7,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { saveRecord } from "@/lib/schema/writer.server";
-import { formFromRecord, missingOf, opportunityPatchOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
+import { formFromRecord, missingOf, opportunityPatchOf, participantsRangeOf, FIELD_KEYS, intakeRequiredOf, excludedOf, intakeErrorsOf, isIndividual, isFilled, formatErrorsOf } from "@/lib/inquiry";
 import { stageOf } from "@/lib/views.server";
 import { stageByStatus } from "@/lib/stages";
 import { sendBlockersOf } from "@/lib/availability-rule";
 import { resendTargets } from "@/lib/date-resend";
 import { findContact, currentAccountOf, linkOf } from "@/lib/client-match.server";
+import { MAX_VALUES, MAX_LECTURERS } from "@/lib/contact-form-defaults";
 
 const NUDGE_COOLDOWN_HOURS = 6;
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
@@ -42,9 +43,10 @@ async function loadInquiry(service, id) {
 }
 
 const text = (n) => z.string().max(n);
-const ids = z.array(z.string().min(1).max(64)).max(3);
+// ערכים: עד MAX_VALUES, כמו בעורך (הוגדל ל-5 ב-23.12; כאן נשאר 3, והשמירה נכשלה עם 4–5 ערכים). מרצים מבוקשים: עד MAX_LECTURERS.
+const ids = (max) => z.array(z.string().min(1).max(64)).max(max);
 const formSchema = z.object({
-  customerType: z.enum(["", "individual", "organization"]), valueIds: ids, preferredIds: ids,
+  customerType: z.enum(["", "individual", "organization"]), valueIds: ids(MAX_VALUES), preferredIds: ids(MAX_LECTURERS),
   orgName: text(200), contactName: text(120), phone: text(40), email: text(160), topic: text(300),
   format: z.enum(["", "physical", "virtual"]), date: text(10), time: text(5), location: text(300),
   participants: text(60), audience: text(2000), fee: text(12), clientNotes: text(4000), notes: text(8000),
@@ -126,6 +128,8 @@ export const adminSaveInquiry = createServerFn({ method: "POST" })
     const verify = new Set(f.verify || []);
     const confirmedNow = FIELD_KEYS.filter((k) => isFilled(f, k) && (prior.has(k) || verify.has(k) || !same(beforeForm[k], f[k])));
     const next = { ...opportunityPatchOf(f, confirmedNow), requester_contact_id: contactId };
+    const range = participantsRangeOf(beforeForm.participants, f.participants);
+    if (range) next.attendees_range = range;
     // בלי איש קשר מקושר, הפרטים שבפנייה עצמה הם מה שניר רואה — עריכה שלהם נשמרת שם.
     if (!contactId) Object.assign(next, { requester_name: contactData.full_name, requester_phone: contactData.phone, requester_email: contactData.email });
     if (canon(next.requested_location) !== canon(opp.requested_location)) {

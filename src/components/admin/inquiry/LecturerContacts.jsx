@@ -6,6 +6,7 @@ import { WhatsAppIcon } from "@/components/admin/LecturerContactButtons";
 import { normalizePhone } from "@/lib/summons";
 import { availabilityWaText, openAvailabilityWhatsApp } from "@/lib/availability-whatsapp";
 import { adminNudgeLecturer } from "@/lib/inquiry-fns";
+import { actionErrorText } from "@/lib/action-error";
 
 const I = "h-4 w-4";
 
@@ -33,7 +34,7 @@ export default function LecturerContacts({ lecturer, pending, details, opportuni
   const nudge = async () => {
     setBusy(true);
     const res = await adminNudgeLecturer({ data: { id: opportunityId, lecturerId: lecturer.id } })
-      .catch((err) => ({ ok: false, errors: { _form: err.message } }))
+      .catch((err) => ({ ok: false, errors: { _form: actionErrorText(err) } }))
       .finally(() => setBusy(false));
     if (!res?.ok) return toast.error("התזכורת לא נשלחה", { description: Object.values(res?.errors || {})[0] });
     setSent(true);

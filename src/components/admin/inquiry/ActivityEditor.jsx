@@ -10,6 +10,7 @@ import OutcomeChips from "./OutcomeChips";
 import ReminderButton, { followupDate } from "./ReminderButton";
 import { useOpportunityStore } from "@/lib/opportunityStore";
 import { useRemoveReminder } from "./EntryReminder";
+import { actionErrorText } from "@/lib/action-error";
 
 // תיקון תיעוד ישר בשורה: התוכן והמצב. סגירה או דחייה — המצב שלהן נשאר.
 export default function ActivityEditor({ activity, opportunityId, onDone, ended = false }) {
@@ -54,7 +55,7 @@ export default function ActivityEditor({ activity, opportunityId, onDone, ended 
       toast.success("התיעוד עודכן");
       onDone();
     } catch (e) {
-      setError(e.message || "השמירה נכשלה");
+      setError(actionErrorText(e, "השמירה נכשלה"));
     } finally {
       setBusy(false);
     }

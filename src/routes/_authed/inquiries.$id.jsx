@@ -18,7 +18,10 @@ function InquiryPage() {
   return (
     <AppLayout navItems={adminNav()} role="אדמין" area="אזור הניהול">
       {opportunity ? (
-        <InquiryWorkspace key={opportunity.id} opportunity={opportunity} />
+        <>
+          {/* "סנכרון עם Monday" (28.12): בתפריט שלוש הנקודות ובאייקון "דורש תשומת לב" שבכותרת. */}
+          <InquiryWorkspace key={opportunity.id} opportunity={opportunity} />
+        </>
       ) : (
         <div className="mx-auto max-w-xl px-6 py-24 text-center">
           <h1 className="text-2xl font-bold text-foreground">הפנייה לא נמצאה</h1>

@@ -8,6 +8,7 @@ import { adminSaveRecord } from "@/lib/data-fns";
 import { optionsOf, labelOf } from "@/lib/enum-labels";
 import { COUNTRY_CODES, validateEmail, validatePhone, validateWebsite, normalizeWebsite, splitPhone, joinPhone } from "@/lib/account-validation";
 import { toast } from "sonner";
+import { actionErrorText } from "@/lib/action-error";
 
 const TEXT_FIELDS = ["account_name", "email", "address", "registration_number", "website_domain"];
 
@@ -106,7 +107,7 @@ export function AccountEditDialog({ open, onClose, account, onSaved }) {
       return true;
     } catch (e) {
       setSaveState("error");
-      toast.error("שגיאה בשמירה", { description: e.message });
+      toast.error("שגיאה בשמירה", { description: actionErrorText(e) });
       return false;
     }
   }, [account, onSaved]);

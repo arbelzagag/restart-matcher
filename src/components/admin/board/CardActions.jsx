@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { AlertTriangle, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, MoreHorizontal, Star } from "lucide-react";
 import { nextActionOf, daysUntil } from "@/lib/next-action";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import BoardPopover, { PopoverRow, stopProps } from "./BoardPopover";
 import { PrefStar } from "./CardCounters";
-import PendingDecision from "./PendingDecision";
 import ApprovedFace from "./ApprovedFace";
 import { WhatsAppIcon, waDetailsOf } from "./LecturerQuick";
 import { useBoardActions } from "./useBoardActions";
+import { FeedbackDialog, FeedbackSendButtons, Stars } from "@/components/admin/inquiry/FeedbackSection";
+import { useOpportunityStore } from "@/lib/opportunityStore";
 
 const BTN = "inline-flex min-h-6 whitespace-nowrap items-center rounded-md px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 const PRIMARY = `${BTN} bg-primary text-primary-foreground hover:bg-primary/90`;
@@ -166,28 +167,49 @@ function HeldActions({ o }) {
   );
 }
 
-// ⋯ בהרצאות שהתקיימו — כפתורים שמורים למעקב המשוב, עד שיוחלט איך הוא עובד.
-export function HeldMenu() {
+// ⋯ בהרצאה שהתקיימה: שליחת טופס המשוב ללקוח, וקריאת המשוב שחזר. משוב חדש — כוכב צבעוני במקום ⋯, עד שמסמנים שנקרא.
+// הרצאה שלא התקיימה — בלי משוב (המקום נשמר, כדי שהתאריכים יישארו מיושרים).
+const FEEDBACK_SENT = { whatsapp: "הטופס נשלח בוואטסאפ", email: "הטופס נשלח במייל" };
+const shortDay = (iso) => (iso ? new Date(iso).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" }) : "");
+export function HeldMenu({ o }) {
+  const { reload } = useOpportunityStore();
+  const [reading, setReading] = useState(false);
+  if (o.opStatus !== "completed") return <span aria-hidden="true" className="w-[18px]" />;
+  const fb = o.feedback || { state: "none" };
+  const isNew = fb.state === "received";
+  const received = isNew || fb.state === "read";
+  const label = isNew ? "משוב חדש מהלקוח" : "משוב הלקוח";
   return (
     <span {...stopProps}>
-    <BoardPopover
-      title="משוב"
-      headClass="bg-secondary text-board-ink"
-      width="w-48"
-      align="end"
-      trigger={<button type="button" aria-label="פעולות נוספות" title="פעולות נוספות" className={MORE}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></button>}
-    >
-      <PendingDecision
-        title="בקשת משוב מהלקוח"
-        open={["איך נשלח הטופס (מייל / וואטסאפ)", "מתי נשלח, ואם אוטומטית", "איך נראה טופס המשוב ללקוח"]}
-        trigger={<button type="button" className={QUIET}>בקשת משוב</button>}
-      />
-      <PendingDecision
-        title="קריאת המשוב"
-        open={["איפה ניר קורא את המשוב", "מתי ההרצאה יוצאת מהלוח אחרי הקריאה"]}
-        trigger={<button type="button" className={QUIET}>קריאת המשוב</button>}
-      />
-    </BoardPopover>
+      <BoardPopover
+        title={label}
+        headClass="bg-secondary text-board-ink"
+        width="w-64"
+        align="end"
+        trigger={
+          // board-more מסתיר את הכפתור עד מעבר עכבר. משוב חדש נראה תמיד.
+          <button type="button" aria-label={label} title={label} className={isNew ? MORE.replace("board-more ", "") : MORE}>
+            {isNew ? <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" /> : <MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        }
+      >
+        {received ? (
+          <button type="button" onClick={() => setReading(true)} className={`${QUIET} flex items-center justify-between gap-2`}>
+            קריאת המשוב
+            <Stars value={fb.rating || 0} size="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <div className="space-y-1.5 px-3 py-2.5">
+            <p className="text-[12.5px] text-board-muted">
+              {fb.state === "sent"
+                ? `${FEEDBACK_SENT[fb.channel] || "הקישור לטופס הועתק"} ב-${shortDay(fb.sentAt)}, וממתין ללקוח`
+                : "איך לשלוח ללקוח את טופס המשוב?"}
+            </p>
+            <FeedbackSendButtons opportunityId={o.id} f={fb.state === "sent" ? { sentAt: fb.sentAt } : null} onSent={() => reload()} compact />
+          </div>
+        )}
+      </BoardPopover>
+      {reading && <FeedbackDialog open onOpenChange={setReading} opportunityId={o.id} title={o.org || o.title} onRead={() => reload()} />}
     </span>
   );
 }

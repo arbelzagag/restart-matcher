@@ -9,12 +9,14 @@ import { createInquiry } from "@/lib/create-inquiry";
 import { inquiryErrorsOf, opportunityPatchOf, manualRequired, intakeErrorsOf, formatErrorsOf, isFilled, FIELD_KEYS } from "@/lib/inquiry";
 import { stageByNum } from "@/lib/stages";
 import { fillWaTemplate, waValuesOf } from "@/lib/whatsapp-template";
+import { actionErrorText } from "@/lib/action-error";
 
 const firstError = (errors) => Object.values(errors || {})[0];
 
 // כל הפעולות של עמוד הפנייה: שמירה, השיחה התקיימה, שינוי שלב, שליחה למרצים.
 // onInvalid(errors) — פתיחה ידנית שנכשלה: המסך עובר לשדה החסר הראשון (בלי חלון חוסם).
-export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match, onInvalid }) {
+// monday: פנייה חדשה מפריט ב-Monday ({ board, itemId }) — בשמירה הפריט מקושר אליה (החלטה 18).
+export default function useInquiryActions({ opportunity, form, confirmed, setErrors, setDirty, dirty, match, onInvalid, monday = null }) {
   const navigate = useNavigate();
   const { reload } = useOpportunityStore();
   const [busy, setBusy] = useState(null);
@@ -25,7 +27,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
   const run = async (key, fn) => {
     setBusy(key);
     try { return await fn(); }
-    catch (e) { toast.error("הפעולה נכשלה", { description: e.message }); return false; }
+    catch (e) { toast.error("הפעולה נכשלה", { description: actionErrorText(e) }); return false; }
     finally { setBusy(null); }
   };
 
@@ -97,6 +99,7 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       form: { ...form, participants: "" }, complete: false, selectedAccountId: match.accountId, selectedContactId: null,
       // פנייה שהמנהל פותח ידנית: כל פרט מלא נחשב מאושר.
       phoneMatch: match.phoneMatch, extra: { ...opportunityPatchOf(form, FIELD_KEYS), intake_required_fields: intakeRequired },
+      monday: monday ? { ...monday, origin: window.location.origin } : null,
     });
     if (!res.ok) {
       setErrors(res.fieldErrors || {});
@@ -104,7 +107,8 @@ export default function useInquiryActions({ opportunity, form, confirmed, setErr
       toast.error(res.title, { description: firstError(res.fieldErrors || res.errors) });
       return false;
     }
-    toast.success("הפנייה נפתחה");
+    if (res.monday && !res.monday.ok) toast.warning("הפנייה נפתחה, אבל הפריט ב-Monday לא קושר", { description: res.monday.error });
+    else toast.success(res.monday?.ok ? "הפנייה נפתחה וקושרה לפריט ב-Monday" : "הפנייה נפתחה");
     setDirty(false);
     await reload();
     navigate({ to: "/inquiries/$id", params: { id: String(res.opportunityId) }, replace: true });

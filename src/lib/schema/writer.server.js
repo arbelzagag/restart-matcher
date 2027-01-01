@@ -28,8 +28,37 @@ function preparePatch(spec, data, err) {
   return patch;
 }
 
+// סנכרון עם Monday אחרי שמירה בממשק (מצב app בלבד): ברקע, בלי לעכב את השמירה. ראו monday/sync/auto.server.
+// מחזיר הודעה רק כשהסנכרון לא ברקע ונכשל. כשל בטעינה לא מפיל את השמירה.
+// hold (מערך): הסנכרון נדחה — האירוע נאסף, ונשלח רק ב-releaseMondaySync (למשל אחרי שכל הטופס נשמר).
+async function mondayAfterSave(args, hold = null) {
+  try {
+    const { saveEvent, queueMondaySync } = await import("@/lib/monday/sync/auto.server");
+    const event = saveEvent(args);
+    if (Array.isArray(hold)) {
+      if (event) hold.push(event);
+      return null;
+    }
+    return await queueMondaySync(args.service, event);
+  } catch {
+    return null;
+  }
+}
+
+// שליחת האירועים שנאספו ב-hold, יחד. מחזיר הודעה רק כשהסנכרון לא ברקע ונכשל.
+export async function releaseMondaySync(service, hold) {
+  if (!Array.isArray(hold) || !hold.length) return null;
+  try {
+    const { queueMondaySync } = await import("@/lib/monday/sync/auto.server");
+    return await queueMondaySync(service, hold.splice(0));
+  } catch {
+    return null;
+  }
+}
+
 // db: מסד חלופי (למשל בזיכרון לבדיקה יבשה) · dryRun: מריץ את כל הבדיקות בלי לכתוב.
-export async function saveRecord({ service, entity, id, data, mode = "app", actor = {}, db: injected, dryRun = false }) {
+// mondayHold (מערך): הסנכרון עם Monday נדחה עד releaseMondaySync — גם בשמירות ההמשך של השמירה הזו.
+export async function saveRecord({ service, entity, id, data, mode = "app", actor = {}, db: injected, dryRun = false, mondayHold = null }) {
   const spec = SPECS[entity];
   if (!spec) throw new Error(`Unknown entity: ${entity}`);
   const db = injected || makeDb(service);
@@ -79,22 +108,29 @@ export async function saveRecord({ service, entity, id, data, mode = "app", acto
     record = await db.update(entity, id, patch);
   }
 
-  if (mode === "app" && entity === "Opportunity") await logInquiryChange({ ...ctx, record });
+  // שינוי מ-Monday נשמר כייבוא (בלי כללי תהליך), אבל נרשם ביומן הפנייה (החלטה 28.12).
+  if (entity === "Opportunity" && (mode === "app" || actor?.source === "monday_sync")) await logInquiryChange({ ...ctx, record });
 
   // פעולות המשך — גם הן דרך saveRecord, כמשתמש מערכת.
+  let warnings = null;
   if (mode === "app" && AFTER[entity]) {
-    const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, ...args });
+    const save = (args) => saveRecord({ service, mode: "app", actor: { ...actor, system: true }, mondayHold, ...args });
     const follow = await AFTER[entity]({ ...ctx, record, save });
     if (follow?.ok === false && follow.rollback) return fail(follow.errors);
-    if (follow?.ok === false) return { ok: true, record, warnings: follow.errors };
+    if (follow?.ok === false) warnings = follow.errors;
   }
-  return { ok: true, record };
+  if (mode === "app") {
+    const note = await mondayAfterSave({ service, entity, record, before, isCreate, changed }, mondayHold);
+    if (note) warnings = { ...(warnings || {}), _form: warnings?._form ? `${warnings._form} · ${note}` : note };
+  }
+  return warnings ? { ok: true, record, warnings } : { ok: true, record };
 }
 
 export async function deleteRecord({ service, entity, id }) {
   if (!SPECS[entity]) throw new Error(`Unknown entity: ${entity}`);
   const db = makeDb(service);
-  if (!(await db.get(entity, id))) return fail({ _form: "הרשומה לא נמצאה" });
+  const existing = await db.get(entity, id);
+  if (!existing) return fail({ _form: "הרשומה לא נמצאה" });
 
   for (const [child, field] of RESTRICT[entity] || []) {
     if ((await db.find(child, { [field]: id }, 1)).length)
@@ -102,5 +138,7 @@ export async function deleteRecord({ service, entity, id }) {
   }
   for (const [child, field] of CASCADE[entity] || []) await db.removeMany(child, { [field]: id });
   await db.remove(entity, id);
+  // ערך שהוסר מפנייה: עמודת הערכים בבורד המכירות מתעדכנת. מחיקה של רשומות אחרות לא עוברת ל-Monday (החלטה פתוחה).
+  if (entity === "OpportunityValue") await mondayAfterSave({ service, entity, record: existing, deleted: true, changed: () => true });
   return { ok: true };
 }

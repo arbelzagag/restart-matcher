@@ -76,7 +76,7 @@ export default function BoardCard({ o, history, lecturerOf, onOpen, onLog }) {
       <span className="board-row-date flex items-center justify-end gap-0.5">
         <CardDate o={o} late={late} urgent={urgent} />
         {planned && (risk ? <span aria-hidden="true" className="w-[18px]" /> : <PlannedMenu o={o} lecturerOf={lecturerOf} onOpen={onOpen} />)}
-        {history && <HeldMenu />}
+        {history && <HeldMenu o={o} />}
       </span>
       <span className="board-row-meta flex min-w-0 items-center gap-x-2.5 text-[12.5px] leading-tight text-board-muted">
         <InquiryNumber number={o.number} />

@@ -32,6 +32,7 @@ import MissingFieldsHint from "./MissingFieldsHint";
 import ClientPayment from "./ClientPayment";
 import CompletedLectureSummary from "./CompletedLectureSummary";
 import AssignmentHistory from "./AssignmentHistory";
+import FeedbackSection from "./FeedbackSection";
 import OriginalFormLink from "./OriginalFormLink";
 import PlannedLecture from "./PlannedLecture";
 import LecturerSection from "./LecturerSection";
@@ -74,9 +75,10 @@ const GROUP_OF_FIELD = { ...Object.fromEntries(GROUPS.flatMap((g) => g.fields.ma
 
 // מרחב העבודה של הפנייה: כותרת ומחוון שלבים, אזור עבודה ראשי מימין ופאנל ניהול הטיפול משמאל.
 // opportunity ריק = פנייה חדשה. כל הנתונים, הפעולות והאימותים — כפי שהיו.
-export default function InquiryWorkspace({ opportunity }) {
+// prefill + monday: פנייה חדשה מפריט ב-Monday ("צור באפליקציה", החלטה 18) — הטופס מלא מהפריט, ובשמירה הפריט מקושר אליה.
+export default function InquiryWorkspace({ opportunity, prefill = null, monday = null }) {
   const isNew = !opportunity;
-  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : EMPTY_INQUIRY));
+  const [form, setForm] = useState(() => (opportunity ? formFromView(opportunity) : { ...EMPTY_INQUIRY, ...(prefill || {}) }));
   const [confirmed, setConfirmed] = useState(() => opportunity?.confirmedFields || []);
   const [dirty, setDirty] = useState(false);
   const [errors, setErrors] = useState({});
@@ -106,10 +108,12 @@ export default function InquiryWorkspace({ opportunity }) {
     const byId = new Map((catalog?.values || []).map((v) => [v.id, v.name]));
     return catalog ? (form.valueIds || []).map((id) => byId.get(id) || `#${id}`) : opportunity?.valueNames || [];
   }, [catalog, form.valueIds, opportunity?.valueNames]);
-  const { accountMatches, phoneMatch, contactOf } = useClientMatch(form, isNew);
+  const { accountMatches, sameNameAccount, phoneMatch, contactOf } = useClientMatch(form, isNew);
   const actions = useInquiryActions({
     opportunity, form, confirmed, setErrors, setDirty, dirty,
-    match: { accountId: accountId === "new" ? null : accountId, phoneMatch },
+    // לא נבחר לקוח: לקוח קיים באותו שם. "הוספה כלקוח חדש" גוברת.
+    match: { accountId: accountId === "new" ? null : accountId || sameNameAccount?.id || null, phoneMatch },
+    monday: isNew ? monday : null,
     // פתיחה ידנית שנכשלה: מעבר לשדה הראשון שדורש תיקון, לפי סדר הטופס.
     onInvalid: (errs) => {
       const key = [...FIELD_KEYS, "valueIds"].find((k) => errs[k]);
@@ -377,7 +381,7 @@ export default function InquiryWorkspace({ opportunity }) {
       snapshot: snapshotOf,
       restore: restoreOf,
       extra: {
-        orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
+        orgName: isNew && <ClientMatchHint query={form.orgName} matches={accountMatches} sameName={sameNameAccount} selectedId={accountId} onSelect={pickAccount} onCreateNew={() => setAccountId("new")} />,
         phone: isNew && phoneMatch && <p className="mt-1 text-[12px] text-primary">איש קשר קיים: {phoneMatch.full_name}</p>,
       },
     };
@@ -489,6 +493,11 @@ export default function InquiryWorkspace({ opportunity }) {
     key: "held",
     body: <CompletedLectureSummary key={opportunity.id} opportunity={opportunity} form={form} lecturer={lecturerOf(opportunity.lecturer)} onReplace={replaceLecturer} celebrate={justHeld === opportunity.id} />,
   };
+  // המשוב על הרצאה שהתקיימה: שליחת הטופס ללקוח, וקריאת התשובות.
+  const feedbackArea = completed && !closed && opportunity.opStatus === "completed" && {
+    key: "feedback", title: "משוב הלקוח", tone: "ops",
+    body: <FeedbackSection key={opportunity.id} opportunityId={opportunity.id} />,
+  };
   // שלב 1: מה לברר בשיחה עם הלקוח — מעל המרצים המתאימים.
   const callArea = !isNew && !closed && stageNum === 1 && {
     key: "call",
@@ -518,7 +527,7 @@ export default function InquiryWorkspace({ opportunity }) {
     isNew || stageNum <= 2
       ? [orderArea, callArea, lecturersArea]
       : completed
-      ? [heldArea, orderArea, historyArea]
+      ? [heldArea, feedbackArea, orderArea, historyArea]
       : [assignArea, lecturersArea, orderArea]
   ).filter(Boolean);
 

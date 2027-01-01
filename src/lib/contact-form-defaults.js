@@ -1,5 +1,6 @@
 import { phoneError } from "@/lib/phone-countries";
 import { emailError, dateError, timeError } from "@/lib/schema/fields";
+import { LEGACY_ATTENDEES_OPTIONS } from "@/lib/schema/enums";
 
 // הגדרות הטופס הציבורי — ברירת מחדל עד שניר שומר גרסה משלו במסך "טופס פנייה".
 export const FIELD_TYPES = [
@@ -37,6 +38,18 @@ export const MAPS_TO = [
 
 // שדות ברירת המחדל שנשמרו בעבר בלי שיוך — לאן הם נכנסים בפנייה.
 export const MAPS_TO_BY_ID = { format: "lecture_format", attendees: "attendees_text", notes: "client_notes" };
+
+// גרסה שמורה של הטופס שעדיין מחזיקה בדיוק את אפשרויות המשתתפים הקודמות (LEGACY_ATTENDEES_OPTIONS)
+// מקבלת בטעינה את האפשרויות של ברירת המחדל. אפשרויות שהמנהל שינה בעצמו לא נוגעים בהן.
+export { LEGACY_ATTENDEES_OPTIONS };
+export function upgradeFormFields(fields, defaults) {
+  const fresh = defaults.find((f) => f.id === "attendees");
+  const norm = (o) => String(o ?? "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, "");
+  const legacy = (f) => f.type === "select" && (f.id === "attendees" || f.maps_to === "attendees_text") &&
+    Array.isArray(f.options) && f.options.length === LEGACY_ATTENDEES_OPTIONS.length &&
+    f.options.every((o, i) => norm(o) === norm(LEGACY_ATTENDEES_OPTIONS[i]));
+  return fresh ? fields.map((f) => (legacy(f) ? { ...f, options: [...fresh.options] } : f)) : fields;
+}
 
 // עבור מי ההרצאה — לקוח פרטי לא נדרש לשם ארגון.
 export const PRIVATE_CUSTOMER = "לקוח פרטי";
@@ -78,7 +91,7 @@ export const DEFAULT_FORM = {
     { id: "lecturer", label: "יש מרצה שהייתם רוצים לשמוע?", type: "lecturer", required: false, maps_to: "" },
     { id: "format", label: "אופן ההרצאה", type: "radio", required: true, options: ["פיזי", "וירטואלי"], maps_to: "" },
     { id: "location", label: "מיקום ההרצאה", type: "address", required: true, maps_to: "requested_location" },
-    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 50", "50–100", "100–200", "מעל 200"], maps_to: "" },
+    { id: "attendees", label: "מספר משתתפים משוער", type: "select", required: false, options: ["עד 49", "50-99", "100-149", "150-199", "200 ומעלה"], maps_to: "" },
     { id: "audience", label: "ספרו לנו על הקהל", type: "textarea", required: false, maps_to: "audience_description" },
     { id: "notes", label: "הערות נוספות", type: "textarea", required: false, maps_to: "" },
   ],

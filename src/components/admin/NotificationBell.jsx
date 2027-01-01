@@ -170,7 +170,7 @@ export default function NotificationBell() {
           </label>
           <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             לא נקראו בלבד
-            <span dir="ltr"><Switch checked={unreadOnly} onCheckedChange={setUnreadOnly} aria-label="לא נקראו בלבד" /></span>
+            <Switch checked={unreadOnly} onCheckedChange={setUnreadOnly} aria-label="לא נקראו בלבד" />
           </label>
         </div>
 

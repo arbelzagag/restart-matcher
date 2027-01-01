@@ -18,7 +18,7 @@ export default function DateResendBanner({ live = [], date, time, dirty, busy, o
     : `המועד השתנה ל־${fmt(date)} · ${time}. ${who} ${n === 1 ? "קיבל" : "קיבלו"} בקשה ${targets.some(isOpenDate) ? "למועד קודם או בלי מועד" : "למועד קודם"}`;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-[#9d92e6] bg-[#f6f5fe] px-3.5 py-2.5">
+    <div id="date-resend" className="flex scroll-mt-6 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-[#9d92e6] bg-[#f6f5fe] px-3.5 py-2.5">
       <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-semibold text-[#3d3394]">
         <CalendarClock className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
         <span>{text}</span>

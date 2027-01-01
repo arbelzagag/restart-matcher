@@ -5,6 +5,7 @@ import StageTrack from "./StageTrack";
 import FormAnswersPanel from "./FormAnswersPanel";
 import { InquiryMenu, PhoneSourceTag } from "./InquiryMenu";
 import ReturnedTag from "@/components/admin/ReturnedTag";
+import MondaySyncTag from "@/components/admin/MondaySyncTag";
 import { useQuery } from "@tanstack/react-query";
 import { adminReturnedAt } from "@/lib/inquiry-log-fns";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,8 @@ export default function InquiryHeader({
                 <InquiryNumber number={number} className="font-semibold" />
                 {sourceTag}
                 <ReturnedTag at={returned?.at} />
+                {/* בעיה בסנכרון עם Monday — רק כשיש (החלטה 28.12). */}
+                {opportunityId && <MondaySyncTag entity="Opportunity" id={opportunityId} />}
               </div>
             </div>
           </div>
