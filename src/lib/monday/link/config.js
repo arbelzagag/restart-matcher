@@ -1,6 +1,7 @@
 import { CONTACTS_BOARD, CONTACTS_ON } from "@/lib/monday/contacts-board";
 import { FEEDBACK_BOARD, FEEDBACK_ON } from "@/lib/monday/feedback-board";
 
+// הערת בדיקה (1.1): אימות שהדחיפה מגיעה לבראנץ' הזה. תוסר עם התיקון של כתובת הקישורים.
 // ── שלב הקישור הראשוני: הגדרות. ──
 // הקישור נכתב רק בצד של Monday, בעמודת "base44" של הפריט: כתובת לרשומה ב-Base44.
 // ב-Base44 לא נכתב כלום בשלב הזה: המסד משותף, וב-main עדיין רץ סנכרון מרצים לפי monday_item_id מול הבורד הקודם.
