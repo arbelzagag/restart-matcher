@@ -41,7 +41,7 @@ async function request(query, variables = {}) {
   return json.data;
 }
 
-// ── זמני: קריאת מבנה הבורדים לצורכי פיתוח. לא למזג ל-main — עושים revert אחרי שהנתונים נאספו. ──
+// ── כלי פיתוח: קריאת מבנה הבורדים. נשאר גם ב-main (רפאל, 1.1), כבסיס להמשך פיתוח ניהול הסנכרון. ──
 // קריאה בלבד: יוצאת רק שאילתת query. טקסט שאינו מתחיל ב-query או שמופיעה בו המילה mutation נדחה לפני שהוא יוצא.
 export function assertReadOnly(query) {
   const text = String(query ?? "");

@@ -1,4 +1,4 @@
-// ── זמני: קריאת מבנה הבורדים לצורכי פיתוח. לא למזג ל-main — עושים revert אחרי שהנתונים נאספו. ──
+// ── כלי פיתוח: קריאת מבנה הבורדים. נשאר גם ב-main (רפאל, 1.1), כבסיס להמשך פיתוח ניהול הסנכרון. ──
 // עמוד למנהל בלבד, בלי קישור בתפריט: נכנסים בכתובת /monday-structure.
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppLayout";
