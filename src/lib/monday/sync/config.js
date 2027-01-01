@@ -169,6 +169,7 @@ export const MONDAY_FEEDBACK = { files: true, note: true, budgetMs: 15000, maxCu
 //   מה ש-Monday שינה לא נמשך בשמירה: הכפתור (ובהמשך הריצה המתוזמנת) מושך אותו, לפי אותם כללים.
 // background: הסנכרון בשמירה רץ ברקע (waitUntil), והשמירה לא מחכה ל-Monday. false — השמירה מחכה, ושגיאה מוצגת כאזהרה.
 // debounceMs: כמה לחכות אחרי שמירה לפני הסנכרון, כדי ששמירות של אותה פעולה (למשל פנייה, לקוח ואיש קשר) יסונכרנו יחד.
+// stuckMs: כמה זמן בורד אחד יכול לרוץ ברקע לפני שהריצה נחשבת תקועה (השרת קטע אותה), והשמירה הבאה פותחת ריצה חדשה.
 // createsOnSave / createsPerRun: יצירת פריט ב-Monday לרשומה שאין לה פריט. בכפתור — עד createsPerRun בכל לחיצה.
 // structureCacheMs: כמה זמן משתמשים במבנה בורד (תוויות) שכבר נקרא, כדי לחסוך קריאות ל-Monday.
 // fanOutMax: כמה פניות של לקוח או של איש קשר מסונכרנות כשהלקוח או איש הקשר משתנים.
@@ -176,6 +177,7 @@ export const MONDAY_AUTO = {
   onSave: { lecturers: true, customers: true, contacts: CONTACTS_ON, sales: true, lectures: true, feedback: FEEDBACK_ON },
   background: true,
   debounceMs: 800,
+  stuckMs: 90 * 1000,
   createsOnSave: true,
   createsPerRun: 20,
   structureCacheMs: 120000,

@@ -93,7 +93,8 @@ async function recordFailure(service, key, ids, error) {
 
 // אירועים ← סנכרון לפי סדר הבורדים. מחזיר את התוצאות לכל בורד.
 // relinkAfterCreate: נוצר פריט בבורד ← הבורדים שכבר רצו ומקשרים אליו מסונכרנים שוב (בלי יצירה), לאותן רשומות.
-export async function runEvents(service0, events, config = MONDAY_AUTO) {
+// onBoard: נקרא לפני כל בורד (סימן חיים לתור).
+export async function runEvents(service0, events, config = MONDAY_AUTO, { onBoard = null } = {}) {
   const service = steadyService(service0);
   const targets = await targetsOf(service, events, config);
   const cache = new Map();
@@ -104,6 +105,7 @@ export async function runEvents(service0, events, config = MONDAY_AUTO) {
   // בורד שמסונכרן שוב אחרי בורד אחר שבתור (relinkAfterCreate): קישור שחסר בריצה הראשונה עוד לא בעיה.
   const linksLater = (key) => Object.entries(config.relinkAfterCreate || {}).some(([src, backs]) => backs.includes(key) && targets.get(src)?.size && config.onSave[src] && !done.has(src));
   const runBoard = async (key, ids, creates) => {
+    onBoard?.();
     try {
       const res = await syncRecords(service, key, ids, { pull: false, creates, cache, linksLater: linksLater(key) });
       results.push(res);
@@ -149,20 +151,38 @@ export async function propagateWrites(service, writes, config = MONDAY_AUTO) {
 }
 
 // התור: אחד לכל תהליך. service: הלקוח (service role) של השמירה האחרונה בתור.
-const Q = { events: [], service: null, running: null };
+// batch: האירועים שמסונכרנים עכשיו. beat: מתי התחיל הבורד האחרון. turn: מספר הריצה הנוכחית.
+// השרת יכול לקטוע ריצה ברקע באמצע, והיא לא מסתיימת אף פעם. בלי beat, התור היה מחכה לה לתמיד, וכל השמירות
+// הבאות באותו תהליך לא היו מסונכרנות. אחרי stuckMs בלי התקדמות — השמירה הבאה פותחת ריצה חדשה, עם מה שנקטע.
+const Q = { events: [], batch: [], service: null, running: null, beat: 0, turn: 0 };
+const stuck = (config) => Date.now() - Q.beat > config.stuckMs;
 function kick(config) {
-  if (Q.running) return Q.running;
+  if (Q.running && !stuck(config)) return Q.running;
+  // מה שנקטע נכנס שוב, פעם אחת בלבד: אירוע שקטע שתי ריצות לא יעצור גם את הבאות (הריצה המתוזמנת תשלים אותו).
+  if (Q.running) Q.events.unshift(...Q.batch.filter((e) => !e.again).map((e) => ({ ...e, again: true })));
+  const turn = ++Q.turn;
+  const mine = () => Q.turn === turn;
+  const beat = () => {
+    if (mine()) Q.beat = Date.now();
+  };
+  Q.batch = [];
+  beat();
   Q.running = (async () => {
     try {
       await sleep(config.debounceMs);
-      while (Q.events.length) {
+      while (mine() && Q.events.length) {
         // אותה רשומה כמה פעמים בתור — מסונכרנת פעם אחת (המצב העדכני נקרא מהמסד).
-        const batch = Q.events.splice(0);
-        await runEvents(Q.service, batch, config).catch(() => null);
+        Q.batch = Q.events.splice(0);
+        beat();
+        await runEvents(Q.service, Q.batch, config, { onBoard: beat }).catch(() => null);
       }
     } finally {
-      Q.running = null;
-      if (Q.events.length) kick(config);
+      // ריצה שהוחלפה (הייתה תקועה וחזרה) לא נוגעת בתור של הריצה החדשה.
+      if (mine()) {
+        Q.running = null;
+        Q.batch = [];
+        if (Q.events.length) kick(config);
+      }
     }
   })();
   return Q.running;

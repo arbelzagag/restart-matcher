@@ -10,6 +10,8 @@ const API_URL = "https://api.monday.com/v2";
 const API_VERSION = "2024-10";
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
+// כמה מחכים לתשובה מ-Monday. בלי זה, קריאה ש-Monday לא עונה עליה משאירה את הכפתור ואת הסנכרון ברקע תלויים.
+const TIMEOUT_MS = 30 * 1000;
 
 function token() {
   const key = secrets.get("MondayApi");
@@ -34,6 +36,9 @@ async function request(query, variables = {}) {
       "API-Version": API_VERSION,
     },
     body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch((error) => {
+    throw new Error(error?.name === "TimeoutError" ? "Monday לא ענה בזמן" : `אין חיבור ל-Monday (${String(error?.message || error).slice(0, 100)})`);
   });
   const json = await res.json().catch(() => ({}));
   const message = json?.errors?.[0]?.message;
