@@ -8,7 +8,7 @@
 // איך לפתור: להשאיר את הצד שכאן (HEAD / הבראנץ׳ של ההרשאות) ולמחוק את chosenAccount().
 // אזהרה: לא לקחת רק את הצד של Chen בתוך הקונפליקט. המשתנה reused לא יוגדר, ופנייה של לקוח פרטי תקרוס.
 // הבדלי התנהגות (כאן / אצל Chen):
-//   1. לקוח פרטי הוא אותו אדם לפי: שם הלקוח או איש הקשר, בלי הבדל אותיות גדולות, או אותו מייל / שם הלקוח בלבד, זהה בדיוק.
+//   1. לקוח פרטי הוא אותו אדם לפי: שם הלקוח או איש הקשר, בלי הבדל אותיות גדולות / שם הלקוח בלבד, זהה בדיוק.
 //   2. לקוח בלי סוג: נשמר הסוג / נשמרים הסוג, הטלפון והמייל.
 //   3. לקוח פרטי בלי איש קשר ראשי: שיוך קיים או איש קשר חדש / נשארים בלי איש קשר.
 //   4. פנייה של ארגון כשנבחר כרטיס פרטי: משתמשים בכרטיס / נוצר ארגון חדש.
@@ -19,11 +19,11 @@ import { base44 } from "@/api/base44Client";
 import { adminSaveRecord } from "@/lib/data-fns";
 import { toOpportunityData, formErrorsOf } from "@/lib/new-inquiry";
 import { isIndividual } from "@/lib/inquiry";
-import { isSamePerson } from "@/lib/known-account";
 import { adminCreateFromMondayItem } from "@/lib/monday-auto-fns";
 
 const rowsOf = (r) => (Array.isArray(r) ? r : r?.items || []);
 const save = (entity, data, id) => adminSaveRecord({ data: { entity, id, data } });
+const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const fail = (title, res) => ({ ok: false, title, fieldErrors: formErrorsOf(res.errors) });
 
 // monday ({ board, itemId, origin }): פנייה שנפתחה מפריט ב-Monday ("צור באפליקציה", החלטה 18) — הפריט מקושר לפנייה.
@@ -37,10 +37,11 @@ export async function createInquiry({ form, complete, selectedAccountId, selecte
   let isCurrent = false;
 
   let account = accountId ? await base44.entities.Account.get(accountId) : null;
-  // לקוח פרטי: ממשיכים עם הלקוח שנבחר או שזוהה לפי המייל רק כשזה אותו אדם (שם הלקוח או איש הקשר שלו, או אותו מייל, ולא ארגון). אחרת נוצר לקוח חדש.
+  // לקוח פרטי: ממשיכים עם הלקוח שנבחר רק כשזה אותו אדם (שם הלקוח או איש הקשר שלו, ולא ארגון). אחרת נוצר לקוח חדש.
   if (individual && account) {
     const primary = account.primary_contact_id ? await base44.entities.Contact.get(account.primary_contact_id).catch(() => null) : null;
-    if (account.customer_type === "organization" || !isSamePerson(account, primary, form)) {
+    const samePerson = [account.account_name, primary?.full_name].some((name) => sameName(name, form.contactName));
+    if (account.customer_type === "organization" || !samePerson) {
       account = null;
       accountId = null;
     }
